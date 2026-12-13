@@ -48,7 +48,7 @@ function distText(m, t) {
  * The state shown: { m (nav.js's turn, or null), routing (a route runs) }. What the picture says without a turn.
  */
 function emptyWords(st) {
-    if (st && st.routing) return ['No turn data', 'Waze sends none: Google or Apple Maps do'];
+    if (st && st.routing) return ['No turn data', 'Waze sends no turns'];
     return ['No route', 'Start a route in CarPlay'];
 }
 

@@ -15,9 +15,10 @@
 const mgu = require('./kit/mgu');
 const { ScaledCanvas } = require('./kit/canvas');
 const { t } = require('./kit/i18n');
+const { setImage } = require('./kit/record');
 const V = require('./turnview');
 
-const PAGE_W = 1600, PAGE_H = 520;
+const PAGE_W = 1600, PAGE_H = 520, PAGE_IMAGE = 0x43505457;   // the page's picture: a pixel image id ('CPTW')
 
 mgu.run({
     async start(ctx) {
@@ -46,17 +47,24 @@ mgu.run({
         };
 
         /* ---------- the page ---------- */
+        // drawn as a picture (the arrows need a software canvas), handed over as a pixel image in a kit recording:
+        // so the page shows with the GPU renderer (renderd) as without it (a plain canvas stays under its surface)
         let pageKey = '';
-        const page = new ScaledCanvas(PAGE_W / 2, PAGE_H / 2, 2);
+        const PIC_H = PAGE_H - 90, page = new ScaledCanvas(PAGE_W / 2, PIC_H / 2, 2);
         ctx.loop('MAIN', 2, async () => {
             if (!pageShown()) pageKey = '';      // opened again: drawn again
             pageAt = Date.now();
             const st = state(), key = V.keyOf(st, opts());
-            if (key === pageKey) return;
-            pageKey = key;
-            page.clear([0, 0, 0, 255]);
-            V.draw(page, { x: 60, y: 30, w: PAGE_W / 2 - 120, h: PAGE_H / 2 - 60 }, st, opts(), t);
-            await ui.image('MAIN_GFX', page.canvas);
+            if (key !== pageKey) {
+                pageKey = key;
+                page.clear([0, 0, 0, 0]);
+                V.draw(page, { x: 60, y: 20, w: PAGE_W / 2 - 120, h: PIC_H / 2 - 40 }, st, opts(), t);
+                setImage(PAGE_IMAGE, page.canvas.w, page.canvas.h, page.canvas.d);
+            }
+            const rec = ctx.canvas(PAGE_W, PAGE_H).clear([0, 0, 0, 255]);
+            rec.image(PAGE_IMAGE, 0, 10, PAGE_W, PIC_H);
+            rec.text(t('To see the turns on the home screen: home screen, edit widgets, CarPlay Turn Widget'), PAGE_W / 2, PAGE_H - 40, 30, '#9aa0a8', { align: 'center' });
+            await ui.image('MAIN_GFX', rec);
         });
 
         /* ---------- the home-screen widget ---------- */
