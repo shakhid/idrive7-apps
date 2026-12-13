@@ -2,7 +2,13 @@
   "id": "ambient_config",
   "title": "Ambient config",
   "description": "Любой цвет подсветки салона, анимации и свой вид для каждого режима движения. На гибридах Sport Individual делит цвет с Adaptive (это изменение добавил shakhid).",
-  "version": "2.8.13",
+  "texts": {
+    "ru": {
+      "title": "Настройка подсветки",
+      "description": "Любой цвет подсветки салона, анимации и свой вид для каждого режима движения. На гибридах Sport Individual делит цвет с Adaptive (это изменение добавил shakhid)."
+    }
+  },
+  "version": "2.8.14",
   "vendor": "custom",
   "loggingId": "OAA4",
   "iconGlyph": "ambient",
@@ -478,11 +484,5 @@
         ]
       ]
     }
-  ],
-  "texts": {
-    "ru": {
-      "title": "Настройка подсветки",
-      "description": "Любой цвет подсветки салона, анимации и свой вид для каждого режима движения. На гибридах Sport Individual делит цвет с Adaptive (это изменение добавил shakhid)."
-    }
-  }
+  ]
 }
