@@ -2,7 +2,7 @@
   "id": "carplay_turn",
   "title": "CarPlay Turn Widget",
   "description": "The next turn of your CarPlay route on a home-screen widget. - Arrow, distance, street, the turn after it and the lanes. - Apple Maps and Google Maps (and BMW navigation); Waze sends no turns. - Read only: nothing is written to the car.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "vendor": "custom",
   "repoTitle": "GitHub Repository",

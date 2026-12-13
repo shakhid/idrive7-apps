@@ -122,7 +122,7 @@ test('no route, and a route without turn data (Waze): their own words', () => {
     assert.ok(lit(cv, WBOX) > 100);
     save(cv, 'widget_no_route');
     assert.deepStrictEqual(V.emptyWords({ routing: false }), ['No route', 'Start a route in CarPlay']);
-    assert.deepStrictEqual(V.emptyWords({ routing: true }), ['No turn data', 'Waze sends none: Google or Apple Maps do']);
+    assert.deepStrictEqual(V.emptyWords({ routing: true }), ['No turn data', 'Waze sends no turns']);
     const w = new ScaledCanvas(W, H, 2).clear([0, 0, 0, 0]);
     V.draw(w, WBOX, { m: null, routing: true });
     save(w, 'widget_no_data');
@@ -168,7 +168,7 @@ test('turn words for every kind and direction', () => {
 
 test('app.json: version, widget, settings, read-only signals; the Russian words cover every English one, the font has them', () => {
     assert.strictEqual(spec.id, 'carplay_turn');
-    assert.strictEqual(spec.version, '0.1.0');
+    assert.strictEqual(spec.version, '0.1.1');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-ru • version {version}');
     assert.strictEqual(sw.layout, 'LT_Table_OnlineApps_DriveRecorderWidget');
     assert.deepStrictEqual(spec.settings.map((s) => s.key), ['lanes', 'then', 'widgetFps']);
@@ -179,7 +179,7 @@ test('app.json: version, widget, settings, read-only signals; the Russian words 
     const py = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
     const block = py.slice(py.indexOf('CARPLAY_TURN = {'), py.indexOf('}', py.indexOf('CARPLAY_TURN = {')));
     block.split('\n').forEach((l) => { const m = l.match(/^\s+("(?:[^"\\]|\\.)*"): ("(?:[^"\\]|\\.)*"),$/); if (m) words[JSON.parse(m[1])] = JSON.parse(m[2]); });
-    const english = [spec.title, spec.description].concat(spec.settings.map((s) => s.label), V.emptyWords({ routing: false }), V.emptyWords({ routing: true }), ['then', 'exit', 'm', 'km'],
+    const english = [spec.title, spec.description].concat(spec.settings.map((s) => s.label), V.emptyWords({ routing: false }), V.emptyWords({ routing: true }), ['then', 'exit', 'm', 'km', 'To see the turns on the home screen: home screen, edit widgets, CarPlay Turn Widget'],
         ['turn', 'branch', 'keep', 'lanechange', 'roundabout', 'destination', 'transport', 'follow'].reduce((a, k) => a.concat(['LEFT', 'RIGHT', 'SLIGHT_LEFT', 'SLIGHT_RIGHT', 'HARD_LEFT', 'HARD_RIGHT', 'UTURN_LEFT', 'STRAIGHT_ON', 'HIGHWAY_OUT_RIGHT', 'HIGHWAY_OUT_LEFT', 'FERRY', 'CAR_TRAIN'].map((d) => V.turnWords({ kind: k, dir: d }))), []),
         [V.turnWords({ kind: 'destination', flag: false })]);
     english.forEach((e) => assert.ok(words[e], 'ru: ' + e));
@@ -189,4 +189,42 @@ test('app.json: version, widget, settings, read-only signals; the Russian words 
     Object.keys(words).forEach((k) => [...words[k]].forEach((ch) => assert.ok(ch.codePointAt(0) < 128 || glyphs.has(ch.codePointAt(0)), 'font: ' + ch)));
 });
 
-console.log(passed + ' tests passed');
+
+/* main.js with a stand-in kit (no car): the page is a kit recording with the picture and the hint */
+async function pageTest() {
+    const S2 = fs.mkdtempSync(path.join(os.tmpdir(), 'carplay_turn_main_'));
+    copyDir(APP_SRC, S2);
+    copyDir(KIT, path.join(S2, 'kit'));
+    let app = null;
+    fs.writeFileSync(path.join(S2, 'kit', 'mgu.js'), "module.exports = { run: (a) => { global.__app = a; } };\n");
+    require(path.join(S2, 'main'));
+    app = global.__app;
+    const { Recorder, play } = require(path.join(S2, 'kit', 'record'));
+    const { Canvas } = require(path.join(S2, 'kit', 'canvas'));
+    const loops = {}, shown = {};
+    const ctx = {
+        spec: spec, log: { info() {}, warn() {}, error() {}, debug() {} },
+        settings: { get: () => undefined, onChange() {} },
+        ui: { image: async (name, r) => { shown[name] = r; } },
+        loop: (name, fps, fn) => { loops[name] = fn; return { stop() {}, kick() {} }; },
+        canvas: (w, h) => new Recorder(w, h, { textScale: 1 }),
+        widget: null,
+    };
+    await app.start(ctx);
+    assert.ok(loops.MAIN, 'the page has a loop');
+    await loops.MAIN();
+    const r = shown.MAIN_GFX;
+    assert.ok(r instanceof Recorder, 'the page goes out as a kit recording (shown with or without the GPU renderer)');
+    assert.strictEqual(r.images.size, 1, 'with the picture');
+    const cv = new Canvas(r.w, r.h);
+    play(r.words(), cv);
+    const box = (x, y, w, h) => { let n = 0; for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) { const i = (yy * cv.w + xx) * 4; if (cv.d[i] + cv.d[i + 1] + cv.d[i + 2] > 200) n++; } return n; };
+    assert.ok(box(0, 10, r.w, 400) > 500, 'the picture (no route: its words) is on the page');
+    assert.ok(box(0, r.h - 70, r.w, 60) > 300, 'the hint at the bottom');
+    if (PREVIEW) fs.writeFileSync(path.join(PREVIEW, 'page_main.png'), cv.png());
+}
+
+pageTest().then(() => { passed++; console.log('ok   main.js: the page is a recording with the picture and the hint'); },
+    (e) => { console.error('FAIL main.js page\n' + (e && e.stack || e)); process.exitCode = 1; })
+    .then(() => console.log(passed + ' tests passed'));
+
