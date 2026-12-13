@@ -119,6 +119,7 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 ## Ambient config, Live Data, Redline, Engine Config
 
 * Исходники — `third_party/cauliflowermossgrape-apps/` (нужные части оригинала), доработка — `ru/apply_cmg.py` и `ru/cmg_translations.py`. Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-apps <id> --no-sdk`. Релиз: теги вида `<id>@<версия оригинала>` (например `ambient_config@2.8.13`, `live_data@1.2.17`, `redline@2.1.17`, `live_adjustments@0.9.25`); идентификаторы такие же, как у автора.
+* С оригинала e7aae99 (13.12.2026: Live Data 1.2.18, Redline 2.1.18, Engine Config 0.9.26, Ambient config 2.8.14) взяты только исправление защиты сна (`kit/runtime/diag.js`, `condition.js`) и `app.json` этих приложений. Изменение набора d54fb2c (язык приложения по языку iDrive: `hmi-language.js`, `i18n.js`, `mgu.js`, `display.js`, `build.py`, `localize.py`) **не взято**: у нас язык переключает `ru/auto_language`. `UPSTREAM_COMMIT` остаётся 3fed142 для набора; при следующем полном обновлении — решить, брать ли его, и проверить, что `ru/auto_language` с ним работает.
 
 ## Signal Finder Test (signal_finder) — убран из Store
 
