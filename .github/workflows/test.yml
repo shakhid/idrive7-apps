@@ -51,7 +51,7 @@ jobs:
         run: |
           python3 ru/check_source_words.py
           cd third_party/eroobeeroo-idrive7-cluster-info
-          for t in test_runtime test_cluster_info test_cluster_info_overlay; do node kit/tools/$t.js; done
+          for t in test_runtime test_cluster_info test_cluster_info_overlay test_cluster_info_gap; do node kit/tools/$t.js; done
 
       - name: Turn signals on HUD tests
         run: node test/hud_turn_test.js

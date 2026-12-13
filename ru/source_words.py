@@ -11,5 +11,12 @@ EXTRA_WORDS = {
         'Gear, shift lights, boost, oil, coolant and intake temperatures, a G-meter, trip figures and the song playing on the windshield HUD, in Classic, M or Night themes':
             'Передача, индикаторы переключения, наддув, температуры масла, охлаждающей жидкости и впуска, перегрузки, данные поездки и текущая песня на проекционном дисплее; темы Классическая, M и Ночная',
     },
-    'eroobeeroo-cluster': {},
+    'eroobeeroo-cluster': {
+        "A small panel of up to four live values (battery power from eDrive Live, battery charge, battery, oil and coolant temperature, following distance to the car ahead) over the Waze map in the cluster or on the HUD, a following distance widget (time, distance and closing speed to the car ahead), and turn signal arrows on the HUD": "Небольшая панель до четырёх живых значений (мощность батареи из eDrive Live, заряд батареи, температура батареи, масла и охлаждающей жидкости, дистанция до машины впереди) поверх карты Waze на приборке или на HUD, виджет дистанции (время, расстояние и скорость сближения с машиной впереди) и стрелки поворотников на HUD",
+        "Following distance (car ahead)": "Дистанция до машины впереди",
+        "Following distance widget: closing speed": "Виджет дистанции: скорость сближения",
+        "Following distance: its own widget": "Дистанция: отдельный виджет",
+        "On the HUD and where the map is": "На HUD и там, где карта",
+        "Panel: fourth item": "Панель: четвёртый пункт",
+    },
 }
