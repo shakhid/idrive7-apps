@@ -173,6 +173,16 @@ def main():
           "holdS = holdMs / 1000 + ' s';\n"
           "            const holdNum = String(holdMs / 1000).replace('.', require('./kit/i18n').getLanguage() === 'ru' ? ',' : '.');\n",
           'рычаг: число секунд (в русском с запятой)')
+    # Redline: зазор между стрелками «Close» в словаре набора — «Закрыть»; здесь это «Узко» (в оригинале слово «Close» только тут)
+    rl = SRC / 'apps' / 'redline'
+    patch(rl / 'main.js', "[['close', 'Close'], ['normal', 'Normal'], ['wide', 'Wide']]", "[['close', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']]",
+          'индикаторы: зазор «Narrow» вместо «Close»')
+    rspec = json.loads(read(rl / 'app.json'))
+    for item in rspec.get('settings', []):
+        if item.get('key') == 'hudIndGap' and ['close', 'Close'] in item.get('options', []):
+            item['options'] = [['close', 'Narrow'] if o == ['close', 'Close'] else o for o in item['options']]
+            changed.append('app.json: индикаторы: зазор «Narrow» вместо «Close»')
+            write(rl / 'app.json', json.dumps(rspec, ensure_ascii=False, indent=2) + '\n')
     for app, description in T.DESCRIPTIONS.items():
         path = SRC / 'apps' / app / 'app.json'
         spec = json.loads(read(path))
