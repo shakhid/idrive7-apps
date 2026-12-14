@@ -68,12 +68,12 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const offset = (o, k, dflt) => (o && Number.isInteger(o[k]) ? o[k] : dflt);
 
 /* where the arrows go: { y, margin, cx, size }. mode 'sport' takes y_sport (anything else y); app: the offsets from the
- * vr_hud_turn app (appsettings.js): up / up_sport px higher, shift px to the right (the pair's centre cx = W / 2 + shift),
+ * vr_hud_turn app (appsettings.js): up px higher, shift px to the right (the pair's centre cx = W / 2 + shift),
  * gap px between the inner ends (0 or none: the gap the config's margin gives, less 2 * wide for old settings),
  * scale % of size. margin is the left tip's x; the right arrow is its mirror image about cx. Kept on the canvas. */
 function placement(cfg, mode, app) {
-    const sport = mode === 'sport';
-    const up = offset(app, sport ? 'up_sport' : 'up', 0);
+    const sport = mode === 'sport';     // idrive7-ru 0.2.7: the service always asks for 'normal'
+    const up = offset(app, 'up', 0);
     const size = clamp(Math.round(cfg.size * offset(app, 'scale', 100) / 100), 20, 400);
     const len = Math.round(size * 0.55) + Math.round(size * 0.5);
     const W = 800;

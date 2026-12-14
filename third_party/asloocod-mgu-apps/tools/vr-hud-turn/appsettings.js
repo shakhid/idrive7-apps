@@ -15,7 +15,6 @@ const COLOR_NAMES = ['green', 'white', 'yellow', 'orange', 'blue'];     // confi
 const GHOST_NAMES = ['gray', 'white', 'off'];                          // config.js GHOSTS
 const KEYS = {
     up: [isInt(-200, 200), 0],          // px higher on the HUD
-    up_sport: [isInt(-200, 200), 0],    // the same in Sport
     wide: [isInt(-150, 150), 0],        // px further apart (towards the edges); old settings only, `gap` replaced it
     shift: [isInt(-250, 250), 0],       // px, the pair to the right (+) or left (-)
     gap: [isInt(0, 760), 0],            // px between the arrows' inner ends; 0: as the config's margin gives
@@ -40,7 +39,7 @@ function findApp(oapRoot, appId, fs) {
     return null;
 }
 
-/* { up, up_sport, wide, shift, gap, scale, color, brightness } from the app's settings (no app, no file: no offsets) */
+/* { up, wide, shift, gap, scale, color, brightness } from the app's settings (no app, no file: no offsets) */
 function read(appDir, fs) {
     let s = null;
     if (appDir) {

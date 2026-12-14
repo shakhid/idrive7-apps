@@ -151,14 +151,14 @@
       "kind": "tool",
       "path": "third_party/asloocod-mgu-apps/tools/vr-hud-turn",
       "title": "Turn signals on HUD, service",
-      "description": "English: Draws the turn signal arrows on the head-up display for the Turn signals on HUD app. • Position (own height for Sport), colour and brightness are set in the app. • Draws through Cluster renderer, only reads the car. Русский: Рисует стрелки поворотников на проекции для приложения «Поворотники на HUD». • Положение (для Sport своя высота), цвет и яркость задаются в приложении. • Рисует через Cluster renderer, машину только читает."
+      "description": "English: Draws the turn signal arrows on the head-up display for the Turn signals on HUD app. - Position, colour and brightness are set in the app, the same in every driving mode. - Draws through Cluster renderer, only reads the car. Русский: Рисует стрелки поворотников на проекции для приложения «Поворотники на HUD». - Положение, цвет и яркость задаются в приложении, одинаково во всех режимах езды. - Рисует через Cluster renderer, машину только читает."
     },
     {
       "id": "vr_hud_turn",
       "path": "third_party/asloocod-mgu-apps/apps/vr_hud_turn",
       "title": "Turn signals on HUD",
       "requires": {
-        "vr-hud-turn": "0.2.6"
+        "vr-hud-turn": "0.2.7"
       },
       "build": {
         "python": "ru/build_auto.py",
@@ -169,7 +169,7 @@
         ],
         "output": "third_party/asloocod-mgu-apps/dist/{id}@{version}.tgz"
       },
-      "description": "English: Turn signal arrows on the head-up display. - Move the arrows anywhere on the projection, with its own height for Sport. - Colour, size, and separate brightness for the flashing and the idle arrow. - Log recording and sending it to a phone. Русский: Стрелки поворотников на проекции. - Стрелки можно переместить в любое место проекции, для Sport своя высота. - Цвет, размер, отдельная яркость мигающей и неактивной стрелки. - Запись лога и передача его на телефон."
+      "description": "English: Turn signal arrows on the head-up display. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size, and separate brightness for the flashing and the idle arrow. - Log recording and sending it to a phone. Русский: Стрелки поворотников на проекции. - Стрелки можно переместить в любое место проекции, одинаково во всех режимах езды. - Цвет, размер, отдельная яркость мигающей и неактивной стрелки. - Запись лога и передача его на телефон."
     },
     {
       "id": "auto_drive_mode",

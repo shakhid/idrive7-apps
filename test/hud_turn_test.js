@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.2.6, приложение vr_hud_turn 0.1.8):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.2.7, приложение vr_hud_turn 0.1.9):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
  * подписывается (никаких записей в блоки) и что настройки и пакет согласованы.
@@ -197,12 +197,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.2.6');
+        assert.strictEqual(comp.version, '0.2.7');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.1.8');
+        assert.strictEqual(app.version, '0.1.9');
         assert.strictEqual(app.versionRow, true, 'внизу меню строка с версией вместо строк авторов');
         assert.ok(!/ • /.test(app.description), 'в описании нет «•» (в Store он показывается как «?»)');
         assert.ok(/\/run\/vr-hud-turn\/ctl\.sock/.test(fs.readFileSync(path.join(APP, 'request.js'), 'utf8')));
@@ -224,10 +224,30 @@ const OFF = 'BLINKEN_AUS';
         used.forEach((n) => assert.ok(allowed.has(n), 'someip.js calls ' + n));
         ['init', 'getValue', 'subscribe'].forEach((n) => assert.ok(used.has(n), n + ' expected'));
         assert.ok(/binding\.buildProxy\(/.test(sm));
-        // подписки сервиса: только эти три интерфейса
+        // подписки сервиса: только эти два интерфейса; режим езды (FES) с 0.2.7 не читается
         const mj = fs.readFileSync(path.join(TOOL, 'main.js'), 'utf8');
-        assert.ok(/const LIGHT = 'de\.bmw\.body\.Light'/.test(mj) && /const FES = /.test(mj) && /const V2 = /.test(mj));
-        assert.strictEqual((mj.match(/await watch\(/g) || []).length, 3);
+        assert.ok(/const LIGHT = 'de\.bmw\.body\.Light'/.test(mj) && /const V2 = /.test(mj));
+        assert.ok(!/FES|drivingexcitement|require\('\.\/mode'\)/.test(mj), 'режим езды не читается');
+        assert.strictEqual((mj.match(/await watch\(/g) || []).length, 2);
+    });
+
+    await test('без Sport: одно место стрелок во всех режимах, «Выше / ниже в Sport» убрана', async () => {
+        assert.ok(!fs.existsSync(path.join(TOOL, 'mode.js')));
+        const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
+        assert.ok(!comp.files.some((f) => f.path === 'mode.js'));
+        assert.ok(!/•/.test(comp.description));
+        const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
+        assert.ok(!app.settings.some((s) => s.key === 'up_sport'));
+        // старое up_sport в settings.json больше ничего не меняет
+        const a = appsettings.read('/x', { readFileSync: () => JSON.stringify({ up: 10, up_sport: 60 }) });
+        assert.strictEqual(a.up_sport, undefined);
+        const r = await rig({ up: 10, up_sport: 60 });
+        assert.ok(!r.handlers['de.bmw.infotainment.drivingexcitement.FES'], 'на режим езды не подписан');
+        assert.strictEqual(r.uniforms.u_y, config.placement(config.merge(config.DEFAULTS, {}), 'normal', { up: 10 }).y);
+        const { commandFor } = require(path.join(APP, 'request.js'));
+        assert.strictEqual(commandFor('up'), 'show');
+        r.svc.onSpeed({ speedVehicleCentreOfGravity: 0 });
+        assert.strictEqual(await r.svc.handle('show sport'), 'ok normal');
     });
 
     console.log(passed + ' passed' + (process.exitCode ? ', FAILED' : ''));

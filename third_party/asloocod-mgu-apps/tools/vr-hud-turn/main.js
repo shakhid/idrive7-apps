@@ -8,7 +8,6 @@
  *   (the direction also comes from the car's own flashing: driver assistance, hazard after emergency braking, signal.js)
  *   blinker.js -> lit or not now -> hud.js -> cluster-render's `hud` target, shown only during a turn; the arrow(s) not
  *   lit stay on in gray or white (the app's setting) while a turn signal or the hazard lights are on
- *   de.bmw.infotainment.drivingexcitement.FES statusFESVehicleDynamicSwitchHMI -> Sport or not: the arrows' height
  *   the vr_hud_turn app (iDrive) -> its offsets (appsettings.js); "show" on its socket (control.js) lights both arrows
  *   de.bmw.infotainment.vehicle.Vehicle2 statusCarSpeed2 -> "show" only while (nearly) standing
  *   the app's "rec start / stop" -> every event into record.log (recorder.js); "share" -> a page on the car's hotspot
@@ -27,16 +26,14 @@ const { createHud } = require('./hud');
 const { createSomeip } = require('./someip');
 const oapgen = require('./oapgen');
 const { createEventLog } = require('./eventlog');
-const mode = require('./mode');
 const appsettings = require('./appsettings');
 const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.2.6';
+const VERSION = '0.2.7';
 
 const LIGHT = 'de.bmw.body.Light';
-const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
 const APP_RETRY_MS = 60000;
 /* the log page on the car's hotspot: the interface and the way of the Store's phone page (its port 8470, ours 8471) */
@@ -67,20 +64,21 @@ async function run(deps) {
     const readApp = () => (deps.appSettings ? deps.appSettings() : {});
     const lastRaw = {};
     let timer = null, staleTimer = null;
-    let driveMode = null, speedKmh = null, app = readApp(), lastPlace = '';
-    // "show" from the app: both arrows until showUntil, at showWhich's height ('sport' | 'normal', null: the mode now)
-    let showUntil = 0, showWhich = null;
+    // idrive7-ru 0.2.7: one place in every driving mode; the driving mode is not read
+    let speedKmh = null, app = readApp(), lastPlace = '';
+    // "show" from the app: both arrows until showUntil
+    let showUntil = 0;
     const showing = (t) => t < showUntil && blinker.direction() === 'none';
 
     function place(t) {
-        const p = config.placement(cfg, showing(t) && showWhich ? showWhich : driveMode, app);
+        const p = config.placement(cfg, 'normal', app);
         const rgb = config.look(cfg, app);
         const ghost = config.ghostLook(app);
         const text = 'y ' + p.y + ' margin ' + p.margin + ' cx ' + p.cx + ' size ' + p.size + ' color ' + rgb.join(',') +
             ' ghost ' + (ghost ? ghost.join(',') : 'off');
         if (text !== lastPlace) {
             lastPlace = text;
-            log('place ' + text + ' (' + (driveMode || 'mode unknown') + ')');
+            log('place ' + text);
         }
         hud.setGeometry(p);
         hud.setColor(rgb);
@@ -158,18 +156,6 @@ async function run(deps) {
         update();
     }
 
-    function onMode(payload) {
-        let raw;
-        try { raw = JSON.stringify(payload); } catch (e) { raw = String(payload); }
-        if (lastRaw.mode !== raw) {
-            lastRaw.mode = raw;
-            log('FES.statusFESVehicleDynamicSwitchHMI ' + raw);
-        } else trace('FES.statusFESVehicleDynamicSwitchHMI ' + raw);
-        const m = mode.decode(payload);
-        if (m === null || m === driveMode) return;
-        driveMode = m;
-        update();
-    }
 
     /* km/h, or null: no signal (65535: not available) */
     function onSpeed(payload) {
@@ -185,20 +171,18 @@ async function run(deps) {
         if (!recorder) return { on: false, sec: 0, bytes: 0 };
         if (cmd === 'start') {
             recorder.start(['vr-hud-turn ' + VERSION, 'config ' + JSON.stringify(cfg), 'app settings ' + JSON.stringify(app),
-                'mode ' + (driveMode || 'unknown') + ', direction ' + blinker.direction() + ', place ' + lastPlace]);
+                'direction ' + blinker.direction() + ', place ' + lastPlace]);
             log('recording started');
         } else if (cmd === 'stop') recorder.stop('button');
         return recorder.status();
     }
 
-    /* the app's "show": the arrows lit for show_ms; returns the mode they are shown for */
-    function show(which) {
-        showWhich = which;
+    /* the app's "show": the arrows lit for show_ms (one place in every mode: always 'normal') */
+    function show() {
         showUntil = now() + cfg.show_ms;
-        const shown = which || driveMode || 'normal';
-        log('show ' + shown + ' for ' + cfg.show_ms + ' ms');
+        log('show for ' + cfg.show_ms + ' ms');
         update();
-        return shown;
+        return 'normal';
     }
     function reload() {
         app = readApp();
@@ -227,9 +211,8 @@ async function run(deps) {
         StatusFunctionsIndicators: (p) => onLight('StatusFunctionsIndicators', p),
         StatusFunctionsIndicators2: (p) => onLight('StatusFunctionsIndicators2', p),
     }, onAvailability);
-    await watch(FES, { statusFESVehicleDynamicSwitchHMI: onMode });     // gone: the last mode stays
     await watch(V2, { statusCarSpeed2: onSpeed }, (a) => { if (!a) speedKmh = null; });
-    return { onLight, onAvailability, onMode, onSpeed, handle };
+    return { onLight, onAvailability, onSpeed, handle };
 }
 
 /* Start, trying again in this process every BOOT_RETRY_MS while something it needs is missing (cluster-render's

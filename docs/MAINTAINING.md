@@ -69,7 +69,7 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 
 ## Поворотники на HUD
 
-Сборка: `python3 ru/build_auto.py third_party/asloocod-mgu-apps vr_hud_turn --no-sdk`. Релиз: теги `vr-hud-turn@0.2.6`, затем `vr_hud_turn@0.1.8`.
+Сборка: `python3 ru/build_auto.py third_party/asloocod-mgu-apps vr_hud_turn --no-sdk`. Релиз: теги `vr-hud-turn@0.2.7`, затем `vr_hud_turn@0.1.9`. С 0.1.9 / 0.2.7 Sport убран: одно место стрелок во всех режимах, сервис режим езды (FES) не читает, mode.js удалён. Тест: `node test/hud_turn_test.js`.
 
 Мои изменения (серая / белая не мигающая стрелка) уже в `tools/vr-hud-turn` и `apps/vr_hud_turn`: при обновлении оригинала переносить их заново (диф с `UPSTREAM_COMMIT`). Тесты: `node test/hud_turn_test.js`.
 
