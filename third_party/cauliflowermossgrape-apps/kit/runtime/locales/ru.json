@@ -2635,5 +2635,6 @@
   " total  ·  ": " всего  ·  ",
   "standing ": "на месте ",
   "top speed ": "макс. скорость ",
-  "Gear (display data)": "Передача (данные приборки)"
+  "Gear (display data)": "Передача (данные приборки)",
+  "Hybrid power reads (faster: more requests to the battery unit)": "Чтение мощности гибрида (чаще — больше запросов к блоку батареи)"
 }

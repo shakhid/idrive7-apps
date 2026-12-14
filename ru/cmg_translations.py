@@ -561,6 +561,7 @@ SETTINGS = {
     'Directions on the HUD (experimental)': 'Подсказки поворота на HUD (экспериментально)',
     'Bottom right corner': 'Правый нижний угол',
     'Directions left / right': 'Подсказки: влево / вправо',
+    'Hybrid power reads (faster: more requests to the battery unit)': 'Чтение мощности гибрида (чаще — больше запросов к блоку батареи)',
     'Directions up / down': 'Подсказки: вверх / вниз',
     'Per gear, learned (experimental)': 'По передачам, изучено (экспериментально)',
     'Redline minus the setting below': 'Отсечка минус значение ниже',

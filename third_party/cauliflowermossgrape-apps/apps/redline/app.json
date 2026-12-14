@@ -8,7 +8,7 @@
       "description": "Полноэкранный тахометр с индикаторами переключения, передачей, оценкой переключений и защитой холодного двигателя от высоких оборотов; время переключений, тяга на каждой передаче и kickdown; HUD от @biscotit."
     }
   },
-  "version": "2.1.18",
+  "version": "2.1.19",
   "vendor": "custom",
   "autostart": true,
   "loggingId": "OA97",
@@ -2082,6 +2082,31 @@
         4,
         10,
         20
+      ],
+      "group": "Advanced"
+    },
+    {
+      "key": "hvPowerRate",
+      "label": "Hybrid power reads (faster: more requests to the battery unit)",
+      "type": "number",
+      "unit": "/s",
+      "default": 2,
+      "when": {
+        "hud": [
+          "on",
+          "test"
+        ],
+        "advanced": [
+          true
+        ],
+        "hudHybridSeen": [
+          true
+        ]
+      },
+      "steps": [
+        1,
+        2,
+        4
       ],
       "group": "Advanced"
     },
