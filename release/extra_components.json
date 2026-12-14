@@ -10,7 +10,8 @@
         ],
         "output": "dist/{id}@{version}.tgz"
       },
-      "title": "Cluster+"
+      "title": "Cluster+",
+      "description": "English: Stock+ instrument cluster & HUD overlay for BMW iDrive 7: live efficiency & power, active gear, cabin & powertrain temps, HV battery %, hydraulic brake & charging bars, Media/Efficiency/Performance/Health widgets, and HUD navigation. Russian version: github.com/shakhid/idrive7-ru Русский: Приборка и HUD в стиле Stock+ для BMW iDrive 7: расход и мощность, текущая передача, температуры салона и силовой установки, заряд ВВ батареи, шкалы гидравлического тормоза и зарядки, виджеты «Медиа / Поездка / TPMS / Зарядка» и навигация на HUD. Русская версия: github.com/shakhid/idrive7-ru"
     },
     {
       "id": "cockpit_combo",
@@ -23,7 +24,9 @@
           "{id}"
         ],
         "output": "third_party/snorkmitzumi-idrive-apps/dist/{id}@{version}.tgz"
-      }
+      },
+      "title": "Cockpit",
+      "description": "English: Tabs of one app: Driving (engine, boost, power, xDrive, batteries in M Vitals' look), Performance (Virtual Dyno beside Drag Timer), Seats, M View (tyres, oil, coolant and gearbox temperatures, misfires per cylinder, fuel trims and timing) and Ambient config's colours, animations and driving modes. Built from M Vitals, Virtual Dyno, Drag Timer and Ambient config (cauliflowermossgrape); seats and M View are the author's own code (snorkmitzumi). Russian translation by shakhid. Русский: Вкладки одного приложения: Движение (двигатель, наддув, мощность, xDrive, батареи в стиле M Vitals), Динамика (виртуальный динамометр и таймер разгона), Сиденья, M View (шины, температуры масла, ОЖ и КПП, пропуски зажигания по цилиндрам, топливные коррекции и угол зажигания) и цвета, анимации и режимы движения из Ambient config. Собрано из программ M Vitals, Virtual Dyno, Drag Timer и Ambient config (cauliflowermossgrape), сиденья и M View — свой код автора (snorkmitzumi). Русский перевод shakhid."
     },
     {
       "id": "cockpit_plus",
@@ -36,7 +39,9 @@
           "{id}"
         ],
         "output": "third_party/snorkmitzumi-idrive-apps/dist/{id}@{version}.tgz"
-      }
+      },
+      "title": "Cockpit Plus",
+      "description": "English: Tabs of one app: Driving (revs, boost, speed, power, torque, oil and coolant temperatures, the hybrid's high-voltage battery or the 48 V battery, and the 12 V battery in M Vitals' look), Performance (Virtual Dyno and Drag Timer), Seats, M View (tyres, oil, coolant and gearbox temperatures, misfires per cylinder, fuel trims and timing), Trips, and Ambient config's colours, animations and driving modes. Cockpit Plus is shakhid's version of snorkmitzumi's Cockpit. Русский: Вкладки одного приложения: Движение (обороты, наддув, скорость, мощность, момент, температуры масла и ОЖ, высоковольтная батарея гибрида или батарея 48 В и батарея 12 В в стиле M Vitals), Динамика (виртуальный динамометр и таймер разгона), Сиденья, M View (шины, температуры масла, ОЖ и КПП, пропуски зажигания по цилиндрам, топливные коррекции и угол зажигания), Поездки и цвета, анимации и режимы движения из Ambient config. Cockpit Plus доработан shakhid на основе Cockpit snorkmitzumi."
     },
     {
       "id": "sys_monitor",
@@ -53,7 +58,9 @@
           "{id}"
         ],
         "output": "third_party/hexlay-idrive7-system-monitor/dist/{id}@{version}.tgz"
-      }
+      },
+      "title": "System Monitor",
+      "description": "English: What uses the head unit's memory and processor: free RAM, a live history, and every app and program with the memory it takes. Read only. Russian translation by shakhid. Русский: Что занимает память и процессор головного устройства: свободная память, история за последние минуты, каждое приложение и программа с её памятью. Только чтение. Русский перевод."
     },
     {
       "id": "jap_sysmon",
@@ -70,7 +77,9 @@
           "{id}"
         ],
         "output": "third_party/justanotherpu-mgu-apps/dist/{id}@{version}.tgz"
-      }
+      },
+      "title": "iDrive Monitor",
+      "description": "English: The head unit's CPU, memory and graphics load, and a short pop-up when the iDrive runs short of them (CPU busy for 30 s, little free memory, apps near their memory cap). Starts with the head unit; no pop-up in reverse. Russian translation by shakhid. Русский: Нагрузка процессора, память и графика головного устройства и короткое уведомление, когда iDrive не хватает ресурсов (процессор занят 30 с, мало свободной памяти, приложения у предела памяти). Запускается вместе с головным устройством; на задней передаче уведомлений нет. Русский перевод."
     },
     {
       "id": "amn_sideview",
@@ -83,7 +92,9 @@
           "{id}"
         ],
         "output": "third_party/m850i-amn-idrive7-apps/dist/{id}@{version}.tgz"
-      }
+      },
+      "title": "Side View",
+      "description": "English: The camera on the side you signal, on the instrument cluster: left signal, the left camera; right signal, the right camera; no signal, the front camera (a setting); hazards, nothing. It starts with the car and runs in the background. It reads the turn signals from the car's light module, asks the car's camera unit for that side's camera (as Drive Recorder does) and the Side View camera tool draws it in the cluster's centre. Needs a car with the 360 cameras (Surround View), and the Cluster renderer and Side View camera tools from the Store. Never covers the speed, the gear or the warning lamps. No internet. Russian translation by shakhid. Русский: Камера со стороны включённого поворотника на приборке: левый поворотник — левая камера, правый — правая, без поворотника — передняя (настройка), аварийка — ничего. Запускается вместе с машиной и работает в фоне. Читает поворотники из блока света, просит у блока камер камеру нужной стороны (как Drive Recorder), а утилита Side View camera рисует картинку в центре приборки. Нужна машина с камерами 360° (Surround View), а также утилиты Cluster renderer и Side View camera из магазина. Никогда не закрывает скорость, передачу и контрольные лампы. Без интернета. Русский перевод."
     },
     {
       "id": "amn-sideview-cam",
@@ -102,7 +113,8 @@
         ],
         "output": "third_party/cauliflowermossgrape-apps/dist/{id}@{version}.tgz"
       },
-      "title": "Настройка подсветки"
+      "title": "Ambient config",
+      "description": "English: Any colour on the ambient light, animations, and a look for each driving mode. On hybrids Sport Individual shares the colour with Adaptive (change by shakhid). Russian translation by shakhid. Русский: Любой цвет подсветки салона, анимации и свой вид для каждого режима движения. На гибридах Sport Individual делит цвет с Adaptive (это изменение добавил shakhid)."
     },
     {
       "id": "live_data",
@@ -116,7 +128,8 @@
         ],
         "output": "third_party/cauliflowermossgrape-apps/dist/{id}@{version}.tgz"
       },
-      "title": "Живые данные"
+      "title": "Live Data",
+      "description": "English: Read-only live values from the car and its control units, a trip computer with fuel cost, and gauge screens of your own, one of them as the home-screen widget. Russian translation by shakhid. Русский: Живые данные автомобиля и его блоков только для чтения, бортовой компьютер со стоимостью топлива и собственные экраны со шкалами, один из них как виджет главного экрана."
     },
     {
       "id": "redline",
@@ -130,7 +143,8 @@
         ],
         "output": "third_party/cauliflowermossgrape-apps/dist/{id}@{version}.tgz"
       },
-      "title": "Redline"
+      "title": "Redline",
+      "description": "English: Full-screen rev tach with shift lights, gear, shift scoring and cold-engine rev guard; shift times, pull per gear and kickdowns; HUD by @biscotit. Russian translation by shakhid. Русский: Полноэкранный тахометр с индикаторами переключения, передачей, оценкой переключений и защитой холодного двигателя от высоких оборотов; время переключений, тяга на каждой передаче и kickdown; HUD от @biscotit."
     },
     {
       "id": "live_adjustments",
@@ -144,7 +158,8 @@
         ],
         "output": "third_party/cauliflowermossgrape-apps/dist/{id}@{version}.tgz"
       },
-      "title": "Настройка двигателя"
+      "title": "Engine Config",
+      "description": "English: Engine Config for BMW MGU ID7. Exhaust Flap: OEM, OPEN and CLOSE over the car's own diagnostic link, or following the driving mode (Sport open, Eco Pro closed); held against the DME's timeout, Close handed back above a set engine speed. With BM3 or MHD picked in Settings: engine map switching, burbles, ASD and Max Cooling. Experimental: xDrive off until the ignition cycle (DSC LMV_FUNKTION), behind its own setting. Russian translation by shakhid. Русский: Engine Config для BMW MGU ID7. Заслонка выхлопа: OEM, ОТКРЫТО и ЗАКРЫТО по штатной диагностической связи или по режиму движения (Sport открыта, Eco Pro закрыта); удерживается против таймаута DME, закрытие возвращается автомобилю выше заданных оборотов. Если в настройках выбран BM3 или MHD: переключение карт двигателя, хлопки, ASD и Max Cooling. Экспериментально: xDrive выключен до следующего цикла зажигания (DSC LMV_FUNKTION), под отдельной настройкой."
     },
     {
       "id": "vr-hud-turn",
@@ -189,7 +204,7 @@
     },
     {
       "id": "carplay_turn",
-      "title": "Навигатор CarPlay",
+      "title": "CarPlay Turn Widget",
       "build": {
         "python": "ru/build_auto.py",
         "sdkFlag": "--no-sdk",
