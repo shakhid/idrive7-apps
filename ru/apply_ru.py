@@ -1,25 +1,21 @@
 #!/usr/bin/env python3
-"""Накладывает русский перевод на Cluster+ (chyiz/idrive7-cluster-plus).
+"""Русский язык для Cluster+ (chyiz/idrive7-cluster-plus) 0.9.20+.
 
     python3 ru/apply_ru.py            # наложить (повторный запуск безопасен)
     python3 ru/apply_ru.py --check    # только проверить, что всё уже наложено
 
-Что делает (всё идемпотентно):
-  1. добавляет слова из ru/translations.py в third_party/.../kit/runtime/locales/ru.json;
-  2. кладёт кириллический атлас в kit/runtime/fonts/cyrillic.json (иначе буквы не рисуются)
-     и проверяет, что в нём (kit/localization/fonts/cyrillic-ru.json) есть
-     все символы перевода, и что сам набор шрифтов на месте;
-  3. kit/tools/localize.py: версия пакета для ru без суффикса «-ru.1» (строго x.y.z);
-  4. kit/runtime/i18n.js: единицы в составных строках (кВт, км/ч, об/мин, бар ...)
-     и метка «показать как есть» для строк диагностики;
-  5. apps/cluster_metrics: диагностика (DIAG_*) выводится буквально, название трека и
-     исполнитель не переводятся, единицы расстояния на HUD идут через перевод;
-  6. app.json: версия как у оригинала, описание, ссылка на репозиторий, заметка об авторстве;
-  7. mgu-repo.json: сборка с --language ru; package.json: версия и команда сборки;
-  8. правит ожидания автотестов (test/run_tests.js), на которые влияют п. 4-5.
+С 0.9.20 у Cluster+ своя система языков (apps/cluster_metrics/i18n.js и locales/<язык>.json; язык по iDrive или
+выбранный в настройках). Русский добавляется в неё как ещё один язык, код автора не переводится построчно:
+  1. locales/ru.json — собирается из ru/cluster_plus_ru.py и нашего словаря ru/translations.py
+     (те же разделы и ключи, что у locales/es.json; диагностика остаётся на английском);
+  2. i18n.js — код «ru»: в списке языков, iDrive «RUSSISCH» и ru / ru-RU -> русский;
+  3. app.json — пункт «Russian» в настройке языка, версия как у оригинала, описание, ссылка на репозиторий,
+     заметка об авторстве;
+  4. package.json — версия и команда apply-ru; ожидание автотеста про ссылку в подвале настроек.
+Шрифт: оригинал рисует текст шрифтами BMW из системы iDrive (в них есть кириллица); bmw_font.js правится, чтобы
+кириллица не уходила в несуществующий атлас «cyrillic» (п. 2б).
 """
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -27,9 +23,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import translations as T  # noqa: E402
+import cluster_plus_ru as R  # noqa: E402
 
-VENDOR = ROOT / 'third_party' / 'cauliflowermossgrape-idrive7-apps'
-KIT = VENDOR / 'kit'
 APP = ROOT / 'apps' / 'cluster_metrics'
 CHECK = '--check' in sys.argv
 problems = []
@@ -61,144 +56,147 @@ def patch(path, old, new, what):
     write(path, text.replace(old, new))
 
 
-# --- 1. словарь -----------------------------------------------------------------------------
-def apply_words():
-    path = KIT / 'runtime' / 'locales' / 'ru.json'
-    data = json.loads(read(path))
-    new = T.words()
-    overridden = [k for k in new if k in data and data[k] != new[k]]
-    added = [k for k in new if k not in data]
-    if added or overridden:
-        data.update(new)
-        changed.append('ru.json: +%d, изменено %d' % (len(added), len(overridden)))
-        write(path, json.dumps(data, ensure_ascii=False, indent=2, sort_keys=False) + '\n')
-    return overridden
+# --- 1. locales/ru.json --------------------------------------------------------------------------
+def old_dictionary():
+    d = {}
+    for name in ('MENU', 'OVERLAY', 'ALERTS', 'STATUS', 'NEW_0914', 'UNITS_WHOLE', 'NUMBERS'):
+        v = getattr(T, name, None)
+        if isinstance(v, dict):
+            d.update(v)
+    return d
 
 
-# --- 2. шрифт -------------------------------------------------------------------------------
-def check_font():
-    atlas = KIT / 'localization' / 'fonts' / 'cyrillic-ru.json'
-    if not atlas.is_file():
-        problems.append('нет %s: положите кириллический атлас набора (kit/localization/fonts)' % atlas.relative_to(ROOT))
-        return
-    glyphs = set()
-    for size in json.loads(read(atlas))['sizes']:
-        glyphs.update(int(k) for k in size['glyphs'])
-    used = set()
-    for ru in T.words().values():
-        used.update(ord(c) for c in ru)
-    for _, ru in T.UNIT_RULES:
-        used.update(ord(c) for c in re.sub(r'\$\d', '', ru))
-    used.update(ord(c) for c in T.DESCRIPTION)
-    missing = sorted(c for c in used if c not in glyphs)
-    if missing:
-        problems.append('в кириллическом атласе нет символов: ' + ' '.join(repr(chr(c)) for c in missing))
+def english_of_runtime(keys):
+    """Английский текст ключей runtime: вторым аргументом рядом с ключом в коде (tr(lang, 'key', 'English'))."""
+    import glob
+    import re
+    src = ''.join(read(f) for f in sorted(glob.glob(str(APP / '*.js')) + glob.glob(str(APP / 'lib' / '*.js'))))
+    eng = {}
+    for m in re.finditer(r"""['"]([A-Za-z][\w.\-]*\.[\w .\-/]+)['"]\s*,\s*(['"])((?:\\.|(?!\2).)*)\2""", src):
+        k = m.group(1)
+        if k in keys and k not in eng:
+            eng[k] = m.group(3).replace("\\'", "'")
+    return eng
 
 
-def install_font():
-    """build.py копирует kit/runtime/fonts как есть, а fonts.js ищет семейство «cyrillic» в
-    kit/runtime/fonts/cyrillic.json: кладём туда готовый атлас из kit/localization."""
-    src = KIT / 'localization' / 'fonts' / 'cyrillic-ru.json'
-    dst = KIT / 'runtime' / 'fonts' / 'cyrillic.json'
-    if not src.is_file():
-        return
-    if not dst.is_file() or dst.read_bytes() != src.read_bytes():
-        changed.append('кириллический шрифт -> kit/runtime/fonts/cyrillic.json')
-        if not CHECK:
-            dst.write_bytes(src.read_bytes())
+def build_ru():
+    es = json.loads(read(APP / 'locales' / 'es.json'))
+    old = old_dictionary()
+    rhmi = {}
+    for en in es['rhmi']:
+        if en in R.DIAG_RHMI or en == T.REPO_LINK:
+            continue
+        ru = R.RHMI.get(en) or old.get(en)
+        if ru:
+            rhmi[en] = ru
+        else:
+            problems.append('ru.json: нет перевода строки меню «%s» (добавьте в ru/cluster_plus_ru.py RHMI)' % en)
+    for en in ('Russian',):
+        rhmi[en] = R.RHMI[en]
+    rhmi[T.REPO_LINK] = T.REPO_LINK
+    eng = english_of_runtime(es['runtime'])
+    runtime = {}
+    keys = list(es['runtime']) + ['langName.ru']
+    for k in keys:
+        if k.startswith(R.DIAG_RUNTIME_PREFIXES):
+            continue
+        ru = R.RUNTIME.get(k)
+        if ru is None and k in eng:
+            ru = old.get(eng[k])
+        if ru is None:
+            problems.append('ru.json: нет перевода ключа %s (%s) — добавьте в ru/cluster_plus_ru.py RUNTIME' % (k, eng.get(k, '?')))
+            continue
+        # плейсхолдеры {0}, {1}... те же, что у оригинала
+        src = eng.get(k) or es['runtime'].get(k, '')
+        for i in range(10):
+            ph = '{%d}' % i
+            if (ph in src) != (ph in ru):
+                problems.append('ru.json: ключ %s — плейсхолдер %s не совпадает с оригиналом' % (k, ph))
+        runtime[k] = ru
+    return {'rhmi': rhmi, 'runtime': runtime}
 
 
-# --- 3. версия пакета -------------------------------------------------------------------------
-def patch_localize():
-    patch(KIT / 'tools' / 'localize.py',
-          "    return version if language == 'en' else version + '-' + language.lower().replace('-', '.') + '.1'",
-          "    return version if language in ('en', 'ru') else version + '-' + language.lower().replace('-', '.') + '.1'",
-          'версия пакета ru без суффикса')
+# строки, которые добавляем мы (ссылка на репозиторий, пункт «Russian»), нужны и в других языках оригинала:
+# его автотест требует перевод каждой строки меню во всех locales/*.json
+OTHER_LOCALES = {
+    'es': {'Russian': 'Ruso'},
+    'zh-CN': {'Russian': '俄语'},
+}
 
 
-# --- 4. i18n.js -----------------------------------------------------------------------------
-def js_regex(pattern):
-    return '/' + pattern + '/g'
+def patch_other_locales():
+    """Вставить строки после «github.com/chyiz/mgu-apps» в rhmi, не переписывая файл оригинала целиком."""
+    import re
+    for code, extra in OTHER_LOCALES.items():
+        path = APP / 'locales' / (code + '.json')
+        text = read(path)
+        cat = json.loads(text)
+        want = dict(extra)
+        want[T.REPO_LINK] = T.REPO_LINK
+        add = [(k, v) for k, v in want.items() if cat['rhmi'].get(k) != v]
+        if not add:
+            continue
+        m = re.search(r'\n([ \t]*)"github\.com/chyiz/mgu-apps": "[^"]*",\n', text)
+        if not m:
+            problems.append('locales/%s.json: не найдена строка github.com/chyiz/mgu-apps' % code)
+            continue
+        ins = ''.join('%s%s: %s,\n' % (m.group(1), json.dumps(k, ensure_ascii=False), json.dumps(v, ensure_ascii=False)) for k, v in add)
+        text = text[:m.end()] + ins + text[m.end():]
+        json.loads(text)
+        changed.append('apps/cluster_metrics/locales/%s.json: Russian и ссылка на репозиторий' % code)
+        write(path, text)
 
 
-def i18n_unit_block():
-    rows = ',\n'.join('    [%s, %s]' % (js_regex(p), json.dumps(r, ensure_ascii=False)) for p, r in T.UNIT_RULES)
-    return (
-        "// ru: short unit tokens inside composite strings (\"12.4 kW\", \"1850 RPM\", \"OIL 172F\"); generated by ru/apply_ru.py\n"
-        "const RU_UNIT_RULES = [\n" + rows + ",\n];\n"
-        "function ruUnits(s) {\n"
-        "    for (let i = 0; i < RU_UNIT_RULES.length; i++) s = s.replace(RU_UNIT_RULES[i][0], RU_UNIT_RULES[i][1]);\n"
-        "    return s;\n"
-        "}\n"
-    )
+def apply_locale():
+    path = APP / 'locales' / 'ru.json'
+    want = json.dumps(build_ru(), ensure_ascii=False, indent=2) + '\n'
+    have = read(path) if path.exists() else ''
+    if have != want:
+        changed.append('apps/cluster_metrics/locales/ru.json: собран заново')
+        write(path, want)
 
 
+# --- 2. i18n.js --------------------------------------------------------------------------------------
 def patch_i18n():
-    path = KIT / 'runtime' / 'i18n.js'
-    text = read(path)
-    block = i18n_unit_block()
-    marker_start = '// ru: short unit tokens'
-    if marker_start in text:
-        # блок уже есть: обновить, если перевод изменился
-        new_text = re.sub(r'// ru: short unit tokens.*?\nfunction ruUnits\(s\) \{.*?\n\}\n', lambda m: block, text, count=1, flags=re.S)
-        if new_text != text:
-            changed.append('i18n.js: обновлены правила единиц')
-            write(path, new_text)
-    else:
-        patch(path, "function t(value) {\n", block + "function t(value) {\n", 'правила единиц')
-    patch(path,
-          "    const s = String(value == null ? '' : value);\n    if (language === 'en') return s;",
-          "    const s = String(value == null ? '' : value);\n"
-          "    if (s.charCodeAt(0) === 1) return s.slice(1); // literal text (diagnostics): shown as is\n"
-          "    if (language === 'en') return s;",
-          'метка «показать как есть»')
-    patch(path,
-          "    if (cache.size >= 2048) cache.clear();",
-          "    if (language === 'ru') out = ruUnits(out);\n    if (cache.size >= 2048) cache.clear();",
-          'проход по единицам для ru')
+    p = APP / 'i18n.js'
+    patch(p, "const SUPPORTED_LANGS = ['en', 'es', 'zh-CN'];", "const SUPPORTED_LANGS = ['en', 'es', 'zh-CN', 'ru'];", 'язык ru в списке')
+    patch(p, "    'zh-CN': 'Chinese (Simplified)',\n};", "    'zh-CN': 'Chinese (Simplified)',\n    ru: 'Russian',\n};", 'название языка ru')
+    patch(p, "    RUSSISCH: { locale: 'ru-RU', sdkFile: 'ru_RU', appLang: 'en' },",
+          "    RUSSISCH: { locale: 'ru-RU', sdkFile: 'ru_RU', appLang: 'ru' },", 'iDrive RUSSISCH -> ru')
+    patch(p, "    en: { enumName: 'ENGLISCH__US', locale: 'en-US', sdkFile: 'en_US', appLang: 'en' },\n",
+          "    ru: { enumName: 'RUSSISCH', locale: 'ru-RU', sdkFile: 'ru_RU', appLang: 'ru' },\n"
+          "    'ru-ru': { enumName: 'RUSSISCH', locale: 'ru-RU', sdkFile: 'ru_RU', appLang: 'ru' },\n"
+          "    en: { enumName: 'ENGLISCH__US', locale: 'en-US', sdkFile: 'en_US', appLang: 'en' },\n", 'ru / ru-RU')
+    patch(p, "    if (prefix === 'es') {\n        return { raw: rawStr, enumName: 'SPANISCH',",
+          "    if (prefix === 'ru') {\n        return { raw: rawStr, enumName: 'RUSSISCH', locale: rawStr, sdkFile: 'ru_RU', appLang: 'ru', valid: true };\n    }\n"
+          "    if (prefix === 'es') {\n        return { raw: rawStr, enumName: 'SPANISCH',", 'строка языка ru-*')
+    text = read(p)
+    line = "    if (s === 'es' || s === 'es-es' || s === 'es-mx' || s === 'es-us') return 'es';\n"
+    ru_line = "    if (s === 'ru' || s === 'ru-ru') return 'ru';\n"
+    if text.count(line) == 2 and text.count(ru_line + line) != 2:
+        changed.append('apps/cluster_metrics/i18n.js: ru в выборе языка')
+        write(p, text.replace(ru_line + line, line).replace(line, ru_line + line))
+    elif text.count(line) != 2:
+        problems.append('i18n.js: выбор языка изменился в оригинале (ожидались 2 строки про es)')
 
 
-# --- 5. приложение ----------------------------------------------------------------------------
-def patch_app():
-    main = APP / 'main.js'
-    patch(main,
-          "            ui.cells(name, 0, { Text1stRow: r1, Text2ndRow: r2 });",
-          "            const lit = name.indexOf('DIAG_') === 0 ? '\\u0001' : ''; // диагностика не переводится\n"
-          "            ui.cells(name, 0, { Text1stRow: lit + r1, Text2ndRow: lit + r2 });",
-          'диагностика без перевода')
-    ov = APP / 'overlay_renderer.js'
-    patch(ov,
-          "drawTextClean(cv, tInfo.text, fgCx, showAlbum ? 296 : 338, tInfo.size, COL.white, { font: 'bold', align: 'center' });",
-          "drawTextClean(cv, tInfo.text, fgCx, showAlbum ? 296 : 338, tInfo.size, COL.white, { font: 'bold', align: 'center', literal: true });",
-          'название трека без перевода')
-    patch(ov,
-          "drawTextClean(cv, aFit.text, fgCx, showAlbum ? 336 : 382, aFit.size, '#dde3ec', { font: 'label', align: 'center' });",
-          "drawTextClean(cv, aFit.text, fgCx, showAlbum ? 336 : 382, aFit.size, '#dde3ec', { font: 'label', align: 'center', literal: true });",
-          'исполнитель без перевода')
-    patch(ov,
-          "drawTextClean(cv, alFit.text, fgCx, 372, alFit.size, '#a6b9cf', { font: 'label', align: 'center' });",
-          "drawTextClean(cv, alFit.text, fgCx, 372, alFit.size, '#a6b9cf', { font: 'label', align: 'center', literal: true });",
-          'название альбома без перевода')
-    # upstream рисует все надписи наложения с literal:true -> перевод никогда не применялся
-    patch(ov,
-          "function drawTextOutline(cv, str, x, y, size, color, opts) {\n    const o = Object.assign({ literal: true }, opts || {});",
-          "function drawTextOutline(cv, str, x, y, size, color, opts) {\n    const o = Object.assign({ literal: false }, opts || {});",
-          'надписи наложения (контур) через перевод')
-    patch(ov,
-          "function drawTextClean(cv, str, x, y, size, color, opts) {\n    const o = Object.assign({ literal: true }, opts || {});",
-          "function drawTextClean(cv, str, x, y, size, color, opts) {\n    const o = Object.assign({ literal: false }, opts || {});",
-          'надписи наложения (тень) через перевод')
-    patch(APP / 'hud_nav_renderer.js',
-          "const UOPTS = { font: 'bold', literal: true };",
-          "const UOPTS = { font: 'bold' }; // единицы расстояния (км, м) идут через перевод",
-          'единицы расстояния на HUD')
+# --- 2б. bmw_font.js: кириллица ---------------------------------------------------------------------
+def patch_font():
+    # оригинал отправляет кириллицу в шрифт «cyrillic» старого набора, которого в 0.9.20 нет (текст пропадал);
+    # без этой ветки буквы берутся из шрифтов BMW iDrive, а без них — из встроенного векторного шрифта
+    patch(APP / 'bmw_font.js',
+          "        if (name !== 'cjk' && text && /[\\u0400-\\u04ff]/.test(text)) {\n"
+          "            return origGetFn.call(fontsMod, 'cyrillic', size, text);\n"
+          "        }\n        if (name === 'cyrillic' || name === 'gear') {",
+          "        // idrive7-ru: кириллица шрифтами BMW / встроенным векторным, а не отсутствующим атласом «cyrillic»\n"
+          "        if (name === 'cyrillic' || name === 'gear') {",
+          'кириллица без отсутствующего атласа')
 
 
-# --- 6. app.json ------------------------------------------------------------------------------
+# --- 3. app.json -----------------------------------------------------------------------------------
 def patch_app_json():
     path = APP / 'app.json'
-    text = read(path)
-    spec = json.loads(text)
+    spec = json.loads(read(path))
     before = json.dumps(spec, sort_keys=True)
     spec['version'] = T.ru_version()
     spec['title'] = 'Cluster+'
@@ -209,58 +207,41 @@ def patch_app_json():
     if T.NOTICE_LINE not in notices:
         notices.insert(2, T.NOTICE_LINE)
     spec['bundleNotices'] = notices
+    lang = [s for s in spec.get('settings', []) if s.get('key') == 'language']
+    if len(lang) != 1:
+        problems.append('app.json: нет настройки language')
+    elif ['ru', 'Russian'] not in lang[0]['options']:
+        lang[0]['options'].append(['ru', 'Russian'])
     if json.dumps(spec, sort_keys=True) != before:
-        changed.append('app.json: версия %s, описание, ссылка на репозиторий' % T.ru_version())
+        changed.append('app.json: версия %s, язык ru, описание, ссылка на репозиторий' % T.ru_version())
         write(path, json.dumps(spec, ensure_ascii=False, indent=2) + '\n')
 
 
+# --- 4. package.json, автотест ------------------------------------------------------------------------
 def patch_configs():
-    path = ROOT / 'mgu-repo.json'
-    cfg = json.loads(read(path))
-    args = cfg['apps']['build']['args']
-    if '--language' not in args:
-        cfg['apps']['build']['args'] = ['--language', 'ru'] + args
-        changed.append('mgu-repo.json: --language ru')
-        write(path, json.dumps(cfg, ensure_ascii=False, indent=2) + '\n')
     path = ROOT / 'package.json'
     pkg = json.loads(read(path))
     before = json.dumps(pkg, sort_keys=True)
     pkg['version'] = T.ru_version()
-    pkg['scripts']['build'] = 'python3 third_party/cauliflowermossgrape-idrive7-apps/kit/tools/build.py --app-root . --stub-sdk --language ru cluster_metrics'
     pkg['scripts']['apply-ru'] = 'python3 ru/apply_ru.py'
     if json.dumps(pkg, sort_keys=True) != before:
-        changed.append('package.json: версия и сборка')
+        changed.append('package.json: версия и apply-ru')
         write(path, json.dumps(pkg, ensure_ascii=False, indent=2) + '\n')
-
-
-# --- 8. автотесты -----------------------------------------------------------------------------
-def patch_tests():
-    path = ROOT / 'test' / 'run_tests.js'
-    for old, new, what in TEST_PATCHES:
-        patch(path, old, new, what)
-
-
-TEST_PATCHES = [
-    ("assert(enStrings.indexOf('github.com/chyiz/mgu-apps') >= 0, 'Settings footer must link to github.com/chyiz/mgu-apps');",
-     "assert(enStrings.indexOf('github.com/shakhid/idrive7-ru') >= 0, 'Settings footer must link to github.com/shakhid/idrive7-ru');",
-     'ссылка в подвале настроек'),
-]
+    patch(ROOT / 'test' / 'run_tests.js',
+          "assert(enStrings.indexOf('github.com/chyiz/mgu-apps') >= 0, 'Settings footer must link to github.com/chyiz/mgu-apps');",
+          "assert(enStrings.indexOf('github.com/shakhid/idrive7-ru') >= 0, 'Settings footer must link to github.com/shakhid/idrive7-ru');",
+          'ссылка в подвале настроек')
 
 
 def main():
-    overridden = apply_words()
-    check_font()
-    install_font()
-    patch_localize()
     patch_i18n()
-    patch_app()
+    patch_font()
     patch_app_json()
+    patch_other_locales()
+    apply_locale()
     patch_configs()
-    patch_tests()
     for line in changed:
         print('  +', line)
-    if overridden:
-        print('  (переопределены записи набора: %s)' % ', '.join(overridden))
     if problems:
         print('ОШИБКИ:')
         for p in problems:
