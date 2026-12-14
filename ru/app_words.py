@@ -29,7 +29,7 @@ VR_HUD_TURN = {
     'Orange': 'Оранжевый',
     'Light blue': 'Голубой',
     'Brightness, %': 'Яркость, %',
-    "Turn signal arrows on the head-up display. • Move the arrows anywhere on the projection, with its own height for Sport. • Colour, size, and separate brightness for the flashing and the idle arrow. • Log recording and sending it to a phone.": "Стрелки поворотников на проекции. • Стрелки можно переместить в любое место проекции, для Sport своя высота. • Цвет, размер, отдельная яркость мигающей и неактивной стрелки. • Запись лога и передача его на телефон.",
+    "Turn signal arrows on the head-up display. - Move the arrows anywhere on the projection, with its own height for Sport. - Colour, size, and separate brightness for the flashing and the idle arrow. - Log recording and sending it to a phone.": "Стрелки поворотников на проекции. - Стрелки можно переместить в любое место проекции, для Sport своя высота. - Цвет, размер, отдельная яркость мигающей и неактивной стрелки. - Запись лога и передача его на телефон.",
 }
 
 AUTO_DRIVE_MODE = {
