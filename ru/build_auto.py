@@ -45,6 +45,9 @@ def main():
     app_dir = Path(args.app_root or root) / 'apps' / args.app
     raw = json.loads((app_dir / 'app.json').read_text(encoding='utf-8'))
     link_words = {}
+    if raw.get('versionRow'):
+        # строка «Version x.y.z» внизу меню (versionRow в app.json) -> «Версия x.y.z»
+        link_words['Version ' + raw['version']] = 'Версия ' + raw['version']
     if '{version}' in raw.get('repoLink', ''):
         link = raw['repoLink'].format(version=raw['version'])
         link_words[link] = link.replace('version', 'версия')

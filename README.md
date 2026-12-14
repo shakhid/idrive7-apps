@@ -23,7 +23,7 @@ My own app: **the next turn of your CarPlay route on a home-screen widget**, as 
 * The big widget is a picture, the small one text lines; the app's page shows the same, larger.
 * Read only: nothing is written to the car. Reading and drawing the turns are Redline's (cauliflowermossgrape, MIT).
 
-## Turn signals on HUD (app 0.1.7 + service 0.2.6)
+## Turn signals on HUD (app 0.1.8 + service 0.2.6)
 
 Turn signal arrows on the head-up display, flashing with the car. Original by [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT); I added:
 

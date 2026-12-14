@@ -215,8 +215,16 @@ def build_ui(spec, language='en'):
                                                         'Text2ndRow': {'value': '', 'type': 'Text'}}]))
         # a menu screen's "settingsAfter": the items past that many come after the settings (before the credits)
         items.extend(tail)
+        # idrive7-ru: app.json "versionRow": one row with the app's version instead of the credit rows below
+        if spec.get('versionRow'):
+            ver = sid(app, 'VERSION_ROW')
+            strings[ver] = 'Version ' + str(spec.get('version', ''))
+            items.append(comp('tworow', 'VERSION_ROW', rows=[{
+                'Text1stRow': {'value': ver, 'type': 'StringId'},
+                'Text2ndRow': {'value': '', 'type': 'Text'},
+            }]))
         # Translated builds with a credit file only: credit for the translation (localize.py keeps its title)
-        if credit(language):
+        elif credit(language):
             name = credit_name(language)
             credit_title, credit_link = sid(app, name + '_TITLE'), sid(app, name + '_LINK')
             strings[credit_title], strings[credit_link] = credit(language)['settingsTitle'], credit(language)['settingsLink']
@@ -224,14 +232,15 @@ def build_ui(spec, language='en'):
                 'Text1stRow': {'value': credit_title, 'type': 'StringId'},
                 'Text2ndRow': {'value': credit_link, 'type': 'StringId'},
             }]))
-        # the project's own credit, last row
-        repo_title, repo_link = sid(app, 'REPO_CREDITS_TITLE'), sid(app, 'REPO_CREDITS_LINK')
-        strings[repo_title] = 'iDrive 7 custom apps'
-        strings[repo_link] = 'GitHub cauliflowermossgrape · github.com/cauliflowermossgrape/idrive7-apps'
-        items.append(comp('tworow', 'REPO_CREDITS', rows=[{
-            'Text1stRow': {'value': repo_title, 'type': 'StringId'},
-            'Text2ndRow': {'value': repo_link, 'type': 'StringId'},
-        }]))
+        # the project's own credit, last row (not with "versionRow")
+        if not spec.get('versionRow'):
+            repo_title, repo_link = sid(app, 'REPO_CREDITS_TITLE'), sid(app, 'REPO_CREDITS_LINK')
+            strings[repo_title] = 'iDrive 7 custom apps'
+            strings[repo_link] = 'GitHub cauliflowermossgrape · github.com/cauliflowermossgrape/idrive7-apps'
+            items.append(comp('tworow', 'REPO_CREDITS', rows=[{
+                'Text1stRow': {'value': repo_title, 'type': 'StringId'},
+                'Text2ndRow': {'value': repo_link, 'type': 'StringId'},
+            }]))
 
     for scr in screens:
         cid = nid()
