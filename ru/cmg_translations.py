@@ -655,6 +655,12 @@ NEW_DEC = {
     'Lever start: flash the high beam ': 'Запуск рычагом: моргните дальним светом ×',
     ' times quickly while parked to start it. Hold the stalk on to stop it.':
         ' — на стоянке это запускает стробоскоп. Чтобы остановить, удерживайте рычаг.',
+    'Lever: start / stop': 'Рычаг: запуск / стоп',
+    '{n} flashes': '{n} морг.',
+    'Hold {s} s': 'Стоп {s} с',
+    'Lever start: flash the high beam {n} times quickly while parked to start it. Hold the stalk on {s} s to stop it.':
+        'Запуск: на стоянке быстро моргните дальним светом (морганий: {n}). Стоп: удерживайте рычаг {s} с.',
+    'How long the flasher stalk is held to stop the strobe': 'Сколько удерживать рычаг, чтобы остановить стробоскоп',
     # Engine Config: xDrive по удержанию кнопки отмены круиза
     'xDrive control': 'Управление xDrive',
     'xDrive on': 'Включить xDrive',

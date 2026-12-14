@@ -160,6 +160,19 @@ def main():
     if read(mp).count('MODE_NAMES[editing]'):
         changed.append('main.js: заголовки панелей через modeTitle')
         write(mp, read(mp).replace('MODE_NAMES[editing]', 'modeTitle(editing)'))
+    # Ambient config: фразы с числом в середине (рычаг: моргания, удержание) — шаблоном, иначе переводчик набора
+    # их не находит (кусок фразы рядом с цифрой не совпадает) и строка выходит наполовину английской
+    patch(mp, "G.button(cv, t, 520, 356, 106, 42, pulls + ' flashes',",
+          "G.button(cv, t, 520, 356, 106, 42, translate('{n} flashes').replace('{n}', pulls),", 'рычаг: «N flashes» шаблоном')
+    patch(mp, "G.button(cv, t, 634, 356, 106, 42, 'Hold ' + holdS,",
+          "G.button(cv, t, 634, 356, 106, 42, translate('Hold {s} s').replace('{s}', holdNum),", 'рычаг: «Hold N s» шаблоном')
+    patch(mp, "cv.text('Lever start: flash the high beam ' + pulls + ' times quickly while parked to start it. Hold the stalk on ' + holdS + ' to stop it.',",
+          "cv.text(translate('Lever start: flash the high beam {n} times quickly while parked to start it. Hold the stalk on {s} s to stop it.')"
+          ".replace('{n}', pulls).replace('{s}', holdNum),", 'рычаг: подсказка шаблоном')
+    patch(mp, "holdS = holdMs / 1000 + ' s';\n",
+          "holdS = holdMs / 1000 + ' s';\n"
+          "            const holdNum = String(holdMs / 1000).replace('.', require('./kit/i18n').getLanguage() === 'ru' ? ',' : '.');\n",
+          'рычаг: число секунд (в русском с запятой)')
     for app, description in T.DESCRIPTIONS.items():
         path = SRC / 'apps' / app / 'app.json'
         spec = json.loads(read(path))
