@@ -203,22 +203,6 @@
       "description": "English: Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. Русский: Переключает режим движения по скорости. - Выбор режимов для низкой и высокой скорости, например Hybrid и Sport Individual. - Отдельные скорости для переключения вверх и вниз, с задержкой. - Ставит нужный режим при запуске машины. - Режим, выбранный вручную, не трогает, пока ты не вернёшься в один из двух."
     },
     {
-      "id": "carplay_turn",
-      "title": "CarPlay Turn Widget",
-      "build": {
-        "python": "ru/build_auto.py",
-        "sdkFlag": "--no-sdk",
-        "args": [
-          "third_party/cauliflowermossgrape-apps",
-          "{id}",
-          "--app-root",
-          "."
-        ],
-        "output": "third_party/cauliflowermossgrape-apps/dist/{id}@{version}.tgz"
-      },
-      "description": "English: The next turn of your CarPlay route on a home-screen widget. - Arrow, distance, street, the turn after it and the lanes. - Apple Maps and Google Maps (and BMW navigation); Waze sends no turns. - Read only: nothing is written to the car. Русский: Следующий поворот маршрута CarPlay в виджете главного экрана. - Стрелка, расстояние, улица, следующий за ним поворот и полосы. - Apple Maps и Google Maps (и навигация BMW); Waze поворотов не передаёт. - Только чтение: в машину ничего не записывается."
-    },
-    {
       "id": "cluster_themes",
       "path": "third_party/bimmer-lab-apps/apps/cluster_themes",
       "requires": {
@@ -313,6 +297,7 @@
     "vr-hud-turn-x",
     "cluster_power",
     "signal_finder",
-    "regen_probe"
+    "regen_probe",
+    "carplay_turn"
   ]
 }

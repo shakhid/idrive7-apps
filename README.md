@@ -14,14 +14,6 @@ My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive m
 * **Manual choice wins**: a mode outside your two (for example XtraBoost) is left alone until you are back in one of them, or until the next drive.
 * Runs in the background, writes no log, doesn't keep the car awake. English and Russian.
 
-## CarPlay Turn Widget (app 0.1.1)
-
-My own app: **the next turn of your CarPlay route on a home-screen widget**, as Live Data's widget.
-
-* **Arrow, distance, street**, the turn after it and the lanes (both can be turned off).
-* **Apple Maps and Google Maps** through CarPlay (and BMW's own navigation). **Waze sends CarPlay no turns**: the widget then says so.
-* The big widget is a picture, the small one text lines; the app's page shows the same, larger.
-* Read only: nothing is written to the car. Reading and drawing the turns are Redline's (cauliflowermossgrape, MIT).
 
 ## Turn signals on HUD (app 0.1.8 + service 0.2.6)
 
@@ -80,14 +72,6 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * **Ручной выбор главнее**: режим вне твоей пары (например XtraBoost) не трогает, пока не вернёшься в один из двух режимов, или до следующей поездки.
 * Работает в фоне, лог не пишет, машине спать не мешает. Английский и русский.
 
-## Навигатор CarPlay
-
-Моё приложение: **следующий поворот маршрута CarPlay в виджете главного экрана**, как виджет Live Data.
-
-* **Стрелка, расстояние, улица**, следующий за ним поворот и полосы (их можно выключить).
-* **Apple Maps и Google Maps** через CarPlay (и навигация BMW). **Waze поворотов в CarPlay не передаёт**: тогда виджет так и пишет.
-* Большой виджет — картинка, маленький — строки текста; страница приложения показывает то же крупнее.
-* Только чтение: в машину ничего не записывается. Чтение и рисование поворотов — из Redline (cauliflowermossgrape, MIT).
 
 ## Поворотники на HUD
 
@@ -160,14 +144,13 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 ## Лицензия
 
-GPL-3.0 (как у Cluster+). Автор Cluster+ — chyiz; набор и приложения cauliflowermossgrape — Ambient config, Live Data, Redline, Engine Config, а также чтение и рисование поворотов в «Навигаторе CarPlay» (MIT); Cockpit — snorkmitzumi (PolyForm Noncommercial); Cluster Themes и HUD Widgets — bimmer-lab (MIT); Cluster Centre, Cluster Info и Cluster Layouts — eroobeeroo (PolyForm Noncommercial); русские словари и кириллические шрифты этих пяти приложений — из DarkMuse1/idrive7-apps-ru (MIT) с моими дополнениями; System Monitor — hexlay (GPL-3.0-or-later); iDrive Monitor — JustAnotherPU (MIT); Side View — M850i-amn (MIT); русский перевод — shakhid. Авторы и лицензии каждого приложения — в уведомлениях папок `third_party/` и в колонке «Основа» таблицы приложений.
+GPL-3.0 (как у Cluster+). Автор Cluster+ — chyiz; набор и приложения cauliflowermossgrape — Ambient config, Live Data, Redline, Engine Config (MIT); Cockpit — snorkmitzumi (PolyForm Noncommercial); Cluster Themes и HUD Widgets — bimmer-lab (MIT); Cluster Centre, Cluster Info и Cluster Layouts — eroobeeroo (PolyForm Noncommercial); русские словари и кириллические шрифты этих пяти приложений — из DarkMuse1/idrive7-apps-ru (MIT) с моими дополнениями; System Monitor — hexlay (GPL-3.0-or-later); iDrive Monitor — JustAnotherPU (MIT); Side View — M850i-amn (MIT); русский перевод — shakhid. Авторы и лицензии каждого приложения — в уведомлениях папок `third_party/` и в колонке «Основа» таблицы приложений.
 
 ## Приложения
 
 | Приложение | Версия | Основа |
 |---|---|---|
 | **Авто режим** — режим движения переключается по скорости (например Hybrid медленно, Sport Individual быстрее), мой собственный; выбор режимов и скоростей, задержка, режим при запуске машины; один и тот же режим для низкой и высокой скорости держится всегда; версия в строке репозитория; быстрее при старте | 0.1.10 | моё приложение |
-| **Навигатор CarPlay** — следующий поворот маршрута CarPlay (Apple Maps, Google Maps) в виджете главного экрана: стрелка, расстояние, улица, следующий поворот, полосы; мой собственный | 0.1.1 | моё приложение; чтение поворотов — Redline ([cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps), MIT) |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.9.20 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.20 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |

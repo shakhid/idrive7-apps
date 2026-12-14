@@ -86,6 +86,8 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 
 ## Навигатор CarPlay (carplay_turn)
 
+**Убран из Store 14.12.2026** (по желанию shakhid): нет в `release/extra_components.json`, id в `removed`, раздела в README нет. Код и тест остались; вернуть — снова добавить запись в `components` и убрать id из `removed`.
+
 Моё приложение: следующий поворот маршрута CarPlay / Android Auto (или навигации BMW) в виджете главного экрана и на странице приложения.
 
 * Исходники — `apps/carplay_turn/`: `main.js` (страница, виджет, подключение), `turnview.js` (что рисуется: картинка и строки маленького виджета). `nav.js`, `navlog.js`, `hud-nav.js` — копии из Redline (`third_party/cauliflowermossgrape-apps/apps/redline`, MIT) без изменений, кроме: `hud-nav.js` берёт палитру из `palettes.js` вместо `hud-draw.js` и экспортирует ещё `drawLanes`, `fit`, `LANE_*`. При обновлении Redline — сравнить и перенести.
