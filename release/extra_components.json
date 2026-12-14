@@ -3,13 +3,10 @@
     {
       "id": "cluster_metrics",
       "build": {
-        "python": "ru/build_auto.py",
-        "sdkFlag": "--no-sdk",
+        "python": "scripts/mgu_build.py",
+        "sdkFlag": "--omit-sdk",
         "args": [
-          "third_party/cauliflowermossgrape-idrive7-apps",
-          "{id}",
-          "--app-root",
-          "."
+          "{id}"
         ],
         "output": "dist/{id}@{version}.tgz"
       },

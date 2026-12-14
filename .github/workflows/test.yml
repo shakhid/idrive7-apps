@@ -28,9 +28,9 @@ jobs:
 
       - name: Build and run the Cluster+ test suite
         run: |
-          npm ci --no-audit --no-fund
-          python3 third_party/cauliflowermossgrape-idrive7-apps/kit/tools/build.py --stub-sdk --language ru cluster_metrics
+          python3 scripts/mgu_build.py --stub-sdk cluster_metrics
           node test/run_tests.js
+          node test/cluster_plus_ru_test.js
           rm -rf dist oap-sdk
 
       - name: Ambient config tests (Sport Individual with Adaptive)

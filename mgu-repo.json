@@ -4,21 +4,19 @@
     "path": "apps/*",
     "manifest": "app.json",
     "icon": "icon.png",
-    "mguHmi": [
-      "ID7"
-    ],
+    "mguHmi": ["ID7"],
     "requires": {
       "cluster-render": "0.4.0"
     },
     "build": {
-      "python": "third_party/cauliflowermossgrape-idrive7-apps/kit/tools/build.py",
-      "args": [
-        "--language",
-        "ru",
-        "{id}"
-      ],
-      "sdk": "oap-sdk",
-      "output": "dist/{id}@{version}.tgz"
+      "python": "scripts/mgu_build.py",
+      "args": ["--omit-sdk", "{id}"],
+      "output": "dist/{id}@{version}.tgz",
+      "shared": [
+        "scripts/permissions.json",
+        "scripts/oapgen",
+        "LICENSE"
+      ]
     }
   }
 }

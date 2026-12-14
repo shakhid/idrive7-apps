@@ -168,7 +168,7 @@ GPL-3.0 (как у Cluster+). Автор Cluster+ — chyiz; набор и пр�
 |---|---|---|
 | **Авто режим** — режим движения переключается по скорости (например Hybrid медленно, Sport Individual быстрее), мой собственный; выбор режимов и скоростей, задержка, режим при запуске машины; один и тот же режим для низкой и высокой скорости держится всегда; версия в строке репозитория; быстрее при старте | 0.1.10 | моё приложение |
 | **Навигатор CarPlay** — следующий поворот маршрута CarPlay (Apple Maps, Google Maps) в виджете главного экрана: стрелка, расстояние, улица, следующий поворот, полосы; мой собственный | 0.1.1 | моё приложение; чтение поворотов — Redline ([cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps), MIT) |
-| **Cluster+** — приборка и HUD в стиле Stock+ | 0.9.14 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.14 |
+| **Cluster+** — приборка и HUD в стиле Stock+ | 0.9.20 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.20 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
 | **Cluster Centre** — данные двигателя, коробки и eDrive в центре штатной приборной панели | 0.12.2 | [eroobeeroo/idrive7-cluster-info](https://github.com/eroobeeroo/idrive7-cluster-info) 0.12.2 |
