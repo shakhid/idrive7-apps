@@ -1,9 +1,9 @@
 {
   "id": "vr-hud-turn",
   "kind": "tool",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "title": "Turn signals on HUD, service",
-  "description": "English: Draws the turn signal arrows on the head-up display for the Turn signals on HUD app. • Position (own height for Sport), colour and brightness are set in the app. • Draws through Cluster renderer, only reads the car. Русский: Рисует стрелки поворотников на проекции для приложения «Поворотники на HUD». • Положение (для Sport своя высота), цвет и яркость задаются в приложении. • Рисует через Cluster renderer, машину только читает.",
+  "description": "English: Draws the turn signal arrows on the head-up display for the Turn signals on HUD app. - Position, colour and brightness are set in the app, the same in every driving mode. - Draws through Cluster renderer, only reads the car. Русский: Рисует стрелки поворотников на проекции для приложения «Поворотники на HUD». - Положение, цвет и яркость задаются в приложении, одинаково во всех режимах езды. - Рисует через Cluster renderer, машину только читает.",
   "mguHmi": [
     "ID7"
   ],
@@ -51,11 +51,6 @@
     {
       "path": "main.js",
       "from": "main.js",
-      "mode": "0644"
-    },
-    {
-      "path": "mode.js",
-      "from": "mode.js",
       "mode": "0644"
     },
     {

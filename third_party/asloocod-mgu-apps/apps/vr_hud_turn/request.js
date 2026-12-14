@@ -42,7 +42,6 @@ function tr(en, ru) {
 
 const TEXT = {
     'ok normal': () => tr('The arrows are lit for 15 s', 'Стрелки горят 15 с'),
-    'ok sport': () => tr('The arrows are lit for 15 s at Sport height', 'Стрелки горят 15 с на высоте Sport'),
     moving: () => tr('Saved. The arrows are shown only when parked', 'Сохранено. Стрелки показываются только на стоянке'),
     nosocket: () => tr('The vr-hud-turn service is not installed or not running', 'Сервис vr-hud-turn не установлен или не запущен'),
     denied: () => tr('The service does not see the app yet, try again in a minute', 'Сервис ещё не видит приложение, попробуйте через минуту'),
@@ -76,9 +75,9 @@ function urlText(reply) {
     return m ? m[1] : '';
 }
 
-/* what a changed setting asks for: Sport's offset is shown at Sport's height, whatever the mode now */
-function commandFor(key) {
-    return key === 'up_sport' ? 'show sport' : 'show';
+/* what a changed setting asks for: the arrows shown (one place in every driving mode since 0.1.9) */
+function commandFor() {
+    return 'show';
 }
 
 module.exports = { SOCK, request, statusText, urlText, commandFor };

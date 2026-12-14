@@ -2,8 +2,8 @@
 /*
  * control.js - the vr_hud_turn app's socket: /run/vr-hud-turn/ctl.sock, root:<the app's group> 0660, so only the app
  * (and root) can ask. One line per connection, one line back:
- *   show          the settings read again, both arrows lit for show_ms where the mode now puts them -> ok sport|normal
- *   show sport    the same at Sport's height (or normal's), whatever the mode now
+ *   show          the settings read again, both arrows lit for show_ms -> ok normal
+ *   show sport    the same (an older app; since 0.2.7 one place in every driving mode)
  *   -> moving     at show_max_kmh and faster: the settings are taken, nothing is lit (no arrows of their own while driving)
  *   rec start / rec stop / rec status   the recording (recorder.js) -> rec on|off <seconds> <bytes>
  *   share         the recording stopped, the log page opened on the car's hotspot (share.js) -> share <address>

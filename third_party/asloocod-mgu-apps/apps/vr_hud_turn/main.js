@@ -1,6 +1,6 @@
 'use strict';
 /*
- * vr_hud_turn - the iDrive screen of the HUD arrows: where they stand (higher / lower, Sport's own height, the pair left / right,
+ * vr_hud_turn - the iDrive screen of the HUD arrows: where they stand (higher / lower, the pair left / right,
  * the gap between the arrows, size) as kit settings, saved in this app's data/settings.json, where the vr-hud-turn service reads them.
  * Every change, "Show arrows" and "Reset" ask the service to light both arrows for 15 s (standing only),
  * so the new place is seen at once. "Start / Stop log recording" and "Send log to phone": a recording of
