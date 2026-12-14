@@ -2636,5 +2636,17 @@
   "standing ": "на месте ",
   "top speed ": "макс. скорость ",
   "Gear (display data)": "Передача (данные приборки)",
-  "Hybrid power reads (faster: more requests to the battery unit)": "Чтение мощности гибрида (чаще — больше запросов к блоку батареи)"
+  "Hybrid power reads (faster: more requests to the battery unit)": "Чтение мощности гибрида (чаще — больше запросов к блоку батареи)",
+  "HUD setup on this hybrid": "Настройки HUD на этом гибриде",
+  "Auto (Hybrid / Electric's while the engine is off)": "Авто (от Hybrid / Electric, пока двигатель выключен)",
+  "Electric (Hybrid / Electric's)": "Электро (от Hybrid / Electric)",
+  "Engine (the driving mode's)": "Двигатель (от режима движения)",
+  "Indicators under the tach (turn signals, Auto Hold)": "Индикаторы под тахометром (поворотники, Auto Hold)",
+  "With Cluster functions' map on the HUD": "Когда на HUD карта Cluster functions",
+  "Redline's HUD shows": "Показывать HUD Redline",
+  "The map shows while a route runs": "Показывать карту во время маршрута",
+  "The map shows": "Показывать карту",
+  "Indicators": "Индикаторы",
+  "With map": "С картой",
+  "Map on a route": "Карта на маршруте"
 }
