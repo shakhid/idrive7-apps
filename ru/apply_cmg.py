@@ -177,6 +177,9 @@ def main():
     rl = SRC / 'apps' / 'redline'
     patch(rl / 'main.js', "[['close', 'Close'], ['normal', 'Normal'], ['wide', 'Wide']]", "[['close', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']]",
           'индикаторы: зазор «Narrow» вместо «Close»')
+    # Redline: пример на вкладке «Индикаторы» склеивается из частей — переводим шаблоном и каждую часть отдельно
+    patch(rl / 'main.js', "'A sample: the left turn signal and ' + mid", "translate('A sample: the left turn signal and {x}').replace('{x}', translate(mid))",
+          'индикаторы: образец шаблоном')
     rspec = json.loads(read(rl / 'app.json'))
     for item in rspec.get('settings', []):
         if item.get('key') == 'hudIndGap' and ['close', 'Close'] in item.get('options', []):
