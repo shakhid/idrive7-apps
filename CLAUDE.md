@@ -1,0 +1,70 @@
+# idrive7-ru: правила работы (для Claude)
+
+Репозиторий `shakhid/idrive7-ru`: русские версии приложений iDrive 7 (MGU) для MGU Store и собственные приложения владельца (Turn signals on HUD, Auto Drive Mode, Навигатор CarPlay в коде, Best IPTV живёт в другом репозитории `shakhid/BestIPTV`). Подробности про каждое приложение, сборку и перенос оригиналов: `docs/MAINTAINING.md`. Здесь только правила и команды, которые нужно знать с первой минуты.
+
+## Общение
+
+* Отвечать по-русски, коротко (владелец чаще читает с телефона). Сначала ответ, без вступлений.
+* Для визуальных и поведенческих изменений сначала показать макет или план и ждать «делай».
+* Не обходить запреты: если действие запрещено (прокси, права, классификатор), так и сказать, а не искать обходной путь.
+
+## Порядок работы
+
+* «Всегда мержи и выпускай»: когда тесты и CI зелёные, PR сливается (squash) и релиз выпускается без вопросов. Релизы по одному.
+* Коммит, пуш и PR — отдельные шаги. Коммиты оканчиваются строками:
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` и `Claude-Session: <ссылка на сессию>`.
+  В PR в конце: `🤖 Generated with [Claude Code](https://claude.com/claude-code)` и ссылка на сессию.
+  В чужих репозиториях ссылку на сессию в коммит и PR не ставить.
+* Ветки вида `claude/<тема>`, в `main` напрямую не пушить.
+
+## Версии
+
+* **Переводы оригиналов:** номер версии всегда как у оригинала. Мы только переводим, версию не меняем. Если что-то переиздаём без изменения версии оригинала (например, поменяли название в Store), версия остаётся той же.
+* **Собственные приложения** (Turn signals on HUD и его сервис, Auto Drive Mode, Best IPTV): версия растёт. Следующая версия Auto Drive Mode 0.2.0, затем 0.2.1.
+* Версия в теге и в `app.json` должна совпадать.
+
+## MGU Store
+
+* Названия в Store всегда английские (приложения ставят и англичане): `title` в `release/extra_components.json`. В машине после установки название берётся по языку головного устройства (по-русски на русском, иначе по-английски).
+* Описание в Store: `English: … Русский: …`. Символ «•» в шрифте Store показывается как «?», использовать «-».
+* Убрать приложение из Store: удалить компонент из `release/extra_components.json` и дописать его id в список `removed`, потом выпустить любой релиз (каталог пересоберётся). Код можно оставить.
+
+## Релиз
+
+Теги вида `<id>@<версия>`; компоненты описаны в `release/extra_components.json`.
+
+```
+# запустить релиз
+gh api -X POST repos/shakhid/idrive7-ru/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[tag]=<id>@<версия>'
+# смотреть ход
+gh api 'repos/shakhid/idrive7-ru/actions/workflows/release.yml/runs?per_page=1' --jq '.workflow_runs[0]|"\(.status) \(.conclusion)"'
+# PR и CI
+gh api repos/shakhid/idrive7-ru/pulls -X POST -f title=… -f head=<ветка> -f base=main -f body=…
+gh api repos/shakhid/idrive7-ru/commits/<sha>/check-runs --jq '[.check_runs[]|"\(.name):\(.status):\(.conclusion)"]'
+gh api -X PUT repos/shakhid/idrive7-ru/pulls/<N>/merge -f merge_method=squash
+```
+
+После релиза проверить каталог: скачать `catalog.json` из релиза `catalog` (`gh api repos/shakhid/idrive7-ru/releases/tags/catalog`, затем `-H 'Accept: application/octet-stream' releases/assets/<id>`) и убедиться в версии, названии и отсутствии удалённых приложений. Любой запуск релиза пересобирает каталог.
+
+## Сборка и проверки
+
+* Наборы cauliflowermossgrape (Ambient config, Live Data, Redline, Engine Config): `python3 ru/apply_cmg.py` (идемпотентно, `--check` только проверяет), потом `python3 ru/build_auto.py third_party/cauliflowermossgrape-apps <id> --no-sdk`. Переводы: `ru/cmg_translations.py`. Фразы с числом внутри («{n} flashes») переводятся шаблоном, а не по частям.
+* Остальные приложения: `ru/build_source.py`, `ru/apply_*.py`, словари `ru/app_words.py`, `ru/source_words.py` (см. `docs/MAINTAINING.md`).
+* Тесты: `node test/run_tests.js` (нужна предварительная сборка Cluster+: `python3 scripts/mgu_build.py --stub-sdk cluster_metrics`), отдельные: `node test/hud_turn_test.js`, `auto_drive_mode_test.js`, `carplay_turn_test.js`, `cluster_plus_ru_test.js`, `ambient_sport_individual_test.js`. Без `dist/` `run_tests.js` падает на сборке `cluster_metrics`, это не ошибка кода; в CI он проходит.
+* GitHub Actions: бесплатный тариф, лимит хранилища 0,5 ГБ, бюджеты $0, релизы в него не входят.
+
+## Правки поверх оригиналов
+
+Это наши правки, их нужно переносить при обновлении оригинала (сравнивать с `UPSTREAM_COMMIT`):
+* Ambient config: «Sport Individual PHEV = Adaptive» (`ambient.js`, патчи в `ru/apply_cmg.py`), шаблоны чисел в рычаге.
+* Redline: в зазоре индикаторов «Close» заменено на «Narrow» (в словаре набора «Close» = «Закрыть»).
+* Cluster+: русский как язык оригинала (`apps/cluster_metrics/locales/ru.json`, `ru/apply_ru.py`, правка кириллицы в `bmw_font.js`).
+
+## Чужие репозитории
+
+Вклад в репозитории авторов идёт через форк владельца (`shakhid`): форк создаёт владелец на сайте (из сессии это запрещено прокси), я готовлю и пушу ветку, PR создаёт владелец по ссылке сравнения. Открытые: `chyiz/idrive7-cluster-plus` PR 13 (русский для Cluster+), `cauliflowermossgrape/idrive7-apps` PR 324 (строки `ru.tsv`) и просьба в issue 323 (время и снежинка между стрелками Redline, выключатель середины, шаг размера 10).
+
+## Что нельзя
+
+* Не публиковать и не коммитить секреты, токены, ссылки на приватные чаты.
+* Не менять версию переводов и не писать в чужие репозитории напрямую.
