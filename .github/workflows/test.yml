@@ -62,6 +62,9 @@ jobs:
       - name: CarPlay Turn Widget test
         run: node test/carplay_turn_test.js
 
+      - name: NAV Probe test
+        run: node test/nav_probe_test.js
+
 
       - name: iDrive Monitor tests
         run: node third_party/justanotherpu-mgu-apps/kit/tools/test_sysmon.js
