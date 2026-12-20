@@ -172,7 +172,7 @@ def main():
     for app, description in T.DESCRIPTIONS.items():
         path = SRC / 'apps' / app / 'app.json'
         spec = json.loads(read(path))
-        texts = {'ru': {'title': T.TITLES[app], 'description': description}}
+        texts = {'ru': {'description': description}}  # название всегда английское
         if spec.get('description') != description or spec.get('texts') != texts:
             changed.append('%s/app.json: описание и русское название' % app)
             spec['description'] = description
