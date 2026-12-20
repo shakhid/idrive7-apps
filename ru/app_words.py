@@ -31,7 +31,6 @@ VR_HUD_TURN = {
 }
 
 AUTO_DRIVE_MODE = {
-    'Auto Drive Mode': 'Авто режим',
     'Enabled': 'Включено',
     'Low speed mode': 'Режим на низкой скорости',
     'High speed mode': 'Режим на высокой скорости',
