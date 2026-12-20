@@ -4,7 +4,7 @@
 
 An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps for the BMW iDrive 7 head unit (MGU). The apps switch language by themselves: **Russian when the head unit is set to Russian, English otherwise** (live, no restart).
 
-## Auto Drive Mode (app 0.1.10)
+## Auto Drive Mode (app 0.2.0)
 
 My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster.
 
@@ -150,7 +150,7 @@ GPL-3.0 (как у Cluster+). Автор Cluster+ — chyiz; набор и пр�
 
 | Приложение | Версия | Основа |
 |---|---|---|
-| **Авто режим** — режим движения переключается по скорости (например Hybrid медленно, Sport Individual быстрее), мой собственный; выбор режимов и скоростей, задержка, режим при запуске машины; один и тот же режим для низкой и высокой скорости держится всегда; версия в строке репозитория; быстрее при старте | 0.1.10 | моё приложение |
+| **Авто режим** — режим движения переключается по скорости (например Hybrid медленно, Sport Individual быстрее), мой собственный; выбор режимов и скоростей, задержка, режим при запуске машины; один и тот же режим для низкой и высокой скорости держится всегда; версия в строке репозитория; быстрее при старте | 0.2.0 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |

@@ -309,15 +309,14 @@ def collect_languages(kit, overlay=None):
     return result
 
 
-LOCAL_TITLE_APPS = {'auto_drive_mode'}
+LOCAL_TITLE_APPS = set()  # apps whose name is translated (none: every name is English)
 
 
 def configure_author_stage(author, app, spec, locale_overlay=None, font_sources=None):
     """Finish an English author build as one multilingual install package."""
     stage = Path(author.DIST) / app
     languages = collect_languages(author.KIT, locale_overlay)
-    # the app's name stays English in every language, as in the Store (wanted by shakhid, 20.12.2026);
-    # only his own Auto Drive Mode keeps its Russian name («Авто режим») on a Russian head unit
+    # the app's name stays English in every language, as in the Store (wanted by shakhid, 20.12.2026)
     for language in ([] if app in LOCAL_TITLE_APPS else list(languages)):
         languages[language] = dict(languages[language])
         languages[language][spec['title']] = spec['title']
