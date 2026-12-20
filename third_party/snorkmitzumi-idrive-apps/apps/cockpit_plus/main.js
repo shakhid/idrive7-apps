@@ -169,7 +169,7 @@ mgu.run({
             yieldTo: () => !!(ambLights && ambLights._running && !ambLights.held) });
         // the trip book (trips.js, 2.9.0): each drive cycle from the car's own state, its distance from the odometer or the
         // speed, its fuel from the tank's level; recorded whether the Trips tab shows or not (not with the tab switched off)
-        // the car's local time (the head unit's clock is UTC): from the HMI's AutoTime, kept across starts
+        // the car's local time (the head unit's clock is UTC): from the HMI's AutoTime or the cluster's clock, kept across starts
         const localTime = new LocalTime({ dataDir: ctx.dataDir, log });
         const trips = new Trips({ dataDir: ctx.dataDir, log, settings, localTime });
         // (Cockpit Plus: with the Trips tab off nothing reaches the trip book or the local time either - the odometer, the
@@ -201,7 +201,8 @@ mgu.run({
         let fuelKombi = false;
         ctx.signals.watch('com.harman.infotainment.systeminfrastructure.autotime.autotime.AutoTime', 'Inst1', { current: (v) => { raw('AutoTime current')(v); if (enabled(TRIPS)) localTime.fromLocal(v); } }, log, { pollMs: 600000 })
             .then((r) => log.info('local time: AutoTime ' + (r.error ? 'not set up: ' + r.error : 'offered by the car: ' + r.available))).catch((e) => log.warn('local time: ' + (e && e.message || e)));
-        tripWatch('de.bmw.infotainment.KombiIF', { statusTimeDate: (v) => raw('Kombi statusTimeDate')(v), timeDateUTC: (v) => raw('Kombi timeDateUTC')(v), statusRangeTankStatus: (v) => {
+        tripWatch('de.bmw.infotainment.KombiIF', { statusTimeDate: (v) => raw('Kombi statusTimeDate')(v), timeDateUTC: (v) => raw('Kombi timeDateUTC')(v),
+            statusShowTimeDate: (v) => { raw('Kombi statusShowTimeDate')(v); localTime.fromCluster(v); }, statusRangeTankStatus: (v) => {
             raw('RangeTankStatus')(v);
             const l = seenOf('RangeTankStatus', num(v && v.fluidLevelFuelTank)), km = seenOf('Kombi mileage', num(v && v.mileageKilometre));
             if (l !== null && l < 255) { fuelKombi = true; if (enabled(TRIPS)) trips.fuel(l); }

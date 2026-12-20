@@ -27,9 +27,9 @@ Turn signal arrows on the head-up display, flashing with the car. Original by [a
 
 The app installs the service with it (needs Cluster renderer 0.4.1). "Show arrows" lights them for 15 s when parked.
 
-## Cockpit Plus 1.5.1
+## Cockpit Plus 1.6.0
 
-Cockpit Plus is my modification of [Cockpit 3.1.7 by snorkmitzumi](https://github.com/snorkmitzumi/idrive-apps) for plug-in hybrids such as the 530e (id `cockpit_plus`, installs beside the original Cockpit). Everything else is as in Cockpit.
+Cockpit Plus is my modification of [Cockpit 3.3.1 by snorkmitzumi](https://github.com/snorkmitzumi/idrive-apps) for plug-in hybrids such as the 530e (id `cockpit_plus`, installs beside the original Cockpit). Everything else is as in Cockpit.
 
 | | Cockpit | Cockpit Plus |
 |---|---|---|
@@ -87,7 +87,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 ## Cockpit Plus
 
-Моя доработка Cockpit snorkmitzumi (версия оригинала 3.1.7) для гибрида вроде 530e. Отдельное приложение, ставится рядом с обычным Cockpit. Остальное как в Cockpit.
+Моя доработка Cockpit snorkmitzumi (версия оригинала 3.3.1) для гибрида вроде 530e. Отдельное приложение, ставится рядом с обычным Cockpit. Остальное как в Cockpit.
 
 | Вкладка «Движение» | Cockpit | Cockpit Plus |
 |---|---|---|
@@ -158,7 +158,7 @@ GPL-3.0 (как у Cluster+). Автор Cluster+ — chyiz; набор и пр�
 | **Cluster Info** — панель до четырёх показателей поверх карты на приборной панели или проекционном дисплее, виджет дистанции до машины впереди, индикатор подогрева руля | 1.9.1 | [eroobeeroo/idrive7-cluster-info](https://github.com/eroobeeroo/idrive7-cluster-info) 1.9.1 |
 | **Cluster Layouts** — собственное оформление всей приборной панели | 0.31.2 | [eroobeeroo/idrive7-cluster-info](https://github.com/eroobeeroo/idrive7-cluster-info) 0.31.2 |
 | **Cockpit** — приборы, динамометр, сиденья, M View, поездки, подсветка (оригинал, русский перевод) | 3.3.1 | [snorkmitzumi/idrive-apps](https://github.com/snorkmitzumi/idrive-apps) 3.3.1 |
-| **Cockpit Plus** — Cockpit, доработанный мной: на «Движении» температуры масла и ОЖ вместо xDrive, ВВ-батарея (высоковольтная) гибрида вместо 48 В | 1.5.1 | [snorkmitzumi/idrive-apps](https://github.com/snorkmitzumi/idrive-apps) 3.1.7 |
+| **Cockpit Plus** — Cockpit, доработанный мной: на «Движении» температуры масла и ОЖ вместо xDrive, ВВ-батарея (высоковольтная) гибрида вместо 48 В | 1.6.0 | [snorkmitzumi/idrive-apps](https://github.com/snorkmitzumi/idrive-apps) 3.3.1 |
 | **System Monitor** — что занимает память и процессор головного устройства | 1.0.9 | [hexlay/idrive7-system-monitor](https://github.com/hexlay/idrive7-system-monitor) 1.0.9 |
 | **iDrive Monitor** — нагрузка процессора и памяти головного устройства и уведомление, когда ресурсов не хватает | 1.0.6 | [JustAnotherPU/mgu-apps](https://github.com/JustAnotherPU/mgu-apps) 1.0.6 |
 | **Side View** — камера со стороны поворотника на приборке | 0.5.4 | [M850i-amn/idrive7-apps](https://github.com/M850i-amn/idrive7-apps) 0.5.4 |
