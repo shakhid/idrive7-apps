@@ -1,0 +1,61 @@
+{
+  "id": "nav_probe",
+  "title": "NAV Probe",
+  "description": "A test program for the developer: finds out how the NAV button could always open CarPlay. Logs the controller's buttons, CarPlay's and BMW navigation's route state, and lists what the car's signal catalog has about CarPlay and the HMI screens. Read only: nothing is sent to the car. - Open the app, press NAV with and without a CarPlay route. - Switch to QR events, press Auto and film the screen for one round.",
+  "version": "0.1.0",
+  "autostart": true,
+  "license": "MIT",
+  "vendor": "custom",
+  "repoTitle": "GitHub Repository",
+  "repoLink": "github.com/shakhid/idrive7-ru • version {version}",
+  "bundleNotices": [
+    "NAV Probe - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-ru).",
+    "",
+    "Bundled runtime: kit/*: MIT License (cauliflowermossgrape/idrive7-apps)."
+  ],
+  "loggingId": "NAVP",
+  "iconGlyph": "NAV",
+  "mguHmi": [
+    "ID7"
+  ],
+  "signals": {
+    "de.bmw.infotainment.controlelements.FrontCCU": {
+      "_optional": "the controller's buttons: which one was pressed (read only)",
+      "statusPushButtonsState": "rs"
+    },
+    "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
+      "_optional": "whether CarPlay is guiding (read only)",
+      "_instances": "CarPlayManagerInst1",
+      "projectedGuidanceActive": "rs",
+      "projectedGuidanceMetadataAvailable": "rs"
+    },
+    "de.bmw.infotainment.sdi.aap.androidautoprojectedmanager.AndroidAutoProjectedManager": {
+      "_optional": "whether Android Auto is guiding (read only)",
+      "_instances": "AndroidAutoProjectedManagerInst1",
+      "projectedGuidanceActive": "rs",
+      "projectedGuidanceMetadataAvailable": "rs"
+    },
+    "de.bmw.infotainment.navigation.guiding.Guidance": {
+      "_optional": "whether a route runs and who guides it (read only)",
+      "_instances": "Main_Instance",
+      "guidanceState": "rs",
+      "guidingProvider": "rs"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "NAV Probe",
+      "buttons": [
+        ["BTN_NEXT", "Next page"],
+        ["BTN_MARK", "Mark"],
+        ["BTN_MODE", "Switch"],
+        ["BTN_AUTO", "Auto"],
+        ["BTN_SIZE", "Size"],
+        ["BTN_PREV", "Previous page"]
+      ]
+    }
+  ],
+  "settings": []
+}

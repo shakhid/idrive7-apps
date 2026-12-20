@@ -96,6 +96,15 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 * Тесты: `node test/carplay_turn_test.js` (настоящая поездка с CarPlay из фикстуры Redline `test/fixtures/redline-nav-carplay-2026-11-09.txt`, MIT; `PREVIEW=1` — картинки в `/tmp/carplay_turn_preview`).
 * Русские слова — `ru/app_words.py` (`CARPLAY_TURN`); тест проверяет, что есть все и что шрифт их рисует.
 
+## NAV Probe (nav_probe)
+
+Тестовая диагностика (2026-12), ничего не пишет в машину. Цель: выяснить, как сделать, чтобы кнопка NAV на контроллере всегда открывала навигацию CarPlay (штатно NAV уходит в CarPlay, только пока в CarPlay идёт маршрут).
+* Исходники — `apps/nav_probe/`: `finder.js` (разбор каталога SOME/IP `/etc/oap/someip/someip-interfaces.json`, по образцу `finder.js` Regen Probe из истории git), `main.js` (фон с подписками и экран). Запускается с машиной (`autostart`), события пишет в `data/nav_probe-events.txt` (последние 600 строк).
+* Подписки (только чтение): `FrontCCU.statusPushButtonsState` (какая кнопка нажата, номер NAV), `CarPlayManager` и `AndroidAutoProjectedManager` `projectedGuidanceActive` / `projectedGuidanceMetadataAvailable`, `Guidance.guidanceState` / `guidingProvider`.
+* Экраны: Events, Interfaces, Details (интерфейсы про CarPlay, контроллер и HMI целиком: поля с доступом, методы, события), Types, Services, QR events, QR catalog. Кнопка Mark ставит в события нумерованную отметку. Фото/видео QR расшифровываются `python3 third_party/cauliflowermossgrape-idrive7-apps/kit/tools/qrlog_decode.py фото1.jpg ...`.
+* Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-idrive7-apps nav_probe --app-root . --no-sdk`. Релиз: тег `nav_probe@0.1.0`. Тест: `node test/nav_probe_test.js`. После диагностики убрать из Store (как Regen Probe).
+* План шага 2 (если разведка покажет сигнал): библиотека LD_PRELOAD в `HmiMain3D` по образцу `mgu-inputgate.so` (`third_party/cauliflowermossgrape-idrive7-apps/kit/renderd/inputgate/`), которая при нажатии NAV с подключённым CarPlay на мгновение подменяет для HMI «маршрут CarPlay активен».
+
 ## Cockpit Plus
 
 * Исходники — `third_party/snorkmitzumi-idrive-apps/apps/cockpit_plus/`, перевод — в `ru/cockpit_translations.py` (общий с Cockpit).

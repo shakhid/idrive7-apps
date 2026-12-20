@@ -203,6 +203,22 @@
       "description": "English: Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. Русский: Переключает режим движения по скорости. - Выбор режимов для низкой и высокой скорости, например Hybrid и Sport Individual. - Отдельные скорости для переключения вверх и вниз, с задержкой. - Ставит нужный режим при запуске машины. - Режим, выбранный вручную, не трогает, пока ты не вернёшься в один из двух."
     },
     {
+      "id": "nav_probe",
+      "title": "NAV Probe",
+      "build": {
+        "python": "ru/build_auto.py",
+        "sdkFlag": "--no-sdk",
+        "args": [
+          "third_party/cauliflowermossgrape-idrive7-apps",
+          "{id}",
+          "--app-root",
+          "."
+        ],
+        "output": "dist/{id}@{version}.tgz"
+      },
+      "description": "English: A test program for the developer: finds out how the NAV button could always open CarPlay. Logs the controller's buttons, CarPlay's and BMW navigation's route state, and lists what the car's signal catalog has about CarPlay and the HMI screens. Read only: nothing is sent to the car. - Open the app, press NAV with and without a CarPlay route. - Switch to QR events, press Auto and film the screen for one round. Русский: Тестовая программа для разработчика: выясняет, как сделать, чтобы кнопка NAV всегда открывала CarPlay. Записывает нажатия кнопок контроллера, состояние маршрута CarPlay и навигации BMW и показывает, что есть в каталоге сигналов машины про CarPlay и экраны. Только чтение: в машину ничего не отправляется. - Откройте приложение, нажмите NAV без маршрута и с маршрутом в CarPlay. - Переключите на QR события, нажмите Авто и снимите экран на видео за один круг."
+    },
+    {
       "id": "cluster_themes",
       "path": "third_party/bimmer-lab-apps/apps/cluster_themes",
       "requires": {

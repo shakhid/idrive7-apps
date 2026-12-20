@@ -94,4 +94,33 @@ CARPLAY_TURN = {
     "ft": "фт",
 }
 
-APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'carplay_turn': CARPLAY_TURN}
+NAV_PROBE = {
+    'NAV Probe': 'NAV Probe',
+    "A test program for the developer: finds out how the NAV button could always open CarPlay. Logs the controller's buttons, CarPlay's and BMW navigation's route state, and lists what the car's signal catalog has about CarPlay and the HMI screens. Read only: nothing is sent to the car. - Open the app, press NAV with and without a CarPlay route. - Switch to QR events, press Auto and film the screen for one round.": 'Тестовая программа для разработчика: выясняет, как сделать, чтобы кнопка NAV всегда открывала CarPlay. Записывает нажатия кнопок контроллера, состояние маршрута CarPlay и навигации BMW и показывает, что есть в каталоге сигналов машины про CarPlay и экраны. Только чтение: в машину ничего не отправляется. - Откройте приложение, нажмите NAV без маршрута и с маршрутом в CarPlay. - Переключите на QR события, нажмите Авто и снимите экран на видео за один круг.',
+    'Next page': 'Следующая страница',
+    'Previous page': 'Предыдущая страница',
+    'Mark': 'Отметка',
+    'Switch': 'Переключить',
+    'Size': 'Размер',
+    'Auto': 'Авто',
+    'on': 'вкл',
+    'off': 'выкл',
+    'large': 'большой',
+    'medium': 'средний',
+    'small': 'маленький',
+    'Events': 'События',
+    'Interfaces': 'Интерфейсы',
+    'Details': 'Детали',
+    'Types': 'Типы',
+    'Services': 'Службы',
+    'QR events': 'QR события',
+    'QR catalog': 'QR каталог',
+    'Page': 'Страница',
+    'Easiest: press Auto and film the screen': 'Проще всего: нажмите «Авто» и снимите экран',
+    'for one round (every page, 3 s each).': 'на один круг (каждая страница 3 с).',
+    'Or photograph every page.': 'Или сфотографируйте каждую страницу.',
+    'Size: large is the easiest to scan,': 'Размер: большой читается проще всего,',
+    'small holds the most text per code.': 'маленький вмещает больше текста в код.',
+}
+
+APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE}
