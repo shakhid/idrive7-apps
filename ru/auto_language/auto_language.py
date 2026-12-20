@@ -309,15 +309,18 @@ def collect_languages(kit, overlay=None):
     return result
 
 
+LOCAL_TITLE_APPS = {'auto_drive_mode'}
+
+
 def configure_author_stage(author, app, spec, locale_overlay=None, font_sources=None):
     """Finish an English author build as one multilingual install package."""
     stage = Path(author.DIST) / app
     languages = collect_languages(author.KIT, locale_overlay)
-    for language, text in spec.get('texts', {}).items():
-        if language in languages and isinstance(text, dict):
-            if isinstance(text.get('title'), str):
-                languages[language] = dict(languages[language])
-                languages[language][spec['title']] = text['title']
+    # the app's name stays English in every language, as in the Store (wanted by shakhid, 20.12.2026);
+    # only his own Auto Drive Mode keeps its Russian name («Авто режим») on a Russian head unit
+    for language in ([] if app in LOCAL_TITLE_APPS else list(languages)):
+        languages[language] = dict(languages[language])
+        languages[language][spec['title']] = spec['title']
     tables = language_tables(author, spec, languages)
     sources = dict(font_sources or {})
     kit = Path(author.KIT)
@@ -346,8 +349,10 @@ def configure_author_stage(author, app, spec, locale_overlay=None, font_sources=
     if meta_path.exists():
         meta = read_json(meta_path)
         meta['title'] = spec['title']
-        if spec.get('texts'):
-            meta['texts'] = spec['texts']
+        texts = {language: {k: v for k, v in text.items() if k != 'title'}
+                 for language, text in (spec.get('texts') or {}).items() if isinstance(text, dict)}
+        if any(texts.values()):
+            meta['texts'] = {language: text for language, text in texts.items() if text}
         write_json(meta_path, meta)
     repack(stage, author.DIST)
     return audit

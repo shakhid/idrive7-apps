@@ -2,7 +2,7 @@
   "id": "vr_hud_turn",
   "title": "Turn signals on HUD",
   "description": "Turn signal arrows on the head-up display. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size, and separate brightness for the flashing and the idle arrow. - Log recording and sending it to a phone.",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "vendor": "custom",
   "loggingId": "VRHT",
   "iconGlyph": "HUD",
