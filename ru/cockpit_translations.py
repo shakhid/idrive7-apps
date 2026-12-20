@@ -6,7 +6,7 @@
 Строки только для журнала (lights: …, seat: …) не переводятся.
 """
 
-UPSTREAM_VERSION = '3.1.7'            # версия оригинала snorkmitzumi, на которой основаны оба приложения
+UPSTREAM_VERSION = '3.3.1'            # версия оригинала snorkmitzumi (Cockpit); Cockpit Plus 1.5.1 сделан на основе 3.1.7
 REPO_LINK = 'github.com/shakhid/idrive7-ru'
 ORIG_NOTICE = 'Русский перевод: shakhid, github.com/shakhid/idrive7-ru'
 ORIG_DESCRIPTION = ('Вкладки одного приложения: Движение (двигатель, наддув, мощность, xDrive, батареи в стиле M Vitals), '
@@ -40,6 +40,11 @@ def ru_version(app='cockpit_combo'):
 
 # --- app.json: заголовки, настройки, подписи -------------------------------------------------
 SETTINGS = {
+    # Cockpit 3.2.0–3.3.1
+    "Ambient: footwell lights always the car's (keeps the white reading light)": 'Подсветка: зона ног всегда штатная (белая лампа для чтения сохраняется)',
+    "Ambient: footwell lights white with a door open (the car's own entry light)": 'Подсветка: зона ног белая при открытой двери (штатная подсветка входа)',
+    "Ambient: turn signal glow in the driving mode's colour": 'Подсветка: свечение поворотников цветом режима движения',
+    "Trips: the fuel in the tank and the odometer; the cluster's clock for the local time": 'Поездки: топливо в баке и пробег; местное время по часам приборки',
     'Tabs': 'Вкладки', 'Dyno & drag': 'Динамометр и разгон', 'Ambient light': 'Подсветка',
     'Screen': 'Экран', 'Units': 'Единицы',
     'Cockpit': 'Cockpit', 'Cockpit +': 'Cockpit +',

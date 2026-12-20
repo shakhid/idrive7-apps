@@ -10,7 +10,7 @@
 # UPSTREAM_VERSION — версия Cluster+ от chyiz, на которую наложен перевод.
 # Новая версия Cluster+ 0.9.4 -> поменять UPSTREAM_VERSION и сбросить RU_REV в 0 (получится 0.9.40).
 # Правка только перевода при той же версии Cluster+ -> RU_REV += 1 (0.9.30 -> 0.9.31).
-UPSTREAM_VERSION = '0.9.20'
+UPSTREAM_VERSION = '0.9.22'
 RU_REV = 1
 
 DESCRIPTION = (

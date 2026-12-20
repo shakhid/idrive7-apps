@@ -1,0 +1,367 @@
+# English<TAB>Русский: строки из ветки ru-missing-rows форка shakhid/idrive7-apps (PR 324 в cauliflowermossgrape/idrive7-apps),
+# которых ещё нет в словаре оригинала. Когда оригинал примет PR, строки можно удалить.
+% longer than warm.	% дольше, чем на прогретой.
+(Settings > Signal Hunter: label).	(Настройки > Signal Hunter: подпись).
+(Settings: window length).	(Настройки: длина окна).
+(open a door, switch the A/C, press a button): what it changed shows here.	(откройте дверь, переключите кондиционер, нажмите кнопку): что изменилось, появится здесь.
+(own)	(свой)
+(the first	(первые
+, the last	, последняя
+1	1
+1 of 2 limiter hits seen	1 из 2 упоров в отсечку
+12 V current	Ток 12 В
+12 V power	Мощность 12 В
+12 V side voltage	Напряжение стороны 12 В
+2	2
+3	3
+4	4
+40 to 70 °C	40–70 °C
+48 V / 12 V converter	Преобразователь 48 В / 12 В
+48 V converter: PCU48_2	Преобразователь 48 В: PCU48_2
+48 V current	Ток 48 В
+48 V power	Мощность 48 В
+48 V side voltage	Напряжение стороны 48 В
+6	6
+6 numbers	6 чисел
+70 to 90 °C	70–90 °C
+A SETTING IT NAMES	НАСТРОЙКА, КОТОРУЮ ОНО НАЗЫВАЕТ
+A sample	Пример
+AFTER	ПОСЛЕ
+ARROWS	СТРЕЛКИ
+ARROWS TO	СТРЕЛКИ К
+Advanced	Дополнительно
+Apps	Приложения
+Asking control unit	Спрашиваю блок управления
+At this moment	В этот момент
+BATTERY	БАТАРЕЯ
+BMW's original colour	Исходный цвет BMW
+Back in	Обратно через
+Back to how it was before that change (	Обратно, как было до этого изменения (
+Background	Фон
+Bus	Шина
+CAR	МАШИНА
+COLOURS	ЦВЕТА
+CRUISE	КРУИЗ
+Car	Машина
+Clock	Часы
+Cluster	Приборы
+Clutch	Сцепление
+Colours	Цвета
+Comfort HUD setup	Настройка HUD для Комфорта
+Confirmed	Подтверждено
+Custom	Свой
+Cyan	Голубой
+Don't show	Не показывать
+Drives	Поездки
+Each dot is an upshift under load; the line in each band is its average. Colder oil: thicker, slower shifts.	Каждая точка — переключение вверх под нагрузкой; линия в каждой полосе — её среднее. Холоднее масло: гуще, переключения медленнее.
+Engine Map and Burbles PIN	PIN для карты двигателя и прострелов
+Environment	Окружение
+Every	Каждые
+Exhaust	Выхлоп
+FLE headlights	Фары FLE
+FUEL	ТОПЛИВО
+Found (	Найдено (
+GEAR	ПЕРЕДАЧА
+GEARBOX	КПП
+GRADE	ОЦЕНКА
+GT3	GT3
+Go back to before this	Вернуть как было до этого
+HUD looks	Вид HUD
+HUD on	HUD вкл
+HUD: giving way to BMW	HUD: уступает BMW
+HUD: hidden in Comfort / Eco Pro	HUD: скрыт в Комфорте / Эко Про
+HUD: off after display errors	HUD: выкл после ошибок отображения
+HUD: off in the settings	HUD: выключен в настройках
+HUD: on	HUD: вкл
+HUD: tyres	HUD: шины
+HUD: waits for the car to be switched on	HUD: ждёт включения машины
+HV VOLTS	ВВ ВОЛЬТ
+How it works	Как это работает
+Hybrid HUD setup	Настройка HUD для Гибрида
+It listens to what the car already sends the head unit.	Слушает то, что машина и так передаёт головному устройству.
+It only reads. Nothing is sent to the car, no control unit is asked anything, nothing is set.	Только читает. В машину ничего не отправляется, у блоков ничего не спрашивается, ничего не настраивается.
+Item	Пункт
+L Both R	Л Обе П
+L R Both	Л П Обе
+LABELS	ПОДПИСИ
+LIGHTS	ИНДИКАТОРЫ
+LOOK	ВИД
+Lamps:	Лампы:
+Large	Крупный
+Large: easiest to scan, more pages.	Крупный: легче всего сканировать, больше страниц.
+Layout:	Макет:
+Learning (experimental)	Обучение (экспериментально)
+Left, both, right	Слева, обе, справа
+Left, right	Слева, справа
+Left, right, both	Слева, справа, обе
+Light show speed	Скорость светового шоу
+List	Список
+Log as QR	Журнал как QR
+Logs	Журналы
+Look	Вид
+Look by driving mode	Вид по режиму движения
+Lowest g	Минимум g
+M	M
+MOVE	СДВИГ
+Mark	Отметка
+Max	Макс
+Next	Далее
+Next:	Далее:
+No Gauges	Нет шкал
+No changes yet. Every change to a setting is kept here, with what it was before.	Изменений пока нет. Каждое изменение настройки хранится здесь вместе с прежним значением.
+No log yet in	Ещё нет журнала в
+Not now:	Не сейчас:
+Nothing important in the last	Ничего важного за последние
+Nothing is sent to the car.  Tap here to resume	В машину ничего не отправляется.  Нажмите здесь, чтобы продолжить
+Nothing runs in the background now, and your saved settings are untouched until you choose.	Сейчас в фоне ничего не работает, и сохранённые настройки не тронуты, пока вы не решите.
+Nothing to change: the settings are already like that.	Нечего менять: настройки уже такие.
+On in the car:	Включено в машине:
+Only my changes	Только мои изменения
+Orange	Оранжевый
+PLACE	ПОЛОЖЕНИЕ
+PLAYING	ВОСПРОИЗВЕДЕНИЕ
+Part	Деталь
+Partly outside the windshield	Частично за пределами лобового стекла
+Passed	Пройдено
+Pill	Капсула
+Pink	Розовый
+Press	Нажмите
+Press again to go back	Нажмите ещё раз, чтобы вернуть
+Press again to stop every app	Нажмите ещё раз, чтобы остановить все приложения
+Press again within 5 s to reset. Your settings now are kept in Settings history.	Нажмите ещё раз в течение 5 с для сброса. Текущие настройки сохранятся в истории настроек.
+Press again:	Нажмите ещё раз:
+Press again: reset all settings	Нажмите ещё раз: сбросить все настройки
+Previous / Next	Назад / Далее
+Previous / Next picks a row, Label it names it as "	«Назад» / «Далее» выбирают строку, «Подписать» называет её «
+Pull	Разгон
+QR log	QR-журнал
+READOUTS	ПОКАЗАНИЯ
+RESET	СБРОС
+RPM readout	Число оборотов
+Race	Гонка
+Read all done:	Прочитано всё:
+Recordings	Записи
+Recordings:	Записи:
+Red	Красный
+Reset settings to defaults	Сбросить настройки по умолчанию
+Reset to defaults	Сбросить по умолчанию
+SIZE	РАЗМЕР
+SOC estimate quality	Качество оценки заряда
+Safe mode	Безопасный режим
+Safe mode reset	Сброс безопасного режима
+Safe mode: Try normal start again	Безопасный режим: снова попробовать обычный запуск
+Saving...	Сохраняю...
+Saving:	Сохранение:
+Screen	Экран
+Select	Выберите
+Sent	Передано
+Sequence stopped:	Последовательность остановлена:
+Sequence:	Последовательность:
+Settings history	История настроек
+Settings reset to defaults (	Настройки сброшены по умолчанию (
+Shift points need full-throttle pulls up to the redline	Для точек переключения нужны разгоны в пол до красной зоны
+Shown	Показана
+Signal Hunter	Signal Hunter
+Since	С
+Size:	Размер:
+Small	Мелкий
+Small: more text per code, hold the phone steady.	Мелкий: больше текста на код, держите телефон ровно.
+Source	Источник
+Spark plugs	Свечи зажигания
+Starting normally ...	Обычный запуск ...
+Status	Состояние
+Stealth not started:	Скрытность не запущена:
+Stealth stopped:	Скрытность остановлена:
+Stop	Стоп
+Stop all	Остановить всё
+Strobe speed	Скорость стробоскопа
+TEMPS	ТЕМП.
+Take a photo of every page and add	Сфотографируйте каждую страницу и приложите
+The app	Приложение
+The last	Последние
+The newest lines are on page 1.	Новые строки — на странице 1.
+This car has a hybrid battery (found by the app)	У этой машины гибридная батарея (определено приложением)
+This car sends tyre pressures (found by the app)	Эта машина передаёт давление в шинах (определено приложением)
+This is at the top now, so it can be undone.	Теперь это наверху, поэтому его можно отменить.
+Timed from the jump in engine torque: an estimate	Отсчёт от скачка момента двигателя: оценка
+Too hard to scan? Try Size: Large.	Плохо сканируется? Попробуйте Размер: Крупный.
+Took	Заняло
+Track	Трек
+Try normal start again	Снова попробовать обычный запуск
+UNIT	ЕДИНИЦЫ
+UTC	UTC
+VFD glow	Свечение VFD
+Values that change 3 times in the first 10 quiet seconds, and counters, checksums and clocks by name, are left out (Settings > Signal Hunter: show noisy values).	Значения, которые меняются 3 раза за первые 10 тихих секунд, а также счётчики, контрольные суммы и часы по имени, исключаются (Настройки > Signal Hunter: показывать шумные значения).
+Vehicle	Автомобиль
+WHAT	ЧТО
+WHERE IT FAILED	ГДЕ СЛОМАЛОСЬ
+Wave	Волна
+Went back	Возврат выполнен
+Window from	Окно с
+Yellow	Жёлтый
+You	Вы
+about	около
+above	выше
+above full	выше полного
+against	против
+app start (until it can draw)	запуск приложения (до первой отрисовки)
+as measured on one car	по замеру на одной машине
+at minimum	на минимуме
+availability	доступность
+back after an ignition cycle	вернётся после цикла зажигания
+before it	до неё
+before,	до,
+below minimum	ниже минимума
+best (fastest 10 %)	лучшее (быстрейшие 10 %)
+better	лучше
+bytes	байт
+centre	центр
+changed	изменилось
+changed; the old ones are in Settings history). Now Try normal start again.	изменено; старые — в истории настроек). Теперь «Снова попробовать обычный запуск».
+changes	изменений
+changes a second, last minute	изменений в секунду, последняя минута
+changes kept	изменений сохранено
+changes, newest first. Going back is kept here too, so it can be undone.	изменений, сначала новые. Возврат тоже записывается сюда, поэтому его можно отменить.
+cluster-render started	cluster-render запущен
+corner	угол
+counter	счётчик
+demo data	демоданные
+drawing its first screen	при отрисовке первого экрана
+drives	поездок
+drives it (bigger = shorter gear)	её едет (больше = короче передача)
+drops a gear in	понижает передачу за
+engine unit	блок двигателя
+every	каждые
+failed to start	не запустилось
+faults in	ошибок в
+frames a second	кадров в секунду
+front left	передняя левая
+front right	передняя правая
+full: average   faded: best (fastest 10 %)	сплошная: среднее   бледная: лучшее (быстрейшие 10 %)
+gearbox oil now	масло КПП сейчас
+gone	пропало
+graded	с оценкой
+h (not counted)	ч (не учтено)
+h driving,	ч в движении,
+h standing, fuel from	ч на месте, топливо с
+harder than	сильнее
+held	удержано
+held the gear	удержала передачу
+high beam channel	канал дальнего света
+high beam not learned yet	дальний свет ещё не изучен
+in gear	на передаче
+in its background work	в фоновой работе
+in the last minute	за последнюю минуту
+in the tank	в баке
+interfaces	интерфейсах
+interfaces, split into single values. Not raw CAN: the head unit never shows apps that.	интерфейсах, разбитых на отдельные значения. Не сырой CAN: головное устройство его приложениям не показывает.
+interval	интервал
+is running	работает
+kickdowns,	кикдаунов,
+km/h	км/ч
+knob: choose  ·  press: open	контроллер: выбор  ·  нажатие: открыть
+knob: choose a gauge  ·  press: its value and the layout  ·  push up / down: page	контроллер: выбор шкалы  ·  нажатие: значение и макет  ·  вверх / вниз: страница
+knob: scroll  ·  push up / down: page	контроллер: прокрутка  ·  вверх / вниз: страница
+l in the tank	л в баке
+l/100 km	л/100 км
+learning	обучение
+learns after two hits of the limiter, each held half a second, oil warm	обучается после двух упоров в отсечку, каждый по полсекунды, масло прогрето
+log, so Settings > QR log carries your list too.	приложения, так что Настройки > QR-журнал тоже несут ваш список.
+low:	низко:
+manual	вручную
+marked	отмечено
+min, or at once when the car moves or is locked and left.	мин или сразу, когда машина тронется или будет закрыта и оставлена.
+more lines not shown)	строк не показано)
+ms a beat	мс на такт
+ms from the kick to the lower gear.	мс от кикдауна до низшей передачи.
+ms on average,	мс в среднем,
+new,	новых,
+newest first	сначала новые
+no answer from the body module	нет ответа от кузовного блока
+no fuel figure for	нет данных о топливе для
+no headlight unit answered (Stealth needs LED headlights with their own unit)	не ответил ни один блок фар (для скрытности нужны LED-фары со своим блоком)
+no lamp control found yet	управление лампами ещё не найдено
+noise counted too	шум тоже учтён
+noisy hidden	шумные скрыты
+none was caught (it stopped or hung)	не поймано (остановилось или зависло)
+normal	норма
+not a file	не файл
+not available now	сейчас недоступно
+not in this unit	нет в этом блоке
+not in this unit type	нет в этом типе блока
+not in this version	нет в этой версии
+not known	неизвестно
+not measured	не измерено
+not supported	не поддерживается
+now,	сейчас,
+of target	от цели
+oil warm	масло прогрето
+on: the first	вкл: первые
+one more, held half a second, oil warm	ещё один, удержать полсекунды, масло прогрето
+over 90 °C	выше 90 °C
+per driving mode, and when the gearbox kept the gear.	по режимам движения, и когда КПП удержала передачу.
+press to resume	нажмите, чтобы продолжить
+press: keep  ·  this trip, and trips that had no price, follow it; the others keep theirs	нажатие: сохранить  ·  эта поездка и поездки без цены следуют за ней; остальные сохраняют свою
+profile	профиль
+quiet	тишина
+ready at	готово при
+rear left	задняя левая
+rear right	задняя правая
+refused (security access) · try diagnostic mode: press Start 3 times without the brake, then again	отказ (защищённый доступ) · попробуйте диагностический режим: нажмите Start 3 раза без тормоза, затем снова
+refused:	отказ:
+remaining	осталось
+reset	сброшен
+revs start rising	обороты начинают расти
+rows)	строк)
+rpm per km/h	об/мин на км/ч
+s after	с после
+s after, to step through on Playback.	с после, чтобы пролистать в воспроизведении.
+s at most)	с максимум)
+s before and	с до и
+s more	с ещё
+security access · try diagnostic mode (Start 3 times, no brake); else this VIP needs an unlock	защищённый доступ · попробуйте диагностический режим (Start 3 раза без тормоза); иначе этому VIP нужна разблокировка
+set by hand	задано вручную
+set the fuel price	укажите цену топлива
+set to	установлено на
+setting	настройка
+shift timing: not saved	время переключения: не сохранено
+shifts)	переключений)
+since	с
+since Mark before at	с «Отметить до» в
+snapshot	снимок
+so far	пока
+so far)	пока)
+something happens	что-то случилось
+something happens: it keeps	что-то случится: сохраняется
+something, choose its label in Settings (Signal Hunter: label),	что-то, выберите подпись в Настройках (Signal Hunter: подпись),
+soon after starting	вскоре после запуска
+status fields the apps here read, on	полей состояния, которые читают здешние приложения, на
+step	шаг
+stopped answering (ignition on?)	перестал отвечать (зажигание включено?)
+stopped:	остановлено:
+that have a value show	со значением показываются
+the body module refused	кузовной блок отказал
+the label Label it uses now:	подпись, которую «Подписать» использует сейчас:
+the last 8 s, newest on top; a row lights up as it changes	последние 8 с, новые сверху; строка подсвечивается при изменении
+the photos to your issue on GitHub.	фото к вашему issue на GitHub.
+the time from the kick to the lower gear shows here,	время от кикдауна до низшей передачи появится здесь,
+this start	этот запуск
+this unit has no such value	у этого блока нет такого значения
+times UTC	время UTC
+times in a row, so it started with the basics only.	раз подряд, поэтому запущено только основное.
+torque in	момент в
+transport busy	транспорт занят
+under 1 km	меньше 1 км
+under 40 °C	ниже 40 °C
+upshifts take	переключения вверх занимают на
+value moved	значение сдвинулось
+values moved	значений сдвинулось
+values on	значений на
+vs shift point	против точки переключения
+while moving	в движении
+while starting	при запуске
+writes a second	записей в секунду
+x (Settings > Signal Hunter: play speed). White line: where the playback is; red: the moment you saved.	x (Настройки > Signal Hunter: скорость воспроизведения). Белая линия — позиция воспроизведения; красная — момент сохранения.
+x held	x удержано
+xDrive is back · the transfer case reports it on	xDrive вернулся · раздатка сообщает, что он включён
+xDrive on brings it back	включение xDrive вернёт его

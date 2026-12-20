@@ -978,7 +978,7 @@ checks.push(
         let lt = new LocalTime({ dataDir: dir, log, now: () => clock });
         // Poland in winter: the HMI shows 13:29 while UTC is 12:29 (seconds and a late sample: still the nearest 15 min)
         assert.strictEqual(lt.fromLocal({ date: { day: 27, month: 11, year: 2026 }, time: { hour: 13, minute: 29, second: 41 } }), 3600000);
-        assert(lines.some((m) => /local time: UTC\+1$/.test(m)), lines.join(' | '));
+        assert(lines.some((m) => /local time \(AutoTime\): UTC\+1$/.test(m)), lines.join(' | '));
         assert.strictEqual(lt.at(clock).getUTCHours(), 13, 'a moment read in local time');
         // nonsense refused, the offset kept
         assert.strictEqual(lt.fromLocal({ date: { day: 0, month: 13, year: 0 }, time: { hour: 99 } }), null);

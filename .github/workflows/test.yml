@@ -33,9 +33,6 @@ jobs:
           node test/cluster_plus_ru_test.js
           rm -rf dist oap-sdk
 
-      - name: Ambient config tests (Sport Individual with Adaptive)
-        run: node test/ambient_sport_individual_test.js
-
       - name: Cockpit tests
         run: |
           cd third_party/snorkmitzumi-idrive-apps

@@ -45,7 +45,7 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 
 ## Версия
 
-Версия Cluster+ совпадает с оригиналом (**0.9.20**), Cockpit — **3.1.7** (как у оригинала). При новой версии оригинала меняется `UPSTREAM_VERSION` в `ru/translations.py`.
+Версия Cluster+ совпадает с оригиналом (**0.9.22**), Cockpit — **3.3.1** (как у оригинала). При новой версии оригинала меняется `UPSTREAM_VERSION` в `ru/translations.py`.
 
 ## Обновление до новой версии Cluster+
 
@@ -53,19 +53,20 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 2. `python3 ru/apply_ru.py` — скажет, какой фрагмент не найден или какой строки нет в переводе; новые строки — в `ru/cluster_plus_ru.py`.
 3. Сборка и тесты (см. выше).
 
-## Ambient config: Sport Individual вместе с Adaptive
+## Ambient config
 
-Эта правка обязательна для каждой версии: она лежит в `ru/apply_cmg.py` и накладывается после копирования оригинала. Если оригинал изменил строки, `apply_cmg.py --check` в CI упадёт и скажет, какой фрагмент не найден; тогда правку нужно перенести заново. Тест — `test/ambient_sport_individual_test.js`. Версия приложения всегда как у оригинала.
+С 2.8.24 (20.12.2026) приложение как у оригинала, только перевод: прежняя правка «Sport Individual (PHEV) = Adaptive» убрана по желанию владельца. В `ru/apply_cmg.py` для него остались только шаблоны фраз с числом (рычаг).
 
 # Сборка, перевод и тесты по приложениям
 
 ## Cockpit
 
-* Исходники — `third_party/snorkmitzumi-idrive-apps/` (копия `snorkmitzumi/idrive-apps` 3.1.7, лицензия PolyForm Noncommercial: только некоммерческое использование).
+* Исходники — `third_party/snorkmitzumi-idrive-apps/` (копия `snorkmitzumi/idrive-apps` 3.3.1, лицензия PolyForm Noncommercial: только некоммерческое использование).
 * Перевод — `ru/cockpit_translations.py`, наложение — `python3 ru/apply_cockpit.py` (`--check` проверяет).
-  Добавляет слова в `kit/runtime/locales/ru.json`, убирает суффикс `-ru.1` у версии, версия как у оригинала (**3.1.7**), при новой версии оригинала меняется `UPSTREAM_VERSION`.
+  Добавляет слова в `kit/runtime/locales/ru.json`, убирает суффикс `-ru.1` у версии, версия как у оригинала (**3.3.1**), при новой версии оригинала меняется `UPSTREAM_VERSION`.
 * Сборка: `cd third_party/snorkmitzumi-idrive-apps && python3 kit/tools/build.py cockpit_combo --language ru --no-sdk`; тесты — `kit/tools/test_*.js`.
-* Релиз: тег `cockpit_combo@3.1.7`. Строки только для журнала и технические идентификаторы остаются английскими.
+* Cockpit Plus (1.5.1, основа 3.1.7) с 20.12.2026 собирается из того же набора 3.3.1, но не обновлялся и не перевыпускался; в `shared/ambient_config` и `kit/tools/test_ambient_modes.js` остались его правки (`setGroup`, `cockpit_plus` в PEER_NAMES), их нужно переносить при обновлении.
+* Релиз: тег `cockpit_combo@3.3.1`. Строки только для журнала и технические идентификаторы остаются английскими.
 
 ## Поворотники на HUD
 
@@ -136,7 +137,8 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 ## Ambient config, Live Data, Redline, Engine Config
 
 * Исходники — `third_party/cauliflowermossgrape-apps/` (нужные части оригинала), доработка — `ru/apply_cmg.py` и `ru/cmg_translations.py`. Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-apps <id> --no-sdk`. Релиз: теги вида `<id>@<версия оригинала>` (например `ambient_config@2.8.13`, `live_data@1.2.17`, `redline@2.1.17`, `live_adjustments@0.9.25`); идентификаторы такие же, как у автора.
-* С оригинала e7aae99 (13.12.2026: Live Data 1.2.18, Redline 2.1.18, Engine Config 0.9.26, Ambient config 2.8.14) взяты только исправление защиты сна (`kit/runtime/diag.js`, `condition.js`) и `app.json` этих приложений. Изменение набора d54fb2c (язык приложения по языку iDrive: `hmi-language.js`, `i18n.js`, `mgu.js`, `display.js`, `build.py`, `localize.py`) **не взято**: у нас язык переключает `ru/auto_language`. `UPSTREAM_COMMIT` остаётся 3fed142 для набора; при следующем полном обновлении — решить, брать ли его, и проверить, что `ru/auto_language` с ним работает.
+* 20.12.2026 набор и приложения обновлены целиком до оригинала 4f0954b (Redline 2.1.36, Ambient config 2.8.24, Live Data 1.2.20, Engine Config 0.9.27), включая изменение набора d54fb2c (язык по iDrive). В нашей сборке оно не включается: пакет собирается английским, `locale.json` без `hmiStrings`, язык переключает `ru/auto_language` (его `patch_i18n` понимает и новый `let dict`).
+* Недостающие русские строки из PR 324 (ветка `ru-missing-rows` форка) лежат в `ru/cmg_rows.tsv`; новые — в `NEW_2012` в `ru/cmg_translations.py`. Тест `test_ambient_lever.js` оригинала ищет в `main.js` исходную подсказку рычага и с нашим шаблоном не проходит (это ожидаемо, в CI его нет).
 
 ## Signal Finder Test (signal_finder) — убран из Store
 
@@ -162,5 +164,5 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 * Исходники — копии оригиналов с ядром (kit) авторов, оно не меняется: `third_party/bimmer-lab-apps` (bimmer-lab/apps, MIT; Cluster Themes 0.19.11, HUD Widgets 0.15.10) и `third_party/eroobeeroo-idrive7-cluster-info` (eroobeeroo/idrive7-cluster-info, PolyForm Noncommercial: только некоммерческое использование; Centre 0.12.1, Info 1.6.11, Layouts 0.31.1). Коммит оригинала — в `UPSTREAM_COMMIT`.
 * Сборка: `python3 ru/build_source.py <id> --no-sdk` (результат в `dist/` набора). Скрипт собирает английский пакет штатным build.py автора, добавляет русские слова, кириллические шрифты (в `ru/source_apps`, по сборке DarkMuse1/idrive7-apps-ru, MIT) и делает пакет двуязычным (`ru/auto_language`).
 * Слова: `ru/source_apps/localization/<набор>/ru.json` плюс мои дополнения в `ru/source_words.py`. При новой версии оригинала: заменить `apps`, `kit`, `shared`, обновить `UPSTREAM_COMMIT`, запустить `python3 ru/check_source_words.py` (он перечислит строки настроек без перевода), добавить перевод в `ru/source_words.py`.
-* Релиз: теги `cluster_themes@0.19.11`, `idrive_hud_widgets@0.15.10`, `cluster_centre@0.12.2`, `cluster_info@1.8.3`, `cluster_layouts@0.31.2`. Требуется `cluster-render` (источник `robertnisipeanu/idrive-apps`).
+* Релиз: теги `cluster_themes@0.19.11`, `idrive_hud_widgets@0.15.10`, `cluster_centre@0.12.2`, `cluster_info@1.9.1`, `cluster_layouts@0.31.2`. Требуется `cluster-render` (источник `robertnisipeanu/idrive-apps`).
 * Тесты авторов: `node kit/tools/test_runtime.js`, `test_cluster_info.js`, `test_cluster_info_overlay.js` в `third_party/eroobeeroo-idrive7-cluster-info`.

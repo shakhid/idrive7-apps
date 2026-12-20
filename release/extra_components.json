@@ -114,7 +114,7 @@
         "output": "third_party/cauliflowermossgrape-apps/dist/{id}@{version}.tgz"
       },
       "title": "Ambient config",
-      "description": "English: Any colour on the ambient light, animations, and a look for each driving mode. On hybrids Sport Individual shares the colour with Adaptive (change by shakhid). Russian translation by shakhid. Русский: Любой цвет подсветки салона, анимации и свой вид для каждого режима движения. На гибридах Sport Individual делит цвет с Adaptive (это изменение добавил shakhid)."
+      "description": "English: Any colour on the ambient light, animations, and a look for each driving mode. Russian translation by shakhid. Русский: Любой цвет подсветки салона, анимации и свой вид для каждого режима движения."
     },
     {
       "id": "live_data",
