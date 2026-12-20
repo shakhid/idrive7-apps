@@ -35,6 +35,9 @@ def patch_i18n(text):
         if text.count(old) != 1:
             raise ValueError('Unsupported author i18n source: ' + old[:60])
         text = text.replace(old, new, 1)
+    # newer kits (cauliflowermossgrape d54fb2c, own HMI language) already declare these with let
+    for name in ('dict', 'language', 'localizedValues'):
+        text = text.replace('let %s = ' % name, 'const %s = ' % name, 1) if ('let %s = ' % name) in text.split('\nfunction', 1)[0] else text
     replace('const dict = locale.strings || {};', 'const dict = Object.assign({}, locale.strings || {});')
     replace("const language = locale.language || 'en';", "let language = locale.language || 'en';")
     has_localized_values = 'const localizedValues = new Set(Object.values(dict));' in text

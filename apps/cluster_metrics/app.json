@@ -2,7 +2,7 @@
   "id": "cluster_metrics",
   "title": "Cluster+",
   "description": "Приборка и HUD в стиле Stock+ для BMW iDrive 7: расход и мощность, текущая передача, температуры салона и силовой установки, заряд ВВ батареи, шкалы гидравлического тормоза и зарядки, виджеты «Медиа / Поездка / TPMS / Зарядка» и навигация на HUD. Русская версия: github.com/shakhid/idrive7-ru",
-  "version": "0.9.20",
+  "version": "0.9.22",
   "autostart": true,
   "license": "GPL-3.0-only",
   "vendor": "chyiz",

@@ -724,6 +724,65 @@ NEW_DEC = {
         'На этом DSC включение xDrive недоступно · вернётся после цикла зажигания',
 }
 
+# --- оригинал 4f0954b (20.12.2026): Redline 2.1.36, Ambient config 2.8.24, Live Data 1.2.20 ---
+NEW_2012 = {
+    # Redline: вкладки и индикаторы HUD
+    'Readouts': 'Показания',
+    'Alerts': 'Предупреждения',
+    'Place': 'Место',
+    'As the arrows': 'Как стрелки',
+    'As the car': 'Как у машины',
+    'Indicators: blind spot warnings (beside the arrows)': 'Индикаторы: предупреждения о слепой зоне (рядом со стрелками)',
+    'Indicators: blink earlier by (to match the cluster)': 'Индикаторы: мигать раньше на (чтобы совпадало с приборкой)',
+    'Indicators: colour of the time': 'Индикаторы: цвет времени',
+    'Readouts: a place of their own (their own size and position)': 'Показания: своё место (свой размер и положение)',
+    'Readouts: left / right': 'Показания: влево / вправо',
+    'Readouts: size': 'Показания: размер',
+    'Readouts: up / down': 'Показания: вверх / вниз',
+    'This car has the blind spot warning (found by the app)': 'В этой машине есть предупреждение о слепой зоне (нашло приложение)',
+    'Time: white': 'Время: белое',
+    'Time: grey': 'Время: серое',
+    'Time: as arrows': 'Время: как стрелки',
+    'Its corner: Place > Directions': 'Его угол: Место > Подсказки поворота',
+    'Own size and place': 'Свой размер и место',
+    'This layout keeps its readouts in the gauge': 'В этом виде показания остаются в приборе',
+    'Switch on to size and move the readouts apart from the gauge': 'Включите, чтобы менять размер и место показаний отдельно от прибора',
+    'The turn-by-turn directions; the tyre widget shows there too': 'Подсказки поворотов; там же виджет шин',
+    'Blind spot': 'Слепая зона',
+    'Size and place: Place > Indicators': 'Размер и место: Место > Индикаторы',
+    'The turn signals, Auto Hold and the blind spot, under the tach unless moved on Place':
+        'Поворотники, Auto Hold и слепая зона: под тахометром, если не перенесены на вкладке «Место»',
+    "Each part's size and place on the glass, for this setup; the part you edit is outlined":
+        'Размер и место каждой части на стекле для этого вида; изменяемая часть обведена',
+    'your car blinks every': 'ваша машина мигает каждые',
+    # Ambient config
+    'Roof hub driver side': 'Потолочный блок, сторона водителя',
+    'Roof hub passenger side': 'Потолочный блок, сторона пассажира',
+    'Police: flashes on one side before the other': '«Полиция»: вспышек с одной стороны перед другой',
+    'Strobe: flashes a second (Max: about 5)': 'Стробоскоп: вспышек в секунду (Max: около 5)',
+    'Strobe: how long each flash is lit': 'Стробоскоп: сколько горит каждая вспышка',
+    'How long each flash is lit': 'Сколько горит каждая вспышка',
+    'Flashes a second (Max: about 5, as fast as the car takes them)': 'Вспышек в секунду (Max: около 5, насколько быстро их принимает машина)',
+    'Sharp': 'Резко',
+    'Even': 'Ровно',
+    'Short gap': 'Короткая пауза',
+    'Sport Plus': 'Спорт плюс',
+    'Sport Plus / XtraBoost': 'Спорт плюс / XtraBoost',
+    "Sport's colour": 'Цвет Спорт',
+    "The Colour tab's colour": 'Цвет со вкладки «Цвет»',
+    "Nothing chosen: the Colour tab's colour": 'Ничего не выбрано: цвет со вкладки «Цвет»',
+    "Sport's": 'как у Спорт',
+    'Tap Original colour again to undo it.': 'Нажмите «Исходный цвет» ещё раз, чтобы отменить.',
+    'Colour for': 'Цвет для',
+    'Animation for': 'Анимация для',
+    'will look': 'будет выглядеть так',
+    # Live Data
+    'Knocks this drive': 'Детонации за поездку',
+    'Misfires this drive': 'Пропуски зажигания за поездку',
+    'Misfires this drive, all cylinders': 'Пропуски зажигания за поездку, все цилиндры',
+    'Misfires this drive, cylinder': 'Пропуски зажигания за поездку, цилиндр',
+}
+
 SPECIAL_ABBREVIATIONS = {}
 
 
@@ -761,15 +820,26 @@ def numeric_words(strings):
     return out
 
 
+def fork_rows():
+    """ru/cmg_rows.tsv: строки PR 324 (ветка ru-missing-rows), которых ещё нет в словаре оригинала."""
+    from pathlib import Path
+    rows = {}
+    for line in (Path(__file__).resolve().parent / 'cmg_rows.tsv').read_text(encoding='utf-8').splitlines():
+        if line and not line.startswith('#') and '\t' in line:
+            key, value = line.split('\t', 1)
+            rows[key] = value
+    return rows
+
+
 def all_words():
-    merged = {}
-    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC):
+    merged = fork_rows()
+    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC, NEW_2012):
         merged.update(table)
     return merged
 
 # Описания для каталога MGU Store (названия приложений остаются оригинальными)
 DESCRIPTIONS = {
-    'ambient_config': 'Любой цвет подсветки салона, анимации и свой вид для каждого режима движения. На гибридах Sport Individual делит цвет с Adaptive (это изменение добавил shakhid).',
+    'ambient_config': 'Любой цвет подсветки салона, анимации и свой вид для каждого режима движения.',
     'live_data': 'Живые данные автомобиля и его блоков только для чтения, бортовой компьютер со стоимостью топлива и собственные экраны со шкалами, один из них как виджет главного экрана.',
     'redline': 'Полноэкранный тахометр с индикаторами переключения, передачей, оценкой переключений и защитой холодного двигателя от высоких оборотов; время переключений, тяга на каждой передаче и kickdown; HUD от @biscotit.',
     'live_adjustments': 'Engine Config для BMW MGU ID7. Заслонка выхлопа: OEM, ОТКРЫТО и ЗАКРЫТО по штатной диагностической связи или по режиму движения (Sport открыта, Eco Pro закрыта); удерживается против таймаута DME, закрытие возвращается автомобилю выше заданных оборотов. Если в настройках выбран BM3 или MHD: переключение карт двигателя, хлопки, ASD и Max Cooling. Экспериментально: xDrive выключен до следующего цикла зажигания (DSC LMV_FUNKTION), под отдельной настройкой.',

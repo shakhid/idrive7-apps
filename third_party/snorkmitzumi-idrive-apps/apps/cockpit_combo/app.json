@@ -2,7 +2,7 @@
   "id": "cockpit_combo",
   "title": "Cockpit",
   "description": "Вкладки одного приложения: Движение (двигатель, наддув, мощность, xDrive, батареи в стиле M Vitals), Динамика (виртуальный динамометр и таймер разгона), Сиденья, M View (шины, температуры масла, ОЖ и КПП, пропуски зажигания по цилиндрам, топливные коррекции и угол зажигания) и цвета, анимации и режимы движения из Ambient config. Собрано из программ M Vitals, Virtual Dyno, Drag Timer и Ambient config (cauliflowermossgrape), сиденья и M View — свой код автора (snorkmitzumi). Русский перевод shakhid.",
-  "version": "3.1.7",
+  "version": "3.3.1",
   "vendor": "custom",
   "loggingId": "OAA3",
   "iconGlyph": "gauge",
@@ -62,9 +62,10 @@
       "mileage": "rs"
     },
     "de.bmw.infotainment.KombiIF": {
-      "_optional": "Trips: the fuel in the tank and the odometer",
+      "_optional": "Trips: the fuel in the tank and the odometer; the cluster's clock for the local time",
       "statusRangeTankStatus": "rs",
       "statusTimeDate": "rs",
+      "statusShowTimeDate": "rs",
       "timeDateUTC": "rs"
     },
     "com.harman.infotainment.systeminfrastructure.autotime.autotime.AutoTime": {
@@ -779,6 +780,16 @@
       "hidden": true
     },
     {
+      "key": "turnModeColour",
+      "group": "Ambient light",
+      "when": {
+        "tabAmbient": true
+      },
+      "label": "Ambient: turn signal glow in the driving mode's colour",
+      "type": "bool",
+      "default": false
+    },
+    {
       "key": "doorRed",
       "group": "Ambient light",
       "when": {
@@ -796,6 +807,26 @@
         "tabAmbient": true
       },
       "label": "Ambient: open door shows the car's own warning (G20 / G26)",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "footwellDoor",
+      "group": "Ambient light",
+      "when": {
+        "tabAmbient": true
+      },
+      "label": "Ambient: footwell lights white with a door open (the car's own entry light)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "footwellCar",
+      "group": "Ambient light",
+      "when": {
+        "tabAmbient": true
+      },
+      "label": "Ambient: footwell lights always the car's (keeps the white reading light)",
       "type": "bool",
       "default": false
     },

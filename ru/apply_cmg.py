@@ -141,25 +141,8 @@ def main():
           "    parser.add_argument('apps', nargs='*')\n    args = parser.parse_args()", 'флаг --no-sdk')
     patch(bp, "        build(i, args.language, preview_only=args.preview_only)\n",
           "        build(i, args.language, preview_only=args.preview_only, no_sdk=args.no_sdk)\n", 'вызов build с no_sdk')
-    # Ambient config: Sport Individual (PHEV) делит цвет и анимацию с Adaptive (добавил shakhid)
     amb = SRC / 'apps' / 'ambient_config'
-    patch(amb / 'ambient.js', "15: 'sport', 16: 'sport', 23: 'sport'", "15: 'sport', 16: 'adaptive', 23: 'sport'",
-          'PHEV Sport Individual входит в группу Adaptive')
-    patch(amb / 'ambient.js', "const mode = /ADAPTIV/.test(w) ? 'adaptive'", "const mode = /ADAPTIV|PHEV.*SPORT.*INDIVIDUAL/.test(w) ? 'adaptive'",
-          'неизвестное имя PHEV Sport Individual — тоже Adaptive')
     mp = amb / 'main.js'
-    # modeTitle живёт там же, где интерфейс (ambient из ctx.background), а не в background()
-    old_line = "\n    const modeTitle = (m) => (m === 'adaptive' && ambient.modes().indexOf('hybrid') >= 0 ? 'Adaptive / Sport Ind.' : MODE_NAMES[m]);"
-    if old_line in read(mp):
-        changed.append('main.js: modeTitle перенесён в область интерфейса')
-        write(mp, read(mp).replace(old_line, ''))
-    patch(mp, "        const { ambient, lights, control, active, others, strobe, checks, lookAgain } = ctx.background || await background(ctx);\n",
-          "        const { ambient, lights, control, active, others, strobe, checks, lookAgain } = ctx.background || await background(ctx);\n"
-          "        const modeTitle = (m) => (m === 'adaptive' && ambient.modes().indexOf('hybrid') >= 0 ? 'Adaptive / Sport Ind.' : MODE_NAMES[m]);\n",
-          'modeTitle: Adaptive / Sport Ind. в заголовках')
-    if read(mp).count('MODE_NAMES[editing]'):
-        changed.append('main.js: заголовки панелей через modeTitle')
-        write(mp, read(mp).replace('MODE_NAMES[editing]', 'modeTitle(editing)'))
     # Ambient config: фразы с числом в середине (рычаг: моргания, удержание) — шаблоном, иначе переводчик набора
     # их не находит (кусок фразы рядом с цифрой не совпадает) и строка выходит наполовину английской
     patch(mp, "G.button(cv, t, 520, 356, 106, 42, pulls + ' flashes',",

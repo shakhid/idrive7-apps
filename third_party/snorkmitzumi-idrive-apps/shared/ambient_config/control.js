@@ -14,7 +14,7 @@
  * The car locked and left (parked or standby, nobody in it: away(true)): every light back to the car's own and nothing
  * renewed; someone back in (living, ignition, driving): the look again, with the welcome sweep when it is on.
  * Over the look (or the car's own colour), with their settings switched on (both off by default): turn(side) - while a turn signal is on, that side's
- * front door line sweeps green front to back like a car's dynamic indicator, then goes dark (sweep(); setting turnGlow; hazards: both sides; not with
+ * front door line sweeps green (setting turnModeColour: the colour on now) front to back like a car's dynamic indicator, then goes dark (sweep(); setting turnGlow; hazards: both sides; not with
  * the car locked and left); doors(open) - an open door's line blinks red until it closes (setting doorRed; not with
  * the car locked and left, so a door left open does not keep the body module awake); with the hazards on (setting
  * hazardRed) every light pulses red, bright then dim, in place of the turn glow (not with the car locked and left). Left is
@@ -44,6 +44,7 @@ const halves = () => {
         return on;
     };
 };
+const isFootwell = (l) => !!l && /^Footwell /.test(l.name || '');
 const blink = (rgb) => { const lit = halves(); return (t) => (lit(t) ? { rgb, bright: 100 } : { rgb: [0, 0, 0], bright: 0 }); };
 const pulse = (rgb) => { const lit = halves(); return (t) => ({ rgb, bright: lit(t) ? 100 : PULSE_DIM }); };
 /* The turn glow as a dynamic indicator (Cockpit 3.1.1): a line's sections light one after another, front to back, SWEEP_STEP_MS
@@ -103,7 +104,7 @@ class Control {
         this._grace = o.turnGraceMs == null ? TURN_GRACE_MS : o.turnGraceMs; this._turnOff = null;
         this._mode = null; this._night = false; this._away = false; this._shown = null; this._flashAt = 0; this._poll = null;
         this._turn = null; this._doors = [];
-        this._carDoors = {}; this._carDoorTimer = null; this._carDoorNo = false; this._carOwn = '';
+        this._carDoors = {}; this._carDoorTimer = null; this._carDoorNo = false; this._carOwn = ''; this._fw = '';
     }
 
     look() { const l = this.settings.get('look'); return valid(l) ? copy(l) : copy(DEFAULT_LOOK); }
@@ -154,6 +155,7 @@ class Control {
         // into any Sport variant from another group (Comfort to Sport+, not Sport to Sport+)
         if (groupOf(m) === 'sport' && was && groupOf(was) !== 'sport' && this.settings.get('sportPulse')) {
             this._show(Object.assign(copy(t.look || this.look()), { kind: 'pulse', then: t.look }));
+            if (this._turnSides) this._turnGlow();
             return;
         }
         this.apply();
@@ -193,20 +195,50 @@ class Control {
             this.lights.overlay('hazard', hazard ? () => true : null, pulse(RED));
         }
         const turn = this.settings.get('turnGlow') === true && !this._away && !hazard ? this._turn : null;
-        const sides = turn === 'both' ? ['driver', 'passenger'] : turn ? [side(turn)] : [];
+        this._turnSides = turn === 'both' ? ['driver', 'passenger'] : turn ? [side(turn)] : [];
+        this._turnGlow();
         const all = () => this.lights.lights || [];
-        const key = sides.join();
-        if (key !== this._glow) {
-            this._glow = key;
-            this.lights.overlay('turn', sides.length ? turnLightsOf(all, sides) : null, sweep(GLOW, sides.length));
-        }
         this._carDoor();
+        this._footwell();
         // our red blink: the open doors the car's own warning doesn't show
         const doors = this.settings.get('doorRed') === true && !this._away ? this._doors.filter((d) => !this._carDoors[d]) : [];
         if (doors.join() !== this._red) {
             this._red = doors.join();
             this.lights.overlay('doors', doors.length ? linesOf(all, (l) => doors.indexOf(doorOf(l)) >= 0) : null, blink(RED));
         }
+    }
+
+    /** The turn glow's colour: green, or with turnModeColour (Cockpit 3.3.1) the colour on now (a driving mode's look or the
+     *  driver's own, its upper colour); green where none is known (BMW's own colour, nothing lit). */
+    glowColour() {
+        if (this.settings.get('turnModeColour') !== true) return GLOW;
+        const l = this.target().look, u = l && l.upper;
+        const rgb = u && Array.isArray(u.rgb) && u.rgb.length === 3 ? u.rgb : null;
+        return rgb && !(u.bright <= 0) && rgb.some((x) => x > 0) ? rgb.slice() : GLOW;
+    }
+    /** The turn glow's overlay, renewed when its sides or its colour change. */
+    _turnGlow() {
+        const sides = this._turnSides || [], all = () => this.lights.lights || [];
+        const rgb = this.glowColour(), key = sides.join() + (sides.length ? '/' + rgb.join() : '');
+        if (key === this._glow) return;
+        this._glow = key;
+        this.lights.overlay('turn', sides.length ? turnLightsOf(all, sides) : null, sweep(rgb, sides.length));
+    }
+
+    /**
+     * The footwell lights have a second, bright white LED the body module switches on for an open door or the reading
+     * light; our colour, written again every 40 s, covers it (upstream #275). Setting footwellDoor (on by default): with
+     * a door open the footwell lights are the car's, so its white shows, and ours again once the doors are shut. Setting
+     * footwellCar (off by default): the footwell lights stay the car's all the time (the white reading light too: no
+     * signal says it is on).
+     */
+    _footwell() {
+        const always = this.settings.get('footwellCar') === true;
+        const door = this.settings.get('footwellDoor') !== false && this._doors.length > 0;
+        const want = always ? 'always' : door ? 'door' : '';
+        if (want === this._fw) return;
+        this._fw = want;
+        this.lights.carOwn('footwell', want ? isFootwell : null);
     }
 
     /**
@@ -249,6 +281,7 @@ class Control {
     apply() {
         const t = this.target();
         if (t.look) this._show(t.look); else { this._shown = null; this.lights.carColour(); }
+        if (this._turnSides) this._turnGlow();      // a glow in the colour on now follows a new mode or look
     }
 
     _show(scene) {
