@@ -65,7 +65,7 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 * Перевод — `ru/cockpit_translations.py`, наложение — `python3 ru/apply_cockpit.py` (`--check` проверяет).
   Добавляет слова в `kit/runtime/locales/ru.json`, убирает суффикс `-ru.1` у версии, версия как у оригинала (**3.3.1**), при новой версии оригинала меняется `UPSTREAM_VERSION`.
 * Сборка: `cd third_party/snorkmitzumi-idrive-apps && python3 kit/tools/build.py cockpit_combo --language ru --no-sdk`; тесты — `kit/tools/test_*.js`.
-* Cockpit Plus (1.5.1, основа 3.1.7) с 20.12.2026 собирается из того же набора 3.3.1, но не обновлялся и не перевыпускался; в `shared/ambient_config` и `kit/tools/test_ambient_modes.js` остались его правки (`setGroup`, `cockpit_plus` в PEER_NAMES), их нужно переносить при обновлении.
+* Cockpit Plus 1.6.0 (20.12.2026) сделан заново на основе Cockpit 3.3.1: мои правки 1.5.1 (против Cockpit 3.1.7) перенесены трёхсторонним слиянием (`draw.js`, `main.js`, `reads.js`, `signals.js`; в `app.json` — свой id и loggingId OAX1, ВВ-батарея в `config.battery`, `scaling.hvTemp`, `statusBatteryTemperature`, без настройки xDrive, «Поездки» выключены по умолчанию). Его правки в `shared/ambient_config` (`setGroup`, `cockpit_plus` в PEER_NAMES) и `kit/tools/test_ambient_modes.js` переносить при обновлении. `test_cockpit_plus.js` — тест Cockpit с теми же изменениями, при обновлении сливать с новым `test_combo.js`.
 * Релиз: тег `cockpit_combo@3.3.1`. Строки только для журнала и технические идентификаторы остаются английскими.
 
 ## Поворотники на HUD
@@ -109,7 +109,7 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 ## Cockpit Plus
 
 * Исходники — `third_party/snorkmitzumi-idrive-apps/apps/cockpit_plus/`, перевод — в `ru/cockpit_translations.py` (общий с Cockpit).
-* Сборка: `python3 ru/build_auto.py third_party/snorkmitzumi-idrive-apps cockpit_plus --no-sdk`. Релиз: тег `cockpit_plus@1.5.1`.
+* Сборка: `python3 ru/build_auto.py third_party/snorkmitzumi-idrive-apps cockpit_plus --no-sdk`. Релиз: тег `cockpit_plus@1.6.0`. `sim_plus_3y.js` сейчас не запускается (не находит `./ambient`, так было и до 1.6.0).
 * Тесты: `node third_party/snorkmitzumi-idrive-apps/kit/tools/test_cockpit_plus.js` (тесты Cockpit, изменённые под масло, ОЖ и тяговую батарею);
   3 года работы: `node --expose-gc third_party/snorkmitzumi-idrive-apps/kit/tools/sim_plus_3y.js`.
 

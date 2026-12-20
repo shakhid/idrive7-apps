@@ -2,7 +2,7 @@
   "id": "cockpit_plus",
   "title": "Cockpit Plus",
   "description": "Вкладки одного приложения: Движение (обороты, наддув, скорость, мощность, момент, температуры масла и ОЖ, высоковольтная батарея гибрида или батарея 48 В и батарея 12 В в стиле M Vitals), Динамика (виртуальный динамометр и таймер разгона), Сиденья, M View (шины, температуры масла, ОЖ и КПП, пропуски зажигания по цилиндрам, топливные коррекции и угол зажигания), Поездки и цвета, анимации и режимы движения из Ambient config. Cockpit Plus доработан shakhid на основе Cockpit snorkmitzumi.",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "vendor": "custom",
   "loggingId": "OAX1",
   "iconGlyph": "gauge",
@@ -62,9 +62,10 @@
       "mileage": "rs"
     },
     "de.bmw.infotainment.KombiIF": {
-      "_optional": "Trips: the fuel in the tank and the odometer",
+      "_optional": "Trips: the fuel in the tank and the odometer; the cluster's clock for the local time",
       "statusRangeTankStatus": "rs",
       "statusTimeDate": "rs",
+      "statusShowTimeDate": "rs",
       "timeDateUTC": "rs"
     },
     "com.harman.infotainment.systeminfrastructure.autotime.autotime.AutoTime": {
@@ -759,6 +760,16 @@
       "hidden": true
     },
     {
+      "key": "turnModeColour",
+      "group": "Ambient light",
+      "when": {
+        "tabAmbient": true
+      },
+      "label": "Ambient: turn signal glow in the driving mode's colour",
+      "type": "bool",
+      "default": false
+    },
+    {
       "key": "doorRed",
       "group": "Ambient light",
       "when": {
@@ -776,6 +787,26 @@
         "tabAmbient": true
       },
       "label": "Ambient: open door shows the car's own warning (G20 / G26)",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "footwellDoor",
+      "group": "Ambient light",
+      "when": {
+        "tabAmbient": true
+      },
+      "label": "Ambient: footwell lights white with a door open (the car's own entry light)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "footwellCar",
+      "group": "Ambient light",
+      "when": {
+        "tabAmbient": true
+      },
+      "label": "Ambient: footwell lights always the car's (keeps the white reading light)",
       "type": "bool",
       "default": false
     },
@@ -1607,6 +1638,22 @@
           "max": 90
         }
       ],
+      "hvI": [
+        {
+          "did": "DD69",
+          "timeoutMs": 600,
+          "fields": {
+            "a": {
+              "bytes": 4,
+              "factor": 0.01,
+              "signed": true,
+              "min": -800,
+              "max": 800
+            }
+          },
+          "ecu": 7
+        }
+      ],
       "hvSoc": [
         {
           "did": "DDBC",
@@ -1689,22 +1736,6 @@
               "factor": 1,
               "min": 150,
               "max": 500
-            }
-          },
-          "ecu": 7
-        }
-      ],
-      "hvI": [
-        {
-          "did": "DD69",
-          "timeoutMs": 600,
-          "fields": {
-            "a": {
-              "bytes": 4,
-              "factor": 0.01,
-              "signed": true,
-              "min": -800,
-              "max": 800
             }
           },
           "ecu": 7

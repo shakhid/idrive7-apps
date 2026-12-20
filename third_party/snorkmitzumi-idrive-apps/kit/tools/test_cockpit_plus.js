@@ -161,7 +161,7 @@ const checks = [
         assert(others.indexOf('OAX1') < 0, 'OAX1 used by another app');
         const want = ['tabPerformance', 'tabSeats', 'tabMView', 'tabTrips', 'tabAmbient', 'engine', 'redline', 'rpmScale', 'boostMax', 'boostSource', 'maxPower', 'powerSource', 'torqueMax', 'maxTorqueKgm', 'peaks', 'peakHold',
             'battery48', 'weight', 'body', 'loss', 'ecuTorque', 'distance', 'rollout',
-            'carKind', 'follow', 'welcome', 'sportPulse', 'decorWith', 'nightDim', 'keep', 'flashAlerts', 'turnGlow', 'doorRed', 'doorCar', 'hazardRed', 'drive', 'easyEntry', 'speedUnit', 'pressUnit', 'powerUnit', 'torqueUnit', 'tempUnit', 'theme', 'layout', 'barHide', 'frameRate', 'renderer', 'advanced', 'speedRate', 'demo'];
+            'carKind', 'follow', 'welcome', 'sportPulse', 'decorWith', 'nightDim', 'keep', 'flashAlerts', 'turnGlow', 'turnModeColour', 'doorRed', 'doorCar', 'footwellDoor', 'footwellCar', 'hazardRed', 'drive', 'easyEntry', 'speedUnit', 'pressUnit', 'powerUnit', 'torqueUnit', 'tempUnit', 'theme', 'layout', 'barHide', 'frameRate', 'renderer', 'advanced', 'speedRate', 'demo'];
         assert.deepStrictEqual(SPEC.settings.map((s) => s.key), want);
     }],
     ['2. peak hold: kept for peakHold s, 0 = until Reset peaks', async () => {
@@ -968,6 +968,38 @@ checks.push(
         // a trip under 20 km: no litres shown for it (whole litres: 0, 1 or 2 by rounding)
         const tx = await textsOf(() => tb.draw(new Canvas(1600, 520), themes.theme('m_tricolour')));
         assert(tx.includes('from 20 km') && !tx.some((q) => /^<1 l$|^[0-9]+ l$/.test(q) && q !== '3 l'), tx.join(' | '));
+    }],
+    ['3.3.0 local time from the cluster\'s clock (KombiIF statusShowTimeDate), for a car without AutoTime', () => {
+        const { LocalTime } = require(path.join(KIT, 'localtime.js'));
+        let clock = Date.UTC(2026, 11, 8, 12, 29, 7);
+        const lines = [], log = { info: (m) => lines.push(m), warn: (m) => lines.push('WARN ' + m) };
+        const dir = tmp('localtime-cluster');
+        const lt = new LocalTime({ dataDir: dir, log, now: () => clock });
+        const show = (st, h, mi, s) => ({ statusDisplayClockTimeDate: st, displayHour: h, displayMinute: mi, displaySecond: s });
+        // the cluster not showing the time (even), not filled in (15), or nonsense: nothing taken
+        assert.strictEqual(lt.fromCluster(show(2, 13, 29, 7)), null);
+        assert.strictEqual(lt.fromCluster(show(15, 13, 29, 7)), null);
+        assert.strictEqual(lt.fromCluster(show(1, 25, 29, 7)), null);
+        assert.strictEqual(lt.fromCluster(null), null);
+        assert.strictEqual(lt.offsetMs(clock), -new Date(clock).getTimezoneOffset() * 60000, 'none yet: the head unit\'s own zone');
+        // Poland in winter: 13:29 on the cluster while UTC is 12:29
+        assert.strictEqual(lt.fromCluster(show(1, 13, 29, 40)), 3600000);
+        assert(lines.some((m) => /local time \(cluster\): UTC\+1$/.test(m)), lines.join(' | '));
+        assert.strictEqual(new LocalTime({ dataDir: dir, log }).offsetMs(clock), 3600000, 'kept across starts');
+        // across midnight both ways: 00:30 local at 23:30 UTC is +1, 22:30 local at 03:30 UTC is -5
+        clock = Date.UTC(2026, 11, 8, 23, 30, 0);
+        assert.strictEqual(lt.fromCluster(show(3, 0, 30, 0)), 3600000);
+        clock = Date.UTC(2026, 11, 9, 3, 30, 0);
+        assert.strictEqual(lt.fromCluster(show(1, 22, 30, 0)), -5 * 3600000);
+        // India (+5:30), Kiribati (+14), New Zealand (+12); no seconds sent
+        clock = Date.UTC(2026, 11, 8, 12, 0, 0);
+        assert.strictEqual(lt.fromCluster(show(1, 17, 30)), 5.5 * 3600000);
+        assert.strictEqual(lt.fromCluster(show(1, 2, 0, 0)), 14 * 3600000);
+        assert.strictEqual(lt.fromCluster(show(1, 0, 0, 0)), 12 * 3600000);
+        // Hawaii (-10) reads as +14 on a clock alone; once the AutoTime gave -10, the cluster keeps it
+        assert.strictEqual(lt.fromLocal({ date: { day: 8, month: 12, year: 2026 }, time: { hour: 2, minute: 0, second: 0 } }), -10 * 3600000);
+        assert.strictEqual(lt.fromCluster(show(1, 2, 0, 0)), -10 * 3600000);
+        assert.strictEqual(lt.fromCluster(show(1, 3, 0, 0)), -9 * 3600000);
     }],
     ['3.1.2 local time: the offset from the HMI\'s AutoTime (the head unit\'s clock is UTC), kept across starts; the Trips tab in local time', async () => {
         const { LocalTime } = require(path.join(KIT, 'localtime.js'));
