@@ -24,7 +24,7 @@ function copyDir(a, b) {
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager', CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
 const db = {
     interfaces: {
-        [CP]: { fields: { projectedGuidanceActive: { getter: 1, notifier: 1, dataRef: 'X.Bool' }, sessionState: { getter: 1, notifier: 1, dataRef: 'X.Session' }, requestedScreen: { setter: 1 } }, methods: [{ name: 'requestUI' }, { name: 'requestProjectedScreen', in: [{ name: 'reason', dataRef: 'X.Reason' }, { name: 'screen', dataRef: 'X.Screen' }, { name: 'n', dataRef: 'X.UInt8' }] }], events: [{ name: 'onScreenOwner' }, { name: 'onScreenChange', out: [{ name: 'owner', dataRef: 'X.Session' }] }] },
+        [CP]: { fields: { projectedGuidanceActive: { getter: 1, notifier: 1, dataRef: 'X.Bool' }, sessionState: { getter: 1, notifier: 1, dataRef: 'X.Session' }, requestedScreen: { setter: 1 } }, methods: [{ name: 'requestUI' }, { name: 'requestProjectedScreen', in: [{ name: 'reason', dataRef: 'X.Reason' }, { name: 'screen', dataRef: 'X.Screen' }, { name: 'n', dataRef: 'X.UInt8' }, { name: 'url', dataRef: 'Utf8D' }] }], events: [{ name: 'onScreenOwner' }, { name: 'onScreenChange', out: [{ name: 'owner', dataRef: 'X.Session' }] }] },
         [CCU]: { fields: { statusPushButtonsState: { getter: 1, notifier: 1, dataRef: 'X.Buttons' }, statusRotaryEncoderState: { notifier: 1 } } },
         'de.bmw.infotainment.navigation.guiding.Guidance': { fields: { guidingProvider: { getter: 1, notifier: 1, dataRef: 'X.Provider' }, guidanceState: { notifier: 1 } } },
         'de.bmw.infotainment.hmi.hmicontext.HMIContext': { fields: { currentDisplayLanguage: { getter: 1, notifier: 1 } }, methods: {} },
@@ -67,14 +67,14 @@ assert(eventLines('12:00:00.000', 'x', { a: 1 }).join('').indexOf('{"a":1}') > 0
 const ca = calls(db).join('\n').replace(/\n  /g, '');
 assert(/# CarPlayManager\.requestProjectedScreen \(methods\) \{"name":"requestProjectedScreen","in":/.test(ca) && /T Reason enum USER,SYSTEM/.test(ca) && /T Screen struct main:Bool, reason:Reason/.test(ca), 'the call and its types: ' + ca);
 assert(/# CarPlayManager\.onScreenChange \(events\)/.test(ca) && /requestNativeScreen \(methods\): not in the catalog/.test(ca) && /am\.carplay\.CarPlay: not in the catalog/.test(ca));
-assert.deepStrictEqual(buildArgs(db, CP, 'requestProjectedScreen'), { ok: true, value: { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0 } });
+assert.deepStrictEqual(buildArgs(db, CP, 'requestProjectedScreen'), { ok: true, value: { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0, url: '' } });
 assert.deepStrictEqual(buildArgs(db, CP, 'requestUI'), { ok: true, value: {} });
 assert(!buildArgs(db, CP, 'nope').ok && !buildArgs(null, CP, 'requestUI').ok);
 assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join().includes('B: available'));
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.2.0');
+assert.strictEqual(spec.version, '0.2.1');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], 'rs', k + '.' + f)));
@@ -136,7 +136,7 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.2\.0 /.test(bg.events()[0]));
+    assert(/^==== start 0\.2\.1 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
@@ -160,7 +160,7 @@ async function mainTest() {
     assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_AUTO', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PREV', 'BTN_SIZE']);
     assert.strictEqual(sent.length, 0, 'nothing sent before the button');
     await clicks.BTN_OPEN();
-    assert.deepStrictEqual(sent, [[CP, 'requestProjectedScreen', { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0 }]], 'one request, the catalog\'s arguments');
+    assert.deepStrictEqual(sent, [[CP, 'requestProjectedScreen', { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0, url: '' }]], 'one request, the catalog\'s arguments');
     const ev2 = bg.events().join('\n');
     assert(/OPEN requestProjectedScreen sent \{"reason":"USER"/.test(ev2) && /OPEN answer \{"accepted":true\}/.test(ev2), ev2);
     for (let i = 0; i < 8; i++) { await clicks.BTN_MODE(); await clicks.BTN_NEXT(); await clicks.BTN_SIZE(); }   // every section and size draws

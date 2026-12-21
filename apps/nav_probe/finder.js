@@ -159,6 +159,7 @@ const PRIMS = { Bool: true, Boolean: true, String: '', ByteBuffer: '' };
 function defaultOf(root, ref, depth) {
     const name = last(ref);
     if (Object.prototype.hasOwnProperty.call(PRIMS, name)) return PRIMS[name];
+    if (/^(Utf8|Utf16|String)/i.test(name)) return '';      // Utf8D (requestProjectedScreen's url): an empty string
     if (/^(U?Int(8|16|32|64)|Float|Double)$/.test(name)) return 0;
     if ((depth || 0) > 6) return null;
     const d = findDef(root, ref);

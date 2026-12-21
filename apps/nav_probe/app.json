@@ -2,7 +2,7 @@
   "id": "nav_probe",
   "title": "NAV Probe",
   "description": "A test program for the developer: finds out how the NAV and MAP buttons could always open CarPlay. Logs the controller's buttons, CarPlay's state and screen changes, the screen in front and BMW navigation's route state, and lists what the car's signal catalog has about CarPlay and the HMI screens. The Open CarPlay button asks the car once to show CarPlay; nothing else is sent. - Open the app, press Open CarPlay. - Switch to QR events, press Auto and film the screen for one round.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
