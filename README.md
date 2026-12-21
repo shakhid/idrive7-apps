@@ -12,7 +12,7 @@ My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive m
 * **Own speeds up and down**, in 1 km/h steps up to 40 (down can be 0 = only when stopped), and a **delay** of 0 to 5 s.
 * **Sets your mode when the car starts.**
 * **Manual choice wins**: a mode outside your two (for example XtraBoost) is left alone until you are back in one of them, or until the next drive.
-* **Optional: NAV and MAP open CarPlay**, each button separately (for example NAV opens CarPlay and MAP opens BMW navigation; both off by default). The same as the NAV to CarPlay app, so use one of the two, not both.
+* **Optional: NAV and MAP open CarPlay**, each button separately (for example NAV opens CarPlay and MAP opens BMW navigation; both off by default). Works like the NAV to CarPlay app: CarPlay opens when you let go of a short press, a longer hold (0.7 s) keeps BMW navigation, the delay can be set, and the BMW map may flash for a moment first. Use one of the two apps for this, not both.
 * Runs in the background, writes no log, doesn't keep the car awake. English and Russian.
 
 
@@ -20,7 +20,7 @@ My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive m
 
 My own app: the **NAV and MAP buttons on the iDrive controller open CarPlay** instead of BMW navigation, even without a route in CarPlay (normally the car does this only while Waze, Google Maps or Apple Maps is guiding).
 
-* You press NAV or MAP, the car starts to open its map, and a moment later the app switches the screen to CarPlay. CarPlay opens where it was last: if you were in Waze, you get Waze.
+* Press NAV or MAP briefly: when you let go, the app switches the screen to CarPlay. The BMW map may flash for a moment first (the car handles the button before the app, this can't be avoided). CarPlay opens where it was last: if you were in Waze, you get Waze.
 * **Settings**: on / off, NAV and MAP separately, the delay after the button is let go (none by default).
 * **Hold the button longer** (0.7 s) to get BMW navigation.
 * Runs in the background and starts with the car. English and Russian.
@@ -101,14 +101,14 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * **Свои скорости вверх и вниз** с шагом 1 км/ч до 40 (вниз можно 0 = только на остановке) и **задержка** от 0 до 5 с.
 * **Ставит нужный режим при запуске машины.**
 * **Ручной выбор главнее**: режим вне твоей пары (например XtraBoost) не трогает, пока не вернёшься в один из двух режимов, или до следующей поездки.
-* **По желанию: NAV и MAP открывают CarPlay**, каждая кнопка отдельно (например NAV открывает CarPlay, а MAP навигацию BMW; по умолчанию обе выключены). То же, что приложение NAV to CarPlay, так что нужно одно из двух, не оба.
+* **По желанию: NAV и MAP открывают CarPlay**, каждая кнопка отдельно (например NAV открывает CarPlay, а MAP навигацию BMW; по умолчанию обе выключены). Работает как приложение NAV to CarPlay: CarPlay открывается, когда отпускаешь короткое нажатие, удержание дольше (0,7 с) оставляет навигацию BMW, задержку можно настроить, а сначала может на мгновение мелькнуть карта BMW. Для этого нужно одно из двух приложений, не оба.
 * Работает в фоне, лог не пишет, машине спать не мешает. Английский и русский.
 
 ## NAV to CarPlay (приложение 0.1.3)
 
 Моё приложение: **кнопки NAV и MAP на контроллере iDrive открывают CarPlay** вместо навигации BMW, даже без маршрута в CarPlay (штатно машина так делает, только пока ведут Waze, Google Maps или Apple Maps).
 
-* Нажимаешь NAV или MAP, машина начинает открывать свою карту, и через мгновение приложение переключает экран на CarPlay. CarPlay открывается там, где был в последний раз: если был Waze, будет Waze.
+* Коротко нажимаешь NAV или MAP: когда отпускаешь кнопку, приложение переключает экран на CarPlay. Сначала может на мгновение мелькнуть карта BMW (кнопку первой обрабатывает машина, этого не избежать). CarPlay открывается там, где был в последний раз: если был Waze, будет Waze.
 * **Настройки**: включить или выключить, NAV и MAP по отдельности, задержка после отпускания кнопки (по умолчанию нет).
 * **Держишь кнопку дольше** (0,7 с) — откроется навигация BMW.
 * Работает в фоне и запускается вместе с машиной. Английский и русский.
