@@ -4,7 +4,7 @@
  * Maps, Apple Maps) instead of BMW's navigation, with or without a route. A long press still opens BMW's navigation.
  *
  * Works in the background, started with the car (app.json autostart). It reads the keys (FrontCCU) and CarPlay's
- * screen owner (onScreenChange), and asks CarPlay for the screen (CarPlayManager.requestProjectedScreen, url ""), the
+ * screen owner (onScreenChange), and asks CarPlay for the screen (CarPlayManager.requestProjectedScreen, url "" or the app link of the "open" setting), the
  * one request it sends, once per press. What it decides is in logic.js; found with NAV Probe (docs/MAINTAINING.md).
  */
 const mgu = require('./kit/mgu');
@@ -20,9 +20,9 @@ function background(bg) {
     const ctrl = createController({
         get: (k) => settings.get(k),
         now: () => Date.now(), setTimeout, clearTimeout,
-        request: () => {
+        request: (url) => {
             if (!cp || !cp.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no CarPlay connection'));
-            return signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000);
+            return signals.call(cp.proxy, 'requestProjectedScreen', { url: typeof url === 'string' ? url : '' }, 4000);
         },
         log: (l) => log.info(l),
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
