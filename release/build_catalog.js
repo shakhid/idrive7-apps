@@ -52,6 +52,10 @@ function parseArgs(argv) {
     return opts;
 }
 
+function storeRemoved() {
+    try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).removed || []; } catch (_) { return []; }
+}
+
 function verifyPackage(tgzPath, expectedId, expectedVersion) {
     const stat = fs.statSync(tgzPath);
     if (stat.size > 32 * 1024 * 1024) {
@@ -109,6 +113,8 @@ function main() {
         schema: 1,
         components: fs.readdirSync(appsRoot)
             .filter((d) => fs.existsSync(path.join(appsRoot, d, storeDoc.apps.manifest || 'app.json')))
+            // apps pulled from the Store (release/extra_components.json "removed") keep their code but are not built
+            .filter((d) => !storeRemoved().includes(d))
             .sort()
             .map((d) => ({
                 id: d,
