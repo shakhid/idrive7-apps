@@ -4,7 +4,7 @@
 
 An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps for the BMW iDrive 7 head unit (MGU). The apps switch language by themselves: **Russian when the head unit is set to Russian, English otherwise** (live, no restart).
 
-## Auto Drive Mode (app 0.2.0)
+## Auto Drive Mode (app 0.2.1)
 
 My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster.
 
@@ -12,6 +12,7 @@ My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive m
 * **Own speeds up and down**, in 1 km/h steps up to 40 (down can be 0 = only when stopped), and a **delay** of 0 to 5 s.
 * **Sets your mode when the car starts.**
 * **Manual choice wins**: a mode outside your two (for example XtraBoost) is left alone until you are back in one of them, or until the next drive.
+* **Optional: NAV and MAP open CarPlay**, each button separately (for example NAV opens CarPlay and MAP opens BMW navigation; both off by default). The same as the NAV to CarPlay app, so use one of the two, not both.
 * Runs in the background, writes no log, doesn't keep the car awake. English and Russian.
 
 
@@ -58,7 +59,7 @@ Screenshots from the app's demo mode (not photos from the car):
 
 | App | Version | Based on |
 |---|---|---|
-| **Auto Drive Mode**: switches the drive mode by speed (my own app) | 0.2.0 | my own app |
+| **Auto Drive Mode**: switches the drive mode by speed, optionally NAV and / or MAP open CarPlay (my own app) | 0.2.1 | my own app |
 | **NAV to CarPlay**: the NAV and MAP buttons open CarPlay instead of BMW navigation (my own app) | 0.1.2 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
 | **Cluster Themes**: cluster themes (GT3, M, Vector, Sport, Track, Drag, Rally, Cruise, Ribbon and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
@@ -92,7 +93,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 Источник [MGU Store](https://github.com/robertnisipeanu/mgu-store) с приложениями для головного устройства BMW iDrive 7 (MGU). Язык приложения переключается сам: **русский, когда головное устройство на русском, иначе английский** (на лету, без перезапуска).
 
-## Auto Drive Mode (приложение 0.2.0)
+## Auto Drive Mode (приложение 0.2.1)
 
 Моё приложение для подзаряжаемого гибрида (сделал под свою BMW 530e): **переключает режим движения по скорости**, например Hybrid на малой скорости и Sport Individual на большой.
 
@@ -100,6 +101,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * **Свои скорости вверх и вниз** с шагом 1 км/ч до 40 (вниз можно 0 = только на остановке) и **задержка** от 0 до 5 с.
 * **Ставит нужный режим при запуске машины.**
 * **Ручной выбор главнее**: режим вне твоей пары (например XtraBoost) не трогает, пока не вернёшься в один из двух режимов, или до следующей поездки.
+* **По желанию: NAV и MAP открывают CarPlay**, каждая кнопка отдельно (например NAV открывает CarPlay, а MAP навигацию BMW; по умолчанию обе выключены). То же, что приложение NAV to CarPlay, так что нужно одно из двух, не оба.
 * Работает в фоне, лог не пишет, машине спать не мешает. Английский и русский.
 
 ## NAV to CarPlay (приложение 0.1.2)
@@ -145,7 +147,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.1 от snorkmitzumi](https:
 
 | Приложение | Версия | Основа |
 |---|---|---|
-| **Auto Drive Mode** — режим движения переключается по скорости (моё приложение) | 0.2.0 | моё приложение |
+| **Auto Drive Mode** — режим движения переключается по скорости, по желанию NAV и (или) MAP открывают CarPlay (моё приложение) | 0.2.1 | моё приложение |
 | **NAV to CarPlay** — кнопки NAV и MAP открывают CarPlay вместо навигации BMW (моё приложение) | 0.1.2 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |

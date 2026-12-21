@@ -1,8 +1,8 @@
 {
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode",
-  "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two.",
-  "version": "0.2.0",
+  "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the NAV to CarPlay app; off by default).",
+  "version": "0.2.1",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -32,6 +32,20 @@
       "_optional": "the car's state: nothing is done while it is not ready to drive",
       "VehicleCondition": "s",
       "vehicleConditionNoCrc": "s"
+    },
+    "de.bmw.infotainment.controlelements.FrontCCU": {
+      "_optional": "the controller's NAV and MAP buttons (read only)",
+      "statusPushButtonsState": "rs"
+    },
+    "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
+      "_optional": "who has the screen (read), and the request for CarPlay's screen on a NAV or MAP press",
+      "_instances": "CarPlayManagerInst1",
+      "_methods": [
+        "requestProjectedScreen"
+      ],
+      "_broadcasts": [
+        "onScreenChange"
+      ]
     }
   },
   "screens": [
@@ -310,6 +324,18 @@
       "label": "Set mode at start",
       "type": "bool",
       "default": true
+    },
+    {
+      "key": "navCarplay",
+      "label": "NAV opens CarPlay",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "mapCarplay",
+      "label": "MAP opens CarPlay",
+      "type": "bool",
+      "default": false
     }
   ]
 }

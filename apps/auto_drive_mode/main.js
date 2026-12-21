@@ -9,14 +9,23 @@
  * runs while the car is not drive-ready: only the passive subscriptions, no timers, no reading of its own, so it
  * does not keep the car awake. What it decides is in logic.js. The app writes no log of its own: the screen's two lines
  * (the mode and the last switch) are all it shows; the kit's own log stays as it is (a line at exit, errors).
+ *
+ * "NAV opens CarPlay" / "MAP opens CarPlay" (settings navCarplay, mapCarplay, each off by default = BMW's own): the same
+ * as the NAV to CarPlay app, with its controller (carplay.js, a copy of apps/nav_to_carplay/logic.js; the test keeps
+ * them the same). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
+ * url "") 300 ms after the press.
  */
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
 const { watchState } = require('./vehiclestate');
 const { statusLines, request } = require('./view');
+const carplay = require('./carplay');
 
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
+const CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
+const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
+const CARPLAY_DELAY_MS = 300;
 
 function background(bg) {
     const { settings, signals } = bg;
@@ -33,6 +42,17 @@ function background(bg) {
         log: (line) => log.info(line),
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
     });
+    let cp = null;
+    // NAV / MAP -> CarPlay: each key by its own setting (navCarplay, mapCarplay; off = BMW's own), NAV to CarPlay's delay
+    const keys = carplay.createController({
+        get: (k) => (k === 'nav' ? settings.get('navCarplay') === true : k === 'map' ? settings.get('mapCarplay') === true
+            : k === 'delay' ? CARPLAY_DELAY_MS : true),
+        now: () => Date.now(), setTimeout, clearTimeout,
+        request: () => {
+            if (!cp || !cp.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no CarPlay connection'));
+            return signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000);
+        },
+    });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
     log.info('auto drive mode ' + bg.spec.version + ': ' + JSON.stringify({ low: settings.get('low'), high: settings.get('high'),
         up: settings.get('up'), down: settings.get('down'), delay: settings.get('delay'), manual: settings.get('manual'), atStart: settings.get('atStart') }));
@@ -43,8 +63,14 @@ function background(bg) {
         .then(() => signals.watch(FES, '1', { statusFESVehicleDynamicSwitchHMI: safe('mode', ctrl.onMode) }, log))
         .then((s) => { fes = s; if (s && s.error) log.warn('driving mode: ' + s.error); })
         .then(() => watchState(signals, log, safe('state', ctrl.onState)))
+        .then(() => signals.watch(CP, 'CarPlayManagerInst1', {}, log))
+        .then((s) => {
+            cp = s;
+            return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', keys.onScreen), log) : null;
+        })
+        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', keys.onButtons) }, log))
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
-    return { ctrl, setListener: (fn) => { listener = fn; } };
+    return { ctrl, keys, setListener: (fn) => { listener = fn; } };
 }
 
 mgu.run({

@@ -32,6 +32,8 @@ VR_HUD_TURN = {
 
 AUTO_DRIVE_MODE = {
     'Enabled': 'Включено',
+    'NAV opens CarPlay': 'NAV открывает CarPlay',
+    'MAP opens CarPlay': 'MAP открывает CarPlay',
     'Low speed mode': 'Режим на низкой скорости',
     'High speed mode': 'Режим на высокой скорости',
     'Switch up at, km/h': 'Скорость вверх, км/ч',
@@ -49,7 +51,7 @@ AUTO_DRIVE_MODE = {
     'Sport': 'Sport',
     'Sport Individual': 'Sport Individual',
     'Sport Plus / XtraBoost': 'Sport Plus / XtraBoost',
-    "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two.": "Переключает режим движения по скорости. - Выбор режимов для низкой и высокой скорости, например Hybrid и Sport Individual. - Отдельные скорости для переключения вверх и вниз, с задержкой. - Ставит нужный режим при запуске машины. - Режим, выбранный вручную, не трогает, пока ты не вернёшься в один из двух.",
+    "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the NAV to CarPlay app; off by default).": "Переключает режим движения по скорости. - Выбор режимов для низкой и высокой скорости, например Hybrid и Sport Individual. - Отдельные скорости для переключения вверх и вниз, с задержкой. - Ставит нужный режим при запуске машины. - Режим, выбранный вручную, не трогает, пока ты не вернёшься в один из двух. - По желанию, для NAV и MAP отдельно: кнопка открывает CarPlay вместо навигации BMW (как приложение NAV to CarPlay; по умолчанию выключено).",
 }
 
 CARPLAY_TURN = {
