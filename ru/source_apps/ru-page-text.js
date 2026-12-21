@@ -5,10 +5,15 @@
 // below. Anything else stays English, so a line is never half translated word by word.
 // Lines the page writes in capitals (its section labels) stay in capitals.
 const i18n = require('./kit/i18n');
+// short forms for this app's page only (ru/source_words.py PAGE_SHORT); its settings sheet keeps the dictionary's
+const SHORT = require('./ru-page-words.json');
+const shortFolded = Object.create(null);
+Object.keys(SHORT).forEach((k) => { shortFolded[k.toLowerCase()] = SHORT[k]; });
 
 let foldedFor = null, folded = null;
 function exact(s) {
-    const dict = i18n.dict;
+    const dict = i18n.dict, short = shortFolded[s.toLowerCase()];
+    if (short !== undefined) return short;
     if (Object.prototype.hasOwnProperty.call(dict, s)) return dict[s];
     const size = Object.keys(dict).length + ':' + i18n.getLanguage();
     if (foldedFor !== size) {

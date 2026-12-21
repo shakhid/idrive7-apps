@@ -20,7 +20,7 @@ LOCAL = HERE / 'source_apps'
 sys.path.insert(0, str(HERE / 'auto_language'))
 sys.path.insert(0, str(HERE))
 import auto_language  # noqa: E402
-from source_words import EXTRA_WORDS  # noqa: E402
+from source_words import EXTRA_WORDS, PAGE_SHORT  # noqa: E402
 
 PROVIDERS = {
     'cluster_info': ('eroobeeroo-cluster', 'third_party/eroobeeroo-idrive7-cluster-info'),
@@ -31,9 +31,31 @@ PROVIDERS = {
 }
 
 
-def localize_page(js):
-    """Cluster Themes: надписи своей страницы (shared/page.js) переводит ru-page-text.js целыми строками."""
+# HUD Widgets: семь карточек компоновок в ряд, название с подписью и три режима по-русски в ширину не помещаются.
+# Только при русском языке: подпись — своей строкой под названием (картинка ниже на эту строку), кнопки режимов уже.
+CARD_PATCHES = [
+    ("const looks = this.looks(), cols = Math.max(5, Math.ceil(looks.length / 2)), gap = 12, y0 = 84;",
+     "const ru = require('./kit/i18n').getLanguage() === 'ru';\n        "
+     "const looks = this.looks(), cols = Math.max(5, Math.ceil(looks.length / 2)), gap = 12, y0 = 84;"),
+    ("const ih = Math.min(ch - 82, (cw - 20) * 0.624)", "const ih = Math.min(ch - (ru ? 98 : 82), (cw - 20) * 0.624)"),
+    ("const ty = y + 10 + ih + 22;", "let ty = y + 10 + ih + 22;"),
+    ("cv.text(this.tag(v), x + cw - 12, ty, 12, C.dim, { align: 'right', literal: true });",
+     "if (ru) cv.text(this.tag(v), x + 12, ty += 16, 12, C.dim, { literal: true });\n            "
+     "else cv.text(this.tag(v), x + cw - 12, ty, 12, C.dim, { align: 'right', literal: true });"),
+    ("'mode:' + v + ':' + m[0]) + 6;", "'mode:' + v + ':' + m[0], ru) + (ru ? 4 : 6);"),
+    ("function miniChip(cv, x, y, text, on, run, key) {\n"
+     "    const w = cv.textWidth(text, 13, { font: 'bold', literal: true }) + 18, h = 28;",
+     "function miniChip(cv, x, y, text, on, run, key, tight) {\n    const size = tight ? 12 : 13;\n"
+     "    const w = cv.textWidth(text, size, { font: 'bold', literal: true }) + (tight ? 10 : 18), h = 28;"),
+    ("cv.text(text, x + w / 2, y + 19, 13, on", "cv.text(text, x + w / 2, y + 19, size, on"),
+]
+
+
+def localize_page(js, app):
+    """Cluster Themes и HUD Widgets: надписи своей страницы (shared/page.js) переводит ru-page-text.js целыми строками."""
     shutil.copyfile(LOCAL / 'ru-page-text.js', js / 'ru-page-text.js')
+    # короткие надписи только для страницы этого приложения (в общих настройках остаются полные из словаря)
+    (js / 'ru-page-words.json').write_text(json.dumps(PAGE_SHORT.get(app, {}), ensure_ascii=False, indent=1), encoding='utf8')
     entry = js / 'app.js'
     body = entry.read_text(encoding='utf8')
     marker = '    start(ctx) {'
@@ -49,7 +71,13 @@ def localize_page(js):
     if needle not in body:
         raise ValueError('Не найдена строка диапазона перегрузок в page.js')
     ru = "require('./kit/i18n').getLanguage() === 'ru' ? 'Диапазон' : 'Range'"
-    page.write_text(body.replace(needle, "this.chipRow(cv, CX, y, lw, " + ru + ", 'gRange')", 1), encoding='utf8')
+    body = body.replace(needle, "this.chipRow(cv, CX, y, lw, " + ru + ", 'gRange')", 1)
+    if app == 'idrive_hud_widgets':
+        for old, new in CARD_PATCHES:
+            if body.count(old) != 1:
+                raise ValueError('Не найдено место в карточках компоновок page.js: ' + old)
+            body = body.replace(old, new)
+    page.write_text(body, encoding='utf8')
 
 
 def main():
@@ -126,10 +154,8 @@ def main():
                 shutil.copyfile(p, js / p.name)
     else:
         # Страница приложения (shared/page.js) рисует свои надписи с literal: true, мимо словаря:
-        # переводим их на границе рисования, как в Cluster Layouts. Пока только Cluster Themes:
-        # у HUD Widgets на той же странице карточки компоновок узкие, русский туда не помещается.
-        if args.app == 'cluster_themes':
-            localize_page(js)
+        # переводим их на границе рисования, как в Cluster Layouts.
+        localize_page(js, args.app)
         import pack_data
         with tempfile.TemporaryDirectory(prefix='mgu-ru-hud-') as temp:
             hud = Path(temp) / 'hud'
