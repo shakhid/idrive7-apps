@@ -107,7 +107,7 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 * 0.2.0: экран Methods (что каталог и установленный интерфейс говорят о `requestProjectedScreen` и соседях), подписки на `onScreenChange`, `projectedSpeechActive`, `projectedTelephonyActive`, `HMIContext.currentActiveApplication` / `currentGraphicalContext`; кнопка Open CarPlay — единственный запрос приложения: один вызов `requestProjectedScreen` по нажатию, аргументы из каталога по умолчанию (первое значение перечисления, 0, true). Название раздела теперь слева: правый край страницы в машине не виден.
 * 0.2.0 в машине: `requestProjectedScreen(url: Utf8D) -> RequestProjectedScreenError (NO_ERROR / INVALID_ARGUMENT)`, method id 6; с `url: null` ошибка «url: Not a string». `onScreenChange(screenOwner: NATIVE / PROJECTED)`, `requestNativeScreen(screenType: NativeScreenType MAIN, ...)`. `HMIContext.currentActiveApplication`: `ApplicationType` (HOME, NAVIGATION, MEDIA, ...).
 * 0.2.1: строковые аргументы по умолчанию — пустая строка (`url: ""`).
-* Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-idrive7-apps nav_probe --app-root . --no-sdk`. Релиз: тег `nav_probe@0.2.1`. Тест: `node test/nav_probe_test.js`. После диагностики убрать из Store (как Regen Probe).
+* Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-idrive7-apps nav_probe --app-root . --no-sdk`. Релиз: тег `nav_probe@0.2.1`. Тест: `node test/nav_probe_test.js`. Убрана из Store 2026-12-21 (`removed` в `release/extra_components.json`, выпуском NAV to CarPlay 0.1.4); код остаётся. Вернуть: компонент как у `nav_to_carplay` (те же `build`), описание `English: … Русский: …`, убрать id из `removed`, выпустить `nav_probe@<версия>`.
 * Новый план: обычное приложение по NAV/MAP вызывает `requestProjectedScreen`. Запасной план: библиотека LD_PRELOAD в `HmiMain3D` по образцу `mgu-inputgate.so` (`third_party/cauliflowermossgrape-idrive7-apps/kit/renderd/inputgate/`), которая при нажатии NAV с подключённым CarPlay на мгновение подменяет для HMI «маршрут CarPlay активен».
 * 0.2.1 в машине: `url: ""` открывает CarPlay (проверено владельцем 2026-12-21). Итог — приложение NAV to CarPlay.
 
@@ -119,8 +119,9 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 * Настройки: включено, NAV, MAP, задержка после отпускания (0–1000 мс).
 * 0.1.0 (2026-12-21): `url: ""` открывает последний экран CarPlay (главный или приложение), а не обязательно карту.
 * 0.1.1: настройка «Что открывать» (`url`: `maps:`, `waze://`, `comgooglemaps://`) для проверки. Владелец не стал проверять и решил оставить как есть; 0.1.2 её убирает и расширяет описание в Store. Машина не сообщает, какое приложение открыто в CarPlay (в каталоге только владелец экрана, маршрут, Siri и звонок).
+* 0.1.4: только описание в Store (по отпусканию, долгое нажатие — BMW, может мелькнуть карта BMW); этим выпуском убрана NAV Probe.
 * 0.1.2 в машине: долгое нажатие тоже открывало CarPlay (запрос шёл через 300 мс после нажатия, кнопку ещё держали), карта BMW мигала ~1 с. 0.1.3: запрос по отпусканию, без задержки, повтор при возврате карты BMW. Мигание полностью не убрать: нажатие сначала обрабатывает сама машина. Auto Drive Mode 0.2.2 получил логику 0.1.3 (`carplay.js`, тест снова требует совпадения с `logic.js`).
-* Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-idrive7-apps nav_to_carplay --app-root . --no-sdk`. Релиз: тег `nav_to_carplay@0.1.3`. Тест: `node test/nav_to_carplay_test.js`. Русские слова — `ru/app_words.py` (`NAV_TO_CARPLAY`).
+* Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-idrive7-apps nav_to_carplay --app-root . --no-sdk`. Релиз: тег `nav_to_carplay@0.1.4`. Тест: `node test/nav_to_carplay_test.js`. Русские слова — `ru/app_words.py` (`NAV_TO_CARPLAY`).
 
 ## Cockpit Plus
 
