@@ -153,6 +153,91 @@ function detail(db, targets) {
     return lines.length ? lines : ['(none of those fields in the catalog)'];
 }
 
+
+const PRIMS = { Bool: true, Boolean: true, String: '', ByteBuffer: '' };
+/** A default value of a catalog type, for a test call: an enum's first value, a struct's members, 0 for a number. */
+function defaultOf(root, ref, depth) {
+    const name = last(ref);
+    if (Object.prototype.hasOwnProperty.call(PRIMS, name)) return PRIMS[name];
+    if (/^(U?Int(8|16|32|64)|Float|Double)$/.test(name)) return 0;
+    if ((depth || 0) > 6) return null;
+    const d = findDef(root, ref);
+    if (!d || typeof d !== 'object') return null;
+    const en = d.items || d.enumerators;
+    if (en && typeof en === 'object') { const list = Array.isArray(en) ? en.map((e) => (e && e.name) || e) : Object.keys(en); return list.length ? list[0] : null; }
+    if (Array.isArray(d.members)) {
+        const o = {};
+        d.members.forEach((m) => { if (m && m.name) o[m.name] = m.dataRef ? defaultOf(root, m.dataRef, (depth || 0) + 1) : null; });
+        return o;
+    }
+    if (d.dataRef) return defaultOf(root, d.dataRef, (depth || 0) + 1);
+    return null;
+}
+/** a method's (or event's) entry in an interface: methods / events as a list of { name } or keyed by name */
+function entryOf(u, kind, name) {
+    const x = u && u[kind];
+    if (!x || typeof x !== 'object') return null;
+    if (Array.isArray(x)) return x.find((e) => e && e.name === name) || null;
+    return Object.prototype.hasOwnProperty.call(x, name) ? (x[name] || {}) : null;
+}
+/** the in-arguments of a method entry, whatever the catalog calls them: [{ name, dataRef }] */
+function inArgs(m) {
+    if (!m || typeof m !== 'object') return [];
+    const a = m.in || m.inArgs || m.inArguments || m.inputs || m.input || m.arguments || m.args || m.params || m.parameters;
+    if (Array.isArray(a)) return a.filter((e) => e && typeof e === 'object');
+    if (a && typeof a === 'object') return Object.keys(a).map((k) => Object.assign({ name: k }, typeof a[k] === 'object' ? a[k] : { dataRef: a[k] }));
+    return [];
+}
+/**
+ * buildArgs(db, iface, method) -> { ok, value, why }: the argument struct for a test call, from the catalog (every
+ * in-argument at its default). No catalog or no such method: not built.
+ */
+function buildArgs(db, iface, method) {
+    const u = ifacesOf(db)[iface];
+    if (!u) return { ok: false, why: 'no ' + last(iface) + ' in the catalog' };
+    const m = entryOf(u, 'methods', method);
+    if (!m) return { ok: false, why: 'no ' + method + ' in the catalog' };
+    const value = {};
+    inArgs(m).forEach((a) => { if (a.name) value[a.name] = a.dataRef ? defaultOf(db, a.dataRef, 0) : null; });
+    return { ok: true, value };
+}
+// the methods and events written out whole: their entries and the types they use
+const CALLS = [
+    ['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'methods', ['requestProjectedScreen', 'requestNativeScreen', 'configureScreen', 'setLimitedUi', 'displayOnOffStateChanged']],
+    ['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'events', ['onScreenChange', 'requestDisplayOn']],
+    ['de.bmw.infotainment.am.carplay.CarPlay', 'events', ['changeModes']],
+    ['de.bmw.infotainment.am.carplay.CarPlay', 'methods', ['changeModesRejected', 'modesChanged']],
+    ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'fields', ['currentActiveApplication', 'currentGraphicalContext']],
+    ['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'fields', ['entryButtonSetup']],
+];
+/** calls(db) -> lines: each method / event / field above as the catalog has it (its entry, short), then its types */
+function calls(db, list) {
+    const root = db && typeof db === 'object' ? db : {};
+    const ifs = ifacesOf(root);
+    const lines = [];
+    const add = (s) => { wrap(s).forEach((l) => { if (lines.length < 300) lines.push(l); }); };
+    for (const [iface, kind, wanted] of list || CALLS) {
+        const u = ifs[iface];
+        if (!u) { add('# ' + short(iface) + ': not in the catalog'); continue; }
+        for (const n of wanted) {
+            const e = entryOf(u, kind, n);
+            if (!e) { add('# ' + last(iface) + '.' + n + ' (' + kind + '): not in the catalog'); continue; }
+            const s = json(e);
+            add('# ' + last(iface) + '.' + n + ' (' + kind + ') ' + (s.length > 400 ? s.slice(0, 400) + '...' : s));
+            const queue = refsOf(e), seen = {};
+            for (let i = 0; i < queue.length && i < 12; i++) {
+                const ref = queue[i];
+                if (seen[ref]) continue;
+                seen[ref] = true;
+                const d = findDef(root, ref);
+                add('T ' + last(ref) + ' ' + (d ? brief(d) : '(not found)'));
+                if (d) refsOf(d).forEach((r) => { if (queue.indexOf(r) < 0) queue.push(r); });
+            }
+        }
+    }
+    return lines.length ? lines : ['(nothing)'];
+}
+
 /** one live value as screen lines: 'HH:MM:SS.mmm name {json}' wrapped. */
 const eventLines = (time, name, value) => wrap(time + ' ' + name + ' ' + json(value === undefined ? null : value));
 
@@ -169,4 +254,4 @@ function services(subs) {
     return out.length ? out : ['(no services yet)'];
 }
 
-module.exports = { scan, detail, shape, findDef, refsOf, TARGETS, eventLines, services, WIDE, CORE, packed };
+module.exports = { scan, detail, shape, findDef, refsOf, TARGETS, eventLines, services, WIDE, CORE, packed, calls, CALLS, buildArgs, defaultOf, json };

@@ -11,7 +11,7 @@ const APP_SRC = path.join(ROOT, 'apps', 'nav_probe');
 const KIT_ROOT = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit');
 const KIT = path.join(KIT_ROOT, 'runtime');
 const spec = JSON.parse(fs.readFileSync(path.join(APP_SRC, 'app.json'), 'utf8'));
-const { scan, detail, shape, eventLines, services, packed } = require(path.join(APP_SRC, 'finder'));
+const { scan, detail, shape, eventLines, services, packed, calls, buildArgs } = require(path.join(APP_SRC, 'finder'));
 
 function copyDir(a, b) {
     fs.mkdirSync(b, { recursive: true });
@@ -24,7 +24,7 @@ function copyDir(a, b) {
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager', CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
 const db = {
     interfaces: {
-        [CP]: { fields: { projectedGuidanceActive: { getter: 1, notifier: 1, dataRef: 'X.Bool' }, sessionState: { getter: 1, notifier: 1, dataRef: 'X.Session' }, requestedScreen: { setter: 1 } }, methods: [{ name: 'requestUI' }], events: [{ name: 'onScreenOwner' }] },
+        [CP]: { fields: { projectedGuidanceActive: { getter: 1, notifier: 1, dataRef: 'X.Bool' }, sessionState: { getter: 1, notifier: 1, dataRef: 'X.Session' }, requestedScreen: { setter: 1 } }, methods: [{ name: 'requestUI' }, { name: 'requestProjectedScreen', in: [{ name: 'reason', dataRef: 'X.Reason' }, { name: 'screen', dataRef: 'X.Screen' }, { name: 'n', dataRef: 'X.UInt8' }] }], events: [{ name: 'onScreenOwner' }, { name: 'onScreenChange', out: [{ name: 'owner', dataRef: 'X.Session' }] }] },
         [CCU]: { fields: { statusPushButtonsState: { getter: 1, notifier: 1, dataRef: 'X.Buttons' }, statusRotaryEncoderState: { notifier: 1 } } },
         'de.bmw.infotainment.navigation.guiding.Guidance': { fields: { guidingProvider: { getter: 1, notifier: 1, dataRef: 'X.Provider' }, guidanceState: { notifier: 1 } } },
         'de.bmw.infotainment.hmi.hmicontext.HMIContext': { fields: { currentDisplayLanguage: { getter: 1, notifier: 1 } }, methods: {} },
@@ -36,6 +36,8 @@ const db = {
         State: { items: ['PRESSED', 'RELEASED'] },
         Session: { items: ['IDLE', 'CONNECTED'] },
         Provider: { items: ['BMW', 'CAR_PLAY'] },
+        Reason: { items: ['USER', 'SYSTEM'] },
+        Screen: { members: [{ name: 'main', dataRef: 'X.Bool' }, { name: 'reason', dataRef: 'X.Reason' }] },
     },
 };
 
@@ -43,11 +45,11 @@ const db = {
 const r = scan(db);
 assert.strictEqual(r.total, 5);
 const il = r.ifaces.join('\n'), cl = r.core.join('\n');
-assert(/a4a\.carplay\.CarPlayManager 3f 1w 1m 1e/.test(il), 'CarPlay with its counts: ' + il);
+assert(/a4a\.carplay\.CarPlayManager 3f 1w 2m 2e/.test(il), 'CarPlay with its counts: ' + il);
 assert(/navigation\.guiding\.Guidance 2f 0w 0m 0e/.test(il) && /hmi\.hmicontext\.HMIContext/.test(il), 'guidance and the HMI context listed');
 assert(!/Vehicle2/.test(il + cl), 'no noise');
 assert(/# a4a\.carplay\.CarPlayManager \[CarPlayManagerInst1\]/.test(cl), 'CarPlay whole, with its instance');
-assert(/F projectedGuidanceActive:rs sessionState:rs requestedScreen:w/.test(cl) && /M requestUI/.test(cl) && /E onScreenOwner/.test(cl), 'fields, methods, events: ' + cl);
+assert(/F projectedGuidanceActive:rs sessionState:rs requestedScreen:w/.test(cl) && /M requestUI requestProjectedScreen/.test(cl) && /E onScreenOwner onScreenChange/.test(cl), 'fields, methods, events: ' + cl);
 assert(/# controlelements\.FrontCCU/.test(cl) && /statusPushButtonsState:rs/.test(cl), 'the controller whole');
 assert(!/# navigation\.guiding\.Guidance/.test(cl), 'guidance only counted');
 const ty = detail(db).join('\n').replace(/\n  /g, '');
@@ -62,18 +64,30 @@ assert.deepStrictEqual(scan({ interfaces: { [CP]: null } }).core, ['# a4a.carpla
 assert.deepStrictEqual(detail(null), ['(none of those fields in the catalog)']);
 assert(packed('F', Array.from({ length: 40 }, (_, i) => 'field' + i)).every((l) => l.length <= 84), 'lines fit the screen');
 assert(eventLines('12:00:00.000', 'x', { a: 1 }).join('').indexOf('{"a":1}') > 0);
+const ca = calls(db).join('\n').replace(/\n  /g, '');
+assert(/# CarPlayManager\.requestProjectedScreen \(methods\) \{"name":"requestProjectedScreen","in":/.test(ca) && /T Reason enum USER,SYSTEM/.test(ca) && /T Screen struct main:Bool, reason:Reason/.test(ca), 'the call and its types: ' + ca);
+assert(/# CarPlayManager\.onScreenChange \(events\)/.test(ca) && /requestNativeScreen \(methods\): not in the catalog/.test(ca) && /am\.carplay\.CarPlay: not in the catalog/.test(ca));
+assert.deepStrictEqual(buildArgs(db, CP, 'requestProjectedScreen'), { ok: true, value: { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0 } });
+assert.deepStrictEqual(buildArgs(db, CP, 'requestUI'), { ok: true, value: {} });
+assert(!buildArgs(db, CP, 'nope').ok && !buildArgs(null, CP, 'requestUI').ok);
 assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join().includes('B: available'));
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.1.0');
+assert.strictEqual(spec.version, '0.2.0');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], 'rs', k + '.' + f)));
+// the one request: requestProjectedScreen, and no other method anywhere
+const ms = Object.keys(spec.signals).map((k) => (spec.signals[k]._methods || []).map((x) => k.split('.').pop() + '.' + x));
+assert.deepStrictEqual([].concat(...ms), ['CarPlayManager.requestProjectedScreen']);
+const mainSrc = fs.readFileSync(path.join(APP_SRC, 'main.js'), 'utf8');
+assert.strictEqual((mainSrc.match(/signals\.call\(/g) || []).length, 1, 'one call in the code');
+assert(!/signals\.set\(/.test(mainSrc), 'nothing set');
 assert(spec.description.indexOf('•') < 0, 'no bullet in the Store text');
 const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["nav_probe"]))'], { cwd: ROOT, encoding: 'utf8' }));
 const english = [spec.title, spec.description].concat(spec.screens[0].buttons.map((b) => b[1]),
-    ['Events', 'Interfaces', 'Details', 'Types', 'Services', 'QR events', 'QR catalog', 'Page', 'Size', 'Auto', 'on', 'off', 'large', 'medium', 'small',
+    ['Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'QR events', 'QR catalog', 'Page', 'Size', 'Auto', 'on', 'off', 'large', 'medium', 'small',
         'Easiest: press Auto and film the screen', 'for one round (every page, 3 s each).', 'Or photograph every page.', 'Size: large is the easiest to scan,', 'small holds the most text per code.']);
 english.forEach((e) => assert.ok(words[e], 'ru: ' + e));
 const atlas = JSON.parse(fs.readFileSync(path.join(KIT_ROOT, 'localization', 'fonts', 'cyrillic-ru.json'), 'utf8'));
@@ -95,9 +109,13 @@ async function mainTest() {
     const { Recorder } = require(path.join(S, 'kit', 'record'));
     const handlers = {}, watched = [];
     let writes = 0;
+    const sent = [], events = {};
     const signals = {
-        watch: async (iface, inst, h) => { watched.push(iface + '/' + inst); Object.keys(h).forEach((f) => { handlers[iface.split('.').pop() + '.' + f] = h[f]; }); return { available: true, proxy: {} }; },
-        set: () => { writes++; }, call: () => { writes++; },
+        watch: async (iface, inst, h) => { watched.push(iface + '/' + inst); Object.keys(h).forEach((f) => { handlers[iface.split('.').pop() + '.' + f] = h[f]; }); return { available: true, proxy: { iface } }; },
+        set: () => { writes++; },
+        call: async (p, method, args) => { sent.push([p.iface, method, args]); return { accepted: true }; },
+        on: async (p, name, fn) => { events[p.iface.split('.').pop() + '.' + name] = fn; },
+        loadConfig: (iface) => ({ methods: { requestProjectedScreen: { in: [{ name: 'reason' }] } }, broadcasts: { onScreenChange: {} } }),
     };
     const quiet = { info() {}, warn() {}, error() {}, debug() {} };
     const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nav_probe_data_'));
@@ -105,7 +123,10 @@ async function mainTest() {
     await new Promise((res) => setTimeout(res, 20));
     assert.deepStrictEqual(watched, [CCU + '/1', CP + '/CarPlayManagerInst1',
         'de.bmw.infotainment.sdi.aap.androidautoprojectedmanager.AndroidAutoProjectedManager/AndroidAutoProjectedManagerInst1',
-        'de.bmw.infotainment.navigation.guiding.Guidance/Main_Instance']);
+        'de.bmw.infotainment.navigation.guiding.Guidance/Main_Instance', 'de.bmw.infotainment.hmi.hmicontext.HMIContext/HMI_CID']);
+    assert.deepStrictEqual(Object.keys(events), ['CarPlayManager.onScreenChange']);
+    events['CarPlayManager.onScreenChange']({ owner: 'CONNECTED' });
+    handlers['HMIContext.currentActiveApplication']('NAVIGATION');
     handlers['FrontCCU.statusPushButtonsState']({ button: 'PRESSED', id: 7 });
     handlers['FrontCCU.statusPushButtonsState']({ button: 'PRESSED', id: 7 });     // the same again: once
     handlers['FrontCCU.statusPushButtonsState']({ button: 'RELEASED', id: 7 });
@@ -115,10 +136,12 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.1\.0 /.test(bg.events()[0]));
+    assert(/^==== start 0\.2\.0 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
-    assert.strictEqual(writes, 0, 'nothing sent to the car');
+    assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
+    assert.strictEqual(writes + sent.length, 0, 'nothing sent before the button');
+    assert(/installed methods\.requestProjectedScreen/.test(bg.installed().join('\n')));
     // a second run keeps the first one's events
     const bg2 = app.background({ log: quiet, signals, spec, dataDir: data, settings: { get() {}, onChange() {} } });
     assert(/CP\.projectedGuidanceActive true/.test(bg2.events().join('\n')) && /==== start/.test(bg2.events().slice(-1)[0]));
@@ -134,8 +157,13 @@ async function mainTest() {
     await app.start(ctx);
     await new Promise((res) => setTimeout(res, 10));
     assert.ok(shown.MAIN_GFX, 'the page is drawn');
-    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_AUTO', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_PREV', 'BTN_SIZE']);
-    for (let i = 0; i < 7; i++) { await clicks.BTN_MODE(); await clicks.BTN_NEXT(); await clicks.BTN_SIZE(); }   // every section and size draws
+    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_AUTO', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PREV', 'BTN_SIZE']);
+    assert.strictEqual(sent.length, 0, 'nothing sent before the button');
+    await clicks.BTN_OPEN();
+    assert.deepStrictEqual(sent, [[CP, 'requestProjectedScreen', { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0 }]], 'one request, the catalog\'s arguments');
+    const ev2 = bg.events().join('\n');
+    assert(/OPEN requestProjectedScreen sent \{"reason":"USER"/.test(ev2) && /OPEN answer \{"accepted":true\}/.test(ev2), ev2);
+    for (let i = 0; i < 8; i++) { await clicks.BTN_MODE(); await clicks.BTN_NEXT(); await clicks.BTN_SIZE(); }   // every section and size draws
     await clicks.BTN_AUTO();
     await loops.MAIN();
     // the QR texts read back to the events and the catalog
@@ -144,7 +172,8 @@ async function mainTest() {
     const dict = fs.readFileSync(path.join(S, 'kit', 'qrlog-dict-1.txt'));
     const back = (buf) => { const nl = buf.indexOf(10); return zlib.inflateRawSync(buf.slice(nl + 1), { dictionary: dict }).toString('utf8'); };
     assert(/CP\.projectedGuidanceActive true/.test(back(qrlog.pages(bg.events().join('\n'), 'medium', 'nav_probe 0.1.0 events')[0])));
-    assert.strictEqual(writes, 0, 'nothing sent to the car');
+    assert.strictEqual(writes, 0, 'nothing set');
+    assert.strictEqual(sent.length, 1, 'only the one press sent anything');
     delete process.env.MGU_SOMEIP_CATALOG;
 }
 
