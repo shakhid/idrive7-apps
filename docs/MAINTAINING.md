@@ -116,8 +116,10 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 Собственное приложение (версия растёт). Короткое нажатие NAV или MAP на контроллере открывает экран CarPlay, даже без маршрута в CarPlay.
 * Исходники — `apps/nav_to_carplay/`: `logic.js` (нажатия, задержка, пауза 1,5 с от серии нажатий, итог последнего переключения), `view.js` (две строки экрана, en/ru), `main.js` (фон и экран). Запускается с машиной (`autostart`).
 * Сигналы: читает `FrontCCU.statusPushButtonsState` (`frontOperationButton6` = NAV, `7` = MAP, только `TASTE_KURZ_GEDRUECKT`; долгое нажатие оставлено машине) и событие `CarPlayManager.onScreenChange`; единственный вызов — `CarPlayManager.requestProjectedScreen({url: ""})` через «Задержку после нажатия» (по умолчанию 300 мс), чтобы машина успела открыть свою карту. Что машина отвечает без подключённого CarPlay, ещё не проверено: приложение только показывает ответ и не повторяет запрос.
-* Настройки: включено, NAV, MAP, задержка (0–1000 мс).
-* Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-idrive7-apps nav_to_carplay --app-root . --no-sdk`. Релиз: тег `nav_to_carplay@0.1.0`. Тест: `node test/nav_to_carplay_test.js`. Русские слова — `ru/app_words.py` (`NAV_TO_CARPLAY`).
+* Настройки: включено, NAV, MAP, «Что открывать (тест)», задержка (0–1000 мс).
+* 0.1.0 (2026-12-21): `url: ""` открывает последний экран CarPlay (главный или приложение), а не обязательно карту.
+* 0.1.1: «Что открывать» — `url` запроса: «CarPlay как был» (`""`, по умолчанию), «Карты» (`maps:`), «Waze» (`waze://`), «Google Maps» (`comgooglemaps://`). Ссылки — схемы приложений iOS; примет ли их CarPlay, не проверено (это и проверяет 0.1.1). В последней строке экрана видно выбранное и ответ машины.
+* Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-idrive7-apps nav_to_carplay --app-root . --no-sdk`. Релиз: тег `nav_to_carplay@0.1.1`. Тест: `node test/nav_to_carplay_test.js`. Русские слова — `ru/app_words.py` (`NAV_TO_CARPLAY`).
 
 ## Cockpit Plus
 

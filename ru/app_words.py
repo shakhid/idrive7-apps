@@ -130,6 +130,11 @@ NAV_TO_CARPLAY = {
     'NAV opens CarPlay': 'NAV открывает CarPlay',
     'MAP opens CarPlay': 'MAP открывает CarPlay',
     'Delay after the press, ms': 'Задержка после нажатия, мс',
+    'What to open (test)': 'Что открывать (тест)',
+    'CarPlay as it was': 'CarPlay как был',
+    'Maps (maps:)': 'Карты (maps:)',
+    'Waze (waze://)': 'Waze (waze://)',
+    'Google Maps (comgooglemaps://)': 'Google Maps (comgooglemaps://)',
 }
 
 APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'nav_to_carplay': NAV_TO_CARPLAY}

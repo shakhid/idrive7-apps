@@ -12,6 +12,10 @@
 const KEYS = { frontOperationButton6: 'nav', frontOperationButton7: 'map' };
 const SHORT = 'TASTE_KURZ_GEDRUECKT';
 const COOLDOWN_MS = 1500;     // one request for a burst of presses
+// what CarPlay is asked to show (setting "open"): the url of requestProjectedScreen. "" = CarPlay as it was (proven on
+// the car); the rest are app links of iOS, which CarPlay may or may not take (0.1.1 is a test of them)
+const OPEN = { last: '', maps: 'maps:', waze: 'waze://', google: 'comgooglemaps://' };
+const urlFor = (v) => (Object.prototype.hasOwnProperty.call(OPEN, v) ? OPEN[v] : '');
 
 function createController(o) {
     const now = o.now, setT = o.setTimeout, clearT = o.clearTimeout;
@@ -28,14 +32,15 @@ function createController(o) {
         if (now() - lastAskAt < COOLDOWN_MS) return;
         lastAskAt = now();
         st.asks++;
-        Promise.resolve().then(() => o.request()).then((reply) => {
+        const open = Object.prototype.hasOwnProperty.call(OPEN, o.get('open')) ? o.get('open') : 'last';
+        Promise.resolve().then(() => o.request(urlFor(open))).then((reply) => {
             const err = reply && reply.RequestProjectedScreenError;
             const ok = !err || err === 'NO_ERROR' || err === 0;
-            st.last = { key, at: now(), result: ok ? 'ok' : 'refused' };
+            st.last = { key, at: now(), result: ok ? 'ok' : 'refused', open };
             st.error = ok ? null : String(err);
-            if (o.log) o.log(key + ': CarPlay ' + (ok ? 'asked' : 'refused ' + err));
+            if (o.log) o.log(key + ': CarPlay ' + open + ' ' + (ok ? 'asked' : 'refused ' + err));
         }, (e) => {
-            st.last = { key, at: now(), result: 'error' };
+            st.last = { key, at: now(), result: 'error', open };
             st.error = String(e && e.message || e).slice(0, 80);
             if (o.log) o.log(key + ': ' + st.error);
         }).then(changed);
@@ -67,4 +72,4 @@ function createController(o) {
     };
 }
 
-module.exports = { createController, KEYS, SHORT, COOLDOWN_MS };
+module.exports = { OPEN, urlFor, createController, KEYS, SHORT, COOLDOWN_MS };
