@@ -63,6 +63,9 @@ jobs:
       - name: NAV Probe test
         run: node test/nav_probe_test.js
 
+      - name: NAV to CarPlay test
+        run: node test/nav_to_carplay_test.js
+
 
       - name: iDrive Monitor tests
         run: node third_party/justanotherpu-mgu-apps/kit/tools/test_sysmon.js
