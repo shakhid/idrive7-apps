@@ -1,4 +1,4 @@
-# idrive7: iDrive 7 apps in English and Russian
+# idrive7: iDrive 7 apps
 
 *Русская версия ниже (Russian version below).*
 
@@ -76,7 +76,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 ---
 
-# idrive7: приложения iDrive 7 на английском и русском
+# idrive7: приложения iDrive 7 на русском
 
 *English version above.*
 
