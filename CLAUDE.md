@@ -1,6 +1,6 @@
 # idrive7-ru: правила работы (для Claude)
 
-Репозиторий `shakhid/idrive7-ru`: русские версии приложений iDrive 7 (MGU) для MGU Store и собственные приложения владельца (Turn signals on HUD, Auto Drive Mode, Навигатор CarPlay в коде, Best IPTV живёт в другом репозитории `shakhid/BestIPTV`). Подробности про каждое приложение, сборку и перенос оригиналов: `docs/MAINTAINING.md`. Здесь только правила и команды, которые нужно знать с первой минуты.
+Репозиторий `shakhid/idrive7-apps`: русские версии приложений iDrive 7 (MGU) для MGU Store и собственные приложения владельца (Turn signals on HUD, Auto Drive Mode, Навигатор CarPlay в коде, Best IPTV живёт в другом репозитории `shakhid/BestIPTV`). Подробности про каждое приложение, сборку и перенос оригиналов: `docs/MAINTAINING.md`. Здесь только правила и команды, которые нужно знать с первой минуты.
 
 ## Общение
 
@@ -35,16 +35,16 @@
 
 ```
 # запустить релиз
-gh api -X POST repos/shakhid/idrive7-ru/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[tag]=<id>@<версия>'
+gh api -X POST repos/shakhid/idrive7-apps/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[tag]=<id>@<версия>'
 # смотреть ход
-gh api 'repos/shakhid/idrive7-ru/actions/workflows/release.yml/runs?per_page=1' --jq '.workflow_runs[0]|"\(.status) \(.conclusion)"'
+gh api 'repos/shakhid/idrive7-apps/actions/workflows/release.yml/runs?per_page=1' --jq '.workflow_runs[0]|"\(.status) \(.conclusion)"'
 # PR и CI
-gh api repos/shakhid/idrive7-ru/pulls -X POST -f title=… -f head=<ветка> -f base=main -f body=…
-gh api repos/shakhid/idrive7-ru/commits/<sha>/check-runs --jq '[.check_runs[]|"\(.name):\(.status):\(.conclusion)"]'
-gh api -X PUT repos/shakhid/idrive7-ru/pulls/<N>/merge -f merge_method=squash
+gh api repos/shakhid/idrive7-apps/pulls -X POST -f title=… -f head=<ветка> -f base=main -f body=…
+gh api repos/shakhid/idrive7-apps/commits/<sha>/check-runs --jq '[.check_runs[]|"\(.name):\(.status):\(.conclusion)"]'
+gh api -X PUT repos/shakhid/idrive7-apps/pulls/<N>/merge -f merge_method=squash
 ```
 
-После релиза проверить каталог: скачать `catalog.json` из релиза `catalog` (`gh api repos/shakhid/idrive7-ru/releases/tags/catalog`, затем `-H 'Accept: application/octet-stream' releases/assets/<id>`) и убедиться в версии, названии и отсутствии удалённых приложений. Любой запуск релиза пересобирает каталог.
+После релиза проверить каталог: скачать `catalog.json` из релиза `catalog` (`gh api repos/shakhid/idrive7-apps/releases/tags/catalog`, затем `-H 'Accept: application/octet-stream' releases/assets/<id>`) и убедиться в версии, названии и отсутствии удалённых приложений. Любой запуск релиза пересобирает каталог.
 
 ## Сборка и проверки
 

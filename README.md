@@ -47,7 +47,7 @@ Screenshots from the app's demo mode (not photos from the car):
 
 ## Install
 
-1. In MGU Store: **Settings → Add source**, enter `shakhid/idrive7-ru`, channel **Releases**.
+1. In MGU Store: **Settings → Add source**, enter `shakhid/idrive7-apps`, channel **Releases**.
 2. Open the **Store** tab (or **Settings → Check now**), pick **Auto Drive Mode**, **Turn signals on HUD** or **Cockpit Plus**, **Install**.
 
 Apps in this repository by other authors, with a Russian translation added (Cluster+, Cluster Themes, HUD Widgets, Cluster Centre, Cluster Info, Cluster Layouts, Cockpit, System Monitor, iDrive Monitor, Side View, Ambient config, Live Data, Redline, Engine Config): they are English when the head unit is not in Russian. Authors and licences are in the notices of each folder in `third_party/`. The Cockpit and Cluster Centre / Cluster Info / Cluster Layouts code is PolyForm Noncommercial 1.0.0 (noncommercial use only).
@@ -58,7 +58,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 *English version above.*
 
-Русские версии приложений для BMW iDrive 7 (MGU Store). Источник в Магазине: `shakhid/idrive7-ru`.
+Русские версии приложений для BMW iDrive 7 (MGU Store). Источник в Магазине: `shakhid/idrive7-apps`.
 
 Два переделанных приложения (Cockpit Plus и «Поворотники на HUD») я переделал для себя, под свою BMW 530e, и выкладываю на английском и русском для всех, кому они пригодятся.
 
@@ -170,7 +170,7 @@ GPL-3.0 (как у Cluster+). Автор Cluster+ — chyiz; набор и пр�
 
 ## Установка через MGU Store
 
-1. В MGU Store: **Settings → Add source**, ввести `shakhid/idrive7-ru`, канал **Releases**.
+1. В MGU Store: **Settings → Add source**, ввести `shakhid/idrive7-apps`, канал **Releases**.
 2. Вкладка **Store** (или **Settings → Check now**), выбрать приложение, **Install**.
 3. Нужные утилиты ставятся вместе с приложением: для Cluster+, Side View, Cluster Themes, HUD Widgets, Cluster Centre, Cluster Info и Cluster Layouts это `cluster-render` (источник `robertnisipeanu/idrive-apps`), для Ambient config, Live Data, Redline, Engine Config, System Monitor и iDrive Monitor — `idrive7-renderd` и `mgu-inputgate` (источник `cauliflowermossgrape/idrive7-apps`, он должен быть добавлен в MGU Store). Не ставьте одно приложение из двух источников сразу.
 

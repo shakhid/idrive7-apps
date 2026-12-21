@@ -7,8 +7,8 @@
 """
 
 UPSTREAM_VERSION = '1.0.6'
-REPO_LINK = 'github.com/shakhid/idrive7-ru'
-NOTICE_LINE = 'Русский перевод: shakhid, github.com/shakhid/idrive7-ru'
+REPO_LINK = 'github.com/shakhid/idrive7-apps'
+NOTICE_LINE = 'Русский перевод: shakhid, github.com/shakhid/idrive7-apps'
 DESCRIPTION = ('Нагрузка процессора, память и графика головного устройства и короткое уведомление, когда iDrive не хватает '
                'ресурсов (процессор занят 30 с, мало свободной памяти, приложения у предела памяти). Запускается вместе '
                'с головным устройством; на задней передаче уведомлений нет. Русский перевод.')

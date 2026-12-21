@@ -7,8 +7,8 @@
 """
 
 UPSTREAM_VERSION = '0.5.4'
-REPO_LINK = 'github.com/shakhid/idrive7-ru'
-NOTICE_LINE = 'Русский перевод: shakhid, github.com/shakhid/idrive7-ru'
+REPO_LINK = 'github.com/shakhid/idrive7-apps'
+NOTICE_LINE = 'Русский перевод: shakhid, github.com/shakhid/idrive7-apps'
 DESCRIPTION = ('Камера со стороны включённого поворотника на приборке: левый поворотник — левая камера, правый — '
                'правая, без поворотника — передняя (настройка), аварийка — ничего. Запускается вместе с машиной и '
                'работает в фоне. Читает поворотники из блока света, просит у блока камер камеру нужной стороны '

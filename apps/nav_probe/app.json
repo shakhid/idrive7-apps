@@ -7,9 +7,9 @@
   "license": "MIT",
   "vendor": "custom",
   "repoTitle": "GitHub Repository",
-  "repoLink": "github.com/shakhid/idrive7-ru • version {version}",
+  "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "bundleNotices": [
-    "NAV Probe - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-ru).",
+    "NAV Probe - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-apps).",
     "",
     "Bundled runtime: kit/*: MIT License (cauliflowermossgrape/idrive7-apps)."
   ],

@@ -8,8 +8,8 @@
 """
 
 UPSTREAM_VERSION = '1.0.9'
-REPO_LINK = 'github.com/shakhid/idrive7-ru'
-NOTICE_LINE = 'Русский перевод: shakhid, github.com/shakhid/idrive7-ru'
+REPO_LINK = 'github.com/shakhid/idrive7-apps'
+NOTICE_LINE = 'Русский перевод: shakhid, github.com/shakhid/idrive7-apps'
 DESCRIPTION = ('Что занимает память и процессор головного устройства: свободная память, история за последние минуты, '
                'каждое приложение и программа с её памятью. Только чтение. Русский перевод.')
 

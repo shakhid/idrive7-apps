@@ -839,7 +839,7 @@ function inBox(x, y, box) {
         assert(chgComp && chgComp.type === 'checkBox', 'CLUSTER must include WIDGET_CHARGING checkbox');
 
         const enStrings = fs.readFileSync(path.join(ROOT, 'dist', 'cluster_metrics', 'rhmiData', 'strings', 'en_GB.json'), 'utf8');
-        assert(enStrings.indexOf('github.com/shakhid/idrive7-ru') >= 0, 'Settings footer must link to github.com/shakhid/idrive7-ru');
+        assert(enStrings.indexOf('github.com/shakhid/idrive7-apps') >= 0, 'Settings footer must link to github.com/shakhid/idrive7-apps');
         assert.strictEqual(enStrings.toLowerCase().indexOf('cauliflowermossgrape'), -1, 'No cauliflowermossgrape link in UI strings');
 
         const prevIpc = process.env.CLUSTER_INFO_DIR;
