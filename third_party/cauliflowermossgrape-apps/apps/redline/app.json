@@ -7,7 +7,7 @@
       "description": "Полноэкранный тахометр с индикаторами переключения, передачей, оценкой переключений и защитой холодного двигателя от высоких оборотов; время переключений, тяга на каждой передаче и kickdown; HUD от @biscotit."
     }
   },
-  "version": "2.1.36",
+  "version": "2.2.1",
   "vendor": "custom",
   "autostart": true,
   "loggingId": "OA97",
@@ -362,6 +362,57 @@
           "Electric (Hybrid / Electric's)"
         ]
       ]
+    },
+    {
+      "key": "hudMEnabled",
+      "label": "Enable M mode in HUD",
+      "type": "bool",
+      "default": false,
+      "when": {
+        "hud": [
+          "on",
+          "test"
+        ]
+      }
+    },
+    {
+      "key": "hudMMode",
+      "label": "In M Mode SPORT / TRACK",
+      "type": "choice",
+      "default": "hide",
+      "when": {
+        "hud": [
+          "on",
+          "test"
+        ],
+        "hudAll": [
+          true
+        ],
+        "hudMEnabled": [
+          true
+        ]
+      },
+      "aliases": {
+        "nogauge": "custom"
+      },
+      "options": [
+        [
+          "hide",
+          "Don't show"
+        ],
+        [
+          "custom",
+          "Custom"
+        ]
+      ],
+      "group": "HUD: place"
+    },
+    {
+      "key": "hudMSetup",
+      "label": "M Mode HUD layout",
+      "type": "object",
+      "default": {},
+      "hidden": true
     },
     {
       "key": "hudWithMap",

@@ -783,6 +783,52 @@ NEW_2012 = {
     'Misfires this drive, cylinder': 'Пропуски зажигания за поездку, цилиндр',
 }
 
+# --- оригинал add1c9c (21.12.2026): Redline 2.2.1 (режим M в HUD), Engine Config 0.9.28 (заслонка с руля) ---
+NEW_2112 = {
+    # Redline: режим M в HUD
+    'Enable M mode in HUD': 'Включить режим M в HUD',
+    'In M Mode SPORT / TRACK': 'В режиме M SPORT / TRACK',
+    'M Mode HUD layout': 'Вид HUD в режиме M',
+    'M Mode': 'Режим M',
+    'BMW HUD only in SPORT and TRACK': 'В SPORT и TRACK только HUD BMW',
+    'Choose Custom to add Redline widgets. ROAD uses your usual driving profile.':
+        'Выберите «Свой», чтобы добавить виджеты Redline. В ROAD действует ваш обычный профиль движения.',
+    'SPORT and TRACK  ·  Simulated display  ·  Positions are approximate':
+        'SPORT и TRACK  ·  Имитация экрана  ·  Положение примерное',
+    'Possible overlap with BMW or another widget': 'Возможно наложение на HUD BMW или другой виджет',
+    'Enable Show on HUD in Settings': 'Включите «Показ на HUD» в настройках',
+    'Select a readout in the preview or open Place to move and resize it.':
+        'Выберите показание в превью или откройте «Место», чтобы переместить его и изменить размер.',
+    'Fine steps': 'Мелкий шаг',
+    'Directions / tyres': 'Подсказки / шины',
+    'Grade': 'Оценка',
+    'GRADE': 'ОЦЕНКА',
+    'Arrows': 'Стрелки',
+    'ARROWS': 'СТРЕЛКИ',
+    'Also': 'Также',
+    'ALSO': 'ТАКЖЕ',
+    'Parts': 'Части',
+    'PARTS': 'ЧАСТИ',
+    'Later': 'Позже',
+    'LATER': 'ПОЗЖЕ',
+    'Earlier': 'Раньше',
+    'EARLIER': 'РАНЬШЕ',
+    # Engine Config: кнопка отмены круиза на руле, xDrive или заслонка выхлопа
+    'Steering wheel: Cancel hold 4 s': 'Руль: удержание кнопки отмены круиза 4 с',
+    'Steering wheel: {x}': 'Руль: {x}',
+    'xDrive · hold Cancel 4 s: xDrive off / on': 'xDrive · удержание кнопки отмены круиза 4 с: xDrive выкл. / вкл.',
+    'Exhaust flap · hold Cancel 4 s: open / back':
+        'Заслонка выхлопа · удержание кнопки отмены круиза 4 с: открыть / вернуть',
+    'xDrive off / on': 'xDrive выкл. / вкл.',
+    'exhaust flap open / back': 'открыть заслонку выхлопа / вернуть',
+    'Cancel learned · hold Cancel 4 s: exhaust flap open / back':
+        'Кнопка отмены круиза запомнена · удержите её 4 с: открыть заслонку выхлопа / вернуть',
+    'Cancel not learned yet · Settings > Steering wheel: Cancel hold 4 s > Learn':
+        'Кнопка отмены круиза ещё не запомнена · Настройки > Руль: удержание кнопки отмены круиза 4 с > Обучение',
+    'Cancel hold waits for: ignition on': 'Удержание кнопки отмены ждёт: зажигание включено',
+    'Hold Cancel 4 s: exhaust flap open / back': 'Удержите кнопку отмены круиза 4 с: открыть заслонку выхлопа / вернуть',
+}
+
 SPECIAL_ABBREVIATIONS = {}
 
 
@@ -833,7 +879,7 @@ def fork_rows():
 
 def all_words():
     merged = fork_rows()
-    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC, NEW_2012):
+    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC, NEW_2012, NEW_2112):
         merged.update(table)
     return merged
 
