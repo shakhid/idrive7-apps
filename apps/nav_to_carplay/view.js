@@ -21,8 +21,7 @@ function statusLines(st) {
         const k = st.last.key === 'map' ? 'MAP' : 'NAV';
         const what = { ok: tr('CarPlay opened', 'открыт CarPlay'), shown: tr('CarPlay was already on screen', 'CarPlay уже был на экране'),
             refused: tr('CarPlay refused', 'CarPlay отказал') + (st.error ? ': ' + st.error : ''), error: tr('error', 'ошибка') + (st.error ? ': ' + st.error : '') }[st.last.result];
-        const shown = st.last.open && st.last.open !== 'last' ? ' (' + st.last.open + ')' : '';
-        last = tr('Last switch: ', 'Последнее переключение: ') + hhmm(st.last.at) + ', ' + k + shown + ', ' + what;
+        last = tr('Last switch: ', 'Последнее переключение: ') + hhmm(st.last.at) + ', ' + k + ', ' + what;
     }
     return [line, last];
 }
