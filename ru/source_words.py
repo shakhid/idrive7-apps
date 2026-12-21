@@ -108,3 +108,30 @@ PAGE_WORDS = {
         'Авто включает Ночную после заката. Проекция светит сама: лучше читаются яркие сплошные цвета.',
 }
 EXTRA_WORDS['bimmer-lab'].update(PAGE_WORDS)
+
+# Короткие надписи только для своей страницы приложения (ru-page-words.json): в узких местах полный перевод
+# из словаря не помещается, а в общих настройках он остаётся полным. Регистр ключа не важен.
+PAGE_SHORT = {
+    'idrive_hud_widgets': {
+        # карточки компоновок
+        'Shift only': 'Переключение', "BMW's own HUD": 'Штатная',
+        'stock HUD': 'штатная проекция', 'Tap to turn the HUD off': 'Выключить показ',
+        'Layout': 'Компоновка',
+        'gear · clock · oil': 'передача · часы · масло', 'rev bar · temps · boost': 'обороты · темп. · наддув',
+        'shift lights · shift score': 'индикаторы · оценка', 'round BMW speed': 'вокруг скорости BMW',
+        'lights · gear': 'индикаторы · передача', 'boost · peak': 'наддув · максимум',
+        'oil · coolant · intake': 'масло · ОЖ · впуск', 'lights · G-meter': 'индикаторы · перегрузки',
+        'range · trip': 'запас хода · поездка', 'amber digital': 'янтарные цифры',
+        'rev band · km/h': 'обороты · км/ч', 'lights · now playing': 'индикаторы · музыка',
+        # правый верхний угол: рядом стоит заголовок правой колонки
+        'Play demo': 'Демо', 'Stop demo': 'Стоп',
+        'The HUD is not drawing yet': 'Проекция не рисуется', 'Stop the car to play the demo': 'Для демо остановитесь',
+        'Pick a layout to play the demo': 'Выберите компоновку', 'Live': 'Сейчас',
+        # показания, положение, оповещения, настройки
+        'Engine': 'Мотор', 'Temps': 'Темп.', 'Drive': 'Езда', 'Centre': 'Центр',
+        'Runs the rpm up to the shift point for about 4 seconds: the lights fill, go red and flash.':
+            'Около 4 секунд обороты растут до момента переключения: индикаторы загораются и мигают.',
+        'Directions on the HUD': 'Навигация', 'Shift point before redline': 'До красной зоны',
+        'Cold-engine rev guard (Redline)': 'Меньше оборотов до прогрева',
+    },
+}
