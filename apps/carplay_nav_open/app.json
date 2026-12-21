@@ -1,0 +1,51 @@
+{
+  "id": "carplay_nav_open",
+  "title": "CarPlay Nav Open",
+  "description": "The NAV and MAP buttons on the iDrive controller open CarPlay (Waze, Google Maps or Apple Maps) instead of BMW navigation, with or without a route. - Works in the background, no need to open it. - NAV and MAP can be switched on and off separately. - A long press still opens BMW navigation. - Without CarPlay connected the buttons work as usual.",
+  "version": "0.1.0",
+  "autostart": true,
+  "license": "MIT",
+  "vendor": "custom",
+  "repoTitle": "GitHub Repository",
+  "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
+  "bundleNotices": [
+    "CarPlay Nav Open - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-apps).",
+    "",
+    "Bundled runtime: kit/*: MIT License (cauliflowermossgrape/idrive7-apps)."
+  ],
+  "loggingId": "CPNO",
+  "iconGlyph": "NAV",
+  "mguHmi": [
+    "ID7"
+  ],
+  "signals": {
+    "de.bmw.infotainment.controlelements.FrontCCU": {
+      "_optional": "the controller's NAV and MAP buttons (read only)",
+      "statusPushButtonsState": "rs"
+    },
+    "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
+      "_optional": "who has the screen (read), and the request for CarPlay's screen on a NAV or MAP press",
+      "_instances": "CarPlayManagerInst1",
+      "_methods": ["requestProjectedScreen"],
+      "_broadcasts": ["onScreenChange"]
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "menu",
+      "title": "CarPlay Nav Open",
+      "settings": true,
+      "items": [
+        ["text", "STATUS", ""],
+        ["text", "LAST", ""]
+      ]
+    }
+  ],
+  "settings": [
+    {"key": "enabled", "label": "Enabled", "type": "bool", "default": true},
+    {"key": "nav", "label": "NAV opens CarPlay", "type": "bool", "default": true},
+    {"key": "map", "label": "MAP opens CarPlay", "type": "bool", "default": true},
+    {"key": "delay", "label": "Delay after the press, ms", "type": "number", "default": 300, "steps": [0, 100, 200, 300, 500, 700, 1000]}
+  ]
+}
