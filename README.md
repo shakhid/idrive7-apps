@@ -15,7 +15,7 @@ My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive m
 * Runs in the background, writes no log, doesn't keep the car awake. English and Russian.
 
 
-## Turn signals on HUD (app 0.1.8 + service 0.2.6)
+## Turn signals on HUD (app 0.1.10 + service 0.2.7)
 
 Turn signal arrows on the head-up display, flashing with the car. Original by [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT); I added:
 
@@ -45,6 +45,28 @@ Screenshots from the app's demo mode (not photos from the car):
 |---|---|
 | ![Cockpit Plus: Driving](docs/screenshots/cockpit_plus_driving_en.jpg) | ![Cockpit Plus: M View](docs/screenshots/cockpit_plus_mview_en.jpg) |
 
+## Apps
+
+| App | Version | Based on |
+|---|---|---|
+| **Auto Drive Mode**: switches the drive mode by speed (my own app) | 0.2.0 | my own app |
+| **Cluster+**: Stock+ style cluster and HUD | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
+| **Cluster Themes**: cluster themes (GT3, M, Vector, Sport, Track, Drag, Rally, Cruise, Ribbon and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
+| **HUD Widgets**: gear, shift lights, boost, temperatures, g-forces and song on the head-up display | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
+| **Cluster Centre**: engine, gearbox and eDrive data in the centre of the stock cluster | 0.12.2 | [eroobeeroo/idrive7-cluster-info](https://github.com/eroobeeroo/idrive7-cluster-info) 0.12.2 |
+| **Cluster Info**: up to four readouts over the map on the cluster or HUD, distance to the car ahead, steering wheel heating indicator | 1.9.1 | [eroobeeroo/idrive7-cluster-info](https://github.com/eroobeeroo/idrive7-cluster-info) 1.9.1 |
+| **Cluster Layouts**: your own layout of the whole cluster | 0.31.2 | [eroobeeroo/idrive7-cluster-info](https://github.com/eroobeeroo/idrive7-cluster-info) 0.31.2 |
+| **Cockpit**: gauges, dyno, seats, M View, trips, ambient light | 3.3.1 | [snorkmitzumi/idrive-apps](https://github.com/snorkmitzumi/idrive-apps) 3.3.1 |
+| **Cockpit Plus**: Cockpit modified by me, oil and coolant temperatures instead of xDrive, hybrid high-voltage battery instead of 48 V | 1.6.0 | [snorkmitzumi/idrive-apps](https://github.com/snorkmitzumi/idrive-apps) 3.3.1 |
+| **System Monitor**: what uses the head unit's memory and CPU | 1.0.9 | [hexlay/idrive7-system-monitor](https://github.com/hexlay/idrive7-system-monitor) 1.0.9 |
+| **iDrive Monitor**: head unit CPU and memory load, with a notice when resources run short | 1.0.6 | [JustAnotherPU/mgu-apps](https://github.com/JustAnotherPU/mgu-apps) 1.0.6 |
+| **Side View**: camera on the turn signal side in the cluster | 0.5.4 | [M850i-amn/idrive7-apps](https://github.com/M850i-amn/idrive7-apps) 0.5.4 |
+| **Ambient config**: any ambient light colour, animations, own look for each drive mode | 2.8.24 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.8.24 |
+| **Live Data**: live ECU data, trip computer, custom screens, widget | 1.2.20 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.20 |
+| **Redline**: tachometer, shift lights, HUD | 2.2.1 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.1 |
+| **Engine Config**: exhaust flap, BM3 / MHD engine maps | 0.9.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.28 |
+| **Turn signals on HUD**: turn signal arrows on the projection, with my placement and non-flashing arrow options | 0.1.10, service 0.2.7 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3, then my changes |
+
 ## Install
 
 1. In MGU Store: **Settings → Add source**, enter `shakhid/idrive7-apps`, channel **Releases**.
@@ -54,15 +76,13 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 ---
 
-# idrive7-ru: русские версии
+# idrive7: приложения iDrive 7 на английском и русском
 
 *English version above.*
 
-Русские версии приложений для BMW iDrive 7 (MGU Store). Источник в Магазине: `shakhid/idrive7-apps`.
+Источник [MGU Store](https://github.com/robertnisipeanu/mgu-store) с приложениями для головного устройства BMW iDrive 7 (MGU). Язык приложения переключается сам: **русский, когда головное устройство на русском, иначе английский** (на лету, без перезапуска).
 
-Два переделанных приложения (Cockpit Plus и «Поворотники на HUD») я переделал для себя, под свою BMW 530e, и выкладываю на английском и русском для всех, кому они пригодятся.
-
-## Авто режим
+## Auto Drive Mode (приложение 0.2.0)
 
 Моё приложение для подзаряжаемого гибрида (сделал под свою BMW 530e): **переключает режим движения по скорости**, например Hybrid на малой скорости и Sport Individual на большой.
 
@@ -72,85 +92,41 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * **Ручной выбор главнее**: режим вне твоей пары (например XtraBoost) не трогает, пока не вернёшься в один из двух режимов, или до следующей поездки.
 * Работает в фоне, лог не пишет, машине спать не мешает. Английский и русский.
 
+## Turn signals on HUD (приложение 0.1.10 + сервис 0.2.7)
 
-## Поворотники на HUD
-
-Стрелки поворотников на проекции мигают в такт машине. Автор оригинала — **asloocod** ([asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public), MIT). Это моя доработка, автору изменения не отправлялись. Добавил я:
+Стрелки поворотников на проекции, мигают в такт машине. Оригинал [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT), я добавил:
 
 * **Влево / вправо, шире / уже, выше / ниже**: пару стрелок можно поставить в любое место проекции, даже в верхний угол;
 * **Серую или белую не мигающую стрелку**, пока горит поворотник или аварийка (своя яркость);
-* **английский интерфейс** (у автора только русский).
+* **английский интерфейс** (у оригинала только русский).
 
-<img src="docs/screenshots/hud_turn_signals.jpg" alt="Поворотники на HUD: обе стрелки сдвинуты в верхний правый угол проекции" width="420">
+<img src="docs/screenshots/hud_turn_signals.jpg" alt="Turn signals on HUD: обе стрелки сдвинуты в верхний правый угол проекции" width="420">
 
-Приложение тянет за собой сервис (нужен Cluster renderer 0.4.1). «Показать стрелки» зажигает их на 15 с на стоянке. Версии мои: приложение 0.1.7, сервис 0.2.6 (у оригинала 0.1.2 и 0.2.3).
+Приложение ставит вместе с собой сервис (нужен Cluster renderer 0.4.1). «Показать стрелки» зажигает их на 15 с на стоянке.
 
-## Cockpit Plus
+## Cockpit Plus 1.6.0
 
-Моя доработка Cockpit snorkmitzumi (версия оригинала 3.3.1) для гибрида вроде 530e. Отдельное приложение, ставится рядом с обычным Cockpit. Остальное как в Cockpit.
+Cockpit Plus: моя доработка [Cockpit 3.3.1 от snorkmitzumi](https://github.com/snorkmitzumi/idrive-apps) для подзаряжаемых гибридов вроде 530e (id `cockpit_plus`, ставится рядом с обычным Cockpit). Остальное как в Cockpit.
 
-| Вкладка «Движение» | Cockpit | Cockpit Plus |
+| | Cockpit | Cockpit Plus |
 |---|---|---|
-| 3-я колонка | xDrive (распределение момента, шины) | Масло двигателя и температура ОЖ: значение, пик, шкала с зонами |
-| 4-я колонка | батареи 48 В и 12 В | на гибриде: высоковольтная батарея (заряд, напряжение, мощность, состояние, температура) и 12 В |
-| Настройки | есть xDrive card | xDrive не опрашивается |
+| Вкладка «Движение», 3-я колонка | xDrive (распределение момента, шины) | Температура масла двигателя и ОЖ |
+| Вкладка «Движение», 4-я колонка | Батареи 48 В и 12 В | На гибриде: высоковольтная батарея (заряд, напряжение, мощность, состояние, температура) и батарея 12 В |
+| xDrive | карточка в настройках, раздаточная коробка опрашивается | убрано, раздаточная коробка не опрашивается |
+| Вкладка «Поездки» | включена | по умолчанию выключена (Настройки → Вкладки), пока выключена, ничего не пишется |
+| Подсветка по режимам | Sport Individual в группе Sport | Sport Individual в группе Adaptive (Sport: Sport, Sport+, XtraBoost; Hybrid: Hybrid, Hybrid Eco Pro, Hybrid Comfort; Electric: Electric, Electric Individual; Adaptive: Adaptive, Sport Individual); у каждого режима по-прежнему своя кнопка «Цвет» |
 
-* Подсветка по режимам: Sport Individual входит в группу Adaptive (в оригинале он в Sport): Sport, Sport Plus, XtraBoost; Hybrid, Hybrid Eco Pro, Hybrid Comfort; Electric, Electric Individual; Adaptive, Sport Individual.
-* Вкладка «Поездки» по умолчанию выключена (Настройки → Вкладки): пока она выключена, файлы поездок не пишутся.
-
-## Cluster+
-
-Приборка и HUD в стиле Stock+ (оригинал — chyiz). Русский перевод: приборка, HUD, предупреждения, меню и настройки. Названия треков и дорог не переводятся, диагностика остаётся на английском. Нужна утилита `cluster-render` не ниже 0.4.0: Магазин ставит её вместе с приложением.
-
-Скриншоты chyiz с русским текстом (правка картинок, не снимки из машины):
+Скриншоты из демо-режима приложения (не снимки из машины):
 
 | | |
 |---|---|
-| ![Движение](docs/screenshots/cluster_plus_driving.jpg) | ![Предупреждения](docs/screenshots/cluster_plus_alerts.jpg) |
-| ![Зарядка](docs/screenshots/cluster_plus_charging.jpg) | ![HUD: подсказки](docs/screenshots/cluster_plus_hud_guide.jpg) |
-| ![HUD: навигация](docs/screenshots/cluster_plus_hud_navigation.jpg) | |
-
-## Cockpit
-
-Оригинал snorkmitzumi, русский перевод. Несколько программ в одной, по вкладкам: Движение (обороты, наддув, скорость, мощность, момент, xDrive, батареи), Динамика (динамометр, таймер разгона), Сиденья, M View (температуры, топливные коррекции, пропуски), Поездки, Батареи, Подсветка/Анимации/Режимы (из Ambient config). Подсветка работает с запуска машины, даже когда приложение закрыто. Если стоит и Ambient config, подсветкой управляет та программа, что запустилась первой. Лицензия Cockpit PolyForm Noncommercial: только некоммерческое использование.
-
-| | |
-|---|---|
-| ![Движение](docs/screenshots/cockpit_ru_driving.jpg) | ![Подсветка](docs/screenshots/cockpit_ru_ambient.jpg) |
-
-## System Monitor
-
-Что занимает память и процессор головного устройства: обзор, нагрузка по ядрам, температура, все приложения с их памятью и приростом за 3 минуты (видна утечка). Автор оригинала — hexlay. Читает только `/proc` и `/sys`, ничего не меняет, работает пока открыто на экране.
-
-| Обзор | Процессор |
-|:---:|:---:|
-| ![Обзор](docs/screenshots/sys_monitor_overview.jpg) | ![Процессор](docs/screenshots/sys_monitor_processor.jpg) |
-
-## iDrive Monitor
-
-Короткий монитор нагрузки: процессор, память, своп, частота графики. Если ресурсов не хватает, показывает уведомление (не чаще раза в 10 минут). Автор оригинала — JustAnotherPU. Пороги подобраны автором на X5 xDrive45e: на 530e могут быть неудачными.
-
-| Ресурсов хватает | Не хватает ресурсов |
-|:---:|:---:|
-| ![Ресурсов хватает](docs/screenshots/jap_sysmon_quiet.jpg) | ![Не хватает ресурсов](docs/screenshots/jap_sysmon_short.jpg) |
-
-## Side View
-
-Камера со стороны включённого поворотника в центре приборки (без поворотника — передняя). Автор оригинала — M850i-amn. Нужны камеры 360° (Surround View), `cluster-render` не ниже 0.5.3 и `mgu-deploy`; утилита Side View camera (GPL-3.0-or-later) ставится вместе с приложением.
-
-## Для разработчика
-
-Структура репозитория, сборка, перевод, тесты и выпуск версий — в [docs/MAINTAINING.md](docs/MAINTAINING.md).
-
-## Лицензия
-
-GPL-3.0 (как у Cluster+). Автор Cluster+ — chyiz; набор и приложения cauliflowermossgrape — Ambient config, Live Data, Redline, Engine Config (MIT); Cockpit — snorkmitzumi (PolyForm Noncommercial); Cluster Themes и HUD Widgets — bimmer-lab (MIT); Cluster Centre, Cluster Info и Cluster Layouts — eroobeeroo (PolyForm Noncommercial); русские словари и кириллические шрифты этих пяти приложений — из DarkMuse1/idrive7-apps-ru (MIT) с моими дополнениями; System Monitor — hexlay (GPL-3.0-or-later); iDrive Monitor — JustAnotherPU (MIT); Side View — M850i-amn (MIT); русский перевод — shakhid. Авторы и лицензии каждого приложения — в уведомлениях папок `third_party/` и в колонке «Основа» таблицы приложений.
+| ![Cockpit Plus: Движение](docs/screenshots/cockpit_plus_driving_en.jpg) | ![Cockpit Plus: M View](docs/screenshots/cockpit_plus_mview_en.jpg) |
 
 ## Приложения
 
 | Приложение | Версия | Основа |
 |---|---|---|
-| **Авто режим** — режим движения переключается по скорости (например Hybrid медленно, Sport Individual быстрее), мой собственный; выбор режимов и скоростей, задержка, режим при запуске машины; один и тот же режим для низкой и высокой скорости держится всегда; версия в строке репозитория; быстрее при старте | 0.2.0 | моё приложение |
+| **Auto Drive Mode** — режим движения переключается по скорости (моё приложение) | 0.2.0 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
@@ -162,18 +138,15 @@ GPL-3.0 (как у Cluster+). Автор Cluster+ — chyiz; набор и пр�
 | **System Monitor** — что занимает память и процессор головного устройства | 1.0.9 | [hexlay/idrive7-system-monitor](https://github.com/hexlay/idrive7-system-monitor) 1.0.9 |
 | **iDrive Monitor** — нагрузка процессора и памяти головного устройства и уведомление, когда ресурсов не хватает | 1.0.6 | [JustAnotherPU/mgu-apps](https://github.com/JustAnotherPU/mgu-apps) 1.0.6 |
 | **Side View** — камера со стороны поворотника на приборке | 0.5.4 | [M850i-amn/idrive7-apps](https://github.com/M850i-amn/idrive7-apps) 0.5.4 |
-| **Настройка подсветки** (Ambient config) — любой цвет подсветки салона, анимации, свой вид для каждого режима движения | 2.8.24 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.8.24 |
-| **Живые данные** (Live Data) — живые данные блоков, бортовой компьютер, свои экраны, виджет | 1.2.20 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.20 |
+| **Ambient config** — любой цвет подсветки салона, анимации, свой вид для каждого режима движения | 2.8.24 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.8.24 |
+| **Live Data** — живые данные блоков, бортовой компьютер, свои экраны, виджет | 1.2.20 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.20 |
 | **Redline** — тахометр, индикаторы переключения, HUD | 2.2.1 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.1 |
-| **Настройка двигателя** (Engine Config) — заслонка выхлопа, карты двигателя BM3 / MHD | 0.9.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.28 |
-| **Поворотники на HUD** — стрелки поворотников на проекции; я добавил сдвиг пары влево и вправо, расстояние между стрелками и серую или белую не мигающую стрелку | 0.1.10, сервис 0.2.7 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3, дальше мои изменения |
+| **Engine Config** — заслонка выхлопа, карты двигателя BM3 / MHD | 0.9.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.28 |
+| **Turn signals on HUD** — стрелки поворотников на проекции; я добавил сдвиг пары влево и вправо, расстояние между стрелками и серую или белую не мигающую стрелку | 0.1.10, сервис 0.2.7 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3, дальше мои изменения |
 
-## Установка через MGU Store
+## Установка
 
 1. В MGU Store: **Settings → Add source**, ввести `shakhid/idrive7-apps`, канал **Releases**.
-2. Вкладка **Store** (или **Settings → Check now**), выбрать приложение, **Install**.
-3. Нужные утилиты ставятся вместе с приложением: для Cluster+, Side View, Cluster Themes, HUD Widgets, Cluster Centre, Cluster Info и Cluster Layouts это `cluster-render` (источник `robertnisipeanu/idrive-apps`), для Ambient config, Live Data, Redline, Engine Config, System Monitor и iDrive Monitor — `idrive7-renderd` и `mgu-inputgate` (источник `cauliflowermossgrape/idrive7-apps`, он должен быть добавлен в MGU Store). Не ставьте одно приложение из двух источников сразу.
+2. Вкладка **Store** (или **Settings → Check now**), выбрать **Auto Drive Mode**, **Turn signals on HUD** или **Cockpit Plus**, **Install**.
 
-Без интернета: `catalog.json` и `cluster_metrics.png` (релиз `catalog`) и нужный `<id>@<версия>.tgz` положить на USB в папку `mgu-repo/idrive7-ru/` и ставить из **MGU Store → USB**.
-
-**Язык.** Пакеты двуязычные: русский интерфейс включается, когда язык головного устройства русский, иначе английский (на лету, без перезапуска). Механизм взят у [DarkMuse1/idrive7-apps-ru](https://github.com/DarkMuse1/idrive7-apps-ru) (MIT).
+Приложения других авторов в этом репозитории, с добавленным русским переводом (Cluster+, Cluster Themes, HUD Widgets, Cluster Centre, Cluster Info, Cluster Layouts, Cockpit, System Monitor, iDrive Monitor, Side View, Ambient config, Live Data, Redline, Engine Config): на английском, когда головное устройство не на русском. Авторы и лицензии в уведомлениях каждой папки в `third_party/`. Код Cockpit и Cluster Centre / Cluster Info / Cluster Layouts под PolyForm Noncommercial 1.0.0 (только некоммерческое использование).
