@@ -386,14 +386,14 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.2.1');
+    assert.strictEqual(spec.version, '0.2.2');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'delay', 'down', 'enabled', 'high', 'low', 'manual', 'mapCarplay', 'navCarplay', 'up']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'delay', 'down', 'enabled', 'high', 'low', 'manual', 'mapCarplay', 'navCarplay', 'up']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -413,10 +413,11 @@ test('release: the component is registered with its version and a Russian descri
     spec.settings.forEach((s) => assert.ok(words.indexOf("'" + s.label + "'") >= 0, 'ru: ' + s.label));
 });
 
-testAsync('NAV / MAP open CarPlay, each by its own setting: NAV to CarPlay 0.1.2\'s controller; off by default (BMW\'s own)', async () => {
-    // carplay.js is NAV to CarPlay 0.1.2's logic; NAV to CarPlay is fixed first, Auto Drive Mode takes it over later (owner, 2026-12-21)
+testAsync('NAV / MAP open CarPlay, each by its own setting: NAV to CarPlay\'s controller; off by default (BMW\'s own)', async () => {
+    assert.strictEqual(fs.readFileSync(path.join(APP, 'carplay.js'), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'logic.js'), 'utf8'), 'carplay.js = apps/nav_to_carplay/logic.js');
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
     ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'bool'); assert.strictEqual(by[k].default, false); });
+    assert.strictEqual(by.carplayDelay.default, 0);
     const nto = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'app.json'), 'utf8'));
     ['de.bmw.infotainment.controlelements.FrontCCU', 'de.bmw.infotainment.a4a.carplay.CarPlayManager'].forEach((i) => assert.deepStrictEqual(spec.signals[i], nto.signals[i], i));
     const os = require('os');
@@ -448,12 +449,22 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: NAV to CarPlay 0.1.2
     handlers.statusPushButtonsState(press(6, IDLE));
     await new Promise((res) => setTimeout(res, 1700));
     assert.deepStrictEqual(calls, [], 'MAP on, NAV still BMW\'s own');
+    cfg.carplayDelay = 300;
     handlers.statusPushButtonsState(press(7, 'TASTE_KURZ_GEDRUECKT'));
+    await new Promise((res) => setTimeout(res, 400));
+    assert.deepStrictEqual(calls, [], 'not while the key is down');
     handlers.statusPushButtonsState(press(7, IDLE));
     await new Promise((res) => setTimeout(res, 100));
-    assert.deepStrictEqual(calls, [], 'not before 300 ms');
+    assert.deepStrictEqual(calls, [], 'not before the delay (its own setting)');
     await new Promise((res) => setTimeout(res, 300));
     assert.deepStrictEqual(calls, [['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'CarPlayManagerInst1', 'requestProjectedScreen', { url: '' }]]);
+    await new Promise((res) => setTimeout(res, 1600));
+    cfg.carplayDelay = 0;
+    handlers.statusPushButtonsState(press(7, 'TASTE_KURZ_GEDRUECKT'));
+    await new Promise((res) => setTimeout(res, 800));
+    handlers.statusPushButtonsState(press(7, IDLE));
+    await new Promise((res) => setTimeout(res, 100));
+    assert.strictEqual(calls.length, 1, 'held 0.8 s: BMW\'s own');
 });
 
 console.log(passed + ' tests passed');

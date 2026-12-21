@@ -2,7 +2,7 @@
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode",
   "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the NAV to CarPlay app; off by default).",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -336,6 +336,21 @@
       "label": "MAP opens CarPlay",
       "type": "bool",
       "default": false
+    },
+    {
+      "key": "carplayDelay",
+      "label": "CarPlay: delay after the release, ms",
+      "type": "number",
+      "default": 0,
+      "steps": [
+        0,
+        100,
+        200,
+        300,
+        500,
+        700,
+        1000
+      ]
     }
   ]
 }

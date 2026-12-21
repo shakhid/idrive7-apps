@@ -34,6 +34,7 @@ AUTO_DRIVE_MODE = {
     'Enabled': 'Включено',
     'NAV opens CarPlay': 'NAV открывает CarPlay',
     'MAP opens CarPlay': 'MAP открывает CarPlay',
+    'CarPlay: delay after the release, ms': 'CarPlay: задержка после отпускания, мс',
     'Low speed mode': 'Режим на низкой скорости',
     'High speed mode': 'Режим на высокой скорости',
     'Switch up at, km/h': 'Скорость вверх, км/ч',
