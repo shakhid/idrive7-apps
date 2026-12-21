@@ -1,8 +1,8 @@
 {
   "id": "nav_probe",
   "title": "NAV Probe",
-  "description": "A test program for the developer: finds out how the NAV button could always open CarPlay. Logs the controller's buttons, CarPlay's and BMW navigation's route state, and lists what the car's signal catalog has about CarPlay and the HMI screens. Read only: nothing is sent to the car. - Open the app, press NAV with and without a CarPlay route. - Switch to QR events, press Auto and film the screen for one round.",
-  "version": "0.1.0",
+  "description": "A test program for the developer: finds out how the NAV and MAP buttons could always open CarPlay. Logs the controller's buttons, CarPlay's state and screen changes, the screen in front and BMW navigation's route state, and lists what the car's signal catalog has about CarPlay and the HMI screens. The Open CarPlay button asks the car once to show CarPlay; nothing else is sent. - Open the app, press Open CarPlay. - Switch to QR events, press Auto and film the screen for one round.",
+  "version": "0.2.0",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -24,10 +24,18 @@
       "statusPushButtonsState": "rs"
     },
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
-      "_optional": "whether CarPlay is guiding (read only)",
+      "_optional": "whether CarPlay is guiding, speaking or on a call, its screen changes (read), and the Open CarPlay button's one request (requestProjectedScreen, on a press only)",
       "_instances": "CarPlayManagerInst1",
       "projectedGuidanceActive": "rs",
-      "projectedGuidanceMetadataAvailable": "rs"
+      "projectedGuidanceMetadataAvailable": "rs",
+      "projectedSpeechActive": "rs",
+      "projectedTelephonyActive": "rs",
+      "_methods": [
+        "requestProjectedScreen"
+      ],
+      "_broadcasts": [
+        "onScreenChange"
+      ]
     },
     "de.bmw.infotainment.sdi.aap.androidautoprojectedmanager.AndroidAutoProjectedManager": {
       "_optional": "whether Android Auto is guiding (read only)",
@@ -40,6 +48,12 @@
       "_instances": "Main_Instance",
       "guidanceState": "rs",
       "guidingProvider": "rs"
+    },
+    "de.bmw.infotainment.hmi.hmicontext.HMIContext": {
+      "_optional": "the application the HMI shows (read only)",
+      "_instances": "HMI_CID",
+      "currentActiveApplication": "rs",
+      "currentGraphicalContext": "rs"
     }
   },
   "screens": [
@@ -48,12 +62,34 @@
       "kind": "canvas",
       "title": "NAV Probe",
       "buttons": [
-        ["BTN_NEXT", "Next page"],
-        ["BTN_MARK", "Mark"],
-        ["BTN_MODE", "Switch"],
-        ["BTN_AUTO", "Auto"],
-        ["BTN_SIZE", "Size"],
-        ["BTN_PREV", "Previous page"]
+        [
+          "BTN_NEXT",
+          "Next page"
+        ],
+        [
+          "BTN_OPEN",
+          "Open CarPlay"
+        ],
+        [
+          "BTN_MODE",
+          "Switch"
+        ],
+        [
+          "BTN_AUTO",
+          "Auto"
+        ],
+        [
+          "BTN_MARK",
+          "Mark"
+        ],
+        [
+          "BTN_SIZE",
+          "Size"
+        ],
+        [
+          "BTN_PREV",
+          "Previous page"
+        ]
       ]
     }
   ],
