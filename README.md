@@ -1,4 +1,4 @@
-# idrive7-ru: iDrive 7 apps in English and Russian
+# idrive7: iDrive 7 apps in English and Russian
 
 *Русская версия ниже (Russian version below).*
 
