@@ -49,8 +49,7 @@ mgu.run({
         const ui = ctx.ui, bgx = ctx.background;
         const show = () => {
             if (!bgx) return Promise.resolve();
-            const lines = statusLines(bgx.ctrl.status());
-            return Promise.all([ui.text('STATUS', lines[0]), ui.text('LAST', lines[1])]);
+            return ui.text('STATUS', statusLines(bgx.ctrl.status())[0]);
         };
         show();
         if (bgx) bgx.setListener(show);
