@@ -125,16 +125,11 @@ NAV_PROBE = {
 
 NAV_TO_CARPLAY = {
     'NAV to CarPlay': 'NAV to CarPlay',
-    'The NAV and MAP buttons on the iDrive controller open CarPlay (Waze, Google Maps or Apple Maps) instead of BMW navigation, with or without a route. - Works in the background, no need to open it. - NAV and MAP can be switched on and off separately. - A long press still opens BMW navigation. - Without CarPlay connected the buttons work as usual.': 'Кнопки NAV и MAP на контроллере iDrive открывают CarPlay (Waze, Google Maps или Apple Maps) вместо навигации BMW, с маршрутом и без. - Работает в фоне, открывать не нужно. - NAV и MAP включаются и выключаются отдельно. - Долгое нажатие по-прежнему открывает навигацию BMW. - Без подключённого CarPlay кнопки работают как обычно.',
+    "What it does: the NAV and MAP buttons on the iDrive controller open CarPlay instead of BMW navigation, even when no route is running in CarPlay. Normally the car does this only while Waze, Google Maps or Apple Maps is guiding you. How: you press NAV or MAP, the car starts to open its own map, and a moment later the app switches the screen to CarPlay. CarPlay opens on the screen it was on last, so if you were in Waze, you get Waze. - Works in the background, starts with the car, no need to open it. - Settings: on / off, NAV and MAP separately, and the delay after the press (300 ms by default). - A long press still opens BMW navigation.": 'Что делает: кнопки NAV и MAP на контроллере iDrive открывают CarPlay вместо навигации BMW, даже если в CarPlay нет маршрута. Штатно машина так делает, только пока Waze, Google Maps или Apple Maps ведут по маршруту. Как: вы нажимаете NAV или MAP, машина начинает открывать свою карту, и через мгновение приложение переключает экран на CarPlay. CarPlay открывается на том экране, где был в последний раз: если был Waze, будет Waze. - Работает в фоне, запускается вместе с машиной, открывать не нужно. - Настройки: включить или выключить, NAV и MAP по отдельности, задержка после нажатия (по умолчанию 300 мс). - Долгое нажатие по-прежнему открывает навигацию BMW.',
     'Enabled': 'Включено',
     'NAV opens CarPlay': 'NAV открывает CarPlay',
     'MAP opens CarPlay': 'MAP открывает CarPlay',
     'Delay after the press, ms': 'Задержка после нажатия, мс',
-    'What to open (test)': 'Что открывать (тест)',
-    'CarPlay as it was': 'CarPlay как был',
-    'Maps (maps:)': 'Карты (maps:)',
-    'Waze (waze://)': 'Waze (waze://)',
-    'Google Maps (comgooglemaps://)': 'Google Maps (comgooglemaps://)',
 }
 
 APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'nav_to_carplay': NAV_TO_CARPLAY}

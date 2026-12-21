@@ -15,6 +15,15 @@ My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive m
 * Runs in the background, writes no log, doesn't keep the car awake. English and Russian.
 
 
+## NAV to CarPlay (app 0.1.2)
+
+My own app: the **NAV and MAP buttons on the iDrive controller open CarPlay** instead of BMW navigation, even without a route in CarPlay (normally the car does this only while Waze, Google Maps or Apple Maps is guiding).
+
+* You press NAV or MAP, the car starts to open its map, and a moment later the app switches the screen to CarPlay. CarPlay opens where it was last: if you were in Waze, you get Waze.
+* **Settings**: on / off, NAV and MAP separately, the delay after the press (300 ms by default).
+* A **long press** still opens BMW navigation.
+* Runs in the background and starts with the car. English and Russian.
+
 ## Turn signals on HUD (app 0.1.10 + service 0.2.7)
 
 Turn signal arrows on the head-up display, flashing with the car. Original by [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT); I added:
@@ -50,6 +59,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | App | Version | Based on |
 |---|---|---|
 | **Auto Drive Mode**: switches the drive mode by speed (my own app) | 0.2.0 | my own app |
+| **NAV to CarPlay**: the NAV and MAP buttons open CarPlay instead of BMW navigation (my own app) | 0.1.2 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
 | **Cluster Themes**: cluster themes (GT3, M, Vector, Sport, Track, Drag, Rally, Cruise, Ribbon and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets**: gear, shift lights, boost, temperatures, g-forces and song on the head-up display | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
@@ -70,7 +80,7 @@ Screenshots from the app's demo mode (not photos from the car):
 ## Install
 
 1. In MGU Store: **Settings → Add source**, enter `shakhid/idrive7-apps`, channel **Releases**.
-2. Open the **Store** tab (or **Settings → Check now**), pick **Auto Drive Mode**, **Turn signals on HUD** or **Cockpit Plus**, **Install**.
+2. Open the **Store** tab (or **Settings → Check now**), pick **Auto Drive Mode**, **NAV to CarPlay**, **Turn signals on HUD** or **Cockpit Plus**, **Install**.
 
 Apps in this repository by other authors, with a Russian translation added (Cluster+, Cluster Themes, HUD Widgets, Cluster Centre, Cluster Info, Cluster Layouts, Cockpit, System Monitor, iDrive Monitor, Side View, Ambient config, Live Data, Redline, Engine Config): they are English when the head unit is not in Russian. Authors and licences are in the notices of each folder in `third_party/`. The Cockpit and Cluster Centre / Cluster Info / Cluster Layouts code is PolyForm Noncommercial 1.0.0 (noncommercial use only).
 
@@ -91,6 +101,15 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * **Ставит нужный режим при запуске машины.**
 * **Ручной выбор главнее**: режим вне твоей пары (например XtraBoost) не трогает, пока не вернёшься в один из двух режимов, или до следующей поездки.
 * Работает в фоне, лог не пишет, машине спать не мешает. Английский и русский.
+
+## NAV to CarPlay (приложение 0.1.2)
+
+Моё приложение: **кнопки NAV и MAP на контроллере iDrive открывают CarPlay** вместо навигации BMW, даже без маршрута в CarPlay (штатно машина так делает, только пока ведут Waze, Google Maps или Apple Maps).
+
+* Нажимаешь NAV или MAP, машина начинает открывать свою карту, и через мгновение приложение переключает экран на CarPlay. CarPlay открывается там, где был в последний раз: если был Waze, будет Waze.
+* **Настройки**: включить или выключить, NAV и MAP по отдельности, задержка после нажатия (по умолчанию 300 мс).
+* **Долгое нажатие** по-прежнему открывает навигацию BMW.
+* Работает в фоне и запускается вместе с машиной. Английский и русский.
 
 ## Turn signals on HUD (приложение 0.1.10 + сервис 0.2.7)
 
@@ -127,6 +146,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.1 от snorkmitzumi](https:
 | Приложение | Версия | Основа |
 |---|---|---|
 | **Auto Drive Mode** — режим движения переключается по скорости (моё приложение) | 0.2.0 | моё приложение |
+| **NAV to CarPlay** — кнопки NAV и MAP открывают CarPlay вместо навигации BMW (моё приложение) | 0.1.2 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
@@ -147,6 +167,6 @@ Cockpit Plus: моя доработка [Cockpit 3.3.1 от snorkmitzumi](https:
 ## Установка
 
 1. В MGU Store: **Settings → Add source**, ввести `shakhid/idrive7-apps`, канал **Releases**.
-2. Вкладка **Store** (или **Settings → Check now**), выбрать **Auto Drive Mode**, **Turn signals on HUD** или **Cockpit Plus**, **Install**.
+2. Вкладка **Store** (или **Settings → Check now**), выбрать **Auto Drive Mode**, **NAV to CarPlay**, **Turn signals on HUD** или **Cockpit Plus**, **Install**.
 
 Приложения других авторов в этом репозитории, с добавленным русским переводом (Cluster+, Cluster Themes, HUD Widgets, Cluster Centre, Cluster Info, Cluster Layouts, Cockpit, System Monitor, iDrive Monitor, Side View, Ambient config, Live Data, Redline, Engine Config): на английском, когда головное устройство не на русском. Авторы и лицензии в уведомлениях каждой папки в `third_party/`. Код Cockpit и Cluster Centre / Cluster Info / Cluster Layouts под PolyForm Noncommercial 1.0.0 (только некоммерческое использование).
