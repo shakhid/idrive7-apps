@@ -31,6 +31,27 @@ PROVIDERS = {
 }
 
 
+def localize_page(js):
+    """Cluster Themes: надписи своей страницы (shared/page.js) переводит ru-page-text.js целыми строками."""
+    shutil.copyfile(LOCAL / 'ru-page-text.js', js / 'ru-page-text.js')
+    entry = js / 'app.js'
+    body = entry.read_text(encoding='utf8')
+    marker = '    start(ctx) {'
+    hook = "        require('./ru-display')(ctx, require('./ru-page-text'));"
+    if hook not in body:
+        if body.count(marker) != 1:
+            raise ValueError('Не найдено место для перевода надписей страницы')
+        entry.write_text(body.replace(marker, marker + '\n' + hook, 1), encoding='utf8')
+    # «Range» на вкладке перегрузок — диапазон шкалы, а в списке датчиков — запас хода: одна строка, два смысла.
+    page = js / 'page.js'
+    body = page.read_text(encoding='utf8')
+    needle = "this.chipRow(cv, CX, y, lw, 'Range', 'gRange')"
+    if needle not in body:
+        raise ValueError('Не найдена строка диапазона перегрузок в page.js')
+    ru = "require('./kit/i18n').getLanguage() === 'ru' ? 'Диапазон' : 'Range'"
+    page.write_text(body.replace(needle, "this.chipRow(cv, CX, y, lw, " + ru + ", 'gRange')", 1), encoding='utf8')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('app', choices=sorted(PROVIDERS))
@@ -104,6 +125,11 @@ def main():
             for p in (assets / 'cluster-sdf').iterdir():
                 shutil.copyfile(p, js / p.name)
     else:
+        # Страница приложения (shared/page.js) рисует свои надписи с literal: true, мимо словаря:
+        # переводим их на границе рисования, как в Cluster Layouts. Пока только Cluster Themes:
+        # у HUD Widgets на той же странице карточки компоновок узкие, русский туда не помещается.
+        if args.app == 'cluster_themes':
+            localize_page(js)
         import pack_data
         with tempfile.TemporaryDirectory(prefix='mgu-ru-hud-') as temp:
             hud = Path(temp) / 'hud'
