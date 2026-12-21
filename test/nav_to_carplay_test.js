@@ -246,6 +246,9 @@ test('app.json: id, version, autostart, read-only keys, the one method; the word
     assert.strictEqual(spec.id, 'nav_to_carplay');
     assert.strictEqual(spec.title, 'NAV to CarPlay');
     assert.strictEqual(spec.version, '0.1.4');
+    const png = fs.readFileSync(path.join(APP, 'icon.png'));
+    assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
+    assert.strictEqual(png.readUInt32BE(20), 140);
     assert.strictEqual(spec.autostart, true);
     assert(spec.description.indexOf('•') < 0);
     assert.strictEqual(spec.signals['de.bmw.infotainment.controlelements.FrontCCU'].statusPushButtonsState, 'rs');
