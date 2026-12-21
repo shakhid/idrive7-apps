@@ -8,7 +8,7 @@
  *     mode is another one, it is asked for once, as the driver would with the car's eDrive button. A mode already
  *     chosen by hand (not the start default) is left as it is.
  *   - the speed rule: at or above "Switch up at" the high speed mode, at or below "Switch down at" (only when in the
- *     high speed mode) the low speed mode; in between nothing changes. The wish has to hold for "Delay" seconds.
+ *     high speed mode) the low speed mode; in between nothing changes (a "down" not under "up" counts as 1 km/h under it). The wish has to hold for "Delay" seconds.
  *   - the same mode for low and high speed: no speed rule; that mode is held. It is asked for whenever the car is in another
  *     one (also after the settings are changed while driving), unless a manual choice stands.
  *   - "Manual choice wins": a mode the car reports that was not asked for here is the driver's; nothing more is sent
@@ -56,7 +56,8 @@ function createController(deps) {
     const low = () => (isMode(get('low')) ? get('low') : START_DEFAULT);
     const high = () => (isMode(get('high')) ? get('high') : 'PHEV_SPORT_INDIVIDUAL');
     const up = () => (Number.isFinite(get('up')) ? get('up') : 30);
-    const down = () => Math.min(Number.isFinite(get('down')) ? get('down') : 25, up());
+    // always at least 1 km/h under `up`: at the same speed for both, the mode would go back and forth there
+    const down = () => Math.min(Number.isFinite(get('down')) ? get('down') : 25, up() - 1);
     const delayMs = () => (Number.isFinite(get('delay')) ? get('delay') : 2) * 1000;
     const manualWins = () => get('manual') !== false;
 

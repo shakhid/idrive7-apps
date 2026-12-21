@@ -126,7 +126,7 @@ test('delay 0 switches at once; the thresholds are the user\'s; down never above
     assert.deepStrictEqual(r.sent, []);
     r.speed(50);
     assert.deepStrictEqual(r.sent, ['PHEV_SPORT_INDIVIDUAL']);
-    const q = rig({ delay: 0, up: 20, down: 60 });     // down above up: taken as up
+    const q = rig({ delay: 0, up: 20, down: 60 });     // down above up: taken as 1 km/h under it
     q.drive();
     q.speed(21); assert.deepStrictEqual(q.sent, ['PHEV_SPORT_INDIVIDUAL']);
     q.speed(19); assert.deepStrictEqual(q.sent, ['PHEV_SPORT_INDIVIDUAL', 'PHEV_HYBRID_STANDARD']);
@@ -386,7 +386,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.2.2');
+    assert.strictEqual(spec.version, '0.2.3');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -474,6 +474,17 @@ test('main.js: the app writes no log of its own (a silent log object, not the ki
     assert.ok(/const \{ settings, signals \} = bg;/.test(src));
     assert.ok(/const log = \{ error\(\) \{\}, warn\(\) \{\}, info\(\) \{\}, debug\(\) \{\} \};/.test(src));
     assert.ok(!/bg\.log|, log, signals/.test(src));
+});
+
+test('down equal to or above up: no back and forth at that speed, the low mode 1 km/h under it', () => {
+    [[30, 30, 2], [30, 30, 0], [30, 40, 2], [1, 1, 0]].forEach(([up, down, delay]) => {
+        const r = rig({ up, down, delay });
+        r.drive();
+        r.speed(up); r.wait(60000);
+        assert.deepStrictEqual(r.sent, ['PHEV_SPORT_INDIVIDUAL'], up + '/' + down + ' delay ' + delay);
+        r.speed(up - 1); r.wait(60000);
+        assert.deepStrictEqual(r.sent, ['PHEV_SPORT_INDIVIDUAL', 'PHEV_HYBRID_STANDARD'], up + '/' + down + ' under it');
+    });
 });
 
 test('Switch down at 0: a standing car that reports 0.4 km/h counts as stopped (whole km/h, as shown)', () => {
