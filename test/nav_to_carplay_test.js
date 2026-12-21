@@ -201,12 +201,11 @@ test('a burst of presses asks once; a refusal or an error is shown, not retried'
 });
 
 test('the screen lines', () => {
-    assert.deepStrictEqual(view.statusLines({ on: false, nav: true, map: true, last: null }), ['Off', 'Last switch: none yet']);
+    assert.deepStrictEqual(view.statusLines({ on: false, nav: true, map: true, last: null }), ['Off']);
     assert.strictEqual(view.statusLines({ on: true, nav: true, map: false, last: null })[0], 'On: NAV open CarPlay');
     assert.strictEqual(view.statusLines({ on: true, nav: false, map: false, last: null })[0], 'NAV and MAP both off');
-    const l = view.statusLines({ on: true, nav: true, map: true, last: { key: 'map', at: new Date(2026, 0, 1, 18, 5, 9).getTime(), result: 'refused' } })[1];
-    assert.strictEqual(l, 'Last switch: 18:05:09, MAP, CarPlay refused');
-    assert(/error: x/.test(view.statusLines({ on: true, nav: true, map: true, error: 'x', last: { key: 'nav', at: 0, result: 'error' } })[1]));
+    assert.deepStrictEqual(view.statusLines({ on: true, nav: true, map: true, last: { key: 'map', at: 0, result: 'ok' } }), ['On: NAV, MAP open CarPlay'], 'no last-switch line');
+    assert.deepStrictEqual(spec.screens[0].items.map((x) => x[1]), ['STATUS'], 'one line on the screen');
 });
 
 test('main.js: background wiring, the one request and its url', async () => {
@@ -236,7 +235,7 @@ test('main.js: background wiring, the one request and its url', async () => {
     assert.deepStrictEqual(calls, [['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'CarPlayManagerInst1', 'requestProjectedScreen', { url: '' }]]);
     const texts = {};
     await app.start({ ui: { text: async (n, s) => { texts[n] = s; } }, background: bg, settings: { onChange() {} } });
-    assert(/^On: NAV, MAP open CarPlay$/.test(texts.STATUS) && /NAV, CarPlay opened/.test(texts.LAST), JSON.stringify(texts));
+    assert(/^On: NAV, MAP open CarPlay$/.test(texts.STATUS) && !('LAST' in texts), JSON.stringify(texts));
     const src = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
     assert.strictEqual((src.match(/signals\.call\(/g) || []).length, 1, 'one call in the code');
     assert(!/signals\.set\(/.test(src));
@@ -245,7 +244,7 @@ test('main.js: background wiring, the one request and its url', async () => {
 test('app.json: id, version, autostart, read-only keys, the one method; the words and the font', () => {
     assert.strictEqual(spec.id, 'nav_to_carplay');
     assert.strictEqual(spec.title, 'NAV to CarPlay');
-    assert.strictEqual(spec.version, '0.1.4');
+    assert.strictEqual(spec.version, '0.1.5');
     const png = fs.readFileSync(path.join(APP, 'icon.png'));
     assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
     assert.strictEqual(png.readUInt32BE(20), 140);

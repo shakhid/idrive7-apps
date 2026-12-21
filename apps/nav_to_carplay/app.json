@@ -2,7 +2,7 @@
   "id": "nav_to_carplay",
   "title": "NAV to CarPlay",
   "description": "What it does: the NAV and MAP buttons on the iDrive controller open CarPlay instead of BMW navigation, even when no route is running in CarPlay. Normally the car does this only while Waze, Google Maps or Apple Maps is guiding you. How: press NAV or MAP briefly, and when you let go the app switches the screen to CarPlay. The BMW map may flash for a moment first. CarPlay opens on the screen it was on last, so if you were in Waze, you get Waze. - Works in the background, starts with the car, no need to open it. - Settings: on / off, NAV and MAP separately, and the delay after the button is let go (none by default). - Hold the button longer (0.7 s) to get BMW navigation.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -37,8 +37,7 @@
       "title": "NAV to CarPlay",
       "settings": true,
       "items": [
-        ["text", "STATUS", ""],
-        ["text", "LAST", ""]
+        ["text", "STATUS", ""]
       ]
     }
   ],
