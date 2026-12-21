@@ -115,6 +115,7 @@ function strobeOptions(settings, strobe) {
 async function background(bg) {
     const { settings, signals, log } = bg;
     const ambient = new Ambient({ settings, signals, log });
+    ambient.inventory('finding');
     await ambient.start();
     const diag = await new Diag(signals, log).init();
     diag.quiet = true; diag.busyLog = false;
@@ -129,9 +130,13 @@ async function background(bg) {
         keepColour: settings.get('keepColour') === true });
     if (lights.keepColour) log.info('lights: keepColour on: breathing in two colours sets the brightness alone (FF colour bytes)');
     const control = new Control({ settings, lights, ambient, log });
+    ambient.allowed = () => !control._away && !lights.held;
+    const syncLight = () => lights.block(ambient.lightBlocked);
+    ambient.on('change', syncLight);
+    syncLight();
     control.start();
     // with the lights answering, the driving modes' looks replace BMW's colours by mode (ambient.js)
-    lights.on('change', () => { ambient.slotsOff = lights.lights.length > 0; });
+    lights.on('change', () => ambient.inventory(lights.state));
     lights.on('found', (l) => settings.set('lightsKnown', l));
     // lights that did not answer: asked again every 2 min while the car is in use (parked and left: the car sleeps)
     let retry;
@@ -150,7 +155,7 @@ async function background(bg) {
         if (!l.length || lights.retryProbe) again();
         return l;
     };
-    const find = () => lights.find().then(counted, (e) => { log.warn('lights: ' + e); again(); });
+    const find = () => control._away ? again() : lights.find().then(counted, (e) => { log.warn('lights: ' + e); again(); });
     setTimeout(find, lights.lights.length ? FIND_LATER_MS : 0);
     // a light read as faulty at the search may only have been off (IterioDev's Comfort 0.6.5: an M8's footwells read
     // "faulty" with the car off and clean later): read once more FAULT_RECHECK_MS after our colour is on, once a start
@@ -261,15 +266,15 @@ async function background(bg) {
     const strobe = new Lamps({ diag, log, allowed: gate, channels, hold: (on) => lights.hold('strobe', on) });
     strobe.on('learned', (c) => { try { if (chFile) fs.writeFileSync(chFile, JSON.stringify(c)); } catch (e) { log.warn('strobe: ' + e); } });
     // the headlight units for Stealth (reads only), only with its setting on
-    let headsAsked = false;
-    const findHeads = () => {
-        if (settings.get('strobe') !== true || settings.get('stealth') !== true || headsAsked) return;
-        headsAsked = true;
-        strobe.findHeads().catch((e) => { headsAsked = false; log.warn('stealth: ' + e); });
-    };
-    const findStrobe = () => {
-        if (settings.get('strobe') === true && !strobe.kind) strobe.find().then(findHeads, (e) => log.warn('strobe: ' + e));
-        else findHeads();
+    let finding = false;
+    const findStrobe = async () => {
+        if (finding || settings.get('strobe') !== true) return;
+        finding = true;
+        try {
+            if (!strobe.kind) await strobe.find();
+            if (settings.get('strobe') === true && settings.get('stealth') === true && !strobe.headKind) await strobe.findHeads();
+        } catch (e) { log.warn('strobe: ' + e); }
+        finally { finding = false; }
     };
     findStrobe();
     // the flasher lever (lever.js): three quick pulls while parked (also while driving with strobeLeverDriving, for
@@ -449,6 +454,8 @@ mgu.run({
             G.button(cv, t, x, 210, 268, 48, 'Original colour', () => { control.carColour(); return redraw(); }, { primary: !control.on(), key: 'car' });
             G.button(cv, t, x, 270, 268, 48, 'Save favourite', () => { control.saveFav(); return redraw(); }, { key: 'save' });
             status(cv, t, x, 352);
+            // one colour on all lights (the reads failed once, maybe with the ignition off): read again by hand (#347)
+            if (lights.blind && !others.comfort && lights.state !== 'finding') G.button(cv, t, x, 392, 268, 48, 'Look again', () => { lookAgain().catch((e) => log.warn('lights: ' + e)); return redraw(); }, { key: 'again-blind' });
         }
 
         // the key to the car's picture: each part's mark, its colour (and brightness), where its lights are
@@ -584,7 +591,7 @@ mgu.run({
             G.panel(cv, t, 24, 44, 736, 468, 'Strobe');
             const kindText = !strobe ? 'Not available' : strobe.kind ? 'Lamps: ' + strobe.kindName
                 + (strobe.head ? (strobe.high ? ' · high beam channel ' + strobe.high.map((c) => c.ch).join(', ') : ' · high beam not learned yet') : '')
-                : 'Looking for the headlights\' lamp control...';
+                : strobe.unverified || 'Looking for the headlights\' lamp control...';
             cv.text(kindText, 44, 112, 18, t.dim);
             // (three checks in the room two had: 26 px apart, the warning and the note under them)
             checks().filter((c) => !c[3] || c[3] === 'show').forEach(([label, ok, why], i) => {

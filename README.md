@@ -72,9 +72,9 @@ Screenshots from the app's demo mode (not photos from the car):
 | **System Monitor**: what uses the head unit's memory and CPU | 1.0.9 | [hexlay/idrive7-system-monitor](https://github.com/hexlay/idrive7-system-monitor) 1.0.9 |
 | **iDrive Monitor**: head unit CPU and memory load, with a notice when resources run short | 1.0.6 | [JustAnotherPU/mgu-apps](https://github.com/JustAnotherPU/mgu-apps) 1.0.6 |
 | **Side View**: camera on the turn signal side in the cluster | 0.5.4 | [M850i-amn/idrive7-apps](https://github.com/M850i-amn/idrive7-apps) 0.5.4 |
-| **Ambient config**: any ambient light colour, animations, own look for each drive mode | 2.8.24 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.8.24 |
-| **Live Data**: live ECU data, trip computer, custom screens, widget | 1.2.20 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.20 |
-| **Redline**: tachometer, shift lights, HUD | 2.2.1 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.1 |
+| **Ambient config**: any ambient light colour, animations, own look for each drive mode | 2.8.27 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.8.27 |
+| **Live Data**: live ECU data, trip computer, custom screens, widget | 1.2.21 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.21 |
+| **Redline**: tachometer, shift lights, HUD | 2.2.3 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.3 |
 | **Engine Config**: exhaust flap, BM3 / MHD engine maps | 0.9.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.28 |
 | **Turn signals on HUD**: turn signal arrows on the projection, with my placement and non-flashing arrow options | 0.1.10, service 0.2.7 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3, then my changes |
 
@@ -160,9 +160,9 @@ Cockpit Plus: моя доработка [Cockpit 3.3.1 от snorkmitzumi](https:
 | **System Monitor** — что занимает память и процессор головного устройства | 1.0.9 | [hexlay/idrive7-system-monitor](https://github.com/hexlay/idrive7-system-monitor) 1.0.9 |
 | **iDrive Monitor** — нагрузка процессора и памяти головного устройства и уведомление, когда ресурсов не хватает | 1.0.6 | [JustAnotherPU/mgu-apps](https://github.com/JustAnotherPU/mgu-apps) 1.0.6 |
 | **Side View** — камера со стороны поворотника на приборке | 0.5.4 | [M850i-amn/idrive7-apps](https://github.com/M850i-amn/idrive7-apps) 0.5.4 |
-| **Ambient config** — любой цвет подсветки салона, анимации, свой вид для каждого режима движения | 2.8.24 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.8.24 |
-| **Live Data** — живые данные блоков, бортовой компьютер, свои экраны, виджет | 1.2.20 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.20 |
-| **Redline** — тахометр, индикаторы переключения, HUD | 2.2.1 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.1 |
+| **Ambient config** — любой цвет подсветки салона, анимации, свой вид для каждого режима движения | 2.8.27 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.8.27 |
+| **Live Data** — живые данные блоков, бортовой компьютер, свои экраны, виджет | 1.2.21 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.21 |
+| **Redline** — тахометр, индикаторы переключения, HUD | 2.2.3 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.3 |
 | **Engine Config** — заслонка выхлопа, карты двигателя BM3 / MHD | 0.9.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.28 |
 | **Turn signals on HUD** — стрелки поворотников на проекции; я добавил сдвиг пары влево и вправо, расстояние между стрелками и серую или белую не мигающую стрелку | 0.1.10, сервис 0.2.7 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3, дальше мои изменения |
 
