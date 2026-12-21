@@ -21,6 +21,12 @@ function test(name, fn) {
     try { fn(); passed++; console.log('ok   ' + name); } catch (e) { console.error('FAIL ' + name + '\n' + (e && e.stack || e)); process.exitCode = 1; }
 }
 
+/* a test that waits: its result is printed when it ends */
+function testAsync(name, fn) {
+    Promise.resolve().then(fn).then(() => { passed++; console.log('ok   ' + name); },
+        (e) => { console.error('FAIL ' + name + '\n' + (e && e.stack || e)); process.exitCode = 1; });
+}
+
 const KMH = (v) => Math.round(v / 0.015625);     // statusCarSpeed2 raw
 const MODE = (name) => ({ actualValueModeDrivingExperience: name });
 
@@ -347,7 +353,9 @@ test('the car is asked for a mode and nothing else, in the car\'s own request', 
     const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
     assert.strictEqual((main.match(/signals\.set\(/g) || []).length, 1, 'one write in the app');
     assert.ok(/signals\.set\(fes\.proxy, 'fesVehicleDynamicSwitchHMI'/.test(main));
-    assert.ok(!/signals\.call\(|setInterval/.test(main + fs.readFileSync(path.join(APP, 'logic.js'), 'utf8')), 'no calls of its own, no polling');
+    assert.ok(!/setInterval/.test(main + fs.readFileSync(path.join(APP, 'logic.js'), 'utf8') + fs.readFileSync(path.join(APP, 'carplay.js'), 'utf8')), 'no polling');
+    // one call: CarPlay's screen on a NAV / MAP press (settings navCarplay, mapCarplay), nothing else
+    assert.deepStrictEqual(main.match(/signals\.call\([^)]*\)/g), ["signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000)"]);
 });
 
 test('the screen lines, in English and (with the language set) Russian', () => {
@@ -378,14 +386,14 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.2.0');
+    assert.strictEqual(spec.version, '0.2.1');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'delay', 'down', 'enabled', 'high', 'low', 'manual', 'up']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'delay', 'down', 'enabled', 'high', 'low', 'manual', 'mapCarplay', 'navCarplay', 'up']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -403,6 +411,49 @@ test('release: the component is registered with its version and a Russian descri
     const words = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
     assert.ok(words.indexOf(spec.description) >= 0, 'the description has its Russian line');
     spec.settings.forEach((s) => assert.ok(words.indexOf("'" + s.label + "'") >= 0, 'ru: ' + s.label));
+});
+
+testAsync('NAV / MAP open CarPlay, each by its own setting: the controller is NAV to CarPlay\'s; off by default (BMW\'s own)', async () => {
+    assert.strictEqual(fs.readFileSync(path.join(APP, 'carplay.js'), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'logic.js'), 'utf8'), 'carplay.js = apps/nav_to_carplay/logic.js');
+    const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
+    ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'bool'); assert.strictEqual(by[k].default, false); });
+    const nto = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'app.json'), 'utf8'));
+    ['de.bmw.infotainment.controlelements.FrontCCU', 'de.bmw.infotainment.a4a.carplay.CarPlayManager'].forEach((i) => assert.deepStrictEqual(spec.signals[i], nto.signals[i], i));
+    const os = require('os');
+    const S = fs.mkdtempSync(path.join(os.tmpdir(), 'admo_'));
+    for (const f of fs.readdirSync(APP)) if (/\.js(on)?$/.test(f)) fs.copyFileSync(path.join(APP, f), path.join(S, f));
+    fs.mkdirSync(path.join(S, 'kit'));
+    fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__admo = a; } };\n');
+    require(path.join(S, 'main'));
+    const app = global.__admo;
+    const handlers = {}, calls = [], on = {};
+    const signals = {
+        watch: async (iface, inst, h) => { Object.assign(handlers, h || {}); return { available: true, proxy: { iface, inst } }; },
+        on: async (p, name, fn) => { on[name] = fn; },
+        call: async (p, m, args) => { calls.push([p.iface, p.inst, m, args]); return { RequestProjectedScreenError: 'NO_ERROR' }; },
+        set: async () => ({}),
+    };
+    const cfg = {};
+    spec.settings.forEach((s) => { cfg[s.key] = s.default; });
+    app.background({ settings: { get: (k) => cfg[k], onChange() {} }, signals, spec });
+    await new Promise((res) => setTimeout(res, 30));
+    assert.ok(handlers.statusPushButtonsState && on.onScreenChange, 'keys and the screen owner are read');
+    const IDLE = 'KEINE_BETAETIGUNG', press = (n, v) => { const o = {}; for (let i = 1; i <= 8; i++) o['frontOperationButton' + i] = IDLE; o['frontOperationButton' + n] = v; return o; };
+    handlers.statusPushButtonsState(press(6, 'TASTE_KURZ_GEDRUECKT'));
+    handlers.statusPushButtonsState(press(6, IDLE));
+    await new Promise((res) => setTimeout(res, 400));
+    assert.deepStrictEqual(calls, [], 'off by default: nothing');
+    cfg.mapCarplay = true;
+    handlers.statusPushButtonsState(press(6, 'TASTE_KURZ_GEDRUECKT'));
+    handlers.statusPushButtonsState(press(6, IDLE));
+    await new Promise((res) => setTimeout(res, 1700));
+    assert.deepStrictEqual(calls, [], 'MAP on, NAV still BMW\'s own');
+    handlers.statusPushButtonsState(press(7, 'TASTE_KURZ_GEDRUECKT'));
+    handlers.statusPushButtonsState(press(7, IDLE));
+    await new Promise((res) => setTimeout(res, 100));
+    assert.deepStrictEqual(calls, [], 'not before 300 ms');
+    await new Promise((res) => setTimeout(res, 300));
+    assert.deepStrictEqual(calls, [['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'CarPlayManagerInst1', 'requestProjectedScreen', { url: '' }]]);
 });
 
 console.log(passed + ' tests passed');
