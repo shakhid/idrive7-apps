@@ -1,7 +1,7 @@
 'use strict';
 /**
  * test/nav_to_carplay_test.js - NAV to CarPlay: NAV / MAP open CarPlay. The logic on a fake clock (short presses
- * only, each key's setting, the delay, CarPlay that kept the screen, a burst of presses, a refusal), main.js with a
+ * only, on the release; long ones left to the car; one more request when the car takes its map back; each key's setting, the delay, CarPlay that kept the screen, a burst of presses, a refusal), main.js with a
  * stand-in car (the one request, its url), and app.json, the words and the font.
  */
 const assert = require('assert');
@@ -51,34 +51,62 @@ function rig(cfg, reply) {
     return r;
 }
 
-test('a short NAV or MAP press asks CarPlay once, after the delay; MENU and others do not', async () => {
-    const r = rig();
+test('a short NAV or MAP press asks CarPlay once, on the release (after the delay); MENU and others do not', async () => {
+    const r = rig({ delay: 0 });
     r.c.onButtons(keys());
     r.c.onButtons(NAV());
-    await r.advance(299);
-    assert.strictEqual(r.asks.length, 0, 'not before the delay');
-    await r.advance(1);
-    assert.strictEqual(r.asks.length, 1);
-    r.c.onButtons(NAV());                 // the same state again: not a new press
+    await r.advance(500);
+    assert.strictEqual(r.asks.length, 0, 'not while the key is down');
+    r.c.onButtons(NAV());                 // the same state again: still down
+    await r.advance(100);
+    assert.strictEqual(r.asks.length, 0);
+    r.c.onButtons(keys());                // let go after 0.6 s: a short press
+    await r.advance(0);
+    assert.strictEqual(r.asks.length, 1, 'at once on the release');
+    r.c.onButtons(keys());                // idle again: nothing
     await r.advance(2000);
     assert.strictEqual(r.asks.length, 1);
-    r.c.onButtons(keys());
     await r.press(MENU());
     await r.advance(2000);
     assert.strictEqual(r.asks.length, 1, 'MENU leaves it');
     await r.press(MAP());
-    await r.advance(400);
+    await r.advance(10);
     assert.strictEqual(r.asks.length, 2, 'MAP too');
     const st = r.c.status();
     assert.strictEqual(st.last.key, 'map');
     assert.strictEqual(st.last.result, 'ok');
+    const q = rig({ delay: 300 });
+    await q.press(NAV());
+    await q.advance(299);
+    assert.strictEqual(q.asks.length, 0, 'the delay counts from the release');
+    await q.advance(1);
+    assert.strictEqual(q.asks.length, 1);
 });
 
-test('a long press is left to the car (BMW navigation)', async () => {
-    const r = rig();
-    await r.press(NAV(LONG));
+test('a long press is left to the car (BMW navigation): held past 0.7 s, or reported long', async () => {
+    const r = rig({ delay: 0 });
+    r.c.onButtons(NAV());
+    await r.advance(logic.LONG_MS);
+    r.c.onButtons(keys());
+    await r.advance(2000);
+    assert.strictEqual(r.asks.length, 0, 'held 0.7 s');
+    r.c.onButtons(NAV());
+    await r.advance(300);
+    r.c.onButtons(NAV(LONG));
+    await r.advance(100);
+    r.c.onButtons(keys());
+    await r.advance(2000);
+    assert.strictEqual(r.asks.length, 0, 'TASTE_LANG_GEDRUECKT');
+    r.c.onButtons(NAV(LONG));             // long from the start, let go: still long
+    r.c.onButtons(keys());
     await r.advance(2000);
     assert.strictEqual(r.asks.length, 0);
+    r.c.onButtons(keys());                // a release with no press seen (the app started with the key down)
+    await r.advance(2000);
+    assert.strictEqual(r.asks.length, 0);
+    await r.press(NAV());                 // and a short press after all that works
+    await r.advance(10);
+    assert.strictEqual(r.asks.length, 1);
 });
 
 test('each key and the whole app can be switched off; the delay is the setting', async () => {
@@ -87,16 +115,18 @@ test('each key and the whole app can be switched off; the delay is the setting',
     await r.advance(1000);
     assert.strictEqual(r.asks.length, 0, 'MAP off');
     await r.press(NAV());
+    await r.advance(0);
     assert.strictEqual(r.asks.length, 1, 'NAV on, no delay');
     r.cfg.enabled = false;
     await r.advance(2000);
     await r.press(NAV());
     await r.advance(1000);
     assert.strictEqual(r.asks.length, 1, 'all off');
+    assert.strictEqual(spec.settings.find((x) => x.key === 'delay').default, 0, 'no delay by default');
 });
 
 test('CarPlay that kept the screen is not asked again; one that lost it to the press is', async () => {
-    const r = rig();
+    const r = rig({ delay: 0 });
     r.c.onScreen({ screenOwner: 'PROJECTED' });
     await r.advance(5000);
     await r.press(NAV());
@@ -107,12 +137,44 @@ test('CarPlay that kept the screen is not asked again; one that lost it to the p
     r.c.onButtons(NAV());
     await r.advance(100);
     r.c.onScreen({ screenOwner: 'NATIVE' });           // the HMI opened its map for the press
-    await r.advance(300);
+    await r.advance(100);
+    r.c.onButtons(keys());
+    await r.advance(10);
     assert.strictEqual(r.asks.length, 1, 'asked back');
     r.c.onScreen('PROJECTED');
     assert.strictEqual(r.c.status().owner, 'PROJECTED', 'the bare value too');
     r.c.onScreen({ screenOwner: 'x' });
     assert.strictEqual(r.c.status().owner, 'PROJECTED', 'nonsense ignored');
+});
+
+test('the car takes its map back right after the request: asked once more, only once and only soon', async () => {
+    const r = rig({ delay: 0 });
+    await r.press(NAV());
+    await r.advance(10);
+    assert.strictEqual(r.asks.length, 1);
+    r.c.onScreen('PROJECTED');
+    await r.advance(200);
+    r.c.onScreen('NATIVE');                            // the HMI's late switch to its map
+    await r.advance(10);
+    assert.strictEqual(r.asks.length, 2, 'once more');
+    r.c.onScreen('PROJECTED');
+    await r.advance(200);
+    r.c.onScreen('NATIVE');
+    await r.advance(10);
+    assert.strictEqual(r.asks.length, 2, 'only once');
+    await r.advance(5000);
+    await r.press(MAP());
+    await r.advance(logic.RETRY_MS + 100);
+    r.c.onScreen('NATIVE');                            // the driver went to BMW's screens later
+    await r.advance(10);
+    assert.strictEqual(r.asks.length, 3, 'not after the window');
+    await r.advance(5000);
+    r.reply = () => Promise.resolve({ RequestProjectedScreenError: 'INVALID_ARGUMENT' });
+    await r.press(NAV());
+    await r.advance(10);
+    r.c.onScreen('NATIVE');
+    await r.advance(10);
+    assert.strictEqual(r.asks.length, 4, 'a refusal is not asked again');
 });
 
 test('a burst of presses asks once; a refusal or an error is shown, not retried', async () => {
@@ -168,6 +230,9 @@ test('main.js: background wiring, the one request and its url', async () => {
     assert.ok(handlers.statusPushButtonsState && on.onScreenChange, 'keys and the screen owner');
     handlers.statusPushButtonsState(NAV());
     await new Promise((res) => setTimeout(res, 20));
+    assert.deepStrictEqual(calls, [], 'not while the key is down');
+    handlers.statusPushButtonsState(keys());
+    await new Promise((res) => setTimeout(res, 20));
     assert.deepStrictEqual(calls, [['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'CarPlayManagerInst1', 'requestProjectedScreen', { url: '' }]]);
     const texts = {};
     await app.start({ ui: { text: async (n, s) => { texts[n] = s; } }, background: bg, settings: { onChange() {} } });
@@ -180,7 +245,7 @@ test('main.js: background wiring, the one request and its url', async () => {
 test('app.json: id, version, autostart, read-only keys, the one method; the words and the font', () => {
     assert.strictEqual(spec.id, 'nav_to_carplay');
     assert.strictEqual(spec.title, 'NAV to CarPlay');
-    assert.strictEqual(spec.version, '0.1.2');
+    assert.strictEqual(spec.version, '0.1.3');
     assert.strictEqual(spec.autostart, true);
     assert(spec.description.indexOf('•') < 0);
     assert.strictEqual(spec.signals['de.bmw.infotainment.controlelements.FrontCCU'].statusPushButtonsState, 'rs');

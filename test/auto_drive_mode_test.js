@@ -413,8 +413,8 @@ test('release: the component is registered with its version and a Russian descri
     spec.settings.forEach((s) => assert.ok(words.indexOf("'" + s.label + "'") >= 0, 'ru: ' + s.label));
 });
 
-testAsync('NAV / MAP open CarPlay, each by its own setting: the controller is NAV to CarPlay\'s; off by default (BMW\'s own)', async () => {
-    assert.strictEqual(fs.readFileSync(path.join(APP, 'carplay.js'), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'logic.js'), 'utf8'), 'carplay.js = apps/nav_to_carplay/logic.js');
+testAsync('NAV / MAP open CarPlay, each by its own setting: NAV to CarPlay 0.1.2\'s controller; off by default (BMW\'s own)', async () => {
+    // carplay.js is NAV to CarPlay 0.1.2's logic; NAV to CarPlay is fixed first, Auto Drive Mode takes it over later (owner, 2026-12-21)
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
     ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'bool'); assert.strictEqual(by[k].default, false); });
     const nto = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'app.json'), 'utf8'));
