@@ -1,7 +1,7 @@
 {
   "id": "cluster_metrics",
   "title": "Cluster+",
-  "description": "Приборка и HUD в стиле Stock+ для BMW iDrive 7: расход и мощность, текущая передача, температуры салона и силовой установки, заряд ВВ батареи, шкалы гидравлического тормоза и зарядки, виджеты «Медиа / Поездка / TPMS / Зарядка» и навигация на HUD. Русская версия: github.com/shakhid/idrive7-ru",
+  "description": "Приборка и HUD в стиле Stock+ для BMW iDrive 7: расход и мощность, текущая передача, температуры салона и силовой установки, заряд ВВ батареи, шкалы гидравлического тормоза и зарядки, виджеты «Медиа / Поездка / TPMS / Зарядка» и навигация на HUD. Русская версия: github.com/shakhid/idrive7-apps",
   "version": "0.9.22",
   "autostart": true,
   "license": "GPL-3.0-only",
@@ -9,7 +9,7 @@
   "bundleNotices": [
     "Cluster+ - GNU General Public License v3.0 (GPL-3.0, see LICENSE).",
     "Copyright (c) 2026 chyiz (https://github.com/chyiz)",
-    "Русский перевод и сборка: shakhid (https://github.com/shakhid/idrive7-ru). Исходный Cluster+: chyiz.",
+    "Русский перевод и сборка: shakhid (https://github.com/shakhid/idrive7-apps). Исходный Cluster+: chyiz.",
     "",
     "Bundled runtime dependencies retain their upstream licenses:",
     "- lib/upstream/{readonly-diag,dids,diag,condition,redline_hud_nav,redline_nav}.js: MIT License (cauliflowermossgrape/idrive7-apps)",
@@ -18,7 +18,7 @@
     "- latin_auto.pack & cjk_gothic.pack: Noto Sans & Noto Sans CJK (SC/JP/TC/KR), SIL Open Font License 1.1"
   ],
   "repoTitle": "GitHub Repository",
-  "repoLink": "github.com/shakhid/idrive7-ru",
+  "repoLink": "github.com/shakhid/idrive7-apps",
   "loggingId": "OA7E",
   "iconGlyph": "cluster_metrics",
   "mguHmi": [

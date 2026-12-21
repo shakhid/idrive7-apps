@@ -229,7 +229,7 @@ def patch_configs():
         write(path, json.dumps(pkg, ensure_ascii=False, indent=2) + '\n')
     patch(ROOT / 'test' / 'run_tests.js',
           "assert(enStrings.indexOf('github.com/chyiz/mgu-apps') >= 0, 'Settings footer must link to github.com/chyiz/mgu-apps');",
-          "assert(enStrings.indexOf('github.com/shakhid/idrive7-ru') >= 0, 'Settings footer must link to github.com/shakhid/idrive7-ru');",
+          "assert(enStrings.indexOf('github.com/shakhid/idrive7-apps') >= 0, 'Settings footer must link to github.com/shakhid/idrive7-apps');",
           'ссылка в подвале настроек')
 
 

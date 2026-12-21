@@ -31,4 +31,4 @@ No BMW code or SDK is in this repository. `oap-sdk/` and `dist/` are never commi
 The icons of HUD, IPTV and Side View are drawn by `docs/make_icons.py` (our own marks, BMW-menu style with the M
 colours), no third-party artwork.
 
-Русский перевод: shakhid, github.com/shakhid/idrive7-ru
+Русский перевод: shakhid, github.com/shakhid/idrive7-apps

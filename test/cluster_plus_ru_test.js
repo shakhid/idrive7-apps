@@ -60,7 +60,7 @@ test('the built package carries ru.json and Russian menu strings (ru_RU)', () =>
     const strings = JSON.parse(fs.readFileSync(path.join(dist, 'rhmiData', 'strings', 'ru_RU.json'), 'utf8'));
     const vals = Object.values(strings);
     assert.ok(vals.indexOf('Включить Cluster+') >= 0, 'menu in Russian');
-    assert.ok(vals.indexOf('github.com/shakhid/idrive7-ru') >= 0, 'our repository in the footer');
+    assert.ok(vals.indexOf('github.com/shakhid/idrive7-apps') >= 0, 'our repository in the footer');
     assert.ok(vals.indexOf('Live Telemetry & Diagnostics') >= 0, 'diagnostics stays English');
 });
 

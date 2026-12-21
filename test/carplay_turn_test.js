@@ -169,7 +169,7 @@ test('turn words for every kind and direction', () => {
 test('app.json: version, widget, settings, read-only signals; the Russian words cover every English one, the font has them', () => {
     assert.strictEqual(spec.id, 'carplay_turn');
     assert.strictEqual(spec.version, '0.1.1');
-    assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-ru • version {version}');
+    assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');
     assert.strictEqual(sw.layout, 'LT_Table_OnlineApps_DriveRecorderWidget');
     assert.deepStrictEqual(spec.settings.map((s) => s.key), ['lanes', 'then', 'widgetFps']);
     // read only: subscriptions ("rs") and the one query, nothing set

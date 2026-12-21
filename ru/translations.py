@@ -17,12 +17,12 @@ DESCRIPTION = (
     'Приборка и HUD в стиле Stock+ для BMW iDrive 7: расход и мощность, текущая передача, '
     'температуры салона и силовой установки, заряд ВВ батареи, шкалы гидравлического тормоза '
     'и зарядки, виджеты «Медиа / Поездка / TPMS / Зарядка» и навигация на HUD. '
-    'Русская версия: github.com/shakhid/idrive7-ru'
+    'Русская версия: github.com/shakhid/idrive7-apps'
 )
 
 REPO_TITLE = 'GitHub Repository'
-REPO_LINK = 'github.com/shakhid/idrive7-ru'
-NOTICE_LINE = 'Русский перевод и сборка: shakhid (https://github.com/shakhid/idrive7-ru). Исходный Cluster+: chyiz.'
+REPO_LINK = 'github.com/shakhid/idrive7-apps'
+NOTICE_LINE = 'Русский перевод и сборка: shakhid (https://github.com/shakhid/idrive7-apps). Исходный Cluster+: chyiz.'
 
 # --- Меню и настройки (ключ = точная английская строка из app.json) -------------------------
 MENU = {

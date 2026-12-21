@@ -6,9 +6,9 @@
   "license": "MIT",
   "vendor": "custom",
   "repoTitle": "GitHub Repository",
-  "repoLink": "github.com/shakhid/idrive7-ru • version {version}",
+  "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "bundleNotices": [
-    "CarPlay Turn Widget - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-ru).",
+    "CarPlay Turn Widget - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-apps).",
     "",
     "nav.js, navlog.js, hud-nav.js (reading and drawing the turns, from Redline) and the bundled runtime kit/*: MIT License, Copyright (c) 2026 cauliflowermossgrape (cauliflowermossgrape/idrive7-apps)."
   ],
