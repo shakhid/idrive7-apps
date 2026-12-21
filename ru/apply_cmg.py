@@ -163,6 +163,12 @@ def main():
     # Redline: пример на вкладке «Индикаторы» склеивается из частей — переводим шаблоном и каждую часть отдельно
     patch(rl / 'main.js', "'A sample: the left turn signal and ' + mid", "translate('A sample: the left turn signal and {x}').replace('{x}', translate(mid))",
           'индикаторы: образец шаблоном')
+    # Engine Config: строка ярлыка руля склеивается «Steering wheel: » + текст состояния — шаблоном, части переведены
+    patch(SRC / 'apps' / 'live_adjustments' / 'ui.js',
+          "cv.text('Steering wheel: ' + v.wheel.text, 24, G.TOP + 24, 15, v.wheel.mode === 'learn' ? (t.warn || '#d29922') : t.dim, { font: 'label' });",
+          "cv.text(translate('Steering wheel: {x}').replace('{x}', translate(v.wheel.text)), 24, G.TOP + 24, 15, "
+          "v.wheel.mode === 'learn' ? (t.warn || '#d29922') : t.dim, { font: 'label', literal: true });",
+          'ярлык руля: «Steering wheel: {x}» шаблоном')
     rspec = json.loads(read(rl / 'app.json'))
     for item in rspec.get('settings', []):
         if item.get('key') == 'hudIndGap' and ['close', 'Close'] in item.get('options', []):
