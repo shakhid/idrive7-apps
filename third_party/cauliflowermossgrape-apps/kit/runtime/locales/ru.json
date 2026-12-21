@@ -3167,5 +3167,15 @@
   "Cancel learned · hold Cancel 4 s: exhaust flap open / back": "Кнопка отмены круиза запомнена · удержите её 4 с: открыть заслонку выхлопа / вернуть",
   "Cancel not learned yet · Settings > Steering wheel: Cancel hold 4 s > Learn": "Кнопка отмены круиза ещё не запомнена · Настройки > Руль: удержание кнопки отмены круиза 4 с > Обучение",
   "Cancel hold waits for: ignition on": "Удержание кнопки отмены ждёт: зажигание включено",
-  "Hold Cancel 4 s: exhaust flap open / back": "Удержите кнопку отмены круиза 4 с: открыть заслонку выхлопа / вернуть"
+  "Hold Cancel 4 s: exhaust flap open / back": "Удержите кнопку отмены круиза 4 с: открыть заслонку выхлопа / вернуть",
+  "Directions: size": "Подсказки: размер",
+  "Controller detected, lamp control unverified": "Блок найден, управление лампами не подтверждено",
+  "Strobe not started": "Стробоскоп не запущен",
+  "Light show not started": "Световое шоу не запущено",
+  "body controller light functions": "функции света блока кузова",
+  "no headlight or lamp output control found": "управление фарами или выходами ламп не найдено",
+  "Looking for the headlights' lamp control...": "Ищу управление лампами фар...",
+  "Misfires this driving cycle, cylinder": "Пропуски зажигания за этот ездовой цикл, цилиндр",
+  "no test result": "нет результата теста",
+  "reply too short": "ответ слишком короткий"
 }

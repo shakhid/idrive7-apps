@@ -829,6 +829,23 @@ NEW_2112 = {
     'Hold Cancel 4 s: exhaust flap open / back': 'Удержите кнопку отмены круиза 4 с: открыть заслонку выхлопа / вернуть',
 }
 
+# --- оригинал 1b5fce3 (21.12.2026): Redline 2.2.3, Ambient config 2.8.27, Live Data 1.2.21 ---
+NEW_2112B = {
+    # Redline: размер подсказок поворота на HUD
+    'Directions: size': 'Подсказки: размер',
+    # Ambient config: блок света найден, но его раскладка ламп не подтверждена (стробоскоп, световое шоу, последовательность)
+    'Controller detected, lamp control unverified': 'Блок найден, управление лампами не подтверждено',
+    'Strobe not started': 'Стробоскоп не запущен',
+    'Light show not started': 'Световое шоу не запущено',
+    'body controller light functions': 'функции света блока кузова',
+    'no headlight or lamp output control found': 'управление фарами или выходами ламп не найдено',
+    "Looking for the headlights' lamp control...": 'Ищу управление лампами фар...',
+    # Live Data: собственный счётчик пропусков блока двигателя за ездовой цикл
+    'Misfires this driving cycle, cylinder': 'Пропуски зажигания за этот ездовой цикл, цилиндр',
+    'no test result': 'нет результата теста',
+    'reply too short': 'ответ слишком короткий',
+}
+
 SPECIAL_ABBREVIATIONS = {}
 
 
@@ -879,7 +896,7 @@ def fork_rows():
 
 def all_words():
     merged = fork_rows()
-    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC, NEW_2012, NEW_2112):
+    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC, NEW_2012, NEW_2112, NEW_2112B):
         merged.update(table)
     return merged
 
