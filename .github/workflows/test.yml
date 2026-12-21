@@ -47,6 +47,7 @@ jobs:
       - name: Cluster Themes / HUD Widgets / Cluster Centre, Info, Layouts
         run: |
           python3 ru/check_source_words.py
+          node test/cluster_themes_ru_test.js
           cd third_party/eroobeeroo-idrive7-cluster-info
           for t in test_runtime test_cluster_info test_cluster_info_overlay test_cluster_info_gap; do node kit/tools/$t.js; done
 
