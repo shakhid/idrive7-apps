@@ -1,11 +1,11 @@
 'use strict';
 /*
  * nav_to_carplay - "NAV to CarPlay": the controller's NAV and MAP keys open CarPlay (the phone's map: Waze, Google
- * Maps, Apple Maps) instead of BMW's navigation, with or without a route. A long press still opens BMW's navigation.
+ * Maps, Apple Maps) instead of BMW's navigation, with or without a route. A key held longer is left to BMW's navigation.
  *
  * Works in the background, started with the car (app.json autostart). It reads the keys (FrontCCU) and CarPlay's
  * screen owner (onScreenChange), and asks CarPlay for the screen (CarPlayManager.requestProjectedScreen, url ""), the
- * one request it sends, once per press. What it decides is in logic.js; found with NAV Probe (docs/MAINTAINING.md).
+ * one request it sends, on the release of a short press (once more if the car takes its map back at once). What it decides is in logic.js; found with NAV Probe (docs/MAINTAINING.md).
  */
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
