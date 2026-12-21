@@ -3,6 +3,7 @@
 // without changing values in settings, signals, diagnostics or renderer messages.
 const localText = require('./ru-text');
 // translate: an app's own line translator (Cluster Themes / HUD Widgets: ru-page-text), else ru-text.
+// asIs: a line kept in English on purpose (HUD Widgets: the drive modes on the layout cards).
 module.exports = function localizeDisplay(ctx, translate) {
     const tr = translate || localText;
     const make = ctx.canvas;
@@ -13,10 +14,10 @@ module.exports = function localizeDisplay(ctx, translate) {
         if (cv._mguTranslatedDisplay) return cv;
         cv._mguTranslatedDisplay = true;
         cv.text = function (s, x, y, size, colour, options) {
-            return text.call(this, options && options.literal ? tr(s) : s, x, y, size, colour, options);
+            return text.call(this, options && options.literal && !options.asIs ? tr(s) : s, x, y, size, colour, options);
         };
         if (width) cv.textWidth = function (s, size, options) {
-            return width.call(this, options && options.literal ? tr(s) : s, size, options);
+            return width.call(this, options && options.literal && !options.asIs ? tr(s) : s, size, options);
         };
         return cv;
     };

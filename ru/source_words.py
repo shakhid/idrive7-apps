@@ -114,7 +114,7 @@ EXTRA_WORDS['bimmer-lab'].update(PAGE_WORDS)
 PAGE_SHORT = {
     'idrive_hud_widgets': {
         # карточки компоновок
-        'Shift only': 'Переключение', 'Eco Pro': 'Эко', "BMW's own HUD": 'Штатная',
+        'Shift only': 'Переключение', "BMW's own HUD": 'Штатная',
         'stock HUD': 'штатная проекция', 'Tap to turn the HUD off': 'Выключить показ',
         'Layout': 'Компоновка',
         'gear · clock · oil': 'передача · часы · масло', 'rev bar · temps · boost': 'обороты · темп. · наддув',

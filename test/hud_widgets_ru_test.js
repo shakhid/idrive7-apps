@@ -81,8 +81,8 @@ if (process.argv[2] === 'draw') {
         checks++;
     });
     const words = ru.look.map((l) => l[0]);
-    ['Компоновки', 'Повседневная', 'Переключение', 'масло · ОЖ · впуск', 'Эко', 'По режиму движения'].forEach((w) => { assert(words.includes(w), w); checks++; });
-    assert(!words.some((w) => /\b(Daily|Comfort|lights|Layouts)\b/.test(w)), 'no English left on the layouts tab');
+    ['Компоновки', 'Повседневная', 'Переключение', 'масло · ОЖ · впуск', 'Comfort', 'Sport', 'Eco Pro', 'Спорт', 'По режиму движения'].forEach((w) => { assert(words.includes(w), w); checks++; });
+    assert(!words.some((w) => /\b(Daily|lights|Layouts)\b/.test(w)), 'no English left on the layouts tab');
 
     // English: the same drawing as with the original page
     assert.deepStrictEqual(en, run('en', path.join(SOURCE, 'shared/page.js')), 'the English page is the original one');

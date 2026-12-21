@@ -46,8 +46,11 @@ CARD_PATCHES = [
     ("function miniChip(cv, x, y, text, on, run, key) {\n"
      "    const w = cv.textWidth(text, 13, { font: 'bold', literal: true }) + 18, h = 28;",
      "function miniChip(cv, x, y, text, on, run, key, tight) {\n    const size = tight ? 12 : 13;\n"
-     "    const w = cv.textWidth(text, size, { font: 'bold', literal: true }) + (tight ? 10 : 18), h = 28;"),
+     "    const w = cv.textWidth(text, size, { font: 'bold', literal: true, asIs: true }) + (tight ? 10 : 18), h = 28;"),
     ("cv.text(text, x + w / 2, y + 19, 13, on", "cv.text(text, x + w / 2, y + 19, size, on"),
+    # названия режимов (Comfort, Sport, Eco Pro) остаются английскими: решение владельца
+    ("on ? '#ffffff' : C.off, { align: 'center', font: 'bold', literal: true });\n    cv.target(x, y, w, h, run, key, h / 2);\n    return w;\n}\nfunction stepBtn",
+     "on ? '#ffffff' : C.off, { align: 'center', font: 'bold', literal: true, asIs: true });\n    cv.target(x, y, w, h, run, key, h / 2);\n    return w;\n}\nfunction stepBtn"),
 ]
 
 
