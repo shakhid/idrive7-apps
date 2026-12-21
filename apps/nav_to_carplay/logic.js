@@ -1,6 +1,6 @@
 'use strict';
 /*
- * logic.js - CarPlay Nav Open's decisions, without car or kit code (tests run it on a fake clock).
+ * logic.js - NAV to CarPlay's decisions, without car or kit code (tests run it on a fake clock).
  *
  * The controller's NAV and MAP keys (FrontCCU.statusPushButtonsState: frontOperationButton6 = NAV, 7 = MAP, found with
  * NAV Probe on a G30) open BMW's own navigation unless CarPlay is guiding. On a short press of a key that is switched

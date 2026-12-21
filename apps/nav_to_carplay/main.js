@@ -1,6 +1,6 @@
 'use strict';
 /*
- * carplay_nav_open - "CarPlay Nav Open": the controller's NAV and MAP keys open CarPlay (the phone's map: Waze, Google
+ * nav_to_carplay - "NAV to CarPlay": the controller's NAV and MAP keys open CarPlay (the phone's map: Waze, Google
  * Maps, Apple Maps) instead of BMW's navigation, with or without a route. A long press still opens BMW's navigation.
  *
  * Works in the background, started with the car (app.json autostart). It reads the keys (FrontCCU) and CarPlay's
@@ -28,7 +28,7 @@ function background(bg) {
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
-    log.info('carplay nav open ' + bg.spec.version + ' started');
+    log.info('nav to carplay ' + bg.spec.version + ' started');
     // one at a time: the binding takes its set-ups in turn (signals.js)
     Promise.resolve()
         .then(() => signals.watch(CP, 'CarPlayManagerInst1', {}, log))

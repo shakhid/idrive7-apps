@@ -123,8 +123,8 @@ NAV_PROBE = {
     'small holds the most text per code.': 'маленький вмещает больше текста в код.',
 }
 
-CARPLAY_NAV_OPEN = {
-    'CarPlay Nav Open': 'CarPlay Nav Open',
+NAV_TO_CARPLAY = {
+    'NAV to CarPlay': 'NAV to CarPlay',
     'The NAV and MAP buttons on the iDrive controller open CarPlay (Waze, Google Maps or Apple Maps) instead of BMW navigation, with or without a route. - Works in the background, no need to open it. - NAV and MAP can be switched on and off separately. - A long press still opens BMW navigation. - Without CarPlay connected the buttons work as usual.': 'Кнопки NAV и MAP на контроллере iDrive открывают CarPlay (Waze, Google Maps или Apple Maps) вместо навигации BMW, с маршрутом и без. - Работает в фоне, открывать не нужно. - NAV и MAP включаются и выключаются отдельно. - Долгое нажатие по-прежнему открывает навигацию BMW. - Без подключённого CarPlay кнопки работают как обычно.',
     'Enabled': 'Включено',
     'NAV opens CarPlay': 'NAV открывает CarPlay',
@@ -132,4 +132,4 @@ CARPLAY_NAV_OPEN = {
     'Delay after the press, ms': 'Задержка после нажатия, мс',
 }
 
-APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'carplay_nav_open': CARPLAY_NAV_OPEN}
+APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'nav_to_carplay': NAV_TO_CARPLAY}

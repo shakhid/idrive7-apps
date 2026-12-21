@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/carplay_nav_open_test.js - CarPlay Nav Open: NAV / MAP open CarPlay. The logic on a fake clock (short presses
+ * test/nav_to_carplay_test.js - NAV to CarPlay: NAV / MAP open CarPlay. The logic on a fake clock (short presses
  * only, each key's setting, the delay, CarPlay that kept the screen, a burst of presses, a refusal), main.js with a
  * stand-in car (the one request, its url), and app.json, the words and the font.
  */
@@ -10,7 +10,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const APP = path.join(ROOT, 'apps', 'carplay_nav_open');
+const APP = path.join(ROOT, 'apps', 'nav_to_carplay');
 const logic = require(path.join(APP, 'logic.js'));
 const view = require(path.join(APP, 'view.js'));
 const spec = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
@@ -149,12 +149,12 @@ test('the screen lines', () => {
 
 test('main.js: background wiring, the one request and its url', async () => {
     const os = require('os');
-    const S = fs.mkdtempSync(path.join(os.tmpdir(), 'cpno_'));
+    const S = fs.mkdtempSync(path.join(os.tmpdir(), 'nvcp_'));
     for (const f of fs.readdirSync(APP)) fs.copyFileSync(path.join(APP, f), path.join(S, f));
     fs.mkdirSync(path.join(S, 'kit'));
-    fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__cpno = a; } };\n');
+    fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__nvcp = a; } };\n');
     require(path.join(S, 'main'));
-    const app = global.__cpno;
+    const app = global.__nvcp;
     const handlers = {}, calls = [], on = {};
     const signals = {
         watch: async (iface, inst, h) => { Object.assign(handlers, h); return { available: true, proxy: { iface, inst } }; },
@@ -178,8 +178,8 @@ test('main.js: background wiring, the one request and its url', async () => {
 });
 
 test('app.json: id, version, autostart, read-only keys, the one method; the words and the font', () => {
-    assert.strictEqual(spec.id, 'carplay_nav_open');
-    assert.strictEqual(spec.title, 'CarPlay Nav Open');
+    assert.strictEqual(spec.id, 'nav_to_carplay');
+    assert.strictEqual(spec.title, 'NAV to CarPlay');
     assert.strictEqual(spec.version, '0.1.0');
     assert.strictEqual(spec.autostart, true);
     assert(spec.description.indexOf('•') < 0);
@@ -188,9 +188,9 @@ test('app.json: id, version, autostart, read-only keys, the one method; the word
     assert.deepStrictEqual(cp._methods, ['requestProjectedScreen']);
     assert.deepStrictEqual(cp._broadcasts, ['onScreenChange']);
     assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled', 'nav', 'map', 'delay']);
-    const comp = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components.find((c) => c.id === 'carplay_nav_open');
-    assert(comp && comp.title === 'CarPlay Nav Open' && /^English: .* Русский: /.test(comp.description) && comp.description.indexOf('•') < 0);
-    const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["carplay_nav_open"]))'], { cwd: ROOT, encoding: 'utf8' }));
+    const comp = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components.find((c) => c.id === 'nav_to_carplay');
+    assert(comp && comp.title === 'NAV to CarPlay' && /^English: .* Русский: /.test(comp.description) && comp.description.indexOf('•') < 0);
+    const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["nav_to_carplay"]))'], { cwd: ROOT, encoding: 'utf8' }));
     [spec.title, spec.description].concat(spec.settings.map((s) => s.label)).forEach((e) => assert.ok(words[e], 'ru: ' + e));
     assert.strictEqual(words[spec.title], spec.title, 'the name stays English');
     const atlas = JSON.parse(fs.readFileSync(path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'localization', 'fonts', 'cyrillic-ru.json'), 'utf8'));
@@ -204,5 +204,5 @@ test('app.json: id, version, autostart, read-only keys, the one method; the word
     for (const [name, fn] of tests) {
         try { await fn(); passed++; console.log('ok   ' + name); } catch (e) { console.error('FAIL ' + name + '\n' + (e && e.stack || e)); process.exitCode = 1; }
     }
-    console.log('carplay nav open: ' + passed + '/' + tests.length);
+    console.log('nav to carplay: ' + passed + '/' + tests.length);
 })();

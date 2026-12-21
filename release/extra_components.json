@@ -203,8 +203,8 @@
       "description": "English: Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. Русский: Переключает режим движения по скорости. - Выбор режимов для низкой и высокой скорости, например Hybrid и Sport Individual. - Отдельные скорости для переключения вверх и вниз, с задержкой. - Ставит нужный режим при запуске машины. - Режим, выбранный вручную, не трогает, пока ты не вернёшься в один из двух."
     },
     {
-      "id": "carplay_nav_open",
-      "title": "CarPlay Nav Open",
+      "id": "nav_to_carplay",
+      "title": "NAV to CarPlay",
       "build": {
         "python": "ru/build_auto.py",
         "sdkFlag": "--no-sdk",

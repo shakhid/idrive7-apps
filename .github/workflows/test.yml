@@ -63,8 +63,8 @@ jobs:
       - name: NAV Probe test
         run: node test/nav_probe_test.js
 
-      - name: CarPlay Nav Open test
-        run: node test/carplay_nav_open_test.js
+      - name: NAV to CarPlay test
+        run: node test/nav_to_carplay_test.js
 
 
       - name: iDrive Monitor tests

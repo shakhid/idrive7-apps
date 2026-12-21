@@ -109,15 +109,15 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 * 0.2.1: строковые аргументы по умолчанию — пустая строка (`url: ""`).
 * Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-idrive7-apps nav_probe --app-root . --no-sdk`. Релиз: тег `nav_probe@0.2.1`. Тест: `node test/nav_probe_test.js`. После диагностики убрать из Store (как Regen Probe).
 * Новый план: обычное приложение по NAV/MAP вызывает `requestProjectedScreen`. Запасной план: библиотека LD_PRELOAD в `HmiMain3D` по образцу `mgu-inputgate.so` (`third_party/cauliflowermossgrape-idrive7-apps/kit/renderd/inputgate/`), которая при нажатии NAV с подключённым CarPlay на мгновение подменяет для HMI «маршрут CarPlay активен».
-* 0.2.1 в машине: `url: ""` открывает CarPlay (проверено владельцем 2026-12-21). Итог — приложение CarPlay Nav Open.
+* 0.2.1 в машине: `url: ""` открывает CarPlay (проверено владельцем 2026-12-21). Итог — приложение NAV to CarPlay.
 
-## CarPlay Nav Open (carplay_nav_open)
+## NAV to CarPlay (nav_to_carplay)
 
 Собственное приложение (версия растёт). Короткое нажатие NAV или MAP на контроллере открывает экран CarPlay, даже без маршрута в CarPlay.
-* Исходники — `apps/carplay_nav_open/`: `logic.js` (нажатия, задержка, пауза 1,5 с от серии нажатий, итог последнего переключения), `view.js` (две строки экрана, en/ru), `main.js` (фон и экран). Запускается с машиной (`autostart`).
+* Исходники — `apps/nav_to_carplay/`: `logic.js` (нажатия, задержка, пауза 1,5 с от серии нажатий, итог последнего переключения), `view.js` (две строки экрана, en/ru), `main.js` (фон и экран). Запускается с машиной (`autostart`).
 * Сигналы: читает `FrontCCU.statusPushButtonsState` (`frontOperationButton6` = NAV, `7` = MAP, только `TASTE_KURZ_GEDRUECKT`; долгое нажатие оставлено машине) и событие `CarPlayManager.onScreenChange`; единственный вызов — `CarPlayManager.requestProjectedScreen({url: ""})` через «Задержку после нажатия» (по умолчанию 300 мс), чтобы машина успела открыть свою карту. Что машина отвечает без подключённого CarPlay, ещё не проверено: приложение только показывает ответ и не повторяет запрос.
 * Настройки: включено, NAV, MAP, задержка (0–1000 мс).
-* Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-idrive7-apps carplay_nav_open --app-root . --no-sdk`. Релиз: тег `carplay_nav_open@0.1.0`. Тест: `node test/carplay_nav_open_test.js`. Русские слова — `ru/app_words.py` (`CARPLAY_NAV_OPEN`).
+* Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-idrive7-apps nav_to_carplay --app-root . --no-sdk`. Релиз: тег `nav_to_carplay@0.1.0`. Тест: `node test/nav_to_carplay_test.js`. Русские слова — `ru/app_words.py` (`NAV_TO_CARPLAY`).
 
 ## Cockpit Plus
 
