@@ -7,7 +7,8 @@
  * a key is down and KEINE_BETAETIGUNG when it is let go (about 0.2 s later for a short press). So the app waits for
  * the release: a key switched on that was let go within LONG_MS (and never reported TASTE_LANG_GEDRUECKT) asks
  * CarPlay for its screen after `delay` ms (CarPlayManager.requestProjectedScreen, url "" = CarPlay as it was). A key
- * held longer is left to the car: that is how to reach BMW's navigation. Not asked when CarPlay kept the screen (the
+ * held longer is left to the car: that is how to reach BMW's navigation (setting `hold`, on by default; switched off, a
+ * key held any time asks for CarPlay too, when it is let go). Not asked when CarPlay kept the screen (the
  * screen owner stayed PROJECTED since the press). If the car takes the screen back (NATIVE) within RETRY_MS after a
  * request, CarPlay is asked once more. Without CarPlay connected the car refuses and nothing else happens.
  */
@@ -65,7 +66,7 @@ function createController(o) {
                 if (down || !wasDown || downAt[b] === undefined) return;     // only a release counts
                 const pressAt = downAt[b];
                 delete downAt[b];
-                if (long[b] || now() - pressAt >= LONG_MS) return;          // a long press: BMW's navigation
+                if (on('hold') && (long[b] || now() - pressAt >= LONG_MS)) return;     // a long press: BMW's navigation
                 const key = KEYS[b];
                 if (!on('enabled') || !on(key)) return;
                 if (timer) clearT(timer);
