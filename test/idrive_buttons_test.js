@@ -312,7 +312,7 @@ test('app.json: id, version, autostart, read-only keys, the one method; the word
     const cp = spec.signals['de.bmw.infotainment.a4a.carplay.CarPlayManager'];
     assert.deepStrictEqual(cp._methods, ['requestProjectedScreen']);
     assert.deepStrictEqual(cp._broadcasts, ['onScreenChange']);
-    assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled', 'nav', 'map', 'hold', 'delay', 'menu', 'menuHold']);
+    assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled', 'nav', 'map', 'delay', 'hold', 'menu', 'menuHold']);
     assert.strictEqual(spec.settings.find((s) => s.key === 'menu').default, false, 'MENU is opt-in');
     const adm = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'auto_drive_mode', 'app.json'), 'utf8'));
     const mh = (x) => x.settings.find((s) => s.key === 'menuHold');

@@ -64,7 +64,7 @@
         ["header", "HDR_MODE", "Drive mode"],
         "enabled", "low", "high", "up", "down", "delay", "manual", "atStart",
         ["header", "HDR_KEYS", "Button assignment"],
-        "navCarplay", "mapCarplay", "carplayHold", "carplayDelay", "menu", "menuHold"
+        "navCarplay", "mapCarplay", "carplayDelay", "carplayHold", "menu", "menuHold"
       ],
       "repoLink": true,
       "items": [
