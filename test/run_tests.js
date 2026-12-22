@@ -12315,11 +12315,14 @@ function inBox(x, y, box) {
         process.env.MGU_RENDER_SOCK = path.join(tmpDir, 'no-cid.sock');
         process.env.CLUSTER_METRICS_BENCH = '1';
         const wait = (ms) => new Promise((res) => setTimeout(res, ms));
-        const pulseBc = async (hu) => {
+        // the DIAG page follows a click only at its next refresh (every 240 ms at most, on a render tick), so on a busy
+        // machine a fixed wait can look too early: wait for the expected page, 3 s at most (the asserts then decide)
+        const pulseBc = async (hu, page) => {
             hu.feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: 0x40 });
             await wait(25);
             hu.feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: 0 });
             await wait(300);
+            for (let i = 0; i < 54 && diagPage(hu) !== page; i++) await wait(50);
         };
         const bootHu = async (sets) => {
             Object.keys(require.cache).forEach((k) => {
@@ -12353,10 +12356,10 @@ function inBox(x, y, box) {
                 hu1.feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: 0 });
                 await wait(40);
                 assert.strictEqual(diagPage(hu1), 'media', 'Initial cold start with no saved widget must open on media');
-                await pulseBc(hu1);
+                await pulseBc(hu1, 'efficiency');
                 assert.strictEqual(diagPage(hu1), 'efficiency');
                 assert.strictEqual(hu1.settings.get('lastRightWidget'), 'efficiency');
-                await pulseBc(hu1);
+                await pulseBc(hu1, 'performance');
                 assert.strictEqual(diagPage(hu1), 'performance');
                 assert.strictEqual(hu1.settings.get('lastRightWidget'), 'performance');
                 const disk1 = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8'));
