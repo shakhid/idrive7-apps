@@ -11,11 +11,10 @@
  * (the mode and the last switch) are all it shows; the kit's own log stays as it is (a line at exit, errors).
  *
  * "NAV opens CarPlay" / "MAP opens CarPlay" (settings navCarplay, mapCarplay, each off by default = BMW's own): the same
- * as the NAV to CarPlay app, with its controller (carplay.js, a copy of apps/nav_to_carplay/logic.js; the test keeps
- * them the same). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
+ * as the NAV to CarPlay app, with its controller (carplay.js, after apps/nav_to_carplay/logic.js). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
  * url "") when it is let go, after the carplayDelay setting (0 by default); a key held 0.7 s or longer is left to BMW,
- * unless the setting carplayHold is off (then it opens CarPlay too).
- * "Holding MENU opens Apps" (setting menu, off by default): menu.js, a copy of apps/nav_to_carplay/menu.js.
+ * unless the setting carplayHold is off: then CarPlay is asked for on the press itself.
+ * "Holding MENU opens Apps" (setting menu, off by default), held menuHold ms: menu.js, after apps/nav_to_carplay/menu.js.
  */
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
@@ -58,6 +57,7 @@ function background(bg) {
     });
     const menu = createMenuHold({
         get: (k) => (k === 'menu' ? settings.get('menu') === true : true),     // like NAV / MAP, apart from "Enabled"
+        holdMs: () => settings.get('menuHold'),
         setTimeout, clearTimeout,
         request: () => {
             if (!hmi || !hmi.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no HMI connection'));

@@ -387,14 +387,14 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.2.4');
+    assert.strictEqual(spec.version, '0.2.5');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplayHold', 'delay', 'down', 'enabled', 'high', 'low', 'manual', 'mapCarplay', 'menu', 'navCarplay', 'up']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplayHold', 'delay', 'down', 'enabled', 'high', 'low', 'manual', 'mapCarplay', 'menu', 'menuHold', 'navCarplay', 'up']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -415,13 +415,15 @@ test('release: the component is registered with its version and a Russian descri
 });
 
 testAsync('NAV / MAP open CarPlay, each by its own setting: NAV to CarPlay\'s controller; off by default (BMW\'s own)', async () => {
-    assert.strictEqual(fs.readFileSync(path.join(APP, 'carplay.js'), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'logic.js'), 'utf8'), 'carplay.js = apps/nav_to_carplay/logic.js');
-    assert.strictEqual(fs.readFileSync(path.join(APP, 'menu.js'), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'menu.js'), 'utf8'), 'menu.js = apps/nav_to_carplay/menu.js');
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
     ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'bool'); assert.strictEqual(by[k].default, false); });
     assert.strictEqual(by.carplayDelay.default, 0);
     assert.strictEqual(by.carplayHold.default, true);
     assert.strictEqual(by.menu.default, false);
+    assert.deepStrictEqual(by.menuHold.options.map((o) => Number(o[0])), [300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500]);
+    assert.strictEqual(by.menuHold.default, '400');
+    assert.deepStrictEqual(by.menuHold.options.filter((o) => o[0] !== o[1]), [['400', '400 (recommended)']]);
+    assert.ok(fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8').indexOf("'400 (recommended)': '400 (рекомендуется)'") >= 0);
     const nto = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'app.json'), 'utf8'));
     ['de.bmw.infotainment.controlelements.FrontCCU', 'de.bmw.infotainment.a4a.carplay.CarPlayManager', 'de.bmw.infotainment.hmi.hmicontrol.HMIControl'].forEach((i) => assert.deepStrictEqual(spec.signals[i], nto.signals[i], i));
     const os = require('os');
@@ -471,16 +473,24 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: NAV to CarPlay\'s co
     assert.strictEqual(calls.length, 1, 'held 0.8 s: BMW\'s own');
     cfg.carplayHold = false;
     handlers.statusPushButtonsState(press(7, 'TASTE_KURZ_GEDRUECKT'));
-    await new Promise((res) => setTimeout(res, 800));
+    await new Promise((res) => setTimeout(res, 50));
+    assert.strictEqual(calls.length, 2, 'the long press switched off: CarPlay at once, the key still down');
     handlers.statusPushButtonsState(press(7, IDLE));
     await new Promise((res) => setTimeout(res, 100));
-    assert.strictEqual(calls.length, 2, 'the long press switched off: CarPlay');
-    const holdMenu = async () => { handlers.statusPushButtonsState(press(1, 'TASTE_KURZ_GEDRUECKT')); await new Promise((res) => setTimeout(res, 760)); handlers.statusPushButtonsState(press(1, IDLE)); };
+    assert.strictEqual(calls.length, 2, 'nothing more on the release');
+    let holdFor = 450;
+    const holdMenu = async () => { handlers.statusPushButtonsState(press(1, 'TASTE_KURZ_GEDRUECKT')); await new Promise((res) => setTimeout(res, holdFor)); handlers.statusPushButtonsState(press(1, IDLE)); };
     await holdMenu();
     assert.strictEqual(calls.length, 2, 'MENU off by default');
     cfg.menu = true;
     await holdMenu();
     assert.deepStrictEqual(calls[2], ['de.bmw.infotainment.hmi.hmicontrol.HMIControl', 'HMI_CID', 'requestGraphicalContext', { initiator: 'SPEECH', context: { visibleContext: 20588, focusIndex: 23259, listIndex: 1 } }]);
+    cfg.menuHold = '700';
+    await holdMenu();
+    assert.strictEqual(calls.length, 3, 'its own time: 0.45 s is short of 0.7 s');
+    holdFor = 750;
+    await holdMenu();
+    assert.strictEqual(calls.length, 4);
 });
 
 console.log(passed + ' tests passed');
@@ -552,4 +562,62 @@ test('standing at the start: the start step still runs (low mode set, nothing to
     const r = rig({ low: 'PHEV_ELECTRIC_STANDARD' });
     r.drive();
     assert.deepStrictEqual(r.sent, ['PHEV_ELECTRIC_STANDARD']);
+});
+
+testAsync('the long press switched off: CarPlay on the press, asked again when the car puts its map over it, twice at most', async () => {
+    const cp = require(path.join(APP, 'carplay.js'));
+    const IDLE = 'KEINE_BETAETIGUNG', DOWN = 'TASTE_KURZ_GEDRUECKT';
+    const st = (n, v) => { const o = {}; for (let i = 1; i <= 8; i++) o['frontOperationButton' + i] = i === n ? v : IDLE; return o; };
+    const make = (over, reply) => {
+        const cfg = Object.assign({ hold: false, delay: 0 }, over), q = { asks: 0 };
+        let t = 100000, timers = [];
+        q.c = cp.createController({ get: (k) => cfg[k], now: () => t, request: () => { q.asks++; return Promise.resolve(reply || { RequestProjectedScreenError: 'NO_ERROR' }); },
+            setTimeout: (fn, ms) => { const x = { fn, at: t + ms }; timers.push(x); return x; }, clearTimeout: (x) => { timers = timers.filter((y) => y !== x); } });
+        q.go = async (ms) => { t += ms; const due = timers.filter((x) => x.at <= t); timers = timers.filter((x) => x.at > t); due.forEach((x) => x.fn()); await new Promise((res) => setImmediate(res)); };
+        return q;
+    };
+    const q = make();
+    q.c.onButtons(st(6, DOWN)); await q.go(0);
+    assert.strictEqual(q.asks, 1, 'on the press');
+    q.c.onScreen('PROJECTED'); await q.go(200);
+    q.c.onScreen('NATIVE'); await q.go(0);
+    assert.strictEqual(q.asks, 2, 'the map came over CarPlay');
+    q.c.onScreen('PROJECTED'); await q.go(2000);
+    q.c.onButtons(st(6, 'TASTE_LANG_GEDRUECKT')); q.c.onScreen('NATIVE'); await q.go(0);
+    assert.strictEqual(q.asks, 3, 'again at 2 s, the key still down');
+    q.c.onScreen('PROJECTED'); q.c.onScreen('NATIVE'); await q.go(0);
+    assert.strictEqual(q.asks, 3, 'no fight for the screen');
+    q.c.onButtons(st(0)); await q.go(5000);
+    assert.strictEqual(q.asks, 3, 'nothing on the release');
+    // CarPlay was on the screen already: not asked, but asked back when the map covers it
+    q.c.onScreen('PROJECTED'); await q.go(5000);
+    q.c.onButtons(st(7, DOWN)); await q.go(0);
+    assert.strictEqual(q.asks, 3);
+    await q.go(150); q.c.onScreen('NATIVE'); await q.go(0);
+    assert.strictEqual(q.asks, 4, 'asked back');
+    // the driver goes on to MENU: the screen is left alone
+    q.c.onScreen('PROJECTED'); q.c.onButtons(st(0)); q.c.onButtons(st(1, DOWN)); q.c.onScreen('NATIVE'); await q.go(0);
+    assert.strictEqual(q.asks, 4, 'MENU ends it');
+    // the other key, left to BMW: its map stays; MENU before CarPlay's answer came: the same
+    const o = make({ map: false });
+    o.c.onButtons(st(6, DOWN)); await o.go(0); o.c.onButtons(st(0)); o.c.onScreen('PROJECTED');
+    o.c.onButtons(st(7, DOWN)); o.c.onScreen('NATIVE'); await o.go(0);
+    assert.strictEqual(o.asks, 1, 'MAP is BMW\'s own');
+    const e = make();
+    e.c.onButtons(st(6, DOWN)); const g = e.go(0); e.c.onButtons(st(1, DOWN)); await g; e.c.onScreen('NATIVE'); await e.go(0);
+    assert.strictEqual(e.asks, 1, 'MENU at once');
+    // after the window the driver's own way back to BMW's screens
+    const w = make();
+    w.c.onButtons(st(6, DOWN)); await w.go(0); w.c.onButtons(st(0)); w.c.onScreen('PROJECTED');
+    await w.go(cp.RETRY_MS + 1); w.c.onScreen('NATIVE'); await w.go(0);
+    assert.strictEqual(w.asks, 1);
+    // no CarPlay: refused, not asked again; the delay counts from the press; a key switched off does nothing
+    const n = make({ delay: 300 }, { RequestProjectedScreenError: 'NOT_CONNECTED' });
+    n.c.onButtons(st(6, DOWN)); await n.go(200);
+    assert.strictEqual(n.asks, 0);
+    await n.go(100); n.c.onScreen('NATIVE'); await n.go(0);
+    assert.strictEqual(n.asks, 1);
+    const f = make({ nav: false });
+    f.c.onButtons(st(6, DOWN)); await f.go(0); f.c.onButtons(st(0)); await f.go(2000);
+    assert.strictEqual(f.asks, 0);
 });
