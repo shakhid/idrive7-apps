@@ -24,15 +24,16 @@ const keys = (over) => Object.assign({ frontOperationButton1: IDLE, frontOperati
     frontOperationButton5: IDLE, frontOperationButton6: IDLE, frontOperationButton7: IDLE, frontOperationButton8: 'SIGNAL_UNBEFUELLT' }, over || {});
 const NAV = (s) => keys({ frontOperationButton6: s || SHORT }), MAP = (s) => keys({ frontOperationButton7: s || SHORT }), MENU = () => keys({ frontOperationButton1: SHORT });
 
-/* a controller on a fake clock: asks = the requests sent; reply = what the car answers */
-function rig(cfg, reply) {
+/* a controller on a fake clock: asks = the requests sent; reply = what the car answers. The requests repeated by the clock
+ * (BLIND_MS) are left out unless blind is set: they have a test of their own, and more in auto_drive_mode_test.js */
+function rig(cfg, reply, blind) {
     const c = Object.assign({ enabled: true, nav: true, map: true, delay: 300 }, cfg);
     let t = 1000000;
     const timers = [], asks = [];
     const r = { asks, cfg: c, reply: reply || (() => Promise.resolve({ RequestProjectedScreenError: 'NO_ERROR' })) };
     r.c = logic.createController({
         get: (k) => c[k], now: () => t, log: () => {},
-        setTimeout: (fn, ms) => { const x = { fn, at: t + ms, live: true }; timers.push(x); return x; },
+        setTimeout: (fn, ms) => { const x = { fn, at: t + ms, live: blind || logic.BLIND_MS.indexOf(ms) < 0 }; timers.push(x); return x; },
         clearTimeout: (x) => { if (x) x.live = false; },
         request: () => { asks.push(t); return r.reply(); },
     });
@@ -143,6 +144,22 @@ test('each key and the whole app can be switched off; the delay is the setting',
     await r.advance(1000);
     assert.strictEqual(r.asks.length, 1, 'all off');
     assert.strictEqual(spec.settings.find((x) => x.key === 'delay').default, 0, 'no delay by default');
+});
+
+test('CarPlay is asked for again by the clock after a press, once more while the map stays; not after a refusal or another key', async () => {
+    const n = logic.BLIND_MS.length, end = 3000;
+    const a = rig({ delay: 0 }, null, true);
+    a.c.onScreen('PROJECTED'); await a.advance(5000);
+    await a.press(NAV()); await a.advance(end);
+    assert.strictEqual(a.asks.length, n - 1, 'CarPlay kept the screen, as far as the car says');
+    a.c.onButtons(NAV()); a.c.onScreen('NATIVE'); await a.advance(150); a.c.onButtons(keys()); await a.advance(end);
+    assert.strictEqual(a.asks.length, n - 1 + 1 + n, 'the map was reported and stayed: at once and every time');
+    const b = rig({ delay: 0 }, () => Promise.resolve({ RequestProjectedScreenError: 'NOT_CONNECTED' }), true);
+    await b.press(NAV()); await b.advance(end);
+    assert.strictEqual(b.asks.length, 1, 'refused');
+    const c = rig({ delay: 0 }, null, true);
+    await c.press(NAV()); await c.advance(10); await c.press(MENU()); await c.advance(end);
+    assert.strictEqual(c.asks.length, 1, 'MENU');
 });
 
 test('CarPlay that kept the screen is not asked again; one that lost it to the press is', async () => {
@@ -280,9 +297,14 @@ test('main.js: background wiring, the one request and its url', async () => {
     handlers.statusPushButtonsState(keys());
     await new Promise((res) => setTimeout(res, 20));
     assert.deepStrictEqual(calls, [['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'CarPlayManagerInst1', 'requestProjectedScreen', { url: '' }]]);
-    const texts = {};
-    await app.start({ ui: { text: async (n, s) => { texts[n] = s; } }, background: bg, settings: { onChange() {} } });
+    const texts = {}, clicks = {};
+    await app.start({ ui: { text: async (n, s) => { texts[n] = s; }, isVisible: () => true, onClick: (n, fn) => { clicks[n] = fn; }, open: (n) => { clicks.opened = n; }, onVisible: (fn) => { clicks.visible = fn; } }, background: bg, settings: { onChange() {} } });
     assert(/^On: NAV, MAP open CarPlay$/.test(texts.STATUS) && !('LAST' in texts), JSON.stringify(texts));
+    clicks.BTN_CHECK(); clicks.visible('CHECK', true);
+    assert.strictEqual(clicks.opened, 'CHECK');
+    assert(/^1 NAV was \? \| ask \d+ ok/.test(texts.CHECK_1), JSON.stringify(texts));
+    assert.strictEqual(spec.screens[1].items.length, 7);
+    assert.deepStrictEqual(spec.screens[0].settings.filter((x) => typeof x === 'string'), spec.settings.map((x) => x.key), 'every setting is in the menu');
     calls.length = 0;
     const holdMenu = async () => { handlers.statusPushButtonsState(MENU()); await new Promise((res) => setTimeout(res, 760)); handlers.statusPushButtonsState(keys()); };
     await holdMenu();
@@ -302,7 +324,7 @@ test('main.js: background wiring, the one request and its url', async () => {
 test('app.json: id, version, autostart, read-only keys, the one method; the words and the font', () => {
     assert.strictEqual(spec.id, 'idrive_buttons');
     assert.strictEqual(spec.title, 'iDrive Buttons');
-    assert.strictEqual(spec.version, '0.1.8');
+    assert.strictEqual(spec.version, '0.1.9');
     const png = fs.readFileSync(path.join(APP, 'icon.png'));
     assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
     assert.strictEqual(png.readUInt32BE(20), 140);
@@ -312,17 +334,17 @@ test('app.json: id, version, autostart, read-only keys, the one method; the word
     const cp = spec.signals['de.bmw.infotainment.a4a.carplay.CarPlayManager'];
     assert.deepStrictEqual(cp._methods, ['requestProjectedScreen']);
     assert.deepStrictEqual(cp._broadcasts, ['onScreenChange']);
-    assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled', 'nav', 'map', 'delay', 'hold', 'menu', 'menuHold']);
+    assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled', 'nav', 'map', 'delay', 'hold', 'second', 'menu', 'menuHold']);
+    assert.strictEqual(spec.settings.find((s) => s.key === 'second').default, false);
     assert.strictEqual(spec.settings.find((s) => s.key === 'menu').default, false, 'MENU is opt-in');
     const adm = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'auto_drive_mode', 'app.json'), 'utf8'));
     const mh = (x) => x.settings.find((s) => s.key === 'menuHold');
-    assert.deepStrictEqual(mh(spec).options.map((o) => Number(o[0])), [300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500]);
-    assert.deepStrictEqual([mh(spec).label, mh(spec).default], [mh(adm).label, mh(adm).default], 'named as in Auto Drive Mode (its times are 200 to 1000)');
+    assert.deepStrictEqual(mh(spec), mh(adm), 'the same hold times as Auto Drive Mode');
     assert.deepStrictEqual(spec.signals['de.bmw.infotainment.hmi.hmicontrol.HMIControl']._methods, ['requestGraphicalContext']);
     const comp = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components.find((c) => c.id === 'idrive_buttons');
     assert(comp && comp.title === 'iDrive Buttons' && /^English: .* Русский: /.test(comp.description) && comp.description.indexOf('•') < 0);
     const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["idrive_buttons"]))'], { cwd: ROOT, encoding: 'utf8' }));
-    [spec.title, spec.description].concat(spec.settings.map((s) => s.label), ['400 (recommended)']).forEach((e) => assert.ok(words[e], 'ru: ' + e));
+    [spec.title, spec.description].concat(spec.settings.map((s) => s.label), ['400 (recommended)', 'NAV/MAP check']).forEach((e) => assert.ok(words[e], 'ru: ' + e));
     assert.strictEqual(words[spec.title], spec.title, 'the name stays English');
     const atlas = JSON.parse(fs.readFileSync(path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'localization', 'fonts', 'cyrillic-ru.json'), 'utf8'));
     const glyphs = new Set();

@@ -11,7 +11,7 @@
  * (the mode and the last switch) are all it shows; the kit's own log stays as it is (a line at exit, errors).
  *
  * "NAV opens CarPlay" / "MAP opens CarPlay" (settings navCarplay, mapCarplay, each off by default = BMW's own): the same
- * as the iDrive Buttons app (carplay.js, ahead of apps/idrive_buttons/logic.js since 0.2.9). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
+ * as the iDrive Buttons app (carplay.js, a copy of apps/idrive_buttons/logic.js). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
  * url "") when it is let go, after the carplayDelay setting (0 by default); a key held 0.7 s or longer is left to BMW,
  * unless the setting carplayHold is off: then CarPlay is asked for on the press itself.
  * "Second press of NAV/MAP opens BMW map" (carplaySecond, off by default): pressed with CarPlay on the screen, the key is BMW's.
