@@ -40,7 +40,6 @@ AUTO_DRIVE_MODE = {
     'Holding MAP': 'Удержание MAP',
     'BMW map': 'Карта BMW',
     'Second press of NAV/MAP opens BMW map': 'Второе нажатие NAV/MAP открывает карту BMW',
-    'NAV/MAP check': 'Проверка NAV/MAP',
     'Holding MENU': 'Удержание MENU',
     'Holding COM': 'Удержание COM',
     'Holding MEDIA': 'Удержание MEDIA',

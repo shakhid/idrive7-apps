@@ -70,8 +70,7 @@ function background(bg) {
     }
     // a hold to tell apart from a short press? Not when both open CarPlay
     const holdCounts = (key) => settings.get(key + 'Hold') !== 'carplay';
-    // the "NAV/MAP check" screen: what followed the last presses (trace.js), kept in memory only
-    let checkListener = null;
+    // what followed the last NAV / MAP presses, kept in memory only, and one more try for CarPlay's screen (trace.js)
     const field = (f) => (hmc && hmc.proxy ? hmc.proxy.getValue(f, 1500) : Promise.reject(new Error('no HMIContext')));
     const trace = createTrace({
         now: () => Date.now(), setTimeout,
@@ -79,7 +78,6 @@ function background(bg) {
         show: showScreen,
         keep: (key) => settings.get(key === 'NAV' ? 'navCarplay' : 'mapCarplay') === true && settings.get('carplaySecond') !== true,
         hold: (key) => holdCounts(key.toLowerCase()),
-        changed: () => { if (checkListener) checkListener(); },
     });
     // NAV / MAP -> CarPlay: each key by its own setting (navCarplay, mapCarplay; off = BMW's own), its own delay (carplayDelay)
     const keys = carplay.createController({
@@ -122,7 +120,7 @@ function background(bg) {
         .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
         .then((s) => { hmc = s; })
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
-    return { ctrl, keys, trace, setListener: (fn) => { listener = fn; }, setCheckListener: (fn) => { checkListener = fn; } };
+    return { ctrl, keys, trace, setListener: (fn) => { listener = fn; } };
 }
 
 mgu.run({
@@ -137,13 +135,6 @@ mgu.run({
         };
         show();
         if (bgx) bgx.setListener(show);
-        const check = () => {
-            if (!bgx || !ui.isVisible('CHECK')) return;
-            [ctx.spec && ctx.spec.version ? 'v' + ctx.spec.version : ''].concat(bgx.trace.rows()).forEach((t, i) => ui.text('CHECK_' + i, t));
-        };
-        ui.onClick('BTN_CHECK', () => ui.open('CHECK'));
-        ui.onVisible((name, on) => { if (name === 'CHECK' && on) check(); });
-        if (bgx) bgx.setCheckListener(check);
     },
 });
 

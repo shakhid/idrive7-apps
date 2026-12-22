@@ -387,7 +387,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.3.3');
+    assert.strictEqual(spec.version, '0.3.4');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -817,9 +817,9 @@ testAsync('trace.js: the rows of the check screen; CarPlay\'s screen by its numb
         await r.go(9000);
         assert.deepStrictEqual(r.shows, [], JSON.stringify([over, then]));
     }
-    // the screen: opened by the button, seven rows, and every row has its component
-    assert.deepStrictEqual(spec.screens[0].settings[spec.screens[0].settings.length - 1], ['button', 'BTN_CHECK', 'NAV/MAP check']);
-    assert.strictEqual(spec.screens[1].items.length, 1 + q.t.rows().length);
+    // the check screen left the menu in 0.3.4
+    assert.deepStrictEqual(spec.screens.map((x) => x.name), ['MAIN']);
+    assert.ok(!/BTN_CHECK|CHECK_0/.test(JSON.stringify(spec) + fs.readFileSync(path.join(APP, 'main.js'), 'utf8')));
 });
 
 testAsync('the second press opens BMW\'s map, the third CarPlay again', async () => {
