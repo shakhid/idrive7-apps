@@ -387,7 +387,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.2.6');
+    assert.strictEqual(spec.version, '0.2.7');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -423,8 +423,8 @@ test('release: the component is registered with its version and a Russian descri
     spec.settings.forEach((s) => assert.ok(words.indexOf("'" + s.label + "'") >= 0, 'ru: ' + s.label));
 });
 
-testAsync('NAV / MAP open CarPlay, each by its own setting: NAV to CarPlay\'s controller; off by default (BMW\'s own)', async () => {
-    [['carplay.js', 'logic.js'], ['menu.js', 'menu.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', n), 'utf8'), a + ' = apps/nav_to_carplay/' + n));
+testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' controller; off by default (BMW\'s own)', async () => {
+    [['carplay.js', 'logic.js'], ['menu.js', 'menu.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
     ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'bool'); assert.strictEqual(by[k].default, false); });
     assert.strictEqual(by.carplayDelay.default, 0);
@@ -434,7 +434,7 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: NAV to CarPlay\'s co
     assert.strictEqual(by.menuHold.default, '400');
     assert.deepStrictEqual(by.menuHold.options.filter((o) => o[0] !== o[1]), [['400', '400 (recommended)']]);
     assert.ok(fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8').indexOf("'400 (recommended)': '400 (рекомендуется)'") >= 0);
-    const nto = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'app.json'), 'utf8'));
+    const nto = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', 'app.json'), 'utf8'));
     ['de.bmw.infotainment.controlelements.FrontCCU', 'de.bmw.infotainment.a4a.carplay.CarPlayManager', 'de.bmw.infotainment.hmi.hmicontrol.HMIControl'].forEach((i) => assert.deepStrictEqual(spec.signals[i], nto.signals[i], i));
     const os = require('os');
     const S = fs.mkdtempSync(path.join(os.tmpdir(), 'admo_'));

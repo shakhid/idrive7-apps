@@ -1,8 +1,8 @@
 {
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode",
-  "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the NAV to CarPlay app; off by default). CarPlay opens when you let go of a short press, a longer hold (0.7 s) keeps BMW navigation (can be switched off: then CarPlay opens at once on the press), the delay can be set. The BMW map may flash for a moment first. - Optional, off by default: holding MENU (0.3 to 1.5 s, 0.4 s by default) opens the car's Apps screen. The main menu shows first for a moment. Tested on one BMW G30.",
-  "version": "0.2.6",
+  "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the iDrive Buttons app; off by default). CarPlay opens when you let go of a short press, a longer hold (0.7 s) keeps BMW navigation (can be switched off: then CarPlay opens at once on the press), the delay can be set. The BMW map may flash for a moment first. - Optional, off by default: holding MENU (0.3 to 1.5 s, 0.4 s by default) opens the car's Apps screen. The main menu shows first for a moment. Tested on one BMW G30.",
+  "version": "0.2.7",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -64,7 +64,7 @@
         ["header", "HDR_MODE", "Drive mode"],
         "enabled", "low", "high", "up", "down", "delay", "manual", "atStart",
         ["header", "HDR_KEYS", "Button assignment"],
-        "navCarplay", "mapCarplay", "carplayHold", "carplayDelay", "menu", "menuHold"
+        "navCarplay", "mapCarplay", "carplayDelay", "carplayHold", "menu", "menuHold"
       ],
       "repoLink": true,
       "items": [
@@ -424,7 +424,7 @@
     },
     {
       "key": "carplayDelay",
-      "label": "CarPlay: delay, ms",
+      "label": "NAV/MAP: delay, ms",
       "type": "number",
       "default": 0,
       "steps": [

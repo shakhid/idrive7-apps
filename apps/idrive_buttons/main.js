@@ -1,6 +1,6 @@
 'use strict';
 /*
- * nav_to_carplay - "NAV to CarPlay": the controller's NAV and MAP keys open CarPlay (the phone's map: Waze, Google
+ * idrive_buttons - "iDrive Buttons": the controller's NAV and MAP keys open CarPlay (the phone's map: Waze, Google
  * Maps, Apple Maps) instead of BMW's navigation, with or without a route. A key held longer is left to BMW's navigation.
  *
  * Works in the background, started with the car (app.json autostart). It reads the keys (FrontCCU) and CarPlay's
@@ -40,7 +40,7 @@ function background(bg) {
         log: (l) => log.info(l),
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
-    log.info('nav to carplay ' + bg.spec.version + ' started');
+    log.info('idrive buttons ' + bg.spec.version + ' started');
     // one at a time: the binding takes its set-ups in turn (signals.js)
     Promise.resolve()
         .then(() => signals.watch(CP, 'CarPlayManagerInst1', {}, log))
