@@ -4,7 +4,7 @@
 
 An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps for the BMW iDrive 7 head unit (MGU). The apps switch language by themselves: **Russian when the head unit is set to Russian, English otherwise** (live, no restart).
 
-## Auto Drive Mode (app 0.2.7)
+## Auto Drive Mode (app 0.2.8)
 
 For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster.
 
@@ -13,7 +13,7 @@ For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**,
 * **Sets your mode when the car starts.**
 * **Manual choice wins**: a mode outside your two (for example XtraBoost) is left alone until you are back in one of them, or until the next drive.
 * **Optional: NAV and MAP open CarPlay**, each button separately (for example NAV opens CarPlay and MAP opens BMW navigation; both off by default). Works like the iDrive Buttons app: CarPlay opens when you let go of a short press, a longer hold (0.7 s) keeps BMW navigation (can be switched off: then CarPlay opens at once on the press), the delay can be set, and the BMW map may flash for a moment first. Use one of the two apps for this, not both.
-* **Optional: holding MENU opens the car's Apps screen** (off by default), as in iDrive Buttons. The hold time can be set from 300 to 1500 ms (400 recommended).
+* **Optional: holding MENU opens the car's Apps screen** (off by default), as in iDrive Buttons. The hold time can be set from 200 to 1000 ms (400 recommended).
 * Runs in the background, writes no log, doesn't keep the car awake. English and Russian.
 
 
@@ -61,7 +61,7 @@ Screenshots from the app's demo mode (not photos from the car):
 
 | App | Version | Based on |
 |---|---|---|
-| **Auto Drive Mode**: switches the drive mode by speed, optionally NAV and / or MAP open CarPlay and holding MENU opens the car's Apps screen (my own app) | 0.2.7 | my own app |
+| **Auto Drive Mode**: switches the drive mode by speed, optionally NAV and / or MAP open CarPlay and holding MENU opens the car's Apps screen (my own app) | 0.2.8 | my own app |
 | **iDrive Buttons**: the NAV and MAP buttons open CarPlay instead of BMW navigation, holding MENU opens the car's Apps screen (my own app) | 0.1.8 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes**: cluster themes (GT3, M, Vector, Sport, Track, Drag, Rally, Cruise, Ribbon and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
@@ -95,7 +95,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 Источник [MGU Store](https://github.com/robertnisipeanu/mgu-store) с приложениями для головного устройства BMW iDrive 7 (MGU). Язык приложения переключается сам: **русский, когда головное устройство на русском, иначе английский** (на лету, без перезапуска).
 
-## Auto Drive Mode (приложение 0.2.7)
+## Auto Drive Mode (приложение 0.2.8)
 
 Для подзаряжаемого гибрида (сделано для BMW 530e): **переключает режим движения по скорости**, например Hybrid на малой скорости и Sport Individual на большой.
 
@@ -104,7 +104,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * **Ставит нужный режим при запуске машины.**
 * **Ручной выбор главнее**: режим вне твоей пары (например XtraBoost) не трогает, пока не вернёшься в один из двух режимов, или до следующей поездки.
 * **По желанию: NAV и MAP открывают CarPlay**, каждая кнопка отдельно (например NAV открывает CarPlay, а MAP навигацию BMW; по умолчанию обе выключены). Работает как приложение iDrive Buttons: CarPlay открывается, когда отпускаешь короткое нажатие, удержание дольше (0,7 с) оставляет навигацию BMW (можно выключить: тогда CarPlay открывается сразу по нажатию), задержку можно настроить, а сначала может на мгновение мелькнуть карта BMW. Для этого нужно одно из двух приложений, не оба.
-* **По желанию: удержание MENU открывает экран Apps машины** (по умолчанию выключено), как в iDrive Buttons. Время удержания настраивается от 300 до 1500 мс (рекомендуется 400).
+* **По желанию: удержание MENU открывает экран Apps машины** (по умолчанию выключено), как в iDrive Buttons. Время удержания настраивается от 200 до 1000 мс (рекомендуется 400).
 * Работает в фоне, лог не пишет, машине спать не мешает. Английский и русский.
 
 ## iDrive Buttons (приложение 0.1.8)
@@ -151,7 +151,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 
 | Приложение | Версия | Основа |
 |---|---|---|
-| **Auto Drive Mode** — режим движения переключается по скорости, по желанию NAV и (или) MAP открывают CarPlay, а удержание MENU открывает экран Apps (моё приложение) | 0.2.7 | моё приложение |
+| **Auto Drive Mode** — режим движения переключается по скорости, по желанию NAV и (или) MAP открывают CarPlay, а удержание MENU открывает экран Apps (моё приложение) | 0.2.8 | моё приложение |
 | **iDrive Buttons** — кнопки NAV и MAP открывают CarPlay вместо навигации BMW, удержание MENU открывает экран Apps машины (моё приложение) | 0.1.8 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |

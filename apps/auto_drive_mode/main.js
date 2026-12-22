@@ -45,6 +45,8 @@ function background(bg) {
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
     });
     let cp = null, hmi = null;
+    // up to 0.2.7 the MENU hold time went to 1500 ms: a longer saved time becomes the longest on offer (the kit keeps saved values as they are)
+    if (Number(settings.get('menuHold')) > 1000) settings.set('menuHold', '1000');
     // NAV / MAP -> CarPlay: each key by its own setting (navCarplay, mapCarplay; off = BMW's own), its own delay (carplayDelay)
     const keys = carplay.createController({
         get: (k) => (k === 'nav' ? settings.get('navCarplay') === true : k === 'map' ? settings.get('mapCarplay') === true

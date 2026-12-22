@@ -387,7 +387,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.2.7');
+    assert.strictEqual(spec.version, '0.2.8');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -430,7 +430,7 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     assert.strictEqual(by.carplayDelay.default, 0);
     assert.strictEqual(by.carplayHold.default, true);
     assert.strictEqual(by.menu.default, false);
-    assert.deepStrictEqual(by.menuHold.options.map((o) => Number(o[0])), [300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500]);
+    assert.deepStrictEqual(by.menuHold.options.map((o) => Number(o[0])), [200, 300, 400, 500, 600, 700, 800, 900, 1000]);
     assert.strictEqual(by.menuHold.default, '400');
     assert.deepStrictEqual(by.menuHold.options.filter((o) => o[0] !== o[1]), [['400', '400 (recommended)']]);
     assert.ok(fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8').indexOf("'400 (recommended)': '400 (рекомендуется)'") >= 0);
@@ -452,7 +452,10 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     };
     const cfg = {};
     spec.settings.forEach((s) => { cfg[s.key] = s.default; });
-    app.background({ settings: { get: (k) => cfg[k], onChange() {} }, signals, spec });
+    const run = () => app.background({ settings: { get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; }, onChange() {} }, signals, spec });
+    ['1500', '1100'].forEach((v) => { cfg.menuHold = v; run(); assert.strictEqual(cfg.menuHold, '1000', v + ' saved by an older version'); });
+    ['200', '1000', '400'].forEach((v) => { cfg.menuHold = v; run(); assert.strictEqual(cfg.menuHold, v); });
+    await new Promise((res) => setTimeout(res, 30));
     await new Promise((res) => setTimeout(res, 30));
     assert.ok(handlers.statusPushButtonsState && on.onScreenChange, 'keys and the screen owner are read');
     const IDLE = 'KEINE_BETAETIGUNG', press = (n, v) => { const o = {}; for (let i = 1; i <= 8; i++) o['frontOperationButton' + i] = IDLE; o['frontOperationButton' + n] = v; return o; };
