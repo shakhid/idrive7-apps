@@ -21,6 +21,8 @@
  *     Without a learned screen the test opens this app's own screen. Open Apps asks for the screen once.
  *   - Since 0.4, Buttons (the first page): the number of any key pressed, how long it was held, what came on the screen,
  *     and the hold test: COM or MEDIA held asks for the Apps screen (buttons.js); since 0.4.1 the knob's tilts too. For adding them to the other apps.
+ *   - Since 0.5, Screens (the first page): records the numbers of the screens the person opens (a Store program, a screen of
+ *     BMW's) and asks for the chosen one again (screens.js); the hold test opens it too. For choosing what a hold opens.
  *   - Interfaces, Details, Types: what the head unit's SOME/IP catalog (/etc/oap/someip/someip-interfaces.json) has
  *     about the buttons, CarPlay and the HMI's screens and applications (finder.js).
  *   - QR events, QR catalog: the same as QR codes (the kit's QR log: kit/runtime/qrlog.js) for phone photos or a
@@ -35,6 +37,7 @@ const qr = require('./kit/qr');
 const qrlog = require('./kit/qrlog');
 const { createContexts } = require('./context');
 const { createButtons } = require('./buttons');
+const { createScreens } = require('./screens');
 const { t, getLanguage } = require('./kit/i18n');
 const { scan, detail, shape, eventLines, services, calls, buildArgs, json, openers, wrap } = require('./finder');
 
@@ -55,8 +58,8 @@ const MENU_KEY = 'frontOperationButton1', HOLD_MS = 700;
 const MAX_EVENTS = 600, QR_NEWEST = 200;
 const HMI = 'de.bmw.infotainment.hmi.', DIAG = 'de.bmw.infotainment.systemfunctions.diagnostics.job.HMI.DiagHMI';
 const APPS = { visibleContext: 20588, focusIndex: 23259, listIndex: 1 };     // the Apps screen on a BMW G30, when Find Apps has not learned one
-const SECTIONS = ['Buttons', 'Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'Apps search', 'QR events', 'QR catalog'];
-const BUTTONS_VIEW = 0, EVENTS_VIEW = 1, METHODS_VIEW = 2, SERVICES_VIEW = 6, APPS_VIEW = 7, QR_EVENTS = 8;
+const SECTIONS = ['Screens', 'QR events', 'Buttons', 'Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'Apps search', 'QR catalog'];
+const SCREENS_VIEW = 0, QR_EVENTS = 1, BUTTONS_VIEW = 2, EVENTS_VIEW = 3, METHODS_VIEW = 4, SERVICES_VIEW = 8, APPS_VIEW = 9, QR_CATALOG = 10;
 const W = 1600, H = 520, PITCH = 33, TOP = 112, LINES = 12;
 const SIZES = ['large', 'medium', 'small'];
 
@@ -105,7 +108,7 @@ function background(bg) {
         return names.indexOf(it.inst) >= 0 || !names.length ? it.inst : names[0];
     };
     // MENU held HOLD_MS (still down): the Apps screen, once learned; before that this app's own screen (test on only)
-    let menuAt = null, menuTimer = null, holdTest = false, openSelf = null, contexts = null;
+    let menuAt = null, menuTimer = null, holdTest = false, openSelf = null, contexts = null, screens = null, isOwn = () => false;
     const isDown = (s) => s === 'TASTE_KURZ_GEDRUECKT' || s === 'TASTE_LANG_GEDRUECKT';
     const held = () => {
         menuTimer = null;
@@ -129,7 +132,7 @@ function background(bg) {
     };
     const buttons = createButtons({
         now: () => Date.now(), setTimeout, clearTimeout,
-        ask: () => { const c = contexts && contexts.target(); return request(HMI + 'hmicontrol.HMIControl', 'HMI_CID')('SPEECH', c && c.context || APPS); },
+        ask: () => { if (screens && screens.selected()) return screens.show(); const c = contexts && contexts.target(); return request(HMI + 'hmicontrol.HMIControl', 'HMI_CID')('SPEECH', c && c.context || APPS); },
         log: (l) => push([stamp(new Date()) + ' ' + l]),
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
     });
@@ -216,6 +219,20 @@ function background(bg) {
         target: saved,
         save: (x) => { holdTest = true; try { fs.writeFileSync(targetFile, JSON.stringify(x)); } catch (e) { log.warn('apps: ' + (e && e.message || e)); } },
     });
+    // the screens the person opens: recorded, and asked for again
+    const screensFile = path.join(bg.dataDir || '.', 'nav_probe-screens.json');
+    let kept = null, boot = '';
+    try { kept = JSON.parse(fs.readFileSync(screensFile, 'utf8')); } catch (e) { /* none yet */ }
+    try { boot = fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim(); } catch (e) { log.warn('boot id: ' + (e && e.message || e)); }
+    screens = createScreens({
+        read: () => field(HMI + 'hmicontext.HMIContext', 'HMI_CID'), request: request(HMI + 'hmicontrol.HMIControl', 'HMI_CID'),
+        app: () => { const a = latest['HMI.currentActiveApplication']; return a === undefined || a === null ? null : String(a); },
+        own: () => isOwn(), boot, saved: kept,
+        save: (x) => { try { fs.writeFileSync(screensFile, JSON.stringify(x)); } catch (e) { log.warn('screens: ' + (e && e.message || e)); } },
+        log: (l) => push(wrap(stamp(new Date()) + ' ' + l)),
+        changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
+        now: () => Date.now(), setTimeout, clearTimeout,
+    });
     // connected ahead of the first press: a service answers only some time after its proxy is made
     const connect = () => [['hmicontext.HMIContext', 'HMI_CID'], ['hmicontext2.HMIContext2', '1'], ['hmicontrol.HMIControl', 'HMI_CID'], ['hmicontrol2.HMIControl2', '1'], [DIAG, 'Inst1']]
         .reduce((p, x) => p.then(() => proxyOf(x[0] === DIAG ? DIAG : HMI + x[0], x[1])).catch((e) => log.warn(x[0] + ': ' + (e && e.message || e))), Promise.resolve());
@@ -266,9 +283,11 @@ function background(bg) {
         apps: () => result.openers.concat(['-- use cases'], useCases),
         contexts,
         buttons,
+        screens,
         holdTest: () => holdTest,
         toggleHold: () => { holdTest = !holdTest; push(['---- hold MENU test ' + (holdTest ? 'on' : 'off') + ' ----']); },
         setOpenSelf: (fn) => { openSelf = fn; },
+        setOwn: (fn) => { isOwn = fn; },
         setListener: (fn) => { listener = fn; },
     };
 }
@@ -281,14 +300,14 @@ mgu.run({
         const r = bgx.result();
         const none = (s) => [s];
         const methods = () => ['-- installed interface:'].concat(bgx.installed(), ['-- catalog:'], r.calls);
-        const lines = (m) => [[], bgx.live(), methods(), r.ifaces.length ? r.ifaces : none('(no matching interfaces)'),
+        const lines = (m) => [[], [], [], bgx.live(), methods(), r.ifaces.length ? r.ifaces : none('(no matching interfaces)'),
             r.core.length ? r.core : none('(no matching interfaces)'), r.types, bgx.services(), bgx.apps()][m] || [];
         // the QR texts: the events oldest first (the newest stay when they don't all fit), and the catalog's sections
         const qrText = (m) => (m === QR_EVENTS ? ['== Services'].concat(bgx.services(), ['== Events'], bgx.events().slice(-QR_NEWEST)).join('\n')
-            : ['== Catalog', r.total + ' interfaces'].concat(r.shape || [], ['== Interfaces'], r.ifaces, ['== Details'], r.core, ['== Types'], r.types, ['== Methods'], methods()).join('\n'));
+            : ['== Catalog', r.total + ' interfaces'].concat(r.shape || [], ['== Interfaces'], r.ifaces, ['== Details'], r.core, ['== Types'], r.types, ['== Methods'], methods(), ['== Apps search'], bgx.apps()).join('\n'));
         let lastOpen = '';
         let m = 0, n = 0, size = 1, qrList = null, qrCodes = {}, dirty = true, auto = false, flipAt = 0;
-        const isQr = () => m >= QR_EVENTS;
+        const isQr = () => m === QR_EVENTS || m === QR_CATALOG;
         const qrLoad = () => {
             const codes = (text, what) => qrlog.pages(text, SIZES[size], 'nav_probe ' + ctx.spec.version + ' ' + what);
             qrList = codes(qrText(m), m === QR_EVENTS ? 'events' : 'catalog');
@@ -333,30 +352,45 @@ mgu.run({
             });
         }
 
+        /* the recorded screens, two lines each; the chosen one in the accent colour */
+        function drawScreens(cv, th) {
+            const p = bgx.screens.page(getLanguage());
+            cv.text(p.status, 40, 112, 25, bgx.screens.recording() ? th.accent : th.dim, { literal: true });
+            p.rows.forEach((x, i) => {
+                cv.text((x.selected ? '> ' : '') + x.big, 40, 160 + i * 61, 34, x.selected ? th.accent : th.text, { font: 'bold', literal: true });
+                cv.text(x.small, 40, 187 + i * 61, 24, th.dim, { literal: true });
+            });
+        }
+
         async function render() {
             const th = ctx.theme();
             const cv = ctx.canvas(W, H).clear(th.bg);
             // the section on the left, next to the title: the page's right edge is off the car's screen
             cv.text('NAV Probe ' + ctx.spec.version, 40, 52, 34, th.text, { font: 'bold', literal: true });
-            cv.text(t(SECTIONS[m]) + '   ' + (n + 1) + '/' + pageCount() + (lastOpen ? '   ' + t('Open CarPlay') + ': ' + lastOpen : '') + (bgx.contexts.learning() ? '   ' + t('Open Apps and wait 5 seconds') : bgx.contexts.targetId() !== null ? '   Apps: ' + bgx.contexts.targetId() : '') + (bgx.holdTest() ? '   MENU: ' + t('on') : ''), 330, 52, 30, th.accent, { font: 'bold', literal: true });
+            cv.text(t(SECTIONS[m]) + '   ' + (n + 1) + '/' + pageCount() + (lastOpen ? '   ' + t('Open CarPlay') + ': ' + lastOpen : '') + (bgx.contexts.learning() ? '   ' + t('Open Apps and wait 5 seconds') : bgx.contexts.targetId() !== null ? '   Apps: ' + bgx.contexts.targetId() : '') + (bgx.buttons.testing() ? '   ' + t('Hold test') + ': ' + t('on') : '') + (bgx.holdTest() ? '   MENU: ' + t('on') : ''), 330, 52, 30, th.accent, { font: 'bold', literal: true });
             cv.fillRect(24, 68, W - 48, 2, th.tick);
             if (isQr()) drawQr(cv, th);
+            else if (m === SCREENS_VIEW) drawScreens(cv, th);
             else if (m === BUTTONS_VIEW) drawButtons(cv, th);
             else lines(m).slice(n * LINES, (n + 1) * LINES).forEach((l, i) => cv.text(l, 40, TOP + i * PITCH, 25, th.text, { literal: true }));
             await ui.image('MAIN_GFX', cv);
             dirty = false;
         }
         const go = () => { dirty = true; return render(); };
-        ui.onClick('BTN_NEXT', () => { n = (n + 1) % pageCount(); return go(); });
+        ui.onClick('BTN_REC', () => { bgx.screens.toggle(); m = SCREENS_VIEW; n = 0; auto = false; return go(); });
+        ui.onClick('BTN_SHOW', () => { m = SCREENS_VIEW; n = 0; auto = false; go(); return bgx.screens.show().then(go); });
+        bgx.setOwn(() => ui.isVisible('MAIN'));
+        // on the Screens page: the next row
+        ui.onClick('BTN_NEXT', () => { if (m === SCREENS_VIEW) bgx.screens.next(); else n = (n + 1) % pageCount(); return go(); });
         ui.onClick('BTN_PREV', () => { n = (n + pageCount() - 1) % pageCount(); return go(); });
         ui.onClick('BTN_OPEN', () => { lastOpen = '...'; go(); return bgx.open().then((x) => { lastOpen = x; if (m === QR_EVENTS) qrLoad(); return go(); }); });
         bgx.setOpenSelf(() => ui.open('MAIN'));
-        ui.onClick('BTN_KEYS', () => { bgx.buttons.toggle(); m = BUTTONS_VIEW; n = 0; auto = false; return go(); });
+        ui.onClick('BTN_KEYS', () => { bgx.buttons.toggle(); if (!bgx.screens.selected()) m = BUTTONS_VIEW; n = 0; auto = false; return go(); });
         ui.onClick('BTN_FIND', () => { m = EVENTS_VIEW; n = 0; auto = false; return bgx.contexts.learn().then(go); });
         ui.onClick('BTN_APPS', () => bgx.contexts.show().then(go));
         ui.onClick('BTN_HOLD', () => { bgx.toggleHold(); return go(); });
         ui.onClick('BTN_MARK', () => { bgx.mark(); if (m === QR_EVENTS) qrLoad(); return go(); });
-        ui.onClick('BTN_MODE', () => { m = (m + 1) % SECTIONS.length; n = 0; auto = false; if (isQr()) qrLoad(); return go(); });
+        ui.onClick('BTN_MODE', () => { m = (m + 1) % SECTIONS.length; n = 0; auto = isQr(); flipAt = Date.now(); if (isQr()) qrLoad(); return go(); });
         ui.onClick('BTN_SIZE', () => { size = (size + 1) % SIZES.length; if (isQr()) { n = 0; qrLoad(); } return go(); });
         ui.onClick('BTN_AUTO', () => {
             auto = !auto; flipAt = Date.now();
@@ -364,7 +398,7 @@ mgu.run({
             if (auto) { n = 0; qrLoad(); }
             return go();
         });
-        bgx.setListener(() => { if (m === BUTTONS_VIEW || m === EVENTS_VIEW || m === SERVICES_VIEW || m === METHODS_VIEW || m === APPS_VIEW) dirty = true; });
+        bgx.setListener(() => { if (m === SCREENS_VIEW || m === BUTTONS_VIEW || m === EVENTS_VIEW || m === SERVICES_VIEW || m === METHODS_VIEW || m === APPS_VIEW) dirty = true; });
         // redraws only when something changed (a button, a new event on the events page, the slide show)
         ctx.loop('MAIN', 4, () => {
             if (auto && isQr() && Date.now() - flipAt >= AUTO_MS) { flipAt = Date.now(); n = (n + 1) % pageCount(); dirty = true; }

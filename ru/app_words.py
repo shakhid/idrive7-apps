@@ -117,10 +117,13 @@ CARPLAY_TURN = {
 
 NAV_PROBE = {
     'NAV Probe': 'NAV Probe',
-    "A test program for the developer: shows which button was pressed on the iDrive controller or which way its knob was tilted, for how long, and what came on the screen, large enough for one photo. The hold test: COM, MEDIA or a tilt of the knob held for a second opens the car's Apps screen. It only asks the car to show a screen (Apps, CarPlay or its own); nothing else is sent. - In the main menu tilt the knob up, down, left and right, 3 seconds each, open this app again and take a photo. - Press Hold test, then hold a tilt: Apps should open.": "Тестовая программа для разработчика: показывает, какая кнопка контроллера iDrive нажата или куда наклонён джойстик, сколько его держали и какой экран открылся, крупно, чтобы хватило одного фото. Тест удержания: COM, MEDIA или наклон джойстика, удержанные секунду, открывают экран Apps машины. Программа только просит машину показать экран (Apps, CarPlay или свой); больше ничего не отправляется. - В главном меню наклоните джойстик вверх, вниз, влево и вправо, каждый раз на 3 секунды, снова откройте эту программу и сделайте фото. - Нажмите «Тест удержания» и подержите наклон: должен открыться экран Apps.",
+    "A test program for the developer: finds out whether a program from Apps (for example Redline) or a screen of the car can be opened by its number. It only asks the car to show a screen; nothing else is sent. - Press Record, open each program or screen for 5 seconds, come back and press Record again. - Next chooses a row, Open screen opens it. - Hold test: COM, MEDIA or the joystick held opens the chosen row. - Take a photo of the page. Switch shows QR codes with the log.": "Тестовая программа для разработчика: проверяет, можно ли открыть программу из Apps (например, Redline) или экран машины по его номеру. Программа только просит машину показать экран; больше ничего не отправляется. - Нажмите «Запись», откройте каждую программу или экран на 5 секунд, вернитесь и снова нажмите «Запись». - «Дальше» выбирает строку, «Открыть экран» открывает её. - «Тест удержания»: удержание COM, MEDIA или джойстика открывает выбранную строку. - Сфотографируйте страницу. «Переключить» показывает QR-коды с журналом.",
+    'Screens': 'Экраны',
+    'Record': 'Запись',
+    'Next': 'Дальше',
+    'Open screen': 'Открыть экран',
     'Hold test': 'Тест удержания',
     'Buttons': 'Кнопки',
-    'Next page': 'Следующая страница',
     'Previous page': 'Предыдущая страница',
     'Open CarPlay': 'Открыть CarPlay',
     'Methods': 'Методы',

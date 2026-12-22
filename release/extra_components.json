@@ -203,6 +203,22 @@
       "description": "English: Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the iDrive Buttons app; off by default). CarPlay opens when you let go of a short press, the delay can be set. Holding NAV or MAP keeps the BMW map, or opens Apps or CarPlay (with CarPlay for both, it opens at once on the press). Optionally a second press, with CarPlay on the screen, opens BMW navigation. The BMW map may flash for a moment first. - Optional, off by default: holding MENU, COM or MEDIA (0.2 to 1 s, 0.4 s by default), or the joystick up, down, left or right (0.3 to 1.5 s, 0.7 s by default), opens the car's Apps screen or CarPlay, chosen for each one. The car's own screen for the button shows first for a moment. Tested on one BMW G30. Русский: Переключает режим движения по скорости. - Выбор режимов для низкой и высокой скорости, например Hybrid и Sport Individual. - Отдельные скорости для переключения вверх и вниз, с задержкой. - Ставит нужный режим при запуске машины. - Режим, выбранный вручную, не трогает, пока ты не вернёшься в один из двух. - По желанию, для NAV и MAP отдельно: кнопка открывает CarPlay вместо навигации BMW (как приложение iDrive Buttons; по умолчанию выключено). CarPlay открывается, когда отпускаете короткое нажатие, задержку можно настроить. Удержание NAV или MAP оставляет карту BMW либо открывает Apps или CarPlay (если и нажатие, и удержание открывают CarPlay, он открывается сразу по нажатию). По желанию второе нажатие, когда CarPlay на экране, открывает навигацию BMW. Сначала может на мгновение мелькнуть карта BMW. - По желанию, по умолчанию выключено: удержание MENU, COM или MEDIA (от 0,2 до 1 с, по умолчанию 0,4 с) или джойстика вверх, вниз, влево или вправо (от 0,3 до 1,5 с, по умолчанию 0,7 с) открывает экран Apps машины или CarPlay, на выбор для каждого. Сначала на мгновение виден обычный экран этой кнопки. Проверено на одной BMW G30."
     },
     {
+      "id": "nav_probe",
+      "title": "NAV Probe",
+      "build": {
+        "python": "ru/build_auto.py",
+        "sdkFlag": "--no-sdk",
+        "args": [
+          "third_party/cauliflowermossgrape-idrive7-apps",
+          "{id}",
+          "--app-root",
+          "."
+        ],
+        "output": "dist/{id}@{version}.tgz"
+      },
+      "description": "English: A test program for the developer: finds out whether a program from Apps (for example Redline) or a screen of the car can be opened by its number. It only asks the car to show a screen; nothing else is sent. - Press Record, open each program or screen for 5 seconds, come back and press Record again. - Next chooses a row, Open screen opens it. - Hold test: COM, MEDIA or the joystick held opens the chosen row. - Take a photo of the page. Switch shows QR codes with the log. Русский: Тестовая программа для разработчика: проверяет, можно ли открыть программу из Apps (например, Redline) или экран машины по его номеру. Программа только просит машину показать экран; больше ничего не отправляется. - Нажмите «Запись», откройте каждую программу или экран на 5 секунд, вернитесь и снова нажмите «Запись». - «Дальше» выбирает строку, «Открыть экран» открывает её. - «Тест удержания»: удержание COM, MEDIA или джойстика открывает выбранную строку. - Сфотографируйте страницу. «Переключить» показывает QR-коды с журналом."
+    },
+    {
       "id": "idrive_buttons",
       "title": "iDrive Buttons",
       "build": {
@@ -315,6 +331,6 @@
     "signal_finder",
     "regen_probe",
     "carplay_turn",
-    "nav_to_carplay", "nav_probe"
+    "nav_to_carplay"
   ]
 }
