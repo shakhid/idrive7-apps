@@ -17,7 +17,7 @@ const KEYS = { frontOperationButton1: 'menu', frontOperationButton4: 'com', fron
 const TILTS = { NORD: 'up', OST: 'right', SUED: 'down', WEST: 'left' };
 const MAPS = ['nav', 'map'];
 const DOWN = ['TASTE_KURZ_GEDRUECKT', 'TASTE_LANG_GEDRUECKT'];
-const HOLD_MS = 400, TILT_MS = 1000, CHECK_MS = 500;
+const HOLD_MS = 400, TILT_MS = 700, CHECK_MS = 500;
 const APPS = { visibleContext: 20588, focusIndex: 23259, listIndex: 1 };       // the HMI's number of the Apps screen (NAV Probe)
 
 /**
