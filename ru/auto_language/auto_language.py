@@ -15,6 +15,18 @@ HMI_CONTEXTS = (
 )
 
 
+def add_language_field(manifest):
+    """The HMI's language field, added to what the app itself reads from these interfaces (never instead of it)."""
+    proxies = manifest.setdefault('proxies', {})
+    for interface, instance in HMI_CONTEXTS:
+        entry = proxies.get(interface)
+        if entry == '*':
+            continue
+        if not isinstance(entry, dict):
+            entry = proxies[interface] = {'instances': instance}
+        entry.setdefault('attributes', {})['currentDisplayLanguage'] = 'rs'
+
+
 def read_json(path):
     return json.loads(Path(path).read_text(encoding='utf-8'))
 
@@ -199,9 +211,7 @@ def apply(stage, spec=None, strings_by_language=None, rhmi_strings=None,
     manifest_path = stage / 'source/manifest.json'
     if manifest_path.exists():
         manifest = read_json(manifest_path)
-        for interface, instance in HMI_CONTEXTS:
-            manifest.setdefault('proxies', {})[interface] = {
-                'instances': instance, 'attributes': {'currentDisplayLanguage': 'rs'}}
+        add_language_field(manifest)
         write_json(manifest_path, manifest)
     if rhmi_strings:
         # The HMI selects the current language's StringBundle itself, including
