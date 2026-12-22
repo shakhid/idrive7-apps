@@ -424,7 +424,7 @@ test('release: the component is registered with its version and a Russian descri
 });
 
 testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' controller; off by default (BMW\'s own)', async () => {
-    [['menu.js', 'menu.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
+    [['carplay.js', 'logic.js'], ['menu.js', 'menu.js'], ['trace.js', 'trace.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
     ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'bool'); assert.strictEqual(by[k].default, false); });
     assert.strictEqual(by.carplayDelay.default, 0);

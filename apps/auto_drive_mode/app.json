@@ -54,7 +54,7 @@
       "currentGraphicalContext": "rs"
     },
     "de.bmw.infotainment.hmi.hmicontrol.HMIControl": {
-      "_optional": "opening the car's Apps screen when MENU is held (one request, only with the setting on)",
+      "_optional": "opening the car's Apps screen when MENU is held, and CarPlay's screen when it did not come back after a NAV or MAP press",
       "_instances": "HMI_CID",
       "_methods": [
         "requestGraphicalContext"
