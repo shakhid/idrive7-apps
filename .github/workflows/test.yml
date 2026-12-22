@@ -19,7 +19,6 @@ jobs:
 
       - name: Russian overlay is applied
         run: |
-          python3 ru/apply_ru.py --check
           python3 ru/apply_cockpit.py --check
           python3 ru/apply_sideview.py --check
           python3 ru/apply_sysmonitor.py --check
@@ -30,7 +29,7 @@ jobs:
         run: |
           python3 scripts/mgu_build.py --stub-sdk cluster_metrics
           node test/run_tests.js
-          node test/cluster_plus_ru_test.js
+          python3 scripts/upstream.py verify
           rm -rf dist oap-sdk
 
       - name: Cockpit tests

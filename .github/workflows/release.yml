@@ -58,7 +58,6 @@ jobs:
 
       - name: Check that the Russian overlay is applied
         run: |
-          python3 ru/apply_ru.py --check
           python3 ru/apply_cockpit.py --check
           python3 ru/apply_sideview.py --check
           python3 ru/apply_sysmonitor.py --check

@@ -11,7 +11,7 @@
         "output": "dist/{id}@{version}.tgz"
       },
       "title": "Cluster+",
-      "description": "English: Stock+ instrument cluster & HUD overlay for BMW iDrive 7: live efficiency & power, active gear, cabin & powertrain temps, HV battery %, hydraulic brake & charging bars, Media/Efficiency/Performance/Health widgets, and HUD navigation. Russian version: github.com/shakhid/idrive7-apps Русский: Приборка и HUD в стиле Stock+ для BMW iDrive 7: расход и мощность, текущая передача, температуры салона и силовой установки, заряд ВВ батареи, шкалы гидравлического тормоза и зарядки, виджеты «Медиа / Поездка / TPMS / Зарядка» и навигация на HUD. Русская версия: github.com/shakhid/idrive7-apps"
+      "description": "English: Stock+ instrument cluster & HUD overlay for BMW iDrive 7: live efficiency & power, active gear, cabin & powertrain temps, HV battery %, hydraulic brake & charging bars, Media/Efficiency/Performance/Health widgets, and HUD navigation. The author's original, Russian included. Русский: Приборка и HUD в стиле Stock+ для BMW iDrive 7: расход и мощность, текущая передача, температуры салона и силовой установки, заряд ВВ батареи, шкалы гидравлического тормоза и зарядки, виджеты «Медиа / Поездка / TPMS / Зарядка» и навигация на HUD. Оригинал автора, русский язык уже внутри."
     },
     {
       "id": "cockpit_combo",

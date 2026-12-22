@@ -1,9 +1,6 @@
 'use strict';
 /**
- * lib/runtime.js - Slim OAP runtime for Cluster+ (BMW iDrive 7 MGU).
- *
- * Replaces vendor kit/mgu.js without dragging in CID GPU canvas, gauges, renderd,
- * sheets, QR logs, themes, or home-screen widget machinery.
+ * kit/mgu.js - Slim OAP runtime for BMW iDrive 7 MGU applications.
  *
  * Exports: { run, Settings, Ui, wireSettings, loadSpec }
  * Strict Node 8.16.2 (ES2017): zero external dependencies beyond BMW oap-sdk.
@@ -35,7 +32,7 @@ function loadSpec() {
             }
         } catch (e) { /* try next */ }
     }
-    return { id: 'cluster_metrics', title: 'Cluster+', version: '0.0.0', screens: [], settings: [], config: {} };
+    return { id: 'app', title: 'App', version: '0.0.0', screens: [], settings: [], config: {} };
 }
 
 function createLogger(appId, dataDir, sdkLog) {
@@ -559,7 +556,15 @@ async function runInner(impl, SPEC, DATA_DIR, OnlineApp, log, setSafeBoot, setCt
 
     const safeBoot = new SafeBoot(DATA_DIR);
     setSafeBoot(safeBoot);
-    let stopFn = null;
+    const stopFns = [];
+    const registerStop = (fn) => {
+        if (typeof fn === 'function') stopFns.push(fn);
+    };
+    const runStops = () => {
+        for (let i = stopFns.length - 1; i >= 0; i--) {
+            try { stopFns[i](); } catch (e) { /* ignore */ }
+        }
+    };
 
     const active = () => Promise.resolve().then(() => app.registerActive())
         .then(() => log.info('registered active (' + upMs() + ' ms)'))
@@ -567,9 +572,7 @@ async function runInner(impl, SPEC, DATA_DIR, OnlineApp, log, setSafeBoot, setCt
     app.on('appStatusProxyReady', active);
     app.on('shutdown', () => {
         log.info('shutdown requested by MainApp');
-        if (typeof stopFn === 'function') {
-            try { stopFn(); } catch (e) { /* ignore */ }
-        }
+        runStops();
         safeBoot.stopped();
         setTimeout(() => process.exit(0), 200);
     });
@@ -595,7 +598,8 @@ async function runInner(impl, SPEC, DATA_DIR, OnlineApp, log, setSafeBoot, setCt
         safeBoot.step('background');
         try {
             background = await impl.background({ app, log, settings, signals: signalsMod, spec: SPEC, dataDir: DATA_DIR });
-            if (background && typeof background.cleanup === 'function') stopFn = background.cleanup;
+            if (background && typeof background.cleanup === 'function') registerStop(background.cleanup);
+            if (background && typeof background.stop === 'function') registerStop(background.stop);
         } catch (e) {
             safeBoot.fail(e);
             log.error('background start: ' + ((e && e.stack) || e));
@@ -617,6 +621,7 @@ async function runInner(impl, SPEC, DATA_DIR, OnlineApp, log, setSafeBoot, setCt
     const ctx = {
         app, ui, settings, log, spec: SPEC, dataDir: DATA_DIR, background,
         signals: signalsMod,
+        onPanic: () => {},
     };
     setCtxRef(ctx);
 
@@ -651,27 +656,52 @@ async function runInner(impl, SPEC, DATA_DIR, OnlineApp, log, setSafeBoot, setCt
     } catch (e) { log.warn('no rhmiData/application.json: ' + e); }
 
     const mainState = ui.comp(mainName);
+    let entryStateName = mainName;
+    let entryState = mainState;
     const mapped = {};
-    entryUuids.forEach((uuid) => {
-        mapped[uuid] = ui.rhmi.mapEntryState(uuid, mainState)
-            .then(() => { mapped[uuid] = true; log.info('mapped entry ' + uuid + ' -> ' + mainName + ' (' + upMs() + ' ms)'); })
-            .catch((e) => { mapped[uuid] = false; log.error('map entry state', e); });
-    });
+    const mapAllEntryUuids = () => {
+        entryUuids.forEach((uuid) => {
+            const st = entryState;
+            const stName = entryStateName;
+            if (!st) return;
+            mapped[uuid] = ui.rhmi.mapEntryState(uuid, st)
+                .then(() => { mapped[uuid] = stName; log.info('mapped entry ' + uuid + ' -> ' + stName + ' (' + upMs() + ' ms)'); })
+                .catch((e) => { mapped[uuid] = false; log.error('map entry state', e); });
+        });
+    };
+    mapAllEntryUuids();
+
+    ui.setEntryState = (stateName) => {
+        const next = ui.comp(stateName);
+        if (!next || stateName === entryStateName) return Promise.resolve();
+        entryStateName = stateName;
+        entryState = next;
+        const tasks = entryUuids.map((uuid) => {
+            const p = ui.rhmi.mapEntryState(uuid, next)
+                .then(() => { mapped[uuid] = stateName; log.info('remapped entry ' + uuid + ' -> ' + stateName); })
+                .catch((e) => { mapped[uuid] = false; log.error('remap entry state ' + stateName, e); });
+            mapped[uuid] = p;
+            return p;
+        });
+        return Promise.all(tasks);
+    };
 
     let opening = null;
     const openEntry = (uuid, tries) => {
         if (opening) return opening;
         let again = false;
+        const targetName = entryStateName;
+        const targetState = entryState;
         const m = mapped[uuid];
-        const mapStep = m === true
+        const mapStep = m === targetName
             ? Promise.resolve()
             : m && m.then
-                ? m.then(() => (mapped[uuid] === true ? null : ui.rhmi.mapEntryState(uuid, mainState).then(() => { mapped[uuid] = true; })))
-                : ui.rhmi.mapEntryState(uuid, mainState).then(() => { mapped[uuid] = true; });
+                ? m.then(() => (mapped[uuid] === targetName ? null : ui.rhmi.mapEntryState(uuid, targetState).then(() => { mapped[uuid] = targetName; })))
+                : ui.rhmi.mapEntryState(uuid, targetState).then(() => { mapped[uuid] = targetName; });
         opening = mapStep
-            .then(() => (mainState && mainState.updateResources ? mainState.updateResources().catch(() => {}) : null))
+            .then(() => (targetState && targetState.updateResources ? targetState.updateResources().catch(() => {}) : null))
             .then(() => ui.rhmi.openEntryState(uuid))
-            .then(() => ui._setVisible(mainName, true))
+            .then(() => ui._setVisible(targetName, true))
             .catch((e) => {
                 if ((tries || 1) > 1 && /INVALID/.test(String((e && e.message) || e) + ' ' + JSON.stringify(e || {}))) {
                     again = true;
@@ -707,9 +737,14 @@ async function runInner(impl, SPEC, DATA_DIR, OnlineApp, log, setSafeBoot, setCt
 
     if (!boot.safe && impl && impl.start) {
         safeBoot.step('start');
-        const started = Promise.resolve().then(() => impl.start(ctx)).catch((e) => { safeBoot.fail(e); throw e; });
+        let startRes = null;
+        const started = Promise.resolve().then(() => impl.start(ctx))
+            .then((res) => { startRes = res; return res; })
+            .catch((e) => { safeBoot.fail(e); throw e; });
         await step('app start', started, 5000);
-        if (typeof ctx.stop === 'function') stopFn = ctx.stop;
+        if (startRes && typeof startRes.stop === 'function') registerStop(startRes.stop);
+        if (startRes && typeof startRes.cleanup === 'function') registerStop(startRes.cleanup);
+        if (typeof ctx.stop === 'function') registerStop(ctx.stop);
         startedOk();
     }
 
