@@ -1,8 +1,8 @@
 {
   "id": "nav_probe",
   "title": "NAV Probe",
-  "description": "A test program for the developer: shows the number of any button pressed on the iDrive controller, how long it was held and what came on the screen, large enough for one photo. The hold test: holding COM or MEDIA opens the car's Apps screen. It only asks the car to show a screen (Apps, CarPlay or its own); nothing else is sent. - Hold COM for 3 seconds, then MEDIA for 3 seconds, open this app again and take a photo. - Press Hold test, then hold COM or MEDIA for a second: Apps should open.",
-  "version": "0.4.0",
+  "description": "A test program for the developer: shows which button was pressed on the iDrive controller or which way its knob was tilted, for how long, and what came on the screen, large enough for one photo. The hold test: COM, MEDIA or a tilt of the knob held for a second opens the car's Apps screen. It only asks the car to show a screen (Apps, CarPlay or its own); nothing else is sent. - In the main menu tilt the knob up, down, left and right, 3 seconds each, open this app again and take a photo. - Press Hold test, then hold a tilt: Apps should open.",
+  "version": "0.4.1",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -20,8 +20,9 @@
   ],
   "signals": {
     "de.bmw.infotainment.controlelements.FrontCCU": {
-      "_optional": "the controller's buttons: which one was pressed (read only)",
-      "statusPushButtonsState": "rs"
+      "_optional": "the controller's buttons and knob: which one was pressed, where it is tilted (read only)",
+      "statusPushButtonsState": "rs",
+      "statusRotaryEncoderState": "rs"
     },
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
       "_optional": "whether CarPlay is guiding, speaking or on a call, its screen changes (read), and the Open CarPlay button's one request (requestProjectedScreen, on a press only)",
