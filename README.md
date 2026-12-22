@@ -6,7 +6,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 
 ## Auto Drive Mode (app 0.2.7)
 
-My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster.
+For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster.
 
 * **Your two modes**: pick the low and the high speed mode from the car's list (default Hybrid and Sport Individual).
 * **Own speeds up and down**, in 1 km/h steps up to 40 (down can be 0 = only when stopped), and a **delay** of 0 to 5 s.
@@ -19,7 +19,7 @@ My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive m
 
 ## iDrive Buttons (app 0.1.8)
 
-My own app: the **NAV and MAP buttons on the iDrive controller open CarPlay** instead of BMW navigation, even without a route in CarPlay (normally the car does this only while Waze, Google Maps or Apple Maps is guiding). Holding **MENU** can open the car's Apps screen.
+The **NAV and MAP buttons on the iDrive controller open CarPlay** instead of BMW navigation, even without a route in CarPlay (normally the car does this only while Waze, Google Maps or Apple Maps is guiding). Holding **MENU** can open the car's Apps screen.
 
 * Press NAV or MAP briefly: when you let go, the app switches the screen to CarPlay. The BMW map may flash for a moment first (the car handles the button before the app, this can't be avoided). CarPlay opens where it was last: if you were in Waze, you get Waze.
 * **Settings**: on / off, NAV and MAP separately, a delay (none by default).
@@ -97,7 +97,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 ## Auto Drive Mode (приложение 0.2.7)
 
-Моё приложение для подзаряжаемого гибрида (сделал под свою BMW 530e): **переключает режим движения по скорости**, например Hybrid на малой скорости и Sport Individual на большой.
+Для подзаряжаемого гибрида (сделано для BMW 530e): **переключает режим движения по скорости**, например Hybrid на малой скорости и Sport Individual на большой.
 
 * **Два режима на выбор**: на низкой и на высокой скорости из списка машины (по умолчанию Hybrid и Sport Individual).
 * **Свои скорости вверх и вниз** с шагом 1 км/ч до 40 (вниз можно 0 = только на остановке) и **задержка** от 0 до 5 с.
@@ -109,7 +109,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 ## iDrive Buttons (приложение 0.1.8)
 
-Моё приложение: **кнопки NAV и MAP на контроллере iDrive открывают CarPlay** вместо навигации BMW, даже без маршрута в CarPlay (штатно машина так делает, только пока ведут Waze, Google Maps или Apple Maps). А удержание **MENU** может открывать экран Apps машины.
+**Кнопки NAV и MAP на контроллере iDrive открывают CarPlay** вместо навигации BMW, даже без маршрута в CarPlay (штатно машина так делает, только пока ведут Waze, Google Maps или Apple Maps). А удержание **MENU** может открывать экран Apps машины.
 
 * Коротко нажимаешь NAV или MAP: когда отпускаешь кнопку, приложение переключает экран на CarPlay. Сначала может на мгновение мелькнуть карта BMW (кнопку первой обрабатывает машина, этого не избежать). CarPlay открывается там, где был в последний раз: если был Waze, будет Waze.
 * **Настройки**: включить или выключить, NAV и MAP по отдельности, задержка (по умолчанию нет).
