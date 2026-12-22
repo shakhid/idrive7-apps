@@ -1,0 +1,95 @@
+'use strict';
+/*
+ * holds.js - a key or the knob of the controller held does what its setting says: 'apps' (the car's Apps screen),
+ * 'carplay', or 'none' (default). Without car or kit code (tests run it on a fake clock).
+ *
+ * Keys (FrontCCU.statusPushButtonsState, found with NAV Probe on the owner's BMW G30): MENU = 1, COM = 4, MEDIA = 5, NAV = 6, MAP = 7.
+ * The car opens its own screen on the press itself and does nothing more for a hold, so the action comes on top of that
+ * screen, once, while the key is still down. A short press stays the car's own.
+ * The knob tilted up, right, down or left (FrontCCU.statusRotaryEncoderState, sent with every turn of the knob too: only
+ * a change of the tilt counts). The car acts on a tilt when it is let go, if it was held less than 2 s: that may leave
+ * the screen just opened. So the screen is looked at CHECK_MS after the release and asked for once more if it is gone.
+ * CarPlay asked for right after a key's press can be lost to the car's own screen (carplay.js), and BMW's map may come late
+ * after NAV or MAP: looked at the same way, CHECK_MS after the request.
+ * Any other key or movement of the knob ends that: the driver goes elsewhere.
+ */
+const KEYS = { frontOperationButton1: 'menu', frontOperationButton4: 'com', frontOperationButton5: 'media', frontOperationButton6: 'nav', frontOperationButton7: 'map' };
+const TILTS = { NORD: 'up', OST: 'right', SUED: 'down', WEST: 'left' };
+const MAPS = ['nav', 'map'];
+const DOWN = ['TASTE_KURZ_GEDRUECKT', 'TASTE_LANG_GEDRUECKT'];
+const HOLD_MS = 400, TILT_MS = 700, CHECK_MS = 500;
+const APPS = { visibleContext: 20588, focusIndex: 23259, listIndex: 1 };       // the HMI's number of the Apps screen (NAV Probe)
+
+/**
+ * o: { action(key) -> 'none' | 'apps' | 'carplay', holdMs(tilt) -> ms, setTimeout, clearTimeout,
+ *      show(action), shown(action) -> true / false / null (not known), or a Promise of it; taken() before the action of a tilt, NAV or MAP }
+ */
+function createHolds(o) {
+    const was = {};
+    let timer = null, check = null, held = null;       // held: { key, tilt, action, fired }, what is down now
+    let tilt = null, turn = null, push = null;
+    const active = (a) => a === 'apps' || a === 'carplay';
+    const show = (a) => { Promise.resolve().then(() => o.show(a)).catch(() => { /* refused: the screen stays as it is */ }); };
+    const drop = () => {
+        if (timer) { o.clearTimeout(timer); timer = null; }
+        if (check) { o.clearTimeout(check.timer); check = null; }
+    };
+    function look(a) {
+        const c = { timer: null };
+        check = c;
+        c.timer = o.setTimeout(() => {
+            Promise.resolve().then(() => o.shown(a)).then((yes) => { if (check === c && yes === false) show(a); }, () => {}).then(() => { if (check === c) check = null; });
+        }, CHECK_MS);
+    }
+    function down(key, isTilt) {
+        drop();
+        const h = { key, tilt: isTilt, action: o.action(key), fired: false };
+        held = h;
+        if (!active(h.action)) return;
+        timer = o.setTimeout(() => {
+            timer = null;
+            if (held !== h) return;
+            h.fired = true;
+            if ((isTilt || MAPS.indexOf(key) >= 0) && o.taken) o.taken();
+            show(h.action);
+            if (!isTilt && (h.action === 'carplay' || MAPS.indexOf(key) >= 0)) look(h.action);
+        }, Number(o.holdMs(isTilt)) || (isTilt ? TILT_MS : HOLD_MS));
+    }
+    function up(key) {
+        if (!held || held.key !== key) return;
+        const h = held;
+        held = null;
+        if (timer) { o.clearTimeout(timer); timer = null; }
+        if (h.fired && h.tilt) look(h.action);
+    }
+    return {
+        /** FrontCCU.statusPushButtonsState */
+        onButtons(v) {
+            if (!v || typeof v !== 'object') return;
+            Object.keys(v).forEach((b) => {
+                if (!/^frontOperationButton/.test(b)) return;
+                const is = DOWN.indexOf(v[b]) >= 0;
+                if (is === !!was[b]) return;            // the car repeats itself, and says "long" after 2 s
+                was[b] = is;
+                const key = KEYS[b] || b;
+                if (is) down(key, false); else up(key);
+            });
+        },
+        /** FrontCCU.statusRotaryEncoderState */
+        onKnob(v) {
+            if (!v || typeof v !== 'object') return;
+            const d = TILTS[String(v.frontRotaryEncoderDeflection).split('_')[0]] || null;
+            const t = v.frontRotaryEncoderOperation, p = v.frontRotaryEncoderPushButton;
+            const moved = (turn !== null && t !== turn) || (push !== null && p !== push);
+            turn = t === undefined ? null : t; push = p === undefined ? null : p;
+            if (d !== tilt) {
+                const before = tilt;
+                tilt = d;
+                if (before) up(before);
+                if (d) down(d, true);
+            } else if (moved && check) drop();
+        },
+    };
+}
+
+module.exports = { createHolds, KEYS, TILTS, HOLD_MS, TILT_MS, CHECK_MS, APPS };
