@@ -23,12 +23,14 @@ const { watchState } = require('./vehiclestate');
 const { statusLines, request } = require('./view');
 const carplay = require('./carplay');
 const { createMenuHold, APPS } = require('./menu');
+const { createTrace } = require('./trace');
 
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
 const CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
 const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
+const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 
 function background(bg) {
     const { settings, signals } = bg;
@@ -45,9 +47,24 @@ function background(bg) {
         log: (line) => log.info(line),
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
     });
-    let cp = null, hmi = null;
+    let cp = null, hmi = null, hmc = null;
     // up to 0.2.7 the MENU hold time went to 1500 ms: a longer saved time becomes the longest on offer (the kit keeps saved values as they are)
     if (Number(settings.get('menuHold')) > 1000) settings.set('menuHold', '1000');
+    const showScreen = (context) => {
+        if (!hmi || !hmi.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no HMI connection'));
+        return signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context }, 3000);
+    };
+    // the "NAV/MAP check" screen: what followed the last presses (trace.js), kept in memory only
+    let checkListener = null;
+    const field = (f) => (hmc && hmc.proxy ? hmc.proxy.getValue(f, 1500) : Promise.reject(new Error('no HMIContext')));
+    const trace = createTrace({
+        now: () => Date.now(), setTimeout,
+        read: () => Promise.all([field('currentGraphicalContext'), field('currentActiveApplication').catch(() => null)]).then(([context, app]) => ({ context, app })),
+        show: showScreen,
+        keep: (key) => settings.get(key === 'NAV' ? 'navCarplay' : 'mapCarplay') === true && settings.get('carplaySecond') !== true,
+        hold: () => settings.get('carplayHold') !== false,
+        changed: () => { if (checkListener) checkListener(); },
+    });
     // NAV / MAP -> CarPlay: each key by its own setting (navCarplay, mapCarplay; off = BMW's own), its own delay (carplayDelay)
     const keys = carplay.createController({
         get: (k) => (k === 'nav' ? settings.get('navCarplay') === true : k === 'map' ? settings.get('mapCarplay') === true
@@ -55,17 +72,14 @@ function background(bg) {
         now: () => Date.now(), setTimeout, clearTimeout,
         request: () => {
             if (!cp || !cp.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no CarPlay connection'));
-            return signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000);
+            return trace.asked(signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000));
         },
     });
     const menu = createMenuHold({
         get: (k) => (k === 'menu' ? settings.get('menu') === true : true),     // like NAV / MAP, apart from "Enabled"
         holdMs: () => settings.get('menuHold'),
         setTimeout, clearTimeout,
-        request: () => {
-            if (!hmi || !hmi.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no HMI connection'));
-            return signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context: APPS }, 3000);
-        },
+        request: () => showScreen(APPS),
         log: (line) => log.info(line),
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
@@ -81,13 +95,15 @@ function background(bg) {
         .then(() => signals.watch(CP, 'CarPlayManagerInst1', {}, log))
         .then((s) => {
             cp = s;
-            return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', keys.onScreen), log) : null;
+            return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { trace.onScreen(v); keys.onScreen(v); }), log) : null;
         })
-        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', (v) => { menu.onButtons(v); keys.onButtons(v); }) }, log))
+        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', (v) => { trace.onButtons(v); menu.onButtons(v); keys.onButtons(v); }) }, log))
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
         .then((s) => { hmi = s; })
+        .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
+        .then((s) => { hmc = s; })
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
-    return { ctrl, keys, setListener: (fn) => { listener = fn; } };
+    return { ctrl, keys, trace, setListener: (fn) => { listener = fn; }, setCheckListener: (fn) => { checkListener = fn; } };
 }
 
 mgu.run({
@@ -102,6 +118,13 @@ mgu.run({
         };
         show();
         if (bgx) bgx.setListener(show);
+        const check = () => {
+            if (!bgx || !ui.isVisible('CHECK')) return;
+            [ctx.spec && ctx.spec.version ? 'v' + ctx.spec.version : ''].concat(bgx.trace.rows()).forEach((t, i) => ui.text('CHECK_' + i, t));
+        };
+        ui.onClick('BTN_CHECK', () => ui.open('CHECK'));
+        ui.onVisible((name, on) => { if (name === 'CHECK' && on) check(); });
+        if (bgx) bgx.setCheckListener(check);
     },
 });
 

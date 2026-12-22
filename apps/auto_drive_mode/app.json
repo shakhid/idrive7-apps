@@ -2,7 +2,7 @@
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode",
   "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the iDrive Buttons app; off by default). CarPlay opens when you let go of a short press, a longer hold (0.7 s) keeps BMW navigation (can be switched off: then CarPlay opens at once on the press), the delay can be set. Optionally a second press, with CarPlay on the screen, opens BMW navigation. The BMW map may flash for a moment first. - Optional, off by default: holding MENU (0.2 to 1 s, 0.4 s by default) opens the car's Apps screen. The main menu shows first for a moment. Tested on one BMW G30.",
-  "version": "0.2.9",
+  "version": "0.3.0",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -47,6 +47,12 @@
         "onScreenChange"
       ]
     },
+    "de.bmw.infotainment.hmi.hmicontext.HMIContext": {
+      "_optional": "the screen in front after a NAV or MAP press (read only)",
+      "_instances": "HMI_CID",
+      "currentActiveApplication": "rs",
+      "currentGraphicalContext": "rs"
+    },
     "de.bmw.infotainment.hmi.hmicontrol.HMIControl": {
       "_optional": "opening the car's Apps screen when MENU is held (one request, only with the setting on)",
       "_instances": "HMI_CID",
@@ -64,7 +70,8 @@
         ["header", "HDR_MODE", "Drive mode"],
         "enabled", "low", "high", "up", "down", "delay", "manual", "atStart",
         ["header", "HDR_KEYS", "Button assignment"],
-        "navCarplay", "mapCarplay", "carplayDelay", "carplayHold", "carplaySecond", "menu", "menuHold"
+        "navCarplay", "mapCarplay", "carplayDelay", "carplayHold", "carplaySecond", "menu", "menuHold",
+        ["button", "BTN_CHECK", "NAV/MAP check"]
       ],
       "repoLink": true,
       "items": [
@@ -78,6 +85,17 @@
           "LAST",
           ""
         ]
+      ]
+    },
+    {
+      "name": "CHECK",
+      "kind": "menu",
+      "title": "NAV/MAP check",
+      "items": [
+        ["text", "CHECK_0", ""], ["text", "CHECK_1", ""],
+        ["text", "CHECK_2", ""], ["text", "CHECK_3", ""],
+        ["text", "CHECK_4", ""], ["text", "CHECK_5", ""],
+        ["text", "CHECK_6", ""]
       ]
     }
   ],

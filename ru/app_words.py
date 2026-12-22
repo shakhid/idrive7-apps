@@ -38,6 +38,7 @@ AUTO_DRIVE_MODE = {
     'MAP opens CarPlay': 'MAP открывает CarPlay',
     'Holding NAV/MAP opens BMW map': 'Удержание NAV/MAP открывает карту BMW',
     'Second press of NAV/MAP opens BMW map': 'Второе нажатие NAV/MAP открывает карту BMW',
+    'NAV/MAP check': 'Проверка NAV/MAP',
     'Holding MENU opens Apps': 'Удержание MENU открывает Apps',
     'NAV/MAP: delay, ms': 'NAV/MAP: задержка, мс',
     'MENU hold time, ms': 'Время удержания MENU, мс',

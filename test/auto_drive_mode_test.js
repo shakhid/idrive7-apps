@@ -354,9 +354,9 @@ test('the car is asked for a mode and nothing else, in the car\'s own request', 
     assert.strictEqual((main.match(/signals\.set\(/g) || []).length, 1, 'one write in the app');
     assert.ok(/signals\.set\(fes\.proxy, 'fesVehicleDynamicSwitchHMI'/.test(main));
     assert.ok(!/setInterval/.test(main + fs.readFileSync(path.join(APP, 'logic.js'), 'utf8') + fs.readFileSync(path.join(APP, 'carplay.js'), 'utf8')), 'no polling');
-    // two calls: CarPlay's screen on a NAV / MAP press (navCarplay, mapCarplay), the Apps screen on MENU held (menu), nothing else
-    assert.deepStrictEqual(main.match(/signals\.call\([^)]*\)/g), ["signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000)",
-        "signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context: APPS }, 3000)"]);
+    // two calls: CarPlay's screen on a NAV / MAP press (navCarplay, mapCarplay), an HMI screen by its number (Apps on MENU held; CarPlay's, trace.js), nothing else
+    assert.deepStrictEqual(main.match(/signals\.call\([^)]*\)/g), ["signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context }, 3000)",
+        "signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000)"]);
 });
 
 test('the screen lines, in English and (with the language set) Russian', () => {
@@ -387,7 +387,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.2.9');
+    assert.strictEqual(spec.version, '0.3.0');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -405,7 +405,7 @@ test('app.json: version, signals (one setter), settings and their defaults', () 
 });
 
 test('the menu: two sections, every setting in exactly one of them, the headings in Russian too', () => {
-    const list = spec.screens[0].settings, heads = list.filter(Array.isArray);
+    const list = spec.screens[0].settings, heads = list.filter((x) => Array.isArray(x) && x[0] === 'header');
     assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), spec.settings.map((s) => s.key).sort());
     assert.deepStrictEqual(heads.map((h) => [h[0], h[2]]), [['header', 'Drive mode'], ['header', 'Button assignment']]);
     assert.strictEqual(spec.screens[0].repoLink, true, 'the link row stays');
@@ -586,11 +586,12 @@ testAsync('the long press switched off: CarPlay on the press, asked again when t
     const cp = require(path.join(APP, 'carplay.js'));
     const IDLE = 'KEINE_BETAETIGUNG', DOWN = 'TASTE_KURZ_GEDRUECKT';
     const st = (n, v) => { const o = {}; for (let i = 1; i <= 8; i++) o['frontOperationButton' + i] = i === n ? v : IDLE; return o; };
+    // without the requests repeated by the clock (BLIND_MS): drive() below tests them
     const make = (over, reply) => {
         const cfg = Object.assign({ hold: false, delay: 0 }, over), q = { asks: 0 };
         let t = 100000, timers = [];
         q.c = cp.createController({ get: (k) => cfg[k], now: () => t, request: () => { q.asks++; return Promise.resolve(reply || { RequestProjectedScreenError: 'NO_ERROR' }); },
-            setTimeout: (fn, ms) => { const x = { fn, at: t + ms }; timers.push(x); return x; }, clearTimeout: (x) => { timers = timers.filter((y) => y !== x); } });
+            setTimeout: (fn, ms) => { const x = { fn, at: t + ms }; if (cp.BLIND_MS.indexOf(ms) < 0) timers.push(x); return x; }, clearTimeout: (x) => { timers = timers.filter((y) => y !== x); } });
         q.go = async (ms) => { t += ms; const due = timers.filter((x) => x.at <= t); timers = timers.filter((x) => x.at > t); due.forEach((x) => x.fn()); await new Promise((res) => setImmediate(res)); };
         return q;
     };
@@ -627,9 +628,8 @@ testAsync('the long press switched off: CarPlay on the press, asked again when t
     // after the window the driver's own way back to BMW's screens
     const w = make();
     w.c.onButtons(st(6, DOWN)); await w.go(0); w.c.onButtons(st(0)); w.c.onScreen('PROJECTED');
-    await w.go(cp.RETRY_MS + 1); assert.strictEqual(w.asks, 1 + cp.BLIND_MS.length, 'no map reported: asked again to be sure');
-    w.c.onScreen('NATIVE'); await w.go(0);
-    assert.strictEqual(w.asks, 1 + cp.BLIND_MS.length);
+    await w.go(cp.RETRY_MS + 1); w.c.onScreen('NATIVE'); await w.go(0);
+    assert.strictEqual(w.asks, 1);
     // no CarPlay: refused, not asked again; the delay counts from the press; a key switched off does nothing
     const n = make({ delay: 300 }, { RequestProjectedScreenError: 'NOT_CONNECTED' });
     n.c.onButtons(st(6, DOWN)); await n.go(200);
@@ -642,16 +642,16 @@ testAsync('the long press switched off: CarPlay on the press, asked again when t
 });
 
 /* a car for carplay.js: every press puts BMW's map on the screen `lag` ms later (after = false: reported to the app before the press is),
- * a request brings CarPlay 300 ms later; `mute`: the car does not report its map, nor CarPlay's return after it */
+ * a request brings CarPlay 300 ms later, one sent less than `deaf` ms after the map took the screen from CarPlay is lost; `mute`: the car does not report its map, nor CarPlay's return after it */
 async function drive(cfg, presses, o) {
     const cp = require(path.join(APP, 'carplay.js'));
     const N = { nav: 6, map: 7, menu: 1, media: 2 }, seen = [];
-    let t = 0, id = 0, q = [], screen = 'NATIVE', told = false, asks = 0;
+    let t = 0, id = 0, q = [], screen = 'NATIVE', told = false, asks = 0, mapAt = -Infinity;
     const at = (fn, ms) => { q.push({ id: ++id, t: t + ms, fn }); return id; };
-    const show = (s) => { if (s === screen) return; screen = s; if (o.mute && (s === 'NATIVE' || told)) return; told = true; c.onScreen({ screenOwner: s }); };
+    const show = (s) => { if (s === screen) return; screen = s; if (s === 'NATIVE') mapAt = t; if (o.mute && (s === 'NATIVE' || told)) return; told = true; c.onScreen({ screenOwner: s }); };
     const c = cp.createController({ now: () => t, setTimeout: at, clearTimeout: (i) => { q = q.filter((x) => x.id !== i); },
         get: (k) => (k in cfg ? cfg[k] : k === 'delay' ? 0 : true),
-        request: () => { asks++; at(() => show('PROJECTED'), 300); return Promise.resolve({ RequestProjectedScreenError: 'NO_ERROR' }); } });
+        request: () => { asks++; if (t - mapAt >= (o.deaf || 0)) at(() => show('PROJECTED'), 300); return Promise.resolve({ RequestProjectedScreenError: 'NO_ERROR' }); } });
     const st = (k, v) => ({ ['frontOperationButton' + N[k]]: v });
     presses.forEach(([ms, k, held]) => {
         at(() => show('NATIVE'), Math.max(0, ms + o.lag));
@@ -673,6 +673,48 @@ testAsync('every press leaves CarPlay on the screen: a late map, quick presses, 
         assert.strictEqual(seen[2], 'CarPlay', JSON.stringify({ hold, lag, mute, gap, seen }));
         if (gap >= 3000) assert.deepStrictEqual(seen, ['CarPlay', 'CarPlay', 'CarPlay'], JSON.stringify({ hold, lag, mute, gap }));
     }
+});
+
+testAsync('a request sent right after the map came is lost (0.2.9 in the car: CarPlay, BMW, CarPlay): still CarPlay', async () => {
+    for (const hold of [true, false]) for (const lag of [50, 150, 400, 800]) for (const deaf of [100, 500, 1000]) for (const gap of [3000, 10000]) {
+        const say = JSON.stringify({ hold, lag, deaf, gap }), p = [[1000, 'nav'], [1000 + gap, 'nav'], [1000 + 2 * gap, 'nav']];
+        assert.deepStrictEqual(await drive({ hold, second: false }, p, { lag, deaf }), ['CarPlay', 'CarPlay', 'CarPlay'], say);
+        assert.deepStrictEqual(await drive({ hold, second: true }, p, { lag, deaf }), ['CarPlay', 'BMW', 'CarPlay'], say);
+    }
+});
+
+testAsync('trace.js: the rows of the check screen; CarPlay\'s screen by its number only when it did not come back', async () => {
+    const { createTrace, SHOW_MS } = require(path.join(APP, 'trace.js'));
+    const make = (over) => {
+        const q = Object.assign({ shows: [], ctx: 100, app: 'HOME', keep: true, hold: false }, over);
+        let t = 0, timers = [];
+        q.t = createTrace({ now: () => t, setTimeout: (fn, ms) => { timers.push({ fn, at: t + ms }); }, keep: () => q.keep, hold: () => q.hold,
+            read: () => Promise.resolve({ app: q.app, context: { visibleContext: q.ctx, focusIndex: 1, listIndex: 2 } }), show: (c) => { q.shows.push(c); return Promise.resolve({ errorCode: 'OK' }); } });
+        q.go = async (ms) => { const end = t + ms; for (;;) { const x = timers.filter((y) => y.at <= end).sort((a, b) => a.at - b.at)[0]; if (!x) break; timers = timers.filter((y) => y !== x); t = x.at; x.fn(); await new Promise((r) => setImmediate(r)); } t = end; await new Promise((r) => setImmediate(r)); };
+        q.key = (n, v) => q.t.onButtons({ ['frontOperationButton' + n]: v ? 'TASTE_KURZ_GEDRUECKT' : 'KEINE_BETAETIGUNG' });
+        return q;
+    };
+    const first = async (q) => { q.key(6, 1); q.t.asked(Promise.resolve({ RequestProjectedScreenError: 'NO_ERROR' })); await q.go(200); q.key(6, 0); q.app = 'CARPLAY'; q.ctx = 200; q.t.onScreen({ screenOwner: 'PROJECTED' }); await q.go(5000); };
+    const q = make();
+    await first(q);
+    assert.strictEqual(q.t.learned(), 200);
+    assert.deepStrictEqual(q.t.rows().slice(0, 2), ['1 NAV was ? | ask 0 ok | P 200', 'HMI 100 HOME 100, 400 CARP 200']);
+    assert.deepStrictEqual(q.shows, [], 'CarPlay came');
+    q.key(7, 1); q.app = 'NAVIGATION'; q.ctx = 300; await q.go(120); q.t.onScreen('NATIVE'); q.t.asked(Promise.reject(new Error('timeout'))).catch(() => {}); await q.go(80); q.key(7, 0); await q.go(SHOW_MS);
+    assert.deepStrictEqual(q.shows, [{ visibleContext: 200, focusIndex: 1, listIndex: 2 }]);
+    assert.deepStrictEqual(q.t.rows().slice(2, 4), ['2 MAP was P | ask 120 timeout | show 2700 ok | N 120', 'HMI 100 NAVI 300']);
+    // not with the second press on BMW, after a long press, or once another key was pressed
+    for (const [over, then] of [[{ keep: false }], [{ hold: true }, 'long'], [{}, 'menu']]) {
+        const r = make(over);
+        await first(r);
+        r.key(6, 1); r.ctx = 300; await r.go(then === 'long' ? 900 : 200); r.key(6, 0);
+        if (then === 'menu') { r.key(1, 1); r.key(1, 0); }
+        await r.go(9000);
+        assert.deepStrictEqual(r.shows, [], JSON.stringify([over, then]));
+    }
+    // the screen: opened by the button, seven rows, and every row has its component
+    assert.deepStrictEqual(spec.screens[0].settings[spec.screens[0].settings.length - 1], ['button', 'BTN_CHECK', 'NAV/MAP check']);
+    assert.strictEqual(spec.screens[1].items.length, 1 + q.t.rows().length);
 });
 
 testAsync('the second press opens BMW\'s map, the third CarPlay again', async () => {
