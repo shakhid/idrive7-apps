@@ -15,14 +15,15 @@
  * url "") when it is let go, after the carplayDelay setting (0 by default); a key held 0.7 s or longer is left to BMW,
  * unless the setting carplayHold is off: then CarPlay is asked for on the press itself.
  * "Second press of NAV/MAP opens BMW map" (carplaySecond, off by default): pressed with CarPlay on the screen, the key is BMW's.
- * "Holding MENU opens Apps" (setting menu, off by default), held menuHold ms: menu.js, a copy of apps/idrive_buttons/menu.js.
+ * MENU, COM or MEDIA held menuHold ms, or the knob tilted knobHold ms, opens Apps or CarPlay, each by its own setting
+ * (menu, com, media, knobUp, knobDown, knobLeft, knobRight; "Nothing" by default): holds.js.
  */
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
 const { watchState } = require('./vehiclestate');
 const { statusLines, request } = require('./view');
 const carplay = require('./carplay');
-const { createMenuHold, APPS } = require('./menu');
+const { createHolds, APPS } = require('./holds');
 const { createTrace } = require('./trace');
 
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
@@ -31,6 +32,7 @@ const CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
 const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
 const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
+const HOLDS = { menu: 'menu', com: 'com', media: 'media', up: 'knobUp', down: 'knobDown', left: 'knobLeft', right: 'knobRight' };
 
 function background(bg) {
     const { settings, signals } = bg;
@@ -50,9 +52,15 @@ function background(bg) {
     let cp = null, hmi = null, hmc = null;
     // up to 0.2.7 the MENU hold time went to 1500 ms: a longer saved time becomes the longest on offer (the kit keeps saved values as they are)
     if (Number(settings.get('menuHold')) > 1000) settings.set('menuHold', '1000');
+    // up to 0.3.0 "menu" was a checkbox for Apps
+    if (typeof settings.get('menu') === 'boolean') settings.set('menu', settings.get('menu') ? 'apps' : 'none');
     const showScreen = (context) => {
         if (!hmi || !hmi.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no HMI connection'));
         return signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context }, 3000);
+    };
+    const askCarplay = () => {
+        if (!cp || !cp.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no CarPlay connection'));
+        return signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000);
     };
     // the "NAV/MAP check" screen: what followed the last presses (trace.js), kept in memory only
     let checkListener = null;
@@ -70,17 +78,19 @@ function background(bg) {
         get: (k) => (k === 'nav' ? settings.get('navCarplay') === true : k === 'map' ? settings.get('mapCarplay') === true
             : k === 'hold' ? settings.get('carplayHold') !== false : k === 'second' ? settings.get('carplaySecond') === true : k === 'delay' ? Number(settings.get('carplayDelay')) || 0 : true),
         now: () => Date.now(), setTimeout, clearTimeout,
-        request: () => {
-            if (!cp || !cp.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no CarPlay connection'));
-            return trace.asked(signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000));
-        },
+        request: () => trace.asked(askCarplay()),
     });
-    const menu = createMenuHold({
-        get: (k) => (k === 'menu' ? settings.get('menu') === true : true),     // like NAV / MAP, apart from "Enabled"
-        holdMs: () => settings.get('menuHold'),
+    // MENU, COM, MEDIA and the knob held (holds.js), apart from "Enabled" like NAV / MAP
+    let owner = null;                                  // CarPlayManager's screen owner: PROJECTED = CarPlay
+    const holds = createHolds({
+        action: (key) => settings.get(HOLDS[key]),
+        holdMs: (tilt) => settings.get(tilt ? 'knobHold' : 'menuHold'),
         setTimeout, clearTimeout,
-        request: () => showScreen(APPS),
-        log: (line) => log.info(line),
+        show: (action) => (action === 'apps' ? showScreen(APPS) : askCarplay()),
+        shown: (action) => (action === 'apps' ? field('currentGraphicalContext').then((c) => (c && c.visibleContext !== undefined ? Number(c.visibleContext) === APPS.visibleContext : null))
+            : owner === null ? null : owner === 'PROJECTED'),
+        // the tilt takes the screen: whatever still brings CarPlay back after a NAV / MAP press ends, as with any other key
+        tilted: () => ['TASTE_KURZ_GEDRUECKT', 'KEINE_BETAETIGUNG'].forEach((s) => { const v = { frontOperationButtonKnob: s }; trace.onButtons(v); keys.onButtons(v); }),
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
     log.info('auto drive mode ' + bg.spec.version + ': ' + JSON.stringify({ low: settings.get('low'), high: settings.get('high'),
@@ -95,9 +105,9 @@ function background(bg) {
         .then(() => signals.watch(CP, 'CarPlayManagerInst1', {}, log))
         .then((s) => {
             cp = s;
-            return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { trace.onScreen(v); keys.onScreen(v); }), log) : null;
+            return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); keys.onScreen(v); }), log) : null;
         })
-        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', (v) => { trace.onButtons(v); menu.onButtons(v); keys.onButtons(v); }) }, log))
+        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', (v) => { trace.onButtons(v); holds.onButtons(v); keys.onButtons(v); }), statusRotaryEncoderState: safe('knob', holds.onKnob) }, log))
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
         .then((s) => { hmi = s; })
         .then(() => signals.watch(HMC, 'HMI_CID', {}, log))

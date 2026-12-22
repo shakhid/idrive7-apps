@@ -338,7 +338,7 @@ test('app.json: id, version, autostart, read-only keys, the one method; the word
     assert.strictEqual(spec.settings.find((s) => s.key === 'second').default, false);
     assert.strictEqual(spec.settings.find((s) => s.key === 'menu').default, false, 'MENU is opt-in');
     const adm = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'auto_drive_mode', 'app.json'), 'utf8'));
-    const mh = (x) => x.settings.find((s) => s.key === 'menuHold');
+    const mh = (x) => { const s = x.settings.find((y) => y.key === 'menuHold'); return [s.default, s.options]; };      // the label differs: only MENU here
     assert.deepStrictEqual(mh(spec), mh(adm), 'the same hold times as Auto Drive Mode');
     assert.deepStrictEqual(spec.signals['de.bmw.infotainment.hmi.hmicontrol.HMIControl']._methods, ['requestGraphicalContext']);
     const comp = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components.find((c) => c.id === 'idrive_buttons');
