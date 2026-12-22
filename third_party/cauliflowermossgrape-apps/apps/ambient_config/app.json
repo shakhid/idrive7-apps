@@ -7,7 +7,7 @@
       "description": "Любой цвет подсветки салона, анимации и свой вид для каждого режима движения."
     }
   },
-  "version": "2.8.27",
+  "version": "2.8.31",
   "vendor": "custom",
   "loggingId": "OAA4",
   "iconGlyph": "ambient",
@@ -38,7 +38,10 @@
     },
     "de.bmw.infotainment.misc.MDrive": {
       "_optional": "an M car's M Setup engine mode: colours by mode",
-      "controlDisplayMSystems": "rs"
+      "controlDisplayMSystems": "rs",
+      "controlDisplayMSystemsMDrive": "rs",
+      "statusMDriveTwo": "rs",
+      "statusMHybrid": "s"
     },
     "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
       "_instances": "SystemFunctionsInternalTasuInst1",
@@ -60,7 +63,8 @@
     },
     "de.bmw.body.Light": {
       "_optional": "the turn signals: that side's lights breathe green",
-      "StatusFunctionsIndicators": "s"
+      "StatusFunctionsIndicators": "s",
+      "LampExterior2": "s"
     },
     "de.bmw.body.DoorsWindowsRoofMirrors": {
       "_optional": "an open door: its lights red",

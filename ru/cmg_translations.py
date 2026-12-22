@@ -846,6 +846,68 @@ NEW_2112B = {
     'reply too short': 'ответ слишком короткий',
 }
 
+# --- оригинал 7490ccf (22.12.2026): Redline 2.2.4, Ambient config 2.8.31, Live Data 1.2.24, Engine Config 0.9.30 ---
+NEW_2212 = {
+    # Ambient config: блок кузова BCP_SP21 умеет только дальний свет
+    "Not with this car's body controller.": 'Недоступно с блоком кузова этой машины.',
+    "not with this car's body controller": 'недоступно с блоком кузова этой машины',
+    'body controller high beam': 'дальний свет через блок кузова',
+    'not used on this car': 'на этой машине не используется',
+    # Ambient config: строки состояния, которые выходили наполовину английскими
+    'Strobe stopped: refused': 'Стробоскоп остановлен: отказ',
+    'Light show stopped: refused': 'Световое шоу остановлено: отказ',
+    'Sequence stopped: refused': 'Последовательность остановлена: отказ',
+    'Stealth stopped: refused': 'Скрытность остановлена: отказ',
+    "the high beam's channels are not known yet (Learn)": 'каналы дальнего света ещё не известны (Обучение)',
+    "a sequence needs the body controller's light functions; this car has": 'для последовательности нужны функции света блока кузова; в этой машине',
+    "(the Strobe tab's light show works there)": '(световое шоу на вкладке «Стробоскоп» работает)',
+    'Strobe on': 'Стробоскоп работает',
+    'Strobe on · police': 'Стробоскоп работает · полиция',
+    'Strobe on · both together': 'Стробоскоп работает · обе вместе',
+    'Strobe on · left and right in turn': 'Стробоскоп работает · левая и правая по очереди',
+    'Strobe done': 'Стробоскоп завершён',
+    'the headlights are hot': 'фары горячие',
+    'the headlights got hot': 'фары нагрелись',
+    "the lamp test does not light the high beam's channels (Learn again)": 'проверка ламп не включает каналы дальнего света (повторите обучение)',
+    'switched on in the settings: no': 'не включено в настройках',
+    'someone in the car: no': 'в машине никого нет',
+    'the car standing still (light show): no': 'машина не стоит на месте',
+    'the car standing still (sequence): no': 'машина не стоит на месте',
+    'stealth switched on in the settings: no': '«Скрытность» не включена в настройках',
+    'the car standing still (stealth): no': 'машина не стоит на месте',
+    # Live Data: датчики детонации и супердетонация (раннее воспламенение)
+    'Knock sensor signal': 'Сигнал датчика детонации',
+    'Knock reference level': 'Опорный уровень детонации',
+    'Superknock (pre-ignition)': 'Супердетонация (раннее воспламенение)',
+    'Superknocks, all drives': 'Супердетонации за все поездки',
+    'Superknocks (pre-ignition only), all driving cycles and cylinders': 'Супердетонации (только раннее воспламенение), все поездки и цилиндры',
+    'Superknock information memory': 'Память событий супердетонации',
+    # Engine Config: удержание кнопки отмены круиза 2, 3 или 4 с
+    'Steering wheel: hold Cancel': 'Руль: удержание кнопки отмены круиза',
+    'Steering wheel: how long Cancel is held': 'Руль: сколько удерживать кнопку отмены круиза',
+    'xDrive · hold Cancel: xDrive off / on': 'xDrive · удержание кнопки отмены круиза: xDrive выкл. / вкл.',
+    'Exhaust flap · hold Cancel: open / back': 'Заслонка выхлопа · удержание кнопки отмены круиза: открыть / вернуть',
+    'Cancel not learned yet · Settings > Steering wheel: hold Cancel > Learn':
+        'Кнопка отмены круиза ещё не запомнена · Настройки > Руль: удержание кнопки отмены круиза > Обучение',
+}
+for _n in range(1, 9):
+    NEW_2212['Knock sensor signal, cylinder %d' % _n] = 'Сигнал датчика детонации, цил. %d' % _n
+    NEW_2212['Knock reference level, cylinder %d' % _n] = 'Опорный уровень детонации, цил. %d' % _n
+    NEW_2212['Knock control reference level, cylinder %d' % _n] = 'Опорный уровень контроля детонации, цил. %d' % _n
+for _r in (1, 2, 3):
+    for _l in (1, 2, 3):
+        NEW_2212['Superknock injection cuts, rpm range %d, load range %d' % (_r, _l)] = \
+            'Отсечки впрыска (супердетонация), зона оборотов %d, нагрузки %d' % (_r, _l)
+for _s in (2, 3, 4):
+    NEW_2212['%d s' % _s] = '%d с' % _s
+    NEW_2212['Cancel learned · hold Cancel %d s: xDrive off / on' % _s] = 'Кнопка отмены круиза запомнена · удержите её %d с: xDrive выкл. / вкл.' % _s
+    NEW_2212['Cancel learned · hold Cancel %d s: exhaust flap open / back' % _s] = \
+        'Кнопка отмены круиза запомнена · удержите её %d с: открыть заслонку выхлопа / вернуть' % _s
+    NEW_2212['Hold Cancel %d s: xDrive off / back on' % _s] = 'Удержите кнопку отмены круиза %d с: xDrive выкл. / снова вкл.' % _s
+    NEW_2212['Hold Cancel %d s: exhaust flap open / back' % _s] = 'Удержите кнопку отмены круиза %d с: открыть заслонку выхлопа / вернуть' % _s
+    for _h in range(0, _s + 1):
+        NEW_2212['Cancel held %d / %d s' % (_h, _s)] = 'Кнопка отмены круиза удерживается %d / %d с' % (_h, _s)
+
 SPECIAL_ABBREVIATIONS = {}
 
 
@@ -896,7 +958,7 @@ def fork_rows():
 
 def all_words():
     merged = fork_rows()
-    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC, NEW_2012, NEW_2112, NEW_2112B):
+    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC, NEW_2012, NEW_2112, NEW_2112B, NEW_2212):
         merged.update(table)
     return merged
 

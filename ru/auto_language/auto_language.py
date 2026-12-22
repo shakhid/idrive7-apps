@@ -55,24 +55,30 @@ def patch_i18n(text):
     has_localized_values = 'const localizedValues = new Set(Object.values(dict));' in text
     if has_localized_values:
         replace('const localizedValues = new Set(Object.values(dict));', 'let localizedValues = new Set(Object.values(dict));')
-    replace('const phrases = Object.keys(dict)', 'let phrases = Object.keys(dict)')
-    replace('const pattern = ', 'let pattern = ')
+    # cauliflowermossgrape 49951ba (#353): folded and pattern are made by the author's own index(), pattern null without phrases
+    own_index = '\nfunction index() {' in text
+    if not own_index:
+        replace('const phrases = Object.keys(dict)', 'let phrases = Object.keys(dict)')
+        replace('const pattern = ', 'let pattern = ')
     # Explicit source-language aliases also support original Russian private apps.
     # They are supplied by the caller; no reverse lookup of a global dictionary.
-    replace("    if (language === 'en') return s;", "    const direct = s.trim();\n    if ((language === 'en' || !/[A-Za-z]/.test(s)) && Object.prototype.hasOwnProperty.call(dict, direct))\n        return s.slice(0, s.indexOf(direct)) + dict[direct] + s.slice(s.indexOf(direct) + direct.length);\n    if (language === 'en') return phrases.length ? s.replace(pattern, (_, before, word) => before + (dict[word] || folded[word.toLowerCase()])) : s;")
+    replace("    if (language === 'en') return s;", "    const direct = s.trim();\n    if ((language === 'en' || !/[A-Za-z]/.test(s)) && Object.prototype.hasOwnProperty.call(dict, direct))\n        return s.slice(0, s.indexOf(direct)) + dict[direct] + s.slice(s.indexOf(direct) + direct.length);\n    if (language === 'en') return HAS_PHRASES ? s.replace(pattern, (_, before, word) => before + (dict[word] || folded[word.toLowerCase()])) : s;".replace('HAS_PHRASES', 'pattern' if own_index else 'phrases.length'))
     # A Russian source label must not match in the middle of another word.
     text = text.replace('[^A-Za-z0-9_./]', r'[^A-Za-z0-9_./\u0400-\u04ff]')
-    start = text.index('let phrases = ')
-    finish = text.index('\nfunction t(value)', start)
-    index_source = text[start:finish].replace('let phrases =', 'phrases =', 1).replace('let pattern =', 'pattern =', 1)
+    if own_index:
+        index_source = 'index();'
+    else:
+        start = text.index('let phrases = ')
+        finish = text.index('\nfunction t(value)', start)
+        index_source = ('Object.keys(folded).forEach((key) => { delete folded[key]; });\n'
+                        '    Object.keys(dict).forEach((key) => { folded[key.toLowerCase()] = dict[key]; });\n    '
+                        + text[start:finish].replace('let phrases =', 'phrases =', 1).replace('let pattern =', 'pattern =', 1))
     extension = '''
 function setLanguage(next, words) {
     language = next || 'en';
     Object.keys(dict).forEach((key) => { delete dict[key]; });
     Object.assign(dict, words || {});
     LOCALIZED_VALUES
-    Object.keys(folded).forEach((key) => { delete folded[key]; });
-    Object.keys(dict).forEach((key) => { folded[key.toLowerCase()] = dict[key]; });
     INDEX_SOURCE
     cache.clear();
     locale.language = language;
