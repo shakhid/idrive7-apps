@@ -7,7 +7,7 @@
       "description": "Engine Config для BMW MGU ID7. Заслонка выхлопа: OEM, ОТКРЫТО и ЗАКРЫТО по штатной диагностической связи или по режиму движения (Sport открыта, Eco Pro закрыта); удерживается против таймаута DME, закрытие возвращается автомобилю выше заданных оборотов. Если в настройках выбран BM3 или MHD: переключение карт двигателя, хлопки, ASD и Max Cooling. Экспериментально: xDrive выключен до следующего цикла зажигания (DSC LMV_FUNKTION), под отдельной настройкой."
     }
   },
-  "version": "0.9.28",
+  "version": "0.9.30",
   "vendor": "custom",
   "loggingId": "OAA0",
   "iconGlyph": "sliders",
@@ -233,7 +233,7 @@
     },
     {
       "key": "xdriveWheel",
-      "label": "Steering wheel: Cancel hold 4 s",
+      "label": "Steering wheel: hold Cancel",
       "type": "choice",
       "default": "off",
       "options": [
@@ -247,11 +247,31 @@
         ],
         [
           "on",
-          "xDrive · hold Cancel 4 s: xDrive off / on"
+          "xDrive · hold Cancel: xDrive off / on"
         ],
         [
           "flap",
-          "Exhaust flap · hold Cancel 4 s: open / back"
+          "Exhaust flap · hold Cancel: open / back"
+        ]
+      ]
+    },
+    {
+      "key": "xdriveWheelHold",
+      "label": "Steering wheel: how long Cancel is held",
+      "type": "choice",
+      "default": "4",
+      "options": [
+        [
+          "2",
+          "2 s"
+        ],
+        [
+          "3",
+          "3 s"
+        ],
+        [
+          "4",
+          "4 s"
         ]
       ]
     },

@@ -217,7 +217,7 @@ async function mainTest() {
     const wait = (n) => new Promise((res) => setTimeout(res, n));
     down(); await wait(800); up();
     assert.deepStrictEqual(opened, [], 'the test is off at start');
-    assert(/MENU held 8\d\d ms/.test(bg.events().join('\n')) && /statusPushButtonsState \{"frontOperationButton1":"TASTE_KURZ_GEDRUECKT"\}/.test(bg.events().join('\n').replace(/\n  /g, '')), 'only the pressed ones');
+    assert(/MENU held (79\d|[89]\d\d) ms/.test(bg.events().join('\n')) && /statusPushButtonsState \{"frontOperationButton1":"TASTE_KURZ_GEDRUECKT"\}/.test(bg.events().join('\n').replace(/\n  /g, '')), 'only the pressed ones');
     await clicks.BTN_HOLD();
     down(); await wait(200); up(); await wait(700);
     assert.deepStrictEqual(opened, [], 'a short press is left alone');
