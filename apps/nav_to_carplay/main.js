@@ -5,9 +5,9 @@
  *
  * Works in the background, started with the car (app.json autostart). It reads the keys (FrontCCU) and CarPlay's
  * screen owner (onScreenChange), and asks CarPlay for the screen (CarPlayManager.requestProjectedScreen, url ""), on the
- * release of a short press, or of any press with the setting "hold" off (once more if the car takes its map back at
+ * release of a short press, or on the press itself with the setting "hold" off (once more if the car takes its map back at
  * once). What it decides is in logic.js; found with NAV Probe (docs/MAINTAINING.md).
- * Since 0.1.6, a setting: MENU held opens the car's Apps screen (menu.js; HMIControl.requestGraphicalContext).
+ * Since 0.1.6, a setting: MENU held (0.1.7: menuHold ms) opens the car's Apps screen (menu.js; HMIControl.requestGraphicalContext).
  */
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
@@ -32,7 +32,7 @@ function background(bg) {
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
     });
     const menu = createMenuHold({
-        get: (k) => settings.get(k), setTimeout, clearTimeout,
+        get: (k) => settings.get(k), holdMs: () => settings.get('menuHold'), setTimeout, clearTimeout,
         request: () => {
             if (!hmi || !hmi.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no HMI connection'));
             return signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context: APPS }, 3000);

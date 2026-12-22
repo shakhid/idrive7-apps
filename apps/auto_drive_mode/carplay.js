@@ -1,6 +1,7 @@
 'use strict';
 /*
- * carplay.js - NAV to CarPlay's decisions (after apps/nav_to_carplay/logic.js 0.1.6), without car or kit code (tests run it on a fake clock).
+ * NAV to CarPlay's decisions, without car or kit code (tests run it on a fake clock). The same file is
+ * apps/nav_to_carplay/logic.js and apps/auto_drive_mode/carplay.js; a test keeps them equal.
  *
  * The controller's NAV and MAP keys (FrontCCU.statusPushButtonsState: frontOperationButton6 = NAV, 7 = MAP, found with
  * NAV Probe on a G30) open BMW's own navigation unless CarPlay is guiding. The car reports TASTE_KURZ_GEDRUECKT while
@@ -11,8 +12,7 @@
  * With `hold` off nothing has to be told apart: CarPlay is asked for on the press itself (after `delay`), the key may
  * still be down. The car answers the same press with its own map, maybe later than CarPlay came: each time it takes the
  * screen while the key is down or within RETRY_MS, CarPlay is asked again, AGAIN_MAX times at most, and no more once
- * another key is pressed. Not asked when CarPlay kept the screen (the
- * screen owner stayed PROJECTED since the press). If the car takes the screen back (NATIVE) within RETRY_MS after a
+ * another key is pressed. Not asked when CarPlay kept the screen (the screen owner stayed PROJECTED since the press). If the car takes the screen back (NATIVE) within RETRY_MS after a
  * request, CarPlay is asked once more. Without CarPlay connected the car refuses and nothing else happens.
  */
 const KEYS = { frontOperationButton6: 'nav', frontOperationButton7: 'map' };

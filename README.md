@@ -17,14 +17,14 @@ My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive m
 * Runs in the background, writes no log, doesn't keep the car awake. English and Russian.
 
 
-## NAV to CarPlay (app 0.1.6)
+## NAV to CarPlay (app 0.1.7)
 
 My own app: the **NAV and MAP buttons on the iDrive controller open CarPlay** instead of BMW navigation, even without a route in CarPlay (normally the car does this only while Waze, Google Maps or Apple Maps is guiding).
 
 * Press NAV or MAP briefly: when you let go, the app switches the screen to CarPlay. The BMW map may flash for a moment first (the car handles the button before the app, this can't be avoided). CarPlay opens where it was last: if you were in Waze, you get Waze.
-* **Settings**: on / off, NAV and MAP separately, the delay after the button is let go (none by default).
-* **Hold the button longer** (0.7 s) to get BMW navigation. Can be switched off: then a long press opens CarPlay too, when you let go.
-* **Optional: holding MENU opens the car's Apps screen** (0.7 s, off by default). The main menu shows first for a moment. Tested on one BMW G30; the screen may have another number on other iDrive versions.
+* **Settings**: on / off, NAV and MAP separately, a delay (none by default).
+* **Hold the button longer** (0.7 s) to get BMW navigation. Can be switched off: then CarPlay opens at once on the press.
+* **Optional: holding MENU opens the car's Apps screen** (off by default; the hold time can be set from 300 to 1500 ms, 400 recommended). The main menu shows first for a moment. Tested on one BMW G30; the screen may have another number on other iDrive versions.
 * Runs in the background and starts with the car. English and Russian.
 
 ## Turn signals on HUD (app 0.1.10 + service 0.2.7)
@@ -62,7 +62,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | App | Version | Based on |
 |---|---|---|
 | **Auto Drive Mode**: switches the drive mode by speed, optionally NAV and / or MAP open CarPlay (my own app) | 0.2.5 | my own app |
-| **NAV to CarPlay**: the NAV and MAP buttons open CarPlay instead of BMW navigation (my own app) | 0.1.6 | my own app |
+| **NAV to CarPlay**: the NAV and MAP buttons open CarPlay instead of BMW navigation (my own app) | 0.1.7 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
 | **Cluster Themes**: cluster themes (GT3, M, Vector, Sport, Track, Drag, Rally, Cruise, Ribbon and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets**: gear, shift lights, boost, temperatures, g-forces and song on the head-up display | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
@@ -107,14 +107,14 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * **По желанию: удержание MENU открывает экран Apps машины** (по умолчанию выключено), как в NAV to CarPlay. Время удержания настраивается от 300 до 1500 мс (рекомендуется 400).
 * Работает в фоне, лог не пишет, машине спать не мешает. Английский и русский.
 
-## NAV to CarPlay (приложение 0.1.6)
+## NAV to CarPlay (приложение 0.1.7)
 
 Моё приложение: **кнопки NAV и MAP на контроллере iDrive открывают CarPlay** вместо навигации BMW, даже без маршрута в CarPlay (штатно машина так делает, только пока ведут Waze, Google Maps или Apple Maps).
 
 * Коротко нажимаешь NAV или MAP: когда отпускаешь кнопку, приложение переключает экран на CarPlay. Сначала может на мгновение мелькнуть карта BMW (кнопку первой обрабатывает машина, этого не избежать). CarPlay открывается там, где был в последний раз: если был Waze, будет Waze.
-* **Настройки**: включить или выключить, NAV и MAP по отдельности, задержка после отпускания кнопки (по умолчанию нет).
-* **Держишь кнопку дольше** (0,7 с) — откроется навигация BMW. Можно выключить: тогда и долгое нажатие откроет CarPlay, когда отпустишь кнопку.
-* **По желанию: удержание MENU открывает экран Apps машины** (0,7 с, по умолчанию выключено). Сначала на мгновение видно главное меню. Проверено на одной BMW G30; в других версиях iDrive номер этого экрана может отличаться.
+* **Настройки**: включить или выключить, NAV и MAP по отдельности, задержка (по умолчанию нет).
+* **Держишь кнопку дольше** (0,7 с) — откроется навигация BMW. Можно выключить: тогда CarPlay открывается сразу по нажатию.
+* **По желанию: удержание MENU открывает экран Apps машины** (по умолчанию выключено; время удержания от 300 до 1500 мс, рекомендуется 400). Сначала на мгновение видно главное меню. Проверено на одной BMW G30; в других версиях iDrive номер этого экрана может отличаться.
 * Работает в фоне и запускается вместе с машиной. Английский и русский.
 
 ## Turn signals on HUD (приложение 0.1.10 + сервис 0.2.7)
@@ -152,7 +152,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.1 от snorkmitzumi](https:
 | Приложение | Версия | Основа |
 |---|---|---|
 | **Auto Drive Mode** — режим движения переключается по скорости, по желанию NAV и (или) MAP открывают CarPlay (моё приложение) | 0.2.5 | моё приложение |
-| **NAV to CarPlay** — кнопки NAV и MAP открывают CarPlay вместо навигации BMW (моё приложение) | 0.1.6 | моё приложение |
+| **NAV to CarPlay** — кнопки NAV и MAP открывают CarPlay вместо навигации BMW (моё приложение) | 0.1.7 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
