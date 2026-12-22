@@ -9,7 +9,7 @@
  * the release: a key switched on that was let go within LONG_MS (and never reported TASTE_LANG_GEDRUECKT) asks
  * CarPlay for its screen after `delay` ms (CarPlayManager.requestProjectedScreen, url "" = CarPlay as it was). A key
  * held longer is left to the car: that is how to reach BMW's navigation (setting `hold`, on by default).
- * With `hold` off nothing has to be told apart: CarPlay is asked for on the press itself (after `delay`), the key may
+ * (`hold` may differ for the two keys: get('hold', key).) With `hold` off nothing has to be told apart: CarPlay is asked for on the press itself (after `delay`), the key may
  * still be down. The car answers the same press with its own map, maybe later than CarPlay came: each time it takes the
  * screen while the key is down or within RETRY_MS, CarPlay is asked again, AGAIN_MAX times at most, and no more once
  * another key is pressed. Not asked while CarPlay keeps the screen (the screen owner stayed PROJECTED since the press).
@@ -136,7 +136,7 @@ function createController(o) {
                         delete downAt[b];
                         return;
                     }
-                    if (!on('hold') && on('enabled') && on(key)) {           // on the press itself
+                    if (o.get('hold', key) === false && on('enabled') && on(key)) {           // on the press itself
                         const at = now();
                         delete downAt[b];                                    // its release has nothing left to do
                         if (timer) clearT(timer);
@@ -153,6 +153,12 @@ function createController(o) {
                 if (timer) clearT(timer);
                 timer = setT(() => ask(key, pressAt), Math.max(0, Number(o.get('delay')) || 0));
             });
+        },
+        /** another action took the screen (a key or the knob held): nothing is asked any more, also not when the key is let go */
+        taken() {
+            Object.keys(downAt).forEach((b) => { delete downAt[b]; });
+            leave(-Infinity);
+            gen++; otherAt = now();
         },
         /** CarPlayManager.onScreenChange: { screenOwner: NATIVE | PROJECTED } (or the bare value) */
         onScreen(v) {
