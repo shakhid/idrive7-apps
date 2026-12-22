@@ -316,7 +316,8 @@ test('app.json: id, version, autostart, read-only keys, the one method; the word
     assert.strictEqual(spec.settings.find((s) => s.key === 'menu').default, false, 'MENU is opt-in');
     const adm = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'auto_drive_mode', 'app.json'), 'utf8'));
     const mh = (x) => x.settings.find((s) => s.key === 'menuHold');
-    assert.deepStrictEqual(mh(spec), mh(adm), 'the same hold times as Auto Drive Mode');
+    assert.deepStrictEqual(mh(spec).options.map((o) => Number(o[0])), [300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500]);
+    assert.deepStrictEqual([mh(spec).label, mh(spec).default], [mh(adm).label, mh(adm).default], 'named as in Auto Drive Mode (its times are 200 to 1000)');
     assert.deepStrictEqual(spec.signals['de.bmw.infotainment.hmi.hmicontrol.HMIControl']._methods, ['requestGraphicalContext']);
     const comp = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components.find((c) => c.id === 'idrive_buttons');
     assert(comp && comp.title === 'iDrive Buttons' && /^English: .* Русский: /.test(comp.description) && comp.description.indexOf('•') < 0);
