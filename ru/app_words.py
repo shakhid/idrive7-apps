@@ -31,6 +31,8 @@ VR_HUD_TURN = {
 }
 
 AUTO_DRIVE_MODE = {
+    'Drive mode': 'Режим движения',
+    'Button assignment': 'Назначение кнопок',
     'Enabled': 'Включено',
     'NAV opens CarPlay': 'NAV открывает CarPlay',
     'MAP opens CarPlay': 'MAP открывает CarPlay',

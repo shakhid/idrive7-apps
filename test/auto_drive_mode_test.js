@@ -387,7 +387,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.2.5');
+    assert.strictEqual(spec.version, '0.2.6');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -402,6 +402,15 @@ test('app.json: version, signals (one setter), settings and their defaults', () 
     assert.ok(by.up.default > by.down.default);
     assert.ok(by.delay.steps.indexOf(by.delay.default) >= 0);
     assert.ok(/^[A-Z0-9]{4}$/.test(spec.loggingId));
+});
+
+test('the menu: two sections, every setting in exactly one of them, the headings in Russian too', () => {
+    const list = spec.screens[0].settings, heads = list.filter(Array.isArray);
+    assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), spec.settings.map((s) => s.key).sort());
+    assert.deepStrictEqual(heads.map((h) => [h[0], h[2]]), [['header', 'Drive mode'], ['header', 'Button assignment']]);
+    assert.strictEqual(spec.screens[0].repoLink, true, 'the link row stays');
+    const words = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
+    heads.forEach((h) => assert.ok(words.indexOf("'" + h[2] + "': '") >= 0, h[2]));
 });
 
 test('release: the component is registered with its version and a Russian description', () => {
