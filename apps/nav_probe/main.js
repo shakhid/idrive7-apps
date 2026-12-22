@@ -15,9 +15,10 @@
  *     calls CarPlayManager.requestProjectedScreen ONCE per press (the only request this app ever sends).
  *   - Since 0.3, Apps search: every interface of the catalog that could open one of the HMI's screens, with the arguments
  *     of its methods (finder.js openers), and the HMI's use cases (UseCaseRegistry.useCaseIds, read once). How long
- *     MENU (frontOperationButton1) was held goes to the events. Hold MENU test (off at start): holding MENU 0.7 s or
- *     longer opens this app's own screen on the release, to see whether an app may come to the front by itself.
- *   - QR apps: Apps search and the newest events in one round of codes.
+ *     MENU (frontOperationButton1) was held goes to the events.
+ *   - Since 0.3.1, Find Apps: learns the number of the car's Apps screen while the person opens it by hand (context.js),
+ *     then turns the Hold MENU test on: MENU held 0.7 s asks the HMI for that screen (HMIControl.requestGraphicalContext).
+ *     Without a learned screen the test opens this app's own screen. Open Apps asks for the screen once.
  *   - Interfaces, Details, Types: what the head unit's SOME/IP catalog (/etc/oap/someip/someip-interfaces.json) has
  *     about the buttons, CarPlay and the HMI's screens and applications (finder.js).
  *   - QR events, QR catalog: the same as QR codes (the kit's QR log: kit/runtime/qrlog.js) for phone photos or a
@@ -30,6 +31,7 @@ const path = require('path');
 const mgu = require('./kit/mgu');
 const qr = require('./kit/qr');
 const qrlog = require('./kit/qrlog');
+const { createContexts } = require('./context');
 const { t } = require('./kit/i18n');
 const { scan, detail, shape, eventLines, services, calls, buildArgs, json, openers, wrap } = require('./finder');
 
@@ -47,9 +49,10 @@ const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager', OPEN = 'requestProj
 const SHORT = { FrontCCU: 'BTN', CarPlayManager: 'CP', AndroidAutoProjectedManager: 'AA', Guidance: 'NAV', HMIContext: 'HMI' };
 const UCR = 'de.bmw.infotainment.hmi.usecasemanagement.UseCaseRegistry';
 const MENU_KEY = 'frontOperationButton1', HOLD_MS = 700;
-const MAX_EVENTS = 600, QR_NEWEST = 90;
-const SECTIONS = ['Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'Apps search', 'QR apps', 'QR events', 'QR catalog'];
-const EVENTS_VIEW = 0, METHODS_VIEW = 1, SERVICES_VIEW = 5, APPS_VIEW = 6, QR_APPS = 7, QR_EVENTS = 8, QR_CATALOG = 9;
+const MAX_EVENTS = 600, QR_NEWEST = 200;
+const HMI = 'de.bmw.infotainment.hmi.', DIAG = 'de.bmw.infotainment.systemfunctions.diagnostics.job.HMI.DiagHMI';
+const SECTIONS = ['Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'Apps search', 'QR events', 'QR catalog'];
+const EVENTS_VIEW = 0, METHODS_VIEW = 1, SERVICES_VIEW = 5, APPS_VIEW = 6, QR_EVENTS = 7, QR_CATALOG = 8;
 const W = 1600, H = 520, PITCH = 33, TOP = 112, LINES = 12;
 const SIZES = ['large', 'medium', 'small'];
 
@@ -97,27 +100,42 @@ function background(bg) {
         const names = ids && typeof ids === 'object' ? Object.keys(ids) : [];
         return names.indexOf(it.inst) >= 0 || !names.length ? it.inst : names[0];
     };
-    // MENU: how long it was held; with the test on, a long hold opens this app's screen
-    let menuAt = null, holdTest = false, openSelf = null;
+    // MENU held HOLD_MS (still down): the Apps screen, once learned; before that this app's own screen (test on only)
+    let menuAt = null, menuTimer = null, holdTest = false, openSelf = null, contexts = null;
     const isDown = (s) => s === 'TASTE_KURZ_GEDRUECKT' || s === 'TASTE_LANG_GEDRUECKT';
+    const held = () => {
+        menuTimer = null;
+        if (!holdTest) return;
+        const apps = contexts && contexts.target();
+        push([stamp(new Date()) + ' HOLD: ' + (apps ? 'show Apps' : 'open own screen')]);
+        Promise.resolve().then(() => (apps ? contexts.show() : openSelf ? openSelf() : null)).then(() => push([stamp(new Date()) + ' HOLD: asked']),
+            (e) => push(['HOLD error: ' + String(e && e.message || e).slice(0, 120)]));
+    };
     const menuKey = (v) => {
         const down = !!v && isDown(v[MENU_KEY]);
-        if (down) { if (menuAt === null) menuAt = Date.now(); return; }
+        if (down) {
+            if (menuAt === null) { menuAt = Date.now(); menuTimer = setTimeout(held, HOLD_MS); }
+            return;
+        }
         if (menuAt === null) return;
         const ms = Date.now() - menuAt;
         menuAt = null;
+        if (menuTimer) { clearTimeout(menuTimer); menuTimer = null; }
         push([stamp(new Date()) + ' MENU held ' + ms + ' ms']);
-        if (!holdTest || ms < HOLD_MS || !openSelf) return;
-        push([stamp(new Date()) + ' HOLD: open own screen']);
-        Promise.resolve().then(openSelf).then(() => push([stamp(new Date()) + ' HOLD: asked']),
-            (e) => push(['HOLD error: ' + String(e && e.message || e).slice(0, 120)]));
+    };
+    // the buttons that are down, not the eight idle ones each time
+    const pressedOnly = (v) => {
+        if (!v || typeof v !== 'object') return v;
+        const o = {};
+        Object.keys(v).forEach((k) => { if (v[k] !== 'KEINE_BETAETIGUNG' && v[k] !== 'SIGNAL_UNBEFUELLT') o[k] = v[k]; });
+        return o;
     };
     const handler = (name) => (v) => {
         const key = JSON.stringify(v);
         latest[name] = v;
         if (lastValue[name] === key) return;   // the car repeats itself: each change once
         lastValue[name] = key;
-        push(eventLines(stamp(new Date()), name, v));
+        push(eventLines(stamp(new Date()), name, name === 'BTN.statusPushButtonsState' ? pressedOnly(v) : v));
         if (name === 'BTN.statusPushButtonsState') menuKey(v);
     };
     // read only: subscriptions, one interface at a time
@@ -160,7 +178,36 @@ function background(bg) {
                 });
             }).catch((e) => put(['registry ' + inst + ': ' + String(e && e.message || e).slice(0, 70)])), Promise.resolve());
     };
-    watching.then(readUseCases).catch((e) => log.warn('use cases: ' + (e && e.message || e)));
+    // the HMI's screens: read and asked for on the first interface that answers
+    const proxies = {};
+    const proxyOf = (iface, inst) => proxies[iface] || (proxies[iface] = bg.signals.proxy(iface, inst).catch((e) => { delete proxies[iface]; throw e; }));
+    const field = (iface, inst) => proxyOf(iface, inst).then((p) => p.getValue('currentGraphicalContext', 1500));
+    const request = (iface, inst) => (who, context) => proxyOf(iface, inst).then((p) => bg.signals.call(p, 'requestGraphicalContext', { initiator: who, context }, 3000));
+    const targetFile = path.join(bg.dataDir || '.', 'nav_probe-apps.json');
+    let saved = null;
+    try { saved = JSON.parse(fs.readFileSync(targetFile, 'utf8')); } catch (e) { /* not learned yet */ }
+    holdTest = !!saved;
+    contexts = createContexts({
+        sources: [
+            { name: 'HMIContext', read: () => field(HMI + 'hmicontext.HMIContext', 'HMI_CID'), request: request(HMI + 'hmicontrol.HMIControl', 'HMI_CID') },
+            { name: 'HMIContext2', read: () => field(HMI + 'hmicontext2.HMIContext2', '1'), request: request(HMI + 'hmicontrol2.HMIControl2', '1') },
+            // the same number from the HMI's diagnosis (its status job, which only reads)
+            { name: 'DiagHMI', read: () => proxyOf(DIAG, 'Inst1').then((p) => bg.signals.call(p, 'StatusGraphicalContext', buildArgs(result.db, DIAG, 'StatusGraphicalContext').value || {}, 3000))
+                .then((r) => {
+                    if (!r || r.STAT_VISIBLE_CONTEXT_WERT === undefined) throw new Error('answer ' + json(r === undefined ? null : r));
+                    return { visibleContext: r.STAT_VISIBLE_CONTEXT_WERT, focusIndex: r.STAT_FOCUS_INDEX_WERT, listIndex: r.STAT_LIST_INDEX_WERT };
+                }), request: request(HMI + 'hmicontrol.HMIControl', 'HMI_CID') },
+        ],
+        now: () => Date.now(), setTimeout, clearTimeout,
+        log: (l) => push(wrap(stamp(new Date()) + ' ' + l)),
+        changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
+        target: saved,
+        save: (x) => { holdTest = true; try { fs.writeFileSync(targetFile, JSON.stringify(x)); } catch (e) { log.warn('apps: ' + (e && e.message || e)); } },
+    });
+    // connected ahead of the first press: a service answers only some time after its proxy is made
+    const connect = () => [['hmicontext.HMIContext', 'HMI_CID'], ['hmicontext2.HMIContext2', '1'], ['hmicontrol.HMIControl', 'HMI_CID'], ['hmicontrol2.HMIControl2', '1'], [DIAG, 'Inst1']]
+        .reduce((p, x) => p.then(() => proxyOf(x[0] === DIAG ? DIAG : HMI + x[0], x[1])).catch((e) => log.warn(x[0] + ': ' + (e && e.message || e))), Promise.resolve());
+    watching.then(readUseCases).then(connect).catch((e) => log.warn('use cases: ' + (e && e.message || e)));
     // what the app's installed interface (someipInterfaces, made at install) says about the call and the event
     const installed = () => {
         try {
@@ -205,7 +252,7 @@ function background(bg) {
         mark: () => { marks++; push(['---- mark ' + marks + ' ' + stamp(new Date()) + ' ----']); },
         services: () => services(subs),
         apps: () => result.openers.concat(['-- use cases'], useCases),
-        useCases: () => useCases,
+        contexts,
         holdTest: () => holdTest,
         toggleHold: () => { holdTest = !holdTest; push(['---- hold MENU test ' + (holdTest ? 'on' : 'off') + ' ----']); },
         setOpenSelf: (fn) => { openSelf = fn; },
@@ -224,16 +271,14 @@ mgu.run({
         const lines = (m) => [bgx.live(), methods(), r.ifaces.length ? r.ifaces : none('(no matching interfaces)'),
             r.core.length ? r.core : none('(no matching interfaces)'), r.types, bgx.services(), bgx.apps()][m] || [];
         // the QR texts: the events oldest first (the newest stay when they don't all fit), and the catalog's sections
-        const qrText = (m) => (m === QR_EVENTS ? ['== Services'].concat(bgx.services(), ['== Events'], bgx.events()).join('\n')
+        const qrText = (m) => (m === QR_EVENTS ? ['== Services'].concat(bgx.services(), ['== Events'], bgx.events().slice(-QR_NEWEST)).join('\n')
             : ['== Catalog', r.total + ' interfaces'].concat(r.shape || [], ['== Interfaces'], r.ifaces, ['== Details'], r.core, ['== Types'], r.types, ['== Methods'], methods()).join('\n'));
         let lastOpen = '';
         let m = 0, n = 0, size = 1, qrList = null, qrCodes = {}, dirty = true, auto = false, flipAt = 0;
-        const isQr = () => m >= QR_APPS;
+        const isQr = () => m >= QR_EVENTS;
         const qrLoad = () => {
             const codes = (text, what) => qrlog.pages(text, SIZES[size], 'nav_probe ' + ctx.spec.version + ' ' + what);
-            // QR apps: three texts one after another, each with its own page numbers (a text holds 8 codes at most)
-            qrList = m === QR_APPS ? [].concat(codes(bgx.events().slice(-QR_NEWEST).join('\n'), 'events'), codes(bgx.useCases().join('\n'), 'usecases'), codes(r.openers.join('\n'), 'openers'))
-                : codes(qrText(m), m === QR_EVENTS ? 'events' : 'catalog');
+            qrList = codes(qrText(m), m === QR_EVENTS ? 'events' : 'catalog');
             qrCodes = {}; n = Math.min(n, qrList.length - 1);
         };
         const pageCount = () => (isQr() ? (qrList ? qrList.length : 1) : Math.max(1, Math.ceil(lines(m).length / LINES)));
@@ -270,7 +315,7 @@ mgu.run({
             const cv = ctx.canvas(W, H).clear(th.bg);
             // the section on the left, next to the title: the page's right edge is off the car's screen
             cv.text('NAV Probe ' + ctx.spec.version, 40, 52, 34, th.text, { font: 'bold', literal: true });
-            cv.text(t(SECTIONS[m]) + '   ' + (n + 1) + '/' + pageCount() + (lastOpen ? '   ' + t('Open CarPlay') + ': ' + lastOpen : '') + (bgx.holdTest() ? '   ' + t('Hold MENU test') + ': ' + t('on') : ''), 330, 52, 30, th.accent, { font: 'bold', literal: true });
+            cv.text(t(SECTIONS[m]) + '   ' + (n + 1) + '/' + pageCount() + (lastOpen ? '   ' + t('Open CarPlay') + ': ' + lastOpen : '') + (bgx.contexts.learning() ? '   ' + t('Open Apps and wait 5 seconds') : bgx.contexts.targetId() !== null ? '   Apps: ' + bgx.contexts.targetId() : '') + (bgx.holdTest() ? '   MENU: ' + t('on') : ''), 330, 52, 30, th.accent, { font: 'bold', literal: true });
             cv.fillRect(24, 68, W - 48, 2, th.tick);
             if (isQr()) drawQr(cv, th);
             else lines(m).slice(n * LINES, (n + 1) * LINES).forEach((l, i) => cv.text(l, 40, TOP + i * PITCH, 25, th.text, { literal: true }));
@@ -280,15 +325,17 @@ mgu.run({
         const go = () => { dirty = true; return render(); };
         ui.onClick('BTN_NEXT', () => { n = (n + 1) % pageCount(); return go(); });
         ui.onClick('BTN_PREV', () => { n = (n + pageCount() - 1) % pageCount(); return go(); });
-        ui.onClick('BTN_OPEN', () => { lastOpen = '...'; go(); return bgx.open().then((x) => { lastOpen = x; if (m === QR_EVENTS || m === QR_APPS) qrLoad(); return go(); }); });
+        ui.onClick('BTN_OPEN', () => { lastOpen = '...'; go(); return bgx.open().then((x) => { lastOpen = x; if (m === QR_EVENTS) qrLoad(); return go(); }); });
         bgx.setOpenSelf(() => ui.open('MAIN'));
+        ui.onClick('BTN_FIND', () => { m = EVENTS_VIEW; n = 0; auto = false; return bgx.contexts.learn().then(go); });
+        ui.onClick('BTN_APPS', () => bgx.contexts.show().then(go));
         ui.onClick('BTN_HOLD', () => { bgx.toggleHold(); return go(); });
-        ui.onClick('BTN_MARK', () => { bgx.mark(); if (m === QR_EVENTS || m === QR_APPS) qrLoad(); return go(); });
+        ui.onClick('BTN_MARK', () => { bgx.mark(); if (m === QR_EVENTS) qrLoad(); return go(); });
         ui.onClick('BTN_MODE', () => { m = (m + 1) % SECTIONS.length; n = 0; auto = false; if (isQr()) qrLoad(); return go(); });
         ui.onClick('BTN_SIZE', () => { size = (size + 1) % SIZES.length; if (isQr()) { n = 0; qrLoad(); } return go(); });
         ui.onClick('BTN_AUTO', () => {
             auto = !auto; flipAt = Date.now();
-            if (auto && !isQr()) m = QR_APPS;
+            if (auto && !isQr()) m = QR_EVENTS;
             if (auto) { n = 0; qrLoad(); }
             return go();
         });

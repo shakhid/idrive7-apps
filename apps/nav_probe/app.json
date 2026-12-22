@@ -1,8 +1,8 @@
 {
   "id": "nav_probe",
   "title": "NAV Probe",
-  "description": "A test program for the developer: finds out how holding the MENU button could open the car's Apps menu. Logs the controller's buttons and how long MENU was held, the screen in front and CarPlay's screen changes, and lists what the car's signal catalog has for opening screens. The Open CarPlay button asks the car once to show CarPlay; with Hold MENU test on, holding MENU opens this app; nothing else is sent. - Press Hold MENU test, go to another screen, hold MENU for a second and let go. - Open Apps by hand, then this app again. - Press Auto and film the screen for one round.",
-  "version": "0.3.0",
+  "description": "A test program for the developer: finds out how holding the MENU button could open the car's Apps menu. Learns the number of the Apps screen while you open it by hand, then asks the car for that screen when MENU is held. Logs the controller's buttons and the screen in front. It only asks the car to show a screen (Apps, CarPlay or its own); nothing else is sent. - Press Find Apps, open Apps by hand, wait 5 seconds and open this app again. - Go to another screen and hold MENU for a second. - Press Auto and film the screen for one round.",
+  "version": "0.3.1",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -54,6 +54,32 @@
       "_instances": "HMI_CID",
       "currentActiveApplication": "rs",
       "currentGraphicalContext": "rs"
+    },
+    "de.bmw.infotainment.hmi.hmicontrol.HMIControl": {
+      "_optional": "asking the HMI to show the Apps screen (requestGraphicalContext, on a MENU hold or a press only)",
+      "_instances": "HMI_CID",
+      "_methods": [
+        "requestGraphicalContext"
+      ]
+    },
+    "de.bmw.infotainment.hmi.hmicontext2.HMIContext2": {
+      "_optional": "the screen in front, the newer interface (read only)",
+      "_instances": "1",
+      "currentGraphicalContext": "rs"
+    },
+    "de.bmw.infotainment.hmi.hmicontrol2.HMIControl2": {
+      "_optional": "asking for the Apps screen, the newer interface",
+      "_instances": "1",
+      "_methods": [
+        "requestGraphicalContext"
+      ]
+    },
+    "de.bmw.infotainment.systemfunctions.diagnostics.job.HMI.DiagHMI": {
+      "_optional": "the screen in front, from the HMI's diagnosis (its status job, read only)",
+      "_instances": "Inst1",
+      "_methods": [
+        "StatusGraphicalContext"
+      ]
     }
   },
   "screens": [
@@ -63,36 +89,44 @@
       "title": "NAV Probe",
       "buttons": [
         [
-          "BTN_NEXT",
-          "Next page"
-        ],
-        [
-          "BTN_OPEN",
-          "Open CarPlay"
-        ],
-        [
-          "BTN_HOLD",
-          "Hold MENU test"
-        ],
-        [
-          "BTN_MODE",
-          "Switch"
+          "BTN_FIND",
+          "Find Apps"
         ],
         [
           "BTN_AUTO",
           "Auto"
         ],
         [
-          "BTN_MARK",
-          "Mark"
+          "BTN_MODE",
+          "Switch"
+        ],
+        [
+          "BTN_NEXT",
+          "Next page"
+        ],
+        [
+          "BTN_APPS",
+          "Open Apps"
+        ],
+        [
+          "BTN_HOLD",
+          "Hold MENU test"
+        ],
+        [
+          "BTN_PREV",
+          "Previous page"
         ],
         [
           "BTN_SIZE",
           "Size"
         ],
         [
-          "BTN_PREV",
-          "Previous page"
+          "BTN_MARK",
+          "Mark"
+        ],
+        [
+          "BTN_OPEN",
+          "Open CarPlay"
         ]
       ]
     }
