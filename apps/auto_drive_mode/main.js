@@ -12,10 +12,11 @@
  *
  * "NAV opens CarPlay" / "MAP opens CarPlay" (settings navCarplay, mapCarplay, each off by default = BMW's own): the same
  * as the iDrive Buttons app (carplay.js, a copy of apps/idrive_buttons/logic.js). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
- * url "") when it is let go, after the carplayDelay setting (0 by default); a key held 0.7 s or longer is left to BMW,
- * unless the setting carplayHold is off: then CarPlay is asked for on the press itself.
+ * url "") when it is let go, after the carplayDelay setting (0 by default); a key held 0.7 s or longer is left to BMW.
+ * navHold / mapHold: what a hold of the key does. 'bmw' (default): as above; 'apps': the Apps screen (holds.js); 'carplay':
+ * CarPlay, for a key that opens CarPlay anyway on the press itself.
  * "Second press of NAV/MAP opens BMW map" (carplaySecond, off by default): pressed with CarPlay on the screen, the key is BMW's.
- * MENU, COM or MEDIA held menuHold ms, or the knob tilted knobHold ms, opens Apps or CarPlay, each by its own setting
+ * MENU, COM, MEDIA, NAV or MAP held menuHold ms, or the knob tilted knobHold ms, opens Apps or CarPlay, each by its own setting
  * (menu, com, media, knobUp, knobDown, knobLeft, knobRight; "Nothing" by default): holds.js.
  */
 const mgu = require('./kit/mgu');
@@ -62,6 +63,13 @@ function background(bg) {
         if (!cp || !cp.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no CarPlay connection'));
         return signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000);
     };
+    // up to 0.3.1 one checkbox (carplayHold) for both keys: off = CarPlay on the press, now 'carplay' for each key that opens CarPlay
+    if (settings.get('carplayHold') === false) {
+        ['nav', 'map'].forEach((k) => { if (settings.get(k + 'Carplay') === true) settings.set(k + 'Hold', 'carplay'); });
+        settings.set('carplayHold', null);
+    }
+    // a hold to tell apart from a short press? Not when both open CarPlay
+    const holdCounts = (key) => settings.get(key + 'Hold') !== 'carplay';
     // the "NAV/MAP check" screen: what followed the last presses (trace.js), kept in memory only
     let checkListener = null;
     const field = (f) => (hmc && hmc.proxy ? hmc.proxy.getValue(f, 1500) : Promise.reject(new Error('no HMIContext')));
@@ -70,27 +78,28 @@ function background(bg) {
         read: () => Promise.all([field('currentGraphicalContext'), field('currentActiveApplication').catch(() => null)]).then(([context, app]) => ({ context, app })),
         show: showScreen,
         keep: (key) => settings.get(key === 'NAV' ? 'navCarplay' : 'mapCarplay') === true && settings.get('carplaySecond') !== true,
-        hold: () => settings.get('carplayHold') !== false,
+        hold: (key) => holdCounts(key.toLowerCase()),
         changed: () => { if (checkListener) checkListener(); },
     });
     // NAV / MAP -> CarPlay: each key by its own setting (navCarplay, mapCarplay; off = BMW's own), its own delay (carplayDelay)
     const keys = carplay.createController({
-        get: (k) => (k === 'nav' ? settings.get('navCarplay') === true : k === 'map' ? settings.get('mapCarplay') === true
-            : k === 'hold' ? settings.get('carplayHold') !== false : k === 'second' ? settings.get('carplaySecond') === true : k === 'delay' ? Number(settings.get('carplayDelay')) || 0 : true),
+        get: (k, key) => (k === 'nav' ? settings.get('navCarplay') === true : k === 'map' ? settings.get('mapCarplay') === true
+            : k === 'hold' ? holdCounts(key) : k === 'second' ? settings.get('carplaySecond') === true : k === 'delay' ? Number(settings.get('carplayDelay')) || 0 : true),
         now: () => Date.now(), setTimeout, clearTimeout,
         request: () => trace.asked(askCarplay()),
     });
-    // MENU, COM, MEDIA and the knob held (holds.js), apart from "Enabled" like NAV / MAP
+    // the keys and the knob held (holds.js), apart from "Enabled" like NAV / MAP
     let owner = null;                                  // CarPlayManager's screen owner: PROJECTED = CarPlay
     const holds = createHolds({
-        action: (key) => settings.get(HOLDS[key]),
+        action: (key) => (key !== 'nav' && key !== 'map' ? settings.get(HOLDS[key])
+            : settings.get(key + 'Hold') === 'carplay' && settings.get(key + 'Carplay') === true ? 'none' : settings.get(key + 'Hold')),
         holdMs: (tilt) => settings.get(tilt ? 'knobHold' : 'menuHold'),
         setTimeout, clearTimeout,
         show: (action) => (action === 'apps' ? showScreen(APPS) : askCarplay()),
         shown: (action) => (action === 'apps' ? field('currentGraphicalContext').then((c) => (c && c.visibleContext !== undefined ? Number(c.visibleContext) === APPS.visibleContext : null))
             : owner === null ? null : owner === 'PROJECTED'),
-        // the tilt takes the screen: whatever still brings CarPlay back after a NAV / MAP press ends, as with any other key
-        tilted: () => ['TASTE_KURZ_GEDRUECKT', 'KEINE_BETAETIGUNG'].forEach((s) => { const v = { frontOperationButtonKnob: s }; trace.onButtons(v); keys.onButtons(v); }),
+        // the hold takes the screen: whatever still brings CarPlay back after a NAV / MAP press ends
+        taken: () => { trace.taken(); keys.taken(); },
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
     log.info('auto drive mode ' + bg.spec.version + ': ' + JSON.stringify({ low: settings.get('low'), high: settings.get('high'),

@@ -14,7 +14,7 @@ const KEYS = { frontOperationButton6: 'NAV', frontOperationButton7: 'MAP' };
 
 const idOf = (c) => (c && typeof c === 'object' && c.visibleContext !== undefined && c.visibleContext !== null ? Number(c.visibleContext) : null);
 
-/** o: { now, setTimeout, read() -> Promise<{ app, context }>, show(context) -> Promise<reply>, keep(key), hold(), changed() } */
+/** o: { now, setTimeout, read() -> Promise<{ app, context }>, show(context) -> Promise<reply>, keep(key), hold(key), changed() } */
 function createTrace(o) {
     const recs = [], was = {};
     let owner = '?', turn = 0, count = 0, carplay = null;
@@ -46,7 +46,7 @@ function createTrace(o) {
         READS.forEach((t) => o.setTimeout(() => { if (mine === turn) read(r); }, t));
         o.setTimeout(() => {
             if (mine !== turn || !carplay || r.id === null || r.id === idOf(carplay) || !o.keep(key)) return;
-            if (o.hold() && (r.heldFor === null || r.heldFor >= SHORT_MS)) return;          // a long press: BMW's own
+            if (o.hold(key) && (r.heldFor === null || r.heldFor >= SHORT_MS)) return;          // a long press: BMW's own
             answer(r.shows, r, Promise.resolve().then(() => o.show(carplay)));
         }, SHOW_MS);
         changed();
@@ -64,6 +64,8 @@ function createTrace(o) {
                 } else if (!is && before && KEYS[b] && cur() && cur().key === KEYS[b]) cur().heldFor = ms(cur());
             });
         },
+        /** another action took the screen: the last press is over */
+        taken() { turn++; if (recs[0]) recs[0].over = true; },
         onScreen(v) {
             const x = v && typeof v === 'object' ? v.screenOwner : v;
             if (x !== 'NATIVE' && x !== 'PROJECTED') return;

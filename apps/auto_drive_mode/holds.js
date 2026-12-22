@@ -3,24 +3,26 @@
  * holds.js - a key or the knob of the controller held does what its setting says: 'apps' (the car's Apps screen),
  * 'carplay', or 'none' (default). Without car or kit code (tests run it on a fake clock).
  *
- * Keys (FrontCCU.statusPushButtonsState, found with NAV Probe on the owner's BMW G30): MENU = 1, COM = 4, MEDIA = 5.
+ * Keys (FrontCCU.statusPushButtonsState, found with NAV Probe on the owner's BMW G30): MENU = 1, COM = 4, MEDIA = 5, NAV = 6, MAP = 7.
  * The car opens its own screen on the press itself and does nothing more for a hold, so the action comes on top of that
  * screen, once, while the key is still down. A short press stays the car's own.
  * The knob tilted up, right, down or left (FrontCCU.statusRotaryEncoderState, sent with every turn of the knob too: only
  * a change of the tilt counts). The car acts on a tilt when it is let go, if it was held less than 2 s: that may leave
  * the screen just opened. So the screen is looked at CHECK_MS after the release and asked for once more if it is gone.
- * CarPlay asked for right after a key's press can be lost to the car's own screen (carplay.js): looked at the same way.
+ * CarPlay asked for right after a key's press can be lost to the car's own screen (carplay.js), and BMW's map may come late
+ * after NAV or MAP: looked at the same way, CHECK_MS after the request.
  * Any other key or movement of the knob ends that: the driver goes elsewhere.
  */
-const KEYS = { frontOperationButton1: 'menu', frontOperationButton4: 'com', frontOperationButton5: 'media' };
+const KEYS = { frontOperationButton1: 'menu', frontOperationButton4: 'com', frontOperationButton5: 'media', frontOperationButton6: 'nav', frontOperationButton7: 'map' };
 const TILTS = { NORD: 'up', OST: 'right', SUED: 'down', WEST: 'left' };
+const MAPS = ['nav', 'map'];
 const DOWN = ['TASTE_KURZ_GEDRUECKT', 'TASTE_LANG_GEDRUECKT'];
 const HOLD_MS = 400, TILT_MS = 1000, CHECK_MS = 500;
 const APPS = { visibleContext: 20588, focusIndex: 23259, listIndex: 1 };       // the HMI's number of the Apps screen (NAV Probe)
 
 /**
  * o: { action(key) -> 'none' | 'apps' | 'carplay', holdMs(tilt) -> ms, setTimeout, clearTimeout,
- *      show(action), shown(action) -> true / false / null (not known), or a Promise of it; tilted() before a tilt's action }
+ *      show(action), shown(action) -> true / false / null (not known), or a Promise of it; taken() before the action of a tilt, NAV or MAP }
  */
 function createHolds(o) {
     const was = {};
@@ -48,9 +50,9 @@ function createHolds(o) {
             timer = null;
             if (held !== h) return;
             h.fired = true;
-            if (isTilt && o.tilted) o.tilted();
+            if ((isTilt || MAPS.indexOf(key) >= 0) && o.taken) o.taken();
             show(h.action);
-            if (!isTilt && h.action === 'carplay') look(h.action);
+            if (!isTilt && (h.action === 'carplay' || MAPS.indexOf(key) >= 0)) look(h.action);
         }, Number(o.holdMs(isTilt)) || (isTilt ? TILT_MS : HOLD_MS));
     }
     function up(key) {
