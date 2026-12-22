@@ -2,7 +2,7 @@
   "id": "nav_probe",
   "title": "NAV Probe",
   "description": "A test program for the developer: finds out how holding the MENU button could open the car's Apps menu. Learns the number of the Apps screen while you open it by hand, then asks the car for that screen when MENU is held. Logs the controller's buttons and the screen in front. It only asks the car to show a screen (Apps, CarPlay or its own); nothing else is sent. - Press Find Apps, open Apps by hand, wait 5 seconds and open this app again. - Go to another screen and hold MENU for a second. - Press Auto and film the screen for one round.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",

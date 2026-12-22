@@ -81,7 +81,7 @@ assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join(
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.3.1');
+assert.strictEqual(spec.version, '0.3.2');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], 'rs', k + '.' + f)));
@@ -103,6 +103,15 @@ const atlas = JSON.parse(fs.readFileSync(path.join(KIT_ROOT, 'localization', 'fo
 const glyphs = new Set();
 atlas.sizes.forEach((s) => Object.keys(s.glyphs).forEach((g) => glyphs.add(Number(g))));
 Object.keys(words).forEach((k) => [...words[k]].forEach((ch) => assert.ok(ch.codePointAt(0) < 128 || glyphs.has(ch.codePointAt(0)), 'font: ' + ch)));
+
+// the language overlay of the build keeps the fields the app reads itself (0.3.1 lost currentGraphicalContext there)
+const merged = JSON.parse(execFileSync('python3', ['-c', `import sys, json; sys.path.insert(0, "ru/auto_language"); import auto_language as a
+m = {"proxies": {a.HMI_CONTEXTS[0][0]: {"instances": "HMI_CID", "attributes": {"currentGraphicalContext": "rs"}, "methods": ["x"]}}}
+a.add_language_field(m); print(json.dumps(m["proxies"]))`], { cwd: ROOT, encoding: 'utf8' }));
+assert.deepStrictEqual(merged, {
+    'de.bmw.infotainment.hmi.hmicontext.HMIContext': { instances: 'HMI_CID', attributes: { currentGraphicalContext: 'rs', currentDisplayLanguage: 'rs' }, methods: ['x'] },
+    'de.bmw.infotainment.hmi.hmicontext2.HMIContext2': { instances: '1', attributes: { currentDisplayLanguage: 'rs' } },
+});
 
 /* ---------- context.js: other sources, refusals ---------- */
 async function contextTest() {
@@ -169,7 +178,7 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.3\.1 /.test(bg.events()[0]));
+    assert(/^==== start 0\.3\.2 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
