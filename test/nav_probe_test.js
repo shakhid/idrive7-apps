@@ -81,7 +81,7 @@ assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join(
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.4.0');
+assert.strictEqual(spec.version, '0.4.1');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], 'rs', k + '.' + f)));
@@ -175,10 +175,13 @@ async function mainTest() {
     bg.mark();
     handlers['CarPlayManager.projectedGuidanceActive'](true);
     handlers['Guidance.guidingProvider']('CAR_PLAY');
+    handlers['FrontCCU.statusRotaryEncoderState']({ frontRotaryEncoderDeflection: 'NORD_KURZ_GEDRUECKT' });
+    handlers['FrontCCU.statusRotaryEncoderState']({ frontRotaryEncoderDeflection: 'MITTELSTELLUNG' });
+    assert(/^Knob up: held/.test(bg.buttons.page('en').rows[0].big) && !/statusRotaryEncoderState/.test(bg.events().join('\n')), 'the knob: shown, not logged');
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.4\.0 /.test(bg.events()[0]));
+    assert(/^==== start 0\.4\.1 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
@@ -259,12 +262,35 @@ async function mainTest() {
     delete process.env.MGU_SOMEIP_CATALOG;
 }
 
+function knobTest(createButtons) {
+    let now = 0, asked = 0, changes = 0, timers = [];
+    const b = createButtons({ now: () => now, setTimeout: (fn, ms) => { const x = { fn, at: now + ms }; timers.push(x); return x; }, clearTimeout: (x) => { timers = timers.filter((y) => y !== x); },
+        ask() { asked++; }, changed() { changes++; }, log() {} });
+    const to = (t) => { now = t; timers.filter((x) => x.at <= t).forEach((x) => { timers = timers.filter((y) => y !== x); x.fn(); }); };
+    let turn = 0;
+    const knob = (d) => b.onKnob({ frontRotaryEncoderOperation: turn++, frontRotaryEncoderPushButton: 'KEINE_BETAETIGUNG', frontRotaryEncoderDeflection: d });
+    b.onKnob(null); b.onKnob({}); knob('SIGNAL_UNBEFUELLT');
+    for (let i = 0; i < 50; i++) knob('MITTELSTELLUNG');
+    assert.strictEqual(changes, 0, 'turning the knob does nothing');
+    knob('NORD_KURZ_GEDRUECKT'); knob('NORD_KURZ_GEDRUECKT'); to(2000); knob('NORD_LANG_GEDRUECKT'); to(3000); knob('MITTELSTELLUNG');
+    assert.deepStrictEqual(b.page('ru').rows, [{ big: 'Джойстик вверх: держали 3,0 с, долгое', small: 'BMW: экран не менялся' }]);
+    // from one side straight to the other: two presses
+    knob('OST_KURZ_GEDRUECKT'); to(3200); knob('WEST_KURZ_GEDRUECKT'); to(3500); knob('MITTELSTELLUNG');
+    assert.deepStrictEqual(b.page('en').rows.slice(0, 2).map((x) => x.big), ['Knob left: held 0.3 s', 'Knob right: held 0.2 s']);
+    assert.strictEqual(timers.length, 0, 'the test is off');
+    b.toggle();
+    knob('SUED_KURZ_GEDRUECKT'); to(4400); knob('MITTELSTELLUNG'); to(6000);
+    assert.strictEqual(timers.length, 0);
+    knob('SUED_KURZ_GEDRUECKT'); to(7000); to(9000); knob('MITTELSTELLUNG');
+    return Promise.resolve().then(() => assert.strictEqual(asked, 1, 'once, only for the long tilt'));
+}
+
 function buttonsTest() {
     const { createButtons } = require(path.join(APP_SRC, 'buttons'));
     let now = 0;
     const b = createButtons({ now: () => now, setTimeout: () => 1, clearTimeout() {}, ask() {}, changed() {}, log() {} });
     const key = (n, v) => { const o = {}; for (let i = 1; i < 8; i++) o['frontOperationButton' + i] = i === n ? v : 'KEINE_BETAETIGUNG'; o.frontOperationButton8 = 'SIGNAL_UNBEFUELLT'; b.onButtons(o); };
-    assert.deepStrictEqual(b.page('en').rows, [{ big: 'Press or hold a button on the controller', small: '' }]);
+    assert.deepStrictEqual(b.page('en').rows, [{ big: 'Press a button or tilt the knob', small: '' }]);
     b.onScreen({ visibleContext: 20000 }); b.onApp('HOME');
     key(3, 'TASTE_KURZ_GEDRUECKT');
     assert.strictEqual(b.page('en').rows[0].big, 'Button 3: pressed');
@@ -277,11 +303,11 @@ function buttonsTest() {
     assert.deepStrictEqual(b.page('en').rows[0], { big: 'Button 6 (NAV): held 0.2 s', small: 'BMW: the screen did not change' });
     assert.strictEqual(b.page('en').test, 'Hold test is off');
     assert.strictEqual(b.toggle(), true);
-    assert.strictEqual(b.page('en').test, 'Hold test is on: COM or MEDIA held opens Apps');
+    assert.strictEqual(b.page('en').test, 'Hold test is on: COM, MEDIA or a tilt held opens Apps');
     for (let i = 0; i < 9; i++) { key(1, 'TASTE_KURZ_GEDRUECKT'); key(0); }
-    assert.strictEqual(b.page('en').rows.length, 5);
+    assert.strictEqual(b.page('en').rows.length, 7);
     assert.strictEqual(b.toggle(), false, 'off again');
+    return knobTest(createButtons);
 }
 
-buttonsTest();
-contextTest().then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });
+Promise.resolve(buttonsTest()).then(contextTest).then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });

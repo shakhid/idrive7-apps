@@ -20,7 +20,7 @@
  *     then turns the Hold MENU test on: MENU held 0.7 s asks the HMI for that screen (HMIControl.requestGraphicalContext).
  *     Without a learned screen the test opens this app's own screen. Open Apps asks for the screen once.
  *   - Since 0.4, Buttons (the first page): the number of any key pressed, how long it was held, what came on the screen,
- *     and the hold test: COM or MEDIA held asks for the Apps screen (buttons.js). For adding them to the other apps.
+ *     and the hold test: COM or MEDIA held asks for the Apps screen (buttons.js); since 0.4.1 the knob's tilts too. For adding them to the other apps.
  *   - Interfaces, Details, Types: what the head unit's SOME/IP catalog (/etc/oap/someip/someip-interfaces.json) has
  *     about the buttons, CarPlay and the HMI's screens and applications (finder.js).
  *   - QR events, QR catalog: the same as QR codes (the kit's QR log: kit/runtime/qrlog.js) for phone photos or a
@@ -42,7 +42,7 @@ const CATALOG = process.env.MGU_SOMEIP_CATALOG || '/etc/oap/someip/someip-interf
 const AUTO_MS = 3000;     // the QR pages' slide show: a page every 3 seconds, round and round
 // what is watched (read only); the instance from the catalog when it names one, else this one
 const LIVE = [
-    { iface: 'de.bmw.infotainment.controlelements.FrontCCU', inst: '1', fields: ['statusPushButtonsState'] },
+    { iface: 'de.bmw.infotainment.controlelements.FrontCCU', inst: '1', fields: ['statusPushButtonsState', 'statusRotaryEncoderState'] },
     { iface: 'de.bmw.infotainment.a4a.carplay.CarPlayManager', inst: 'CarPlayManagerInst1', fields: ['projectedGuidanceActive', 'projectedGuidanceMetadataAvailable', 'projectedSpeechActive', 'projectedTelephonyActive'], events: ['onScreenChange'] },
     { iface: 'de.bmw.infotainment.sdi.aap.androidautoprojectedmanager.AndroidAutoProjectedManager', inst: 'AndroidAutoProjectedManagerInst1', fields: ['projectedGuidanceActive', 'projectedGuidanceMetadataAvailable'] },
     { iface: 'de.bmw.infotainment.navigation.guiding.Guidance', inst: 'Main_Instance', fields: ['guidanceState', 'guidingProvider'] },
@@ -140,7 +140,8 @@ function background(bg) {
         Object.keys(v).forEach((k) => { if (v[k] !== 'KEINE_BETAETIGUNG' && v[k] !== 'SIGNAL_UNBEFUELLT') o[k] = v[k]; });
         return o;
     };
-    const handler = (name) => (v) => {
+    // the knob: a message with every turn, so it is not kept as an event
+    const handler = (name) => (name === 'BTN.statusRotaryEncoderState' ? buttons.onKnob : (v) => {
         const key = JSON.stringify(v);
         latest[name] = v;
         if (lastValue[name] === key) return;   // the car repeats itself: each change once
@@ -149,7 +150,7 @@ function background(bg) {
         if (name === 'BTN.statusPushButtonsState') { menuKey(v); buttons.onButtons(v); }
         if (name === 'HMI.currentGraphicalContext') buttons.onScreen(v);
         if (name === 'HMI.currentActiveApplication') buttons.onApp(v);
-    };
+    });
     // read only: subscriptions, one interface at a time
     const watching = LIVE.reduce((p, it) => p.then(() => {
         const handlers = {}, tag = SHORT[it.iface.split('.').pop()];
@@ -327,8 +328,8 @@ mgu.run({
             const p = bgx.buttons.page(getLanguage());
             cv.text(p.test, 40, 112, 32, bgx.buttons.testing() ? th.accent : th.dim, { literal: true });
             p.rows.forEach((x, i) => {
-                cv.text(x.big, 40, 168 + i * 78, 40, th.text, { font: 'bold', literal: true });
-                cv.text(x.small, 40, 200 + i * 78, 25, th.dim, { literal: true });
+                cv.text(x.big, 40, 156 + i * 54, 32, th.text, { font: 'bold', literal: true });
+                cv.text(x.small, 40, 179 + i * 54, 21, th.dim, { literal: true });
             });
         }
 
