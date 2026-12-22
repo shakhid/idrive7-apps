@@ -354,8 +354,9 @@ test('the car is asked for a mode and nothing else, in the car\'s own request', 
     assert.strictEqual((main.match(/signals\.set\(/g) || []).length, 1, 'one write in the app');
     assert.ok(/signals\.set\(fes\.proxy, 'fesVehicleDynamicSwitchHMI'/.test(main));
     assert.ok(!/setInterval/.test(main + fs.readFileSync(path.join(APP, 'logic.js'), 'utf8') + fs.readFileSync(path.join(APP, 'carplay.js'), 'utf8')), 'no polling');
-    // one call: CarPlay's screen on a NAV / MAP press (settings navCarplay, mapCarplay), nothing else
-    assert.deepStrictEqual(main.match(/signals\.call\([^)]*\)/g), ["signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000)"]);
+    // two calls: CarPlay's screen on a NAV / MAP press (navCarplay, mapCarplay), the Apps screen on MENU held (menu), nothing else
+    assert.deepStrictEqual(main.match(/signals\.call\([^)]*\)/g), ["signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000)",
+        "signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context: APPS }, 3000)"]);
 });
 
 test('the screen lines, in English and (with the language set) Russian', () => {
@@ -386,14 +387,14 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.2.3');
+    assert.strictEqual(spec.version, '0.2.4');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'delay', 'down', 'enabled', 'high', 'low', 'manual', 'mapCarplay', 'navCarplay', 'up']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplayHold', 'delay', 'down', 'enabled', 'high', 'low', 'manual', 'mapCarplay', 'menu', 'navCarplay', 'up']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -415,11 +416,14 @@ test('release: the component is registered with its version and a Russian descri
 
 testAsync('NAV / MAP open CarPlay, each by its own setting: NAV to CarPlay\'s controller; off by default (BMW\'s own)', async () => {
     assert.strictEqual(fs.readFileSync(path.join(APP, 'carplay.js'), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'logic.js'), 'utf8'), 'carplay.js = apps/nav_to_carplay/logic.js');
+    assert.strictEqual(fs.readFileSync(path.join(APP, 'menu.js'), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'menu.js'), 'utf8'), 'menu.js = apps/nav_to_carplay/menu.js');
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
     ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'bool'); assert.strictEqual(by[k].default, false); });
     assert.strictEqual(by.carplayDelay.default, 0);
+    assert.strictEqual(by.carplayHold.default, true);
+    assert.strictEqual(by.menu.default, false);
     const nto = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'nav_to_carplay', 'app.json'), 'utf8'));
-    ['de.bmw.infotainment.controlelements.FrontCCU', 'de.bmw.infotainment.a4a.carplay.CarPlayManager'].forEach((i) => assert.deepStrictEqual(spec.signals[i], nto.signals[i], i));
+    ['de.bmw.infotainment.controlelements.FrontCCU', 'de.bmw.infotainment.a4a.carplay.CarPlayManager', 'de.bmw.infotainment.hmi.hmicontrol.HMIControl'].forEach((i) => assert.deepStrictEqual(spec.signals[i], nto.signals[i], i));
     const os = require('os');
     const S = fs.mkdtempSync(path.join(os.tmpdir(), 'admo_'));
     for (const f of fs.readdirSync(APP)) if (/\.js(on)?$/.test(f)) fs.copyFileSync(path.join(APP, f), path.join(S, f));
@@ -465,6 +469,18 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: NAV to CarPlay\'s co
     handlers.statusPushButtonsState(press(7, IDLE));
     await new Promise((res) => setTimeout(res, 100));
     assert.strictEqual(calls.length, 1, 'held 0.8 s: BMW\'s own');
+    cfg.carplayHold = false;
+    handlers.statusPushButtonsState(press(7, 'TASTE_KURZ_GEDRUECKT'));
+    await new Promise((res) => setTimeout(res, 800));
+    handlers.statusPushButtonsState(press(7, IDLE));
+    await new Promise((res) => setTimeout(res, 100));
+    assert.strictEqual(calls.length, 2, 'the long press switched off: CarPlay');
+    const holdMenu = async () => { handlers.statusPushButtonsState(press(1, 'TASTE_KURZ_GEDRUECKT')); await new Promise((res) => setTimeout(res, 760)); handlers.statusPushButtonsState(press(1, IDLE)); };
+    await holdMenu();
+    assert.strictEqual(calls.length, 2, 'MENU off by default');
+    cfg.menu = true;
+    await holdMenu();
+    assert.deepStrictEqual(calls[2], ['de.bmw.infotainment.hmi.hmicontrol.HMIControl', 'HMI_CID', 'requestGraphicalContext', { initiator: 'SPEECH', context: { visibleContext: 20588, focusIndex: 23259, listIndex: 1 } }]);
 });
 
 console.log(passed + ' tests passed');

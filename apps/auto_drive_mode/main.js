@@ -13,18 +13,22 @@
  * "NAV opens CarPlay" / "MAP opens CarPlay" (settings navCarplay, mapCarplay, each off by default = BMW's own): the same
  * as the NAV to CarPlay app, with its controller (carplay.js, a copy of apps/nav_to_carplay/logic.js; the test keeps
  * them the same). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
- * url "") when it is let go, after the carplayDelay setting (0 by default); a key held 0.7 s or longer is left to BMW.
+ * url "") when it is let go, after the carplayDelay setting (0 by default); a key held 0.7 s or longer is left to BMW,
+ * unless the setting carplayHold is off (then it opens CarPlay too).
+ * "Holding MENU opens Apps" (setting menu, off by default): menu.js, a copy of apps/nav_to_carplay/menu.js.
  */
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
 const { watchState } = require('./vehiclestate');
 const { statusLines, request } = require('./view');
 const carplay = require('./carplay');
+const { createMenuHold, APPS } = require('./menu');
 
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
 const CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
+const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
 
 function background(bg) {
     const { settings, signals } = bg;
@@ -41,16 +45,25 @@ function background(bg) {
         log: (line) => log.info(line),
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
     });
-    let cp = null;
+    let cp = null, hmi = null;
     // NAV / MAP -> CarPlay: each key by its own setting (navCarplay, mapCarplay; off = BMW's own), its own delay (carplayDelay)
     const keys = carplay.createController({
         get: (k) => (k === 'nav' ? settings.get('navCarplay') === true : k === 'map' ? settings.get('mapCarplay') === true
-            : k === 'delay' ? Number(settings.get('carplayDelay')) || 0 : true),
+            : k === 'hold' ? settings.get('carplayHold') !== false : k === 'delay' ? Number(settings.get('carplayDelay')) || 0 : true),
         now: () => Date.now(), setTimeout, clearTimeout,
         request: () => {
             if (!cp || !cp.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no CarPlay connection'));
             return signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000);
         },
+    });
+    const menu = createMenuHold({
+        get: (k) => (k === 'menu' ? settings.get('menu') === true : true),     // like NAV / MAP, apart from "Enabled"
+        setTimeout, clearTimeout,
+        request: () => {
+            if (!hmi || !hmi.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no HMI connection'));
+            return signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context: APPS }, 3000);
+        },
+        log: (line) => log.info(line),
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
     log.info('auto drive mode ' + bg.spec.version + ': ' + JSON.stringify({ low: settings.get('low'), high: settings.get('high'),
@@ -67,7 +80,9 @@ function background(bg) {
             cp = s;
             return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', keys.onScreen), log) : null;
         })
-        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', keys.onButtons) }, log))
+        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', (v) => { menu.onButtons(v); keys.onButtons(v); }) }, log))
+        .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
+        .then((s) => { hmi = s; })
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
     return { ctrl, keys, setListener: (fn) => { listener = fn; } };
 }

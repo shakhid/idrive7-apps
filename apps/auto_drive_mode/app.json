@@ -1,8 +1,8 @@
 {
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode",
-  "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the NAV to CarPlay app; off by default). CarPlay opens when you let go of a short press, a longer hold (0.7 s) keeps BMW navigation, the delay can be set. The BMW map may flash for a moment first.",
-  "version": "0.2.3",
+  "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the NAV to CarPlay app; off by default). CarPlay opens when you let go of a short press, a longer hold (0.7 s) keeps BMW navigation (can be switched off: then it opens CarPlay too), the delay can be set. The BMW map may flash for a moment first. - Optional, off by default: holding MENU (0.7 s) opens the car's Apps screen. The main menu shows first for a moment. Tested on one BMW G30.",
+  "version": "0.2.4",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -34,7 +34,7 @@
       "vehicleConditionNoCrc": "s"
     },
     "de.bmw.infotainment.controlelements.FrontCCU": {
-      "_optional": "the controller's NAV and MAP buttons (read only)",
+      "_optional": "the controller's NAV, MAP and MENU buttons (read only)",
       "statusPushButtonsState": "rs"
     },
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
@@ -45,6 +45,13 @@
       ],
       "_broadcasts": [
         "onScreenChange"
+      ]
+    },
+    "de.bmw.infotainment.hmi.hmicontrol.HMIControl": {
+      "_optional": "opening the car's Apps screen when MENU is held (one request, only with the setting on)",
+      "_instances": "HMI_CID",
+      "_methods": [
+        "requestGraphicalContext"
       ]
     }
   },
@@ -334,6 +341,18 @@
     {
       "key": "mapCarplay",
       "label": "MAP opens CarPlay",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "carplayHold",
+      "label": "Holding NAV/MAP opens BMW map",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "menu",
+      "label": "Holding MENU opens Apps",
       "type": "bool",
       "default": false
     },
