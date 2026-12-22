@@ -109,17 +109,18 @@ test('a long press is left to the car (BMW navigation): held past 0.7 s, or repo
     assert.strictEqual(r.asks.length, 1);
 });
 
-test('with "hold" off a long press opens CarPlay too, on the release; a key switched off stays BMW\'s', async () => {
+test('with "hold" off CarPlay opens on the press, held or not (more in auto_drive_mode_test.js); a key switched off stays BMW\'s', async () => {
     assert.strictEqual(spec.settings.find((x) => x.key === 'hold').default, true, 'as before by default');
     const r = rig({ delay: 0, hold: false, map: false });
     r.c.onButtons(NAV());
+    await r.advance(0);
+    assert.strictEqual(r.asks.length, 1, 'the key still down');
     await r.advance(2000);
     r.c.onButtons(NAV(LONG));
     await r.advance(1000);
-    assert.strictEqual(r.asks.length, 0, 'not while the key is down');
     r.c.onButtons(keys());
     await r.advance(10);
-    assert.strictEqual(r.asks.length, 1);
+    assert.strictEqual(r.asks.length, 1, 'nothing more on the release');
     await r.advance(2000);
     r.c.onButtons(MAP());
     await r.advance(1000);
@@ -219,7 +220,7 @@ test('a burst of presses asks once; a refusal or an error is shown, not retried'
     r.c.onButtons('x');
 });
 
-test('MENU held 0.7 s asks for Apps once, while still down; short presses, the setting off and errors do nothing more', async () => {
+test('MENU held long enough asks for Apps once, while still down; short presses, the setting off and errors do nothing more', async () => {
     const { createMenuHold, HOLD_MS } = require(path.join(APP, 'menu.js'));
     const cfg = { menu: true }, log = [];
     let asks = 0, timer = null, reply = () => Promise.resolve({ errorCode: 'OK' });
@@ -289,6 +290,9 @@ test('main.js: background wiring, the one request and its url', async () => {
     cfg.menu = true;
     await holdMenu();
     assert.deepStrictEqual(calls, [['de.bmw.infotainment.hmi.hmicontrol.HMIControl', 'HMI_CID', 'requestGraphicalContext', { initiator: 'SPEECH', context: { visibleContext: 20588, focusIndex: 23259, listIndex: 1 } }]]);
+    calls.length = 0; cfg.menuHold = '1000';
+    await holdMenu();
+    assert.deepStrictEqual(calls, [], 'its own time');
     const src = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
     assert.strictEqual((src.match(/signals\.call\(/g) || []).length, 2, 'two calls in the code');
     assert(!/executeFunction/.test(src));
@@ -298,7 +302,7 @@ test('main.js: background wiring, the one request and its url', async () => {
 test('app.json: id, version, autostart, read-only keys, the one method; the words and the font', () => {
     assert.strictEqual(spec.id, 'nav_to_carplay');
     assert.strictEqual(spec.title, 'NAV to CarPlay');
-    assert.strictEqual(spec.version, '0.1.6');
+    assert.strictEqual(spec.version, '0.1.7');
     const png = fs.readFileSync(path.join(APP, 'icon.png'));
     assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
     assert.strictEqual(png.readUInt32BE(20), 140);
@@ -308,13 +312,16 @@ test('app.json: id, version, autostart, read-only keys, the one method; the word
     const cp = spec.signals['de.bmw.infotainment.a4a.carplay.CarPlayManager'];
     assert.deepStrictEqual(cp._methods, ['requestProjectedScreen']);
     assert.deepStrictEqual(cp._broadcasts, ['onScreenChange']);
-    assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled', 'nav', 'map', 'hold', 'menu', 'delay']);
+    assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled', 'nav', 'map', 'hold', 'menu', 'menuHold', 'delay']);
     assert.strictEqual(spec.settings.find((s) => s.key === 'menu').default, false, 'MENU is opt-in');
+    const adm = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'auto_drive_mode', 'app.json'), 'utf8'));
+    const mh = (x) => x.settings.find((s) => s.key === 'menuHold');
+    assert.deepStrictEqual(mh(spec), mh(adm), 'the same hold times as Auto Drive Mode');
     assert.deepStrictEqual(spec.signals['de.bmw.infotainment.hmi.hmicontrol.HMIControl']._methods, ['requestGraphicalContext']);
     const comp = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components.find((c) => c.id === 'nav_to_carplay');
     assert(comp && comp.title === 'NAV to CarPlay' && /^English: .* Русский: /.test(comp.description) && comp.description.indexOf('•') < 0);
     const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["nav_to_carplay"]))'], { cwd: ROOT, encoding: 'utf8' }));
-    [spec.title, spec.description].concat(spec.settings.map((s) => s.label)).forEach((e) => assert.ok(words[e], 'ru: ' + e));
+    [spec.title, spec.description].concat(spec.settings.map((s) => s.label), ['400 (recommended)']).forEach((e) => assert.ok(words[e], 'ru: ' + e));
     assert.strictEqual(words[spec.title], spec.title, 'the name stays English');
     const atlas = JSON.parse(fs.readFileSync(path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'localization', 'fonts', 'cyrillic-ru.json'), 'utf8'));
     const glyphs = new Set();
