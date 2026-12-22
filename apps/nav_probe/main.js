@@ -2,6 +2,7 @@
 /*
  * nav_probe - "NAV Probe": a test program for finding out how the NAV button could always open CarPlay. It subscribes
  * to a few values and reads a file; the one request it sends is the Open CarPlay button's (below), on a press only.
+ * Since 0.3 it also looks for a way to open the car's own Apps menu when MENU is held (see Apps search).
  *
  *   - Events: what the car reports while you press the buttons and start or stop a route in CarPlay: the controller's
  *     buttons (FrontCCU.statusPushButtonsState: which id is NAV), CarPlay's and Android Auto's "the phone is guiding"
@@ -12,6 +13,11 @@
  *     front (HMIContext.currentActiveApplication, currentGraphicalContext); the Methods page: what the catalog and the
  *     app's installed interface say about requestProjectedScreen and the rest; and the Open CarPlay button, which
  *     calls CarPlayManager.requestProjectedScreen ONCE per press (the only request this app ever sends).
+ *   - Since 0.3, Apps search: every interface of the catalog that could open one of the HMI's screens, with the arguments
+ *     of its methods (finder.js openers), and the HMI's use cases (UseCaseRegistry.useCaseIds, read once). How long
+ *     MENU (frontOperationButton1) was held goes to the events. Hold MENU test (off at start): holding MENU 0.7 s or
+ *     longer opens this app's own screen on the release, to see whether an app may come to the front by itself.
+ *   - QR apps: Apps search and the newest events in one round of codes.
  *   - Interfaces, Details, Types: what the head unit's SOME/IP catalog (/etc/oap/someip/someip-interfaces.json) has
  *     about the buttons, CarPlay and the HMI's screens and applications (finder.js).
  *   - QR events, QR catalog: the same as QR codes (the kit's QR log: kit/runtime/qrlog.js) for phone photos or a
@@ -25,7 +31,7 @@ const mgu = require('./kit/mgu');
 const qr = require('./kit/qr');
 const qrlog = require('./kit/qrlog');
 const { t } = require('./kit/i18n');
-const { scan, detail, shape, eventLines, services, calls, buildArgs, json } = require('./finder');
+const { scan, detail, shape, eventLines, services, calls, buildArgs, json, openers, wrap } = require('./finder');
 
 const CATALOG = process.env.MGU_SOMEIP_CATALOG || '/etc/oap/someip/someip-interfaces.json';
 const AUTO_MS = 3000;     // the QR pages' slide show: a page every 3 seconds, round and round
@@ -39,9 +45,11 @@ const LIVE = [
 ];
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager', OPEN = 'requestProjectedScreen';
 const SHORT = { FrontCCU: 'BTN', CarPlayManager: 'CP', AndroidAutoProjectedManager: 'AA', Guidance: 'NAV', HMIContext: 'HMI' };
-const MAX_EVENTS = 600;
-const SECTIONS = ['Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'QR events', 'QR catalog'];
-const EVENTS_VIEW = 0, METHODS_VIEW = 1, SERVICES_VIEW = 5, QR_EVENTS = 6, QR_CATALOG = 7;
+const UCR = 'de.bmw.infotainment.hmi.usecasemanagement.UseCaseRegistry';
+const MENU_KEY = 'frontOperationButton1', HOLD_MS = 700;
+const MAX_EVENTS = 600, QR_NEWEST = 90;
+const SECTIONS = ['Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'Apps search', 'QR apps', 'QR events', 'QR catalog'];
+const EVENTS_VIEW = 0, METHODS_VIEW = 1, SERVICES_VIEW = 5, APPS_VIEW = 6, QR_APPS = 7, QR_EVENTS = 8, QR_CATALOG = 9;
 const W = 1600, H = 520, PITCH = 33, TOP = 112, LINES = 12;
 const SIZES = ['large', 'medium', 'small'];
 
@@ -53,13 +61,14 @@ function load(log) {
     try { db = JSON.parse(fs.readFileSync(CATALOG, 'utf8')); } catch (e) {
         const why = String(e && e.message || e);
         log.warn('catalog: ' + why);
-        return { db: null, total: 0, ifaces: ['(no catalog: ' + why.slice(0, 70) + ')'], core: ['(no catalog)'], types: ['(no catalog)'], calls: ['(no catalog)'], shape: [] };
+        return { db: null, total: 0, ifaces: ['(no catalog: ' + why.slice(0, 70) + ')'], core: ['(no catalog)'], types: ['(no catalog)'], calls: ['(no catalog)'], openers: ['(no catalog)'], shape: [] };
     }
     const r = scan(db);
     r.db = db;
     r.types = detail(db);
     r.calls = calls(db);
     r.shape = shape(db);
+    r.openers = openers(db);
     log.info('catalog: ' + r.total + ' interfaces, ' + r.ifaces.length + ' interface lines, ' + r.core.length + ' detail lines');
     return r;
 }
@@ -88,15 +97,31 @@ function background(bg) {
         const names = ids && typeof ids === 'object' ? Object.keys(ids) : [];
         return names.indexOf(it.inst) >= 0 || !names.length ? it.inst : names[0];
     };
+    // MENU: how long it was held; with the test on, a long hold opens this app's screen
+    let menuAt = null, holdTest = false, openSelf = null;
+    const isDown = (s) => s === 'TASTE_KURZ_GEDRUECKT' || s === 'TASTE_LANG_GEDRUECKT';
+    const menuKey = (v) => {
+        const down = !!v && isDown(v[MENU_KEY]);
+        if (down) { if (menuAt === null) menuAt = Date.now(); return; }
+        if (menuAt === null) return;
+        const ms = Date.now() - menuAt;
+        menuAt = null;
+        push([stamp(new Date()) + ' MENU held ' + ms + ' ms']);
+        if (!holdTest || ms < HOLD_MS || !openSelf) return;
+        push([stamp(new Date()) + ' HOLD: open own screen']);
+        Promise.resolve().then(openSelf).then(() => push([stamp(new Date()) + ' HOLD: asked']),
+            (e) => push(['HOLD error: ' + String(e && e.message || e).slice(0, 120)]));
+    };
     const handler = (name) => (v) => {
         const key = JSON.stringify(v);
         latest[name] = v;
         if (lastValue[name] === key) return;   // the car repeats itself: each change once
         lastValue[name] = key;
         push(eventLines(stamp(new Date()), name, v));
+        if (name === 'BTN.statusPushButtonsState') menuKey(v);
     };
     // read only: subscriptions, one interface at a time
-    LIVE.reduce((p, it) => p.then(() => {
+    const watching = LIVE.reduce((p, it) => p.then(() => {
         const handlers = {}, tag = SHORT[it.iface.split('.').pop()];
         it.fields.forEach((f) => { handlers[f] = handler(tag + '.' + f); });
         return bg.signals.watch(it.iface, instanceOf(it), handlers, log)
@@ -111,6 +136,31 @@ function background(bg) {
                 }), Promise.resolve());
             });
     }).catch((e) => push(['watch: ' + String(e && e.message || e).slice(0, 80)])), Promise.resolve());
+    // the HMI's use cases (its screens and functions by id), read once per registry instance
+    let useCases = ['(not read yet)'];
+    const readUseCases = () => {
+        const ids = result.db && result.db.instanceIDs && result.db.instanceIDs[UCR];
+        const insts = (ids ? Object.keys(ids) : []).slice(0, 4);
+        if (!insts.length || typeof bg.signals.proxy !== 'function') { useCases = ['(no UseCaseRegistry)']; return Promise.resolve(); }
+        useCases = [];
+        const readIds = {};
+        const put = (l) => { useCases.push(...l); if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } };
+        return insts.reduce((p, inst) => p.then(() => bg.signals.proxy(UCR, inst))
+            .then((px) => {
+                let done = false;
+                return bg.signals.onAvailable(px, (up) => {
+                    if (!up || done) return;
+                    done = true;
+                    px.getValue('useCaseIds', 4000).then((v) => {
+                        const text = json(v), same = readIds[text];
+                        readIds[text] = readIds[text] || inst;
+                        put(same ? ['useCaseIds ' + inst + ': as ' + same] : wrap('useCaseIds ' + inst + ' ' + text).slice(0, 250));
+                    },
+                        (e) => put(['useCaseIds ' + inst + ': ' + String(e && e.message || e).slice(0, 70)]));
+                });
+            }).catch((e) => put(['registry ' + inst + ': ' + String(e && e.message || e).slice(0, 70)])), Promise.resolve());
+    };
+    watching.then(readUseCases).catch((e) => log.warn('use cases: ' + (e && e.message || e)));
     // what the app's installed interface (someipInterfaces, made at install) says about the call and the event
     const installed = () => {
         try {
@@ -154,6 +204,11 @@ function background(bg) {
         },
         mark: () => { marks++; push(['---- mark ' + marks + ' ' + stamp(new Date()) + ' ----']); },
         services: () => services(subs),
+        apps: () => result.openers.concat(['-- use cases'], useCases),
+        useCases: () => useCases,
+        holdTest: () => holdTest,
+        toggleHold: () => { holdTest = !holdTest; push(['---- hold MENU test ' + (holdTest ? 'on' : 'off') + ' ----']); },
+        setOpenSelf: (fn) => { openSelf = fn; },
         setListener: (fn) => { listener = fn; },
     };
 }
@@ -167,14 +222,20 @@ mgu.run({
         const none = (s) => [s];
         const methods = () => ['-- installed interface:'].concat(bgx.installed(), ['-- catalog:'], r.calls);
         const lines = (m) => [bgx.live(), methods(), r.ifaces.length ? r.ifaces : none('(no matching interfaces)'),
-            r.core.length ? r.core : none('(no matching interfaces)'), r.types, bgx.services()][m] || [];
+            r.core.length ? r.core : none('(no matching interfaces)'), r.types, bgx.services(), bgx.apps()][m] || [];
         // the QR texts: the events oldest first (the newest stay when they don't all fit), and the catalog's sections
         const qrText = (m) => (m === QR_EVENTS ? ['== Services'].concat(bgx.services(), ['== Events'], bgx.events()).join('\n')
             : ['== Catalog', r.total + ' interfaces'].concat(r.shape || [], ['== Interfaces'], r.ifaces, ['== Details'], r.core, ['== Types'], r.types, ['== Methods'], methods()).join('\n'));
         let lastOpen = '';
         let m = 0, n = 0, size = 1, qrList = null, qrCodes = {}, dirty = true, auto = false, flipAt = 0;
-        const isQr = () => m === QR_EVENTS || m === QR_CATALOG;
-        const qrLoad = () => { qrList = qrlog.pages(qrText(m), SIZES[size], 'nav_probe ' + ctx.spec.version + (m === QR_EVENTS ? ' events' : ' catalog')); qrCodes = {}; n = Math.min(n, qrList.length - 1); };
+        const isQr = () => m >= QR_APPS;
+        const qrLoad = () => {
+            const codes = (text, what) => qrlog.pages(text, SIZES[size], 'nav_probe ' + ctx.spec.version + ' ' + what);
+            // QR apps: three texts one after another, each with its own page numbers (a text holds 8 codes at most)
+            qrList = m === QR_APPS ? [].concat(codes(bgx.events().slice(-QR_NEWEST).join('\n'), 'events'), codes(bgx.useCases().join('\n'), 'usecases'), codes(r.openers.join('\n'), 'openers'))
+                : codes(qrText(m), m === QR_EVENTS ? 'events' : 'catalog');
+            qrCodes = {}; n = Math.min(n, qrList.length - 1);
+        };
         const pageCount = () => (isQr() ? (qrList ? qrList.length : 1) : Math.max(1, Math.ceil(lines(m).length / LINES)));
 
         function drawQr(cv, th) {
@@ -209,7 +270,7 @@ mgu.run({
             const cv = ctx.canvas(W, H).clear(th.bg);
             // the section on the left, next to the title: the page's right edge is off the car's screen
             cv.text('NAV Probe ' + ctx.spec.version, 40, 52, 34, th.text, { font: 'bold', literal: true });
-            cv.text(t(SECTIONS[m]) + '   ' + (n + 1) + '/' + pageCount() + (lastOpen ? '   ' + t('Open CarPlay') + ': ' + lastOpen : ''), 330, 52, 30, th.accent, { font: 'bold', literal: true });
+            cv.text(t(SECTIONS[m]) + '   ' + (n + 1) + '/' + pageCount() + (lastOpen ? '   ' + t('Open CarPlay') + ': ' + lastOpen : '') + (bgx.holdTest() ? '   ' + t('Hold MENU test') + ': ' + t('on') : ''), 330, 52, 30, th.accent, { font: 'bold', literal: true });
             cv.fillRect(24, 68, W - 48, 2, th.tick);
             if (isQr()) drawQr(cv, th);
             else lines(m).slice(n * LINES, (n + 1) * LINES).forEach((l, i) => cv.text(l, 40, TOP + i * PITCH, 25, th.text, { literal: true }));
@@ -219,17 +280,19 @@ mgu.run({
         const go = () => { dirty = true; return render(); };
         ui.onClick('BTN_NEXT', () => { n = (n + 1) % pageCount(); return go(); });
         ui.onClick('BTN_PREV', () => { n = (n + pageCount() - 1) % pageCount(); return go(); });
-        ui.onClick('BTN_OPEN', () => { lastOpen = '...'; go(); return bgx.open().then((x) => { lastOpen = x; if (m === QR_EVENTS) qrLoad(); return go(); }); });
-        ui.onClick('BTN_MARK', () => { bgx.mark(); if (m === QR_EVENTS) qrLoad(); return go(); });
+        ui.onClick('BTN_OPEN', () => { lastOpen = '...'; go(); return bgx.open().then((x) => { lastOpen = x; if (m === QR_EVENTS || m === QR_APPS) qrLoad(); return go(); }); });
+        bgx.setOpenSelf(() => ui.open('MAIN'));
+        ui.onClick('BTN_HOLD', () => { bgx.toggleHold(); return go(); });
+        ui.onClick('BTN_MARK', () => { bgx.mark(); if (m === QR_EVENTS || m === QR_APPS) qrLoad(); return go(); });
         ui.onClick('BTN_MODE', () => { m = (m + 1) % SECTIONS.length; n = 0; auto = false; if (isQr()) qrLoad(); return go(); });
         ui.onClick('BTN_SIZE', () => { size = (size + 1) % SIZES.length; if (isQr()) { n = 0; qrLoad(); } return go(); });
         ui.onClick('BTN_AUTO', () => {
             auto = !auto; flipAt = Date.now();
-            if (auto && !isQr()) m = QR_EVENTS;
+            if (auto && !isQr()) m = QR_APPS;
             if (auto) { n = 0; qrLoad(); }
             return go();
         });
-        bgx.setListener(() => { if (m === EVENTS_VIEW || m === SERVICES_VIEW || m === METHODS_VIEW) dirty = true; });
+        bgx.setListener(() => { if (m === EVENTS_VIEW || m === SERVICES_VIEW || m === METHODS_VIEW || m === APPS_VIEW) dirty = true; });
         // redraws only when something changed (a button, a new event on the events page, the slide show)
         ctx.loop('MAIN', 4, () => {
             if (auto && isQr() && Date.now() - flipAt >= AUTO_MS) { flipAt = Date.now(); n = (n + 1) % pageCount(); dirty = true; }

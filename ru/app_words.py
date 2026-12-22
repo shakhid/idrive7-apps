@@ -97,7 +97,7 @@ CARPLAY_TURN = {
 
 NAV_PROBE = {
     'NAV Probe': 'NAV Probe',
-    "A test program for the developer: finds out how the NAV and MAP buttons could always open CarPlay. Logs the controller's buttons, CarPlay's state and screen changes, the screen in front and BMW navigation's route state, and lists what the car's signal catalog has about CarPlay and the HMI screens. The Open CarPlay button asks the car once to show CarPlay; nothing else is sent. - Open the app, press Open CarPlay. - Switch to QR events, press Auto and film the screen for one round.": 'Тестовая программа для разработчика: выясняет, как сделать, чтобы кнопки NAV и MAP всегда открывали CarPlay. Записывает нажатия кнопок контроллера, состояние CarPlay и смену его экрана, открытый сейчас экран и состояние маршрута навигации BMW, показывает, что есть в каталоге сигналов машины про CarPlay и экраны. Кнопка «Открыть CarPlay» один раз просит машину показать CarPlay; больше ничего не отправляется. - Откройте приложение, нажмите «Открыть CarPlay». - Переключите на QR события, нажмите Авто и снимите экран на видео за один круг.',
+    "A test program for the developer: finds out how holding the MENU button could open the car's Apps menu. Logs the controller's buttons and how long MENU was held, the screen in front and CarPlay's screen changes, and lists what the car's signal catalog has for opening screens. The Open CarPlay button asks the car once to show CarPlay; with Hold MENU test on, holding MENU opens this app; nothing else is sent. - Press Hold MENU test, go to another screen, hold MENU for a second and let go. - Open Apps by hand, then this app again. - Press Auto and film the screen for one round.": 'Тестовая программа для разработчика: выясняет, как удержанием кнопки MENU открывать меню Apps машины. Записывает кнопки контроллера и сколько держали MENU, открытый сейчас экран и смену экрана CarPlay, показывает, что есть в каталоге сигналов машины для открытия экранов. Кнопка «Открыть CarPlay» один раз просит машину показать CarPlay; если включён «Тест удержания MENU», удержание MENU открывает это приложение; больше ничего не отправляется. - Нажмите «Тест удержания MENU», перейдите на другой экран, подержите MENU секунду и отпустите. - Откройте Apps вручную, потом снова это приложение. - Нажмите «Авто» и снимите экран на видео за один круг.',
     'Next page': 'Следующая страница',
     'Previous page': 'Предыдущая страница',
     'Open CarPlay': 'Открыть CarPlay',
@@ -118,6 +118,9 @@ NAV_PROBE = {
     'Services': 'Службы',
     'QR events': 'QR события',
     'QR catalog': 'QR каталог',
+    'QR apps': 'QR Apps',
+    'Apps search': 'Поиск Apps',
+    'Hold MENU test': 'Тест удержания MENU',
     'Page': 'Страница',
     'Easiest: press Auto and film the screen': 'Проще всего: нажмите «Авто» и снимите экран',
     'for one round (every page, 3 s each).': 'на один круг (каждая страница 3 с).',

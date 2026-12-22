@@ -1,8 +1,8 @@
 {
   "id": "nav_probe",
   "title": "NAV Probe",
-  "description": "A test program for the developer: finds out how the NAV and MAP buttons could always open CarPlay. Logs the controller's buttons, CarPlay's state and screen changes, the screen in front and BMW navigation's route state, and lists what the car's signal catalog has about CarPlay and the HMI screens. The Open CarPlay button asks the car once to show CarPlay; nothing else is sent. - Open the app, press Open CarPlay. - Switch to QR events, press Auto and film the screen for one round.",
-  "version": "0.2.1",
+  "description": "A test program for the developer: finds out how holding the MENU button could open the car's Apps menu. Logs the controller's buttons and how long MENU was held, the screen in front and CarPlay's screen changes, and lists what the car's signal catalog has for opening screens. The Open CarPlay button asks the car once to show CarPlay; with Hold MENU test on, holding MENU opens this app; nothing else is sent. - Press Hold MENU test, go to another screen, hold MENU for a second and let go. - Open Apps by hand, then this app again. - Press Auto and film the screen for one round.",
+  "version": "0.3.0",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -69,6 +69,10 @@
         [
           "BTN_OPEN",
           "Open CarPlay"
+        ],
+        [
+          "BTN_HOLD",
+          "Hold MENU test"
         ],
         [
           "BTN_MODE",
