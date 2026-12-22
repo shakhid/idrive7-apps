@@ -14,8 +14,8 @@
  * screen while the key is down or within RETRY_MS, CarPlay is asked again, AGAIN_MAX times at most, and no more once
  * another key is pressed. Not asked while CarPlay keeps the screen (the screen owner stayed PROJECTED since the press).
  * If the car takes the screen (NATIVE) within RETRY_MS after a request, or after a press that found CarPlay kept,
- * CarPlay is asked once more. If the car does not report its own screen after the press, CarPlay is asked again blindly
- * at BLIND_MS: the second press in a row left BMW's map on the owner's G30, most likely unreported. Without CarPlay connected the car refuses and nothing else happens.
+ * CarPlay is asked once more. One request can be lost: on the owner's G30 a press made in CarPlay left BMW's map on the
+ * screen (0.2.8, 0.2.9), so CarPlay is asked again at BLIND_MS, whatever the car reported. Without CarPlay connected the car refuses and nothing else happens.
  * Setting `second` (off by default): a press made while CarPlay is on the screen is left to the car, which opens its own
  * map; the next one opens CarPlay again. What was on the screen is judged when the key goes down: see shown().
  */
@@ -26,7 +26,7 @@ const LONG_MS = 700;          // held longer: a long press, left to the car
 const COOLDOWN_MS = 1500;     // one request for a burst of presses
 const AGAIN_MAX = 2;          // `hold` off: this many more requests for one press
 const RETRY_MS = 1500;        // the car's map came back this soon after a request: ask once more
-const BLIND_MS = [500, 1200]; // the car has not reported its map this long after the press was acted on: ask anyway
+const BLIND_MS = [500, 1200, 2000]; // asked again this long after the press was acted on, see again()
 const GRACE_MS = 300;         // `second`: the car's map may take the screen this long before the press is reported here
 
 function createController(o) {
@@ -37,7 +37,6 @@ function createController(o) {
     let gen = 0;                                  // counts presses: a late reply must not act for an older one
     let wantAt = -Infinity;                       // CarPlay was asked for and nothing was pressed since
     let leftAt = -Infinity;                       // a press was left to the car: its map is coming
-    let nativeAt = -Infinity;                     // the car last reported its own screen
     let front = null;                             // 'carplay' / 'car': the last word, the car's report or what this app did
     let otherAt = -Infinity, fromCarplay = false; // another key's last press; the last screen change was CarPlay -> car
     const st = { last: null, error: null, owner: null, asks: 0 };
@@ -80,11 +79,12 @@ function createController(o) {
         }).then(changed);
     }
 
-    /** the car has not reported its map since the press: its map may be there all the same */
-    function blind(key, pressAt) {
+    /** the map may be there unreported, or reported while the request for CarPlay came too early to count */
+    function again(key, pressAt) {
         const g = gen;
-        BLIND_MS.forEach((ms) => setT(() => {
-            if (g !== gen || nativeAt >= pressAt || wantAt === -Infinity) return;
+        BLIND_MS.forEach((ms, i) => setT(() => {
+            if (g !== gen || wantAt === -Infinity) return;
+            if (i === BLIND_MS.length - 1 && owner === 'PROJECTED') return;      // the last one only while CarPlay is not back
             // `second`: CarPlay is reported there, and a request still on its way would undo a quick second press
             if (o.get('second') === true && owner === 'PROJECTED' && ownerAt >= pressAt) return;
             send(key, true);
@@ -95,7 +95,7 @@ function createController(o) {
     function ask(key, pressAt, b) {
         timer = null;
         watch = b ? { b, key, left: AGAIN_MAX, until: now() + RETRY_MS } : null;
-        blind(key, pressAt);
+        again(key, pressAt);
         const keep = () => { wantAt = now(); leftAt = -Infinity; if (!b) retry = { key, until: now() + RETRY_MS }; };
         // CarPlay kept the screen so far (shown before the press and nothing changed since): only if the car's map still comes
         if (owner === 'PROJECTED' && ownerAt < pressAt && front !== 'car') { keep(); st.last = { key, at: now(), result: 'shown' }; changed(); return; }
@@ -159,7 +159,7 @@ function createController(o) {
             const x = v && typeof v === 'object' ? v.screenOwner : v;
             if (x !== 'NATIVE' && x !== 'PROJECTED') return;
             if (x !== owner) fromCarplay = owner === 'PROJECTED';
-            owner = x; ownerAt = now(); st.owner = x; if (x === 'NATIVE') nativeAt = ownerAt; front = x === 'PROJECTED' ? 'carplay' : 'car';
+            owner = x; ownerAt = now(); st.owner = x; front = x === 'PROJECTED' ? 'carplay' : 'car';
             if (x === 'NATIVE' && watch) {
                 if (watch.left > 0 && (pressed(was[watch.b]) || now() <= watch.until)) { watch.left--; send(watch.key, true); } else watch = null;
             }
