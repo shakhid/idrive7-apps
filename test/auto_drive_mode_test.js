@@ -387,14 +387,14 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.2.8');
+    assert.strictEqual(spec.version, '0.2.9');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplayHold', 'delay', 'down', 'enabled', 'high', 'low', 'manual', 'mapCarplay', 'menu', 'menuHold', 'navCarplay', 'up']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplayHold', 'carplaySecond', 'delay', 'down', 'enabled', 'high', 'low', 'manual', 'mapCarplay', 'menu', 'menuHold', 'navCarplay', 'up']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -424,11 +424,12 @@ test('release: the component is registered with its version and a Russian descri
 });
 
 testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' controller; off by default (BMW\'s own)', async () => {
-    [['carplay.js', 'logic.js'], ['menu.js', 'menu.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
+    [['menu.js', 'menu.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
     ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'bool'); assert.strictEqual(by[k].default, false); });
     assert.strictEqual(by.carplayDelay.default, 0);
     assert.strictEqual(by.carplayHold.default, true);
+    assert.strictEqual(by.carplaySecond.default, false);
     assert.strictEqual(by.menu.default, false);
     assert.deepStrictEqual(by.menuHold.options.map((o) => Number(o[0])), [200, 300, 400, 500, 600, 700, 800, 900, 1000]);
     assert.strictEqual(by.menuHold.default, '400');
@@ -477,7 +478,10 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     assert.deepStrictEqual(calls, [], 'not before the delay (its own setting)');
     await new Promise((res) => setTimeout(res, 300));
     assert.deepStrictEqual(calls, [['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'CarPlayManagerInst1', 'requestProjectedScreen', { url: '' }]]);
+    on.onScreenChange({ screenOwner: 'PROJECTED' });
     await new Promise((res) => setTimeout(res, 1600));
+    on.onScreenChange({ screenOwner: 'NATIVE' });
+    calls.splice(1);                              // the two to be sure: tested with carplay.js itself
     cfg.carplayDelay = 0;
     handlers.statusPushButtonsState(press(7, 'TASTE_KURZ_GEDRUECKT'));
     await new Promise((res) => setTimeout(res, 800));
@@ -488,6 +492,7 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     handlers.statusPushButtonsState(press(7, 'TASTE_KURZ_GEDRUECKT'));
     await new Promise((res) => setTimeout(res, 50));
     assert.strictEqual(calls.length, 2, 'the long press switched off: CarPlay at once, the key still down');
+    on.onScreenChange({ screenOwner: 'PROJECTED' });
     handlers.statusPushButtonsState(press(7, IDLE));
     await new Promise((res) => setTimeout(res, 100));
     assert.strictEqual(calls.length, 2, 'nothing more on the release');
@@ -622,8 +627,9 @@ testAsync('the long press switched off: CarPlay on the press, asked again when t
     // after the window the driver's own way back to BMW's screens
     const w = make();
     w.c.onButtons(st(6, DOWN)); await w.go(0); w.c.onButtons(st(0)); w.c.onScreen('PROJECTED');
-    await w.go(cp.RETRY_MS + 1); w.c.onScreen('NATIVE'); await w.go(0);
-    assert.strictEqual(w.asks, 1);
+    await w.go(cp.RETRY_MS + 1); assert.strictEqual(w.asks, 1 + cp.BLIND_MS.length, 'no map reported: asked again to be sure');
+    w.c.onScreen('NATIVE'); await w.go(0);
+    assert.strictEqual(w.asks, 1 + cp.BLIND_MS.length);
     // no CarPlay: refused, not asked again; the delay counts from the press; a key switched off does nothing
     const n = make({ delay: 300 }, { RequestProjectedScreenError: 'NOT_CONNECTED' });
     n.c.onButtons(st(6, DOWN)); await n.go(200);
@@ -633,4 +639,56 @@ testAsync('the long press switched off: CarPlay on the press, asked again when t
     const f = make({ nav: false });
     f.c.onButtons(st(6, DOWN)); await f.go(0); f.c.onButtons(st(0)); await f.go(2000);
     assert.strictEqual(f.asks, 0);
+});
+
+/* a car for carplay.js: every press puts BMW's map on the screen `lag` ms later (after = false: reported to the app before the press is),
+ * a request brings CarPlay 300 ms later; `mute`: the car does not report its map, nor CarPlay's return after it */
+async function drive(cfg, presses, o) {
+    const cp = require(path.join(APP, 'carplay.js'));
+    const N = { nav: 6, map: 7, menu: 1, media: 2 }, seen = [];
+    let t = 0, id = 0, q = [], screen = 'NATIVE', told = false, asks = 0;
+    const at = (fn, ms) => { q.push({ id: ++id, t: t + ms, fn }); return id; };
+    const show = (s) => { if (s === screen) return; screen = s; if (o.mute && (s === 'NATIVE' || told)) return; told = true; c.onScreen({ screenOwner: s }); };
+    const c = cp.createController({ now: () => t, setTimeout: at, clearTimeout: (i) => { q = q.filter((x) => x.id !== i); },
+        get: (k) => (k in cfg ? cfg[k] : k === 'delay' ? 0 : true),
+        request: () => { asks++; at(() => show('PROJECTED'), 300); return Promise.resolve({ RequestProjectedScreenError: 'NO_ERROR' }); } });
+    const st = (k, v) => ({ ['frontOperationButton' + N[k]]: v });
+    presses.forEach(([ms, k, held]) => {
+        at(() => show('NATIVE'), Math.max(0, ms + o.lag));
+        at(() => c.onButtons(st(k, 'TASTE_KURZ_GEDRUECKT')), ms);
+        at(() => c.onButtons(st(k, 'KEINE_BETAETIGUNG')), ms + (held || 200));
+        at(() => {}, ms);
+    });
+    const ends = presses.map((p, i) => (i + 1 < presses.length ? presses[i + 1][0] - 200 : p[0] + 9000));
+    ends.forEach((e) => at(() => seen.push(screen === 'PROJECTED' ? 'CarPlay' : 'BMW'), e));
+    while (q.length) { q.sort((a, b) => a.t - b.t || a.id - b.id); const x = q.shift(); t = x.t; x.fn(); await new Promise((r) => setImmediate(r)); }
+    drive.asks = asks;
+    return seen;
+}
+const LAGS = [-100, 0, 50, 150, 250, 400, 800];
+
+testAsync('every press leaves CarPlay on the screen: a late map, quick presses, a map the car does not report', async () => {
+    for (const hold of [true, false]) for (const lag of LAGS) for (const mute of lag > 400 ? [false] : [false, true]) for (const gap of [600, 1000, 1400, 3000, 10000]) {
+        const seen = await drive({ hold, second: false }, [[1000, 'nav'], [1000 + gap, 'nav'], [1000 + 2 * gap, 'map']], { lag, mute });
+        assert.strictEqual(seen[2], 'CarPlay', JSON.stringify({ hold, lag, mute, gap, seen }));
+        if (gap >= 3000) assert.deepStrictEqual(seen, ['CarPlay', 'CarPlay', 'CarPlay'], JSON.stringify({ hold, lag, mute, gap }));
+    }
+});
+
+testAsync('the second press opens BMW\'s map, the third CarPlay again', async () => {
+    for (const hold of [true, false]) for (const lag of LAGS) for (const mute of lag > 250 ? [false] : [false, true]) for (const gap of [3000, 10000]) {
+        const say = JSON.stringify({ hold, lag, mute, gap });
+        const p = [0, 1, 2, 3].map((i) => [1000 + i * gap, i % 2 ? 'map' : 'nav']);
+        assert.deepStrictEqual(await drive({ hold, second: true }, p, { lag, mute }), ['CarPlay', 'BMW', 'CarPlay', 'BMW'], say);
+        for (const k of ['menu', 'media']) assert.deepStrictEqual(await drive({ hold, second: true }, [[1000, 'nav'], [1000 + gap, k], [1000 + 2 * gap, 'nav']], { lag, mute }), ['CarPlay', 'BMW', 'CarPlay'], k + ' between: CarPlay ' + say);
+    }
+    // quick presses: the last one decides
+    for (const hold of [true, false]) for (const lag of [50, 150, 250]) for (const gap of [600, 1000, 1400]) {
+        const two = await drive({ hold, second: true }, [[1000, 'nav'], [1000 + gap, 'nav']], { lag });
+        assert.strictEqual(two[1], 'BMW', JSON.stringify({ hold, lag, gap }));
+        const three = await drive({ hold, second: true }, [[1000, 'nav'], [1000 + gap, 'nav'], [1000 + 2 * gap, 'nav']], { lag });
+        assert.strictEqual(three[2], 'CarPlay', JSON.stringify({ hold, lag, gap }));
+    }
+    // a long press stays BMW's; the next short one opens CarPlay
+    assert.deepStrictEqual(await drive({ hold: true, second: true }, [[1000, 'nav'], [5000, 'nav', 900], [9000, 'nav']], { lag: 50 }), ['CarPlay', 'BMW', 'CarPlay']);
 });
