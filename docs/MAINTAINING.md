@@ -9,7 +9,8 @@
 ## Структура репозитория
 
 ```
-apps/cluster_metrics/   исходники Cluster+ (русская версия chyiz)
+apps/cluster_metrics/   исходники Cluster+ (оригинал chyiz без правок)
+vendor/mgu-kit/         ядро Cluster+ (копия chyiz/mgu-kit)
 third_party/            копии оригиналов авторов (с их kit и лицензиями), из них собираются остальные приложения
   cauliflowermossgrape-idrive7-apps/   общий kit (до 0.9.20 — и для Cluster+; сейчас для Auto Drive Mode и др.)
   snorkmitzumi-idrive-apps/            Cockpit
@@ -26,32 +27,17 @@ docs/                   скриншоты
 test/ shared/ scripts/ bench/   тесты и вспомогательное
 ```
 
-## Как устроен перевод Cluster+ (с 0.9.20)
+## Cluster+ (с 0.10.9 — оригинал без правок)
 
-С 0.9.20 у Cluster+ своё ядро (`apps/cluster_metrics/lib/`), своя сборка (`scripts/mgu_build.py`) и своя система
-языков: `apps/cluster_metrics/i18n.js` и `apps/cluster_metrics/locales/<язык>.json` (у автора es и zh-CN). Язык —
-как в iDrive («Авто») или выбранный в настройке «Language». Русский добавлен туда как ещё один язык:
+Русский перевод принят автором (chyiz/idrive7-cluster-plus, PR 13) и входит в оригинал, поэтому здесь лежит его копия
+без изменений: коммит `9738cefa18ad0e04a308b2c6628743607f562994`, ядро `vendor/mgu-kit` (у автора подмодуль chyiz/mgu-kit, здесь копия)
+`65b97d7092d05bcf1df89eb02593696826238197`. Прежние `ru/apply_ru.py`, `ru/cluster_plus_ru.py`, `ru/translations.py` удалены.
+Наше только описание в Store (`release/extra_components.json`). Версия как у оригинала (**0.10.9**).
 
-* `ru/apply_ru.py` (повторный запуск безопасен; `--check` только проверяет):
-  * собирает `locales/ru.json` из `ru/cluster_plus_ru.py` (новые строки) и нашего старого словаря `ru/translations.py`
-    (MENU, OVERLAY, ALERTS, STATUS, NEW_0914 — по английскому тексту); нет перевода — скрипт назовёт строку;
-  * `i18n.js`: код `ru`, iDrive RUSSISCH и ru / ru-RU -> русский;
-  * `bmw_font.js`: кириллица шрифтами BMW / встроенным векторным шрифтом (оригинал отправлял её в несуществующий атлас
-    «cyrillic», и русский текст пропадал);
-  * `app.json`: пункт «Russian» в языке, версия как у оригинала, описание, ссылка на репозиторий; в `es.json` и
-    `zh-CN.json` добавляются «Russian» и ссылка (автотест оригинала требует перевод каждой строки меню).
-* Диагностика («Live Telemetry & Diagnostics», ключи `ui.diag.*`, `ui.probe.*`) остаётся на английском.
-* Тесты: `python3 scripts/mgu_build.py --stub-sdk cluster_metrics && node test/run_tests.js && node test/cluster_plus_ru_test.js`.
-
-## Версия
-
-Версия Cluster+ совпадает с оригиналом (**0.9.22**), Cockpit — **3.3.1** (как у оригинала). При новой версии оригинала меняется `UPSTREAM_VERSION` в `ru/translations.py`.
-
-## Обновление до новой версии Cluster+
-
-1. Заменить файлы оригинала chyiz: `apps/cluster_metrics`, `scripts/`, `test/run_tests.js`, `test/hu_mock.js`, `bench/`, `package.json`, `mgu-repo.json`, `upstream.json`.
-2. `python3 ru/apply_ru.py` — скажет, какой фрагмент не найден или какой строки нет в переводе; новые строки — в `ru/cluster_plus_ru.py`.
-3. Сборка и тесты (см. выше).
+Обновление: заменить из оригинала `apps/cluster_metrics`, `scripts/`, `bench/`, `vendor/mgu-kit`, `test/run_tests.js`,
+`test/hu_mock.js`, `package.json`, `mgu-repo.json`, `upstream.json`; обновить коммиты и версию здесь и в README.
+Проверка: `python3 scripts/upstream.py verify && python3 scripts/mgu_build.py --stub-sdk cluster_metrics && node test/run_tests.js`;
+пакет `--omit-sdk` должен по содержимому совпасть с выпуском автора `cluster_metrics@<версия>` в chyiz/mgu-apps.
 
 ## Ambient config
 

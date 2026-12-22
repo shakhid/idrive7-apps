@@ -63,7 +63,7 @@ Screenshots from the app's demo mode (not photos from the car):
 |---|---|---|
 | **Auto Drive Mode**: switches the drive mode by speed, optionally NAV and / or MAP open CarPlay and holding MENU opens the car's Apps screen (my own app) | 0.2.7 | my own app |
 | **iDrive Buttons**: the NAV and MAP buttons open CarPlay instead of BMW navigation, holding MENU opens the car's Apps screen (my own app) | 0.1.8 | my own app |
-| **Cluster+**: Stock+ style cluster and HUD | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
+| **Cluster+**: Stock+ style cluster and HUD | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes**: cluster themes (GT3, M, Vector, Sport, Track, Drag, Rally, Cruise, Ribbon and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets**: gear, shift lights, boost, temperatures, g-forces and song on the head-up display | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
 | **Cluster Centre**: engine, gearbox and eDrive data in the centre of the stock cluster | 0.12.2 | [eroobeeroo/idrive7-cluster-info](https://github.com/eroobeeroo/idrive7-cluster-info) 0.12.2 |
@@ -153,7 +153,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.1 от snorkmitzumi](https:
 |---|---|---|
 | **Auto Drive Mode** — режим движения переключается по скорости, по желанию NAV и (или) MAP открывают CarPlay, а удержание MENU открывает экран Apps (моё приложение) | 0.2.7 | моё приложение |
 | **iDrive Buttons** — кнопки NAV и MAP открывают CarPlay вместо навигации BMW, удержание MENU открывает экран Apps машины (моё приложение) | 0.1.8 | моё приложение |
-| **Cluster+** — приборка и HUD в стиле Stock+ | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
+| **Cluster+** — приборка и HUD в стиле Stock+ | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
 | **Cluster Centre** — данные двигателя, коробки и eDrive в центре штатной приборной панели | 0.12.2 | [eroobeeroo/idrive7-cluster-info](https://github.com/eroobeeroo/idrive7-cluster-info) 0.12.2 |

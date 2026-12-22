@@ -1,13 +1,12 @@
 {
   "name": "idrive7-cluster-plus",
-  "version": "0.9.22",
+  "version": "0.10.9",
   "private": true,
   "license": "GPL-3.0-only",
   "scripts": {
     "build": "python3 scripts/mgu_build.py --stub-sdk cluster_metrics",
     "test": "node test/run_tests.js",
     "upstream:check": "python3 scripts/upstream.py check",
-    "upstream:verify": "python3 scripts/upstream.py verify",
-    "apply-ru": "python3 ru/apply_ru.py"
+    "upstream:verify": "python3 scripts/upstream.py verify"
   }
 }

@@ -19,6 +19,7 @@ const DIRS = [path.join(APP_ROOT, 'someipInterfaces'), path.join(__dirname, '..'
 
 const lanes = [[], []]; // [0] urgent (proxy/call/on), [1] watch setup
 const URGENT_RUN = 4;
+const DEFAULT_SETUP_TIMEOUT_MS = 12000;
 let running = false;
 let urgentRun = 0;
 
@@ -30,18 +31,34 @@ function pump() {
     urgentRun = setup ? 0 : urgentRun + 1;
     running = true;
     setImmediate(() => {
-        let p;
-        try { p = Promise.resolve(job.fn()); } catch (e) { p = Promise.reject(e); }
-        p.then(job.resolve, job.reject).then(() => {
+        let settled = false;
+        let timer = null;
+        const finish = (ok, val) => {
+            if (settled) return;
+            settled = true;
+            if (timer) { clearTimeout(timer); timer = null; }
+            if (ok) job.resolve(val);
+            else job.reject(val);
             running = false;
             pump();
-        });
+        };
+        if (job.timeoutMs > 0) {
+            timer = setTimeout(() => {
+                finish(false, new Error('SOME/IP setup timed out after ' + job.timeoutMs + ' ms'));
+            }, job.timeoutMs);
+        }
+        let p;
+        try { p = Promise.resolve(job.fn()); } catch (e) { p = Promise.reject(e); }
+        p.then((v) => finish(true, v), (e) => finish(false, e));
     });
 }
 
-function nativeTick(fn, urgent) {
+function nativeTick(fn, urgent, timeoutMs) {
+    const ms = typeof timeoutMs === 'number'
+        ? timeoutMs
+        : (urgent ? 0 : DEFAULT_SETUP_TIMEOUT_MS);
     return new Promise((resolve, reject) => {
-        lanes[urgent ? 0 : 1].push({ fn, resolve, reject });
+        lanes[urgent ? 0 : 1].push({ fn, resolve, reject, timeoutMs: ms });
         pump();
     });
 }
@@ -62,37 +79,52 @@ function watching(iface) {
 }
 
 async function watch(iface, instance, handlers, log, opts) {
-    const res = { iface, available: false, proxy: null, error: null, shutdown: () => Promise.resolve() };
+    const res = {
+        iface,
+        available: false,
+        proxy: null,
+        error: null,
+        shutdown: () => Promise.resolve(),
+        stop: () => res.shutdown(),
+    };
     if (!someip) {
         res.error = 'someip native module not available';
         return res;
     }
     let counted = true;
+    let down = false;
+    let poll = null;
     const uncount = () => {
         if (counted) {
             counted = false;
             watched.set(iface, Math.max(0, (watched.get(iface) || 1) - 1));
         }
     };
+    res.shutdown = () => {
+        down = true;
+        uncount();
+        if (poll) { clearInterval(poll); poll = null; }
+        const px = res.proxy;
+        return Promise.resolve().then(() => px && px.shutdown && px.shutdown()).catch(() => {});
+    };
     watched.set(iface, (watched.get(iface) || 0) + 1);
+    const setupTimeoutMs = opts && typeof opts.timeoutMs === 'number' ? opts.timeoutMs : DEFAULT_SETUP_TIMEOUT_MS;
+    const urgent = Boolean(opts && opts.priority);
     try {
         const cfg = loadConfig(iface);
-        const p = await nativeTick(() => someip.buildProxy(cfg, String(instance)).then((px) => px.init().then(() => px)));
+        const p = await nativeTick(() => someip.buildProxy(cfg, String(instance)).then((px) => px.init().then(() => px)), urgent, setupTimeoutMs);
         res.proxy = p;
-        let poll = null;
-        let down = false;
-        res.shutdown = () => {
-            down = true;
-            uncount();
-            if (poll) { clearInterval(poll); poll = null; }
-            return Promise.resolve().then(() => p.shutdown && p.shutdown()).catch(() => {});
-        };
+        if (down) {
+            try { if (p && p.shutdown) p.shutdown(); } catch (e) { /* ignore */ }
+            return res;
+        }
         const fields = Object.keys(handlers || {});
         const fetchAll = () => {
+            if (down) return;
             for (let i = 0; i < fields.length; i++) {
                 const f = fields[i];
                 if (cfg.fields && cfg.fields[f] && cfg.fields[f].getter) {
-                    p.getValue(f, 3000).then((v) => handlers[f](v)).catch(() => {});
+                    p.getValue(f, 3000).then((v) => { if (!down) handlers[f](v); }).catch(() => {});
                 }
             }
         };
@@ -100,31 +132,35 @@ async function watch(iface, instance, handlers, log, opts) {
             try {
                 return p.subscribeToAvailability((a) => {
                     res.available = !!a;
-                    if (a) setImmediate(fetchAll);
+                    if (a && !down) setImmediate(fetchAll);
                 });
             } catch (e) {
                 return null;
             }
-        });
+        }, urgent, setupTimeoutMs);
+        if (down) return res;
         for (let i = 0; i < fields.length; i++) {
+            if (down) return res;
             const f = fields[i];
             try {
                 await nativeTick(() => p.subscribe({
                     name: f,
                     onReceive: (v) => {
+                        if (down) return;
                         try { handlers[f](v); } catch (e) { if (log) log.warn(iface + '.' + f + ': ' + e); }
                     },
-                }));
+                }), urgent, setupTimeoutMs);
             } catch (e) {
                 if (log) log.warn('subscribe ' + iface + '.' + f + ': ' + e);
             }
         }
+        if (down) return res;
         if (p.isAvailable && p.isAvailable()) {
             res.available = true;
             fetchAll();
         }
         if (opts && opts.pollMs && !down) {
-            poll = setInterval(() => { if (res.available) setImmediate(fetchAll); }, opts.pollMs);
+            poll = setInterval(() => { if (res.available && !down) setImmediate(fetchAll); }, opts.pollMs);
         }
     } catch (e) {
         uncount();
@@ -134,10 +170,11 @@ async function watch(iface, instance, handlers, log, opts) {
     return res;
 }
 
-async function proxy(iface, instance) {
+async function proxy(iface, instance, timeoutMs) {
     if (!someip) throw new Error('someip native module not available');
     const cfg = loadConfig(iface);
-    return nativeTick(() => someip.buildProxy(cfg, String(instance)).then((p) => p.init().then(() => p)), true);
+    const ms = typeof timeoutMs === 'number' ? timeoutMs : DEFAULT_SETUP_TIMEOUT_MS;
+    return nativeTick(() => someip.buildProxy(cfg, String(instance)).then((p) => p.init().then(() => p)), true, ms);
 }
 
 function call(p, method, params, timeoutMs) {
@@ -165,4 +202,4 @@ function onAvailable(p, fn) {
     });
 }
 
-module.exports = { watch, watching, proxy, call, set, on, onAvailable, loadConfig, hasNative: () => !!someip };
+module.exports = { watch, watching, proxy, call, set, on, onAvailable, loadConfig, nativeTick, hasNative: () => !!someip };
