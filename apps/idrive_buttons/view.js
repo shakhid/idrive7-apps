@@ -1,6 +1,6 @@
 'use strict';
 /*
- * view.js - the status line of the NAV to CarPlay screen, in the car's language. No car or kit code runs here.
+ * view.js - the status line of the iDrive Buttons screen, in the car's language. No car or kit code runs here.
  */
 function tr(en, ru) {
     let lang = 'en';

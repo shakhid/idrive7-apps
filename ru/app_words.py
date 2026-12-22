@@ -38,7 +38,7 @@ AUTO_DRIVE_MODE = {
     'MAP opens CarPlay': 'MAP открывает CarPlay',
     'Holding NAV/MAP opens BMW map': 'Удержание NAV/MAP открывает карту BMW',
     'Holding MENU opens Apps': 'Удержание MENU открывает Apps',
-    'CarPlay: delay, ms': 'CarPlay: задержка, мс',
+    'NAV/MAP: delay, ms': 'NAV/MAP: задержка, мс',
     'MENU hold time, ms': 'Время удержания MENU, мс',
     '400 (recommended)': '400 (рекомендуется)',
     'Low speed mode': 'Режим на низкой скорости',
@@ -58,7 +58,7 @@ AUTO_DRIVE_MODE = {
     'Sport': 'Sport',
     'Sport Individual': 'Sport Individual',
     'Sport Plus / XtraBoost': 'Sport Plus / XtraBoost',
-    "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the NAV to CarPlay app; off by default). CarPlay opens when you let go of a short press, a longer hold (0.7 s) keeps BMW navigation (can be switched off: then CarPlay opens at once on the press), the delay can be set. The BMW map may flash for a moment first. - Optional, off by default: holding MENU (0.3 to 1.5 s, 0.4 s by default) opens the car's Apps screen. The main menu shows first for a moment. Tested on one BMW G30.": "Переключает режим движения по скорости. - Выбор режимов для низкой и высокой скорости, например Hybrid и Sport Individual. - Отдельные скорости для переключения вверх и вниз, с задержкой. - Ставит нужный режим при запуске машины. - Режим, выбранный вручную, не трогает, пока ты не вернёшься в один из двух. - По желанию, для NAV и MAP отдельно: кнопка открывает CarPlay вместо навигации BMW (как приложение NAV to CarPlay; по умолчанию выключено). CarPlay открывается, когда отпускаете короткое нажатие, удержание дольше (0,7 с) оставляет навигацию BMW (можно выключить: тогда CarPlay открывается сразу по нажатию), задержку можно настроить. Сначала может на мгновение мелькнуть карта BMW. - По желанию, по умолчанию выключено: удержание MENU (от 0,3 до 1,5 с, по умолчанию 0,4 с) открывает экран Apps машины. Сначала на мгновение видно главное меню. Проверено на одной BMW G30.",
+    "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the iDrive Buttons app; off by default). CarPlay opens when you let go of a short press, a longer hold (0.7 s) keeps BMW navigation (can be switched off: then CarPlay opens at once on the press), the delay can be set. The BMW map may flash for a moment first. - Optional, off by default: holding MENU (0.3 to 1.5 s, 0.4 s by default) opens the car's Apps screen. The main menu shows first for a moment. Tested on one BMW G30.": "Переключает режим движения по скорости. - Выбор режимов для низкой и высокой скорости, например Hybrid и Sport Individual. - Отдельные скорости для переключения вверх и вниз, с задержкой. - Ставит нужный режим при запуске машины. - Режим, выбранный вручную, не трогает, пока ты не вернёшься в один из двух. - По желанию, для NAV и MAP отдельно: кнопка открывает CarPlay вместо навигации BMW (как приложение iDrive Buttons; по умолчанию выключено). CarPlay открывается, когда отпускаете короткое нажатие, удержание дольше (0,7 с) оставляет навигацию BMW (можно выключить: тогда CarPlay открывается сразу по нажатию), задержку можно настроить. Сначала может на мгновение мелькнуть карта BMW. - По желанию, по умолчанию выключено: удержание MENU (от 0,3 до 1,5 с, по умолчанию 0,4 с) открывает экран Apps машины. Сначала на мгновение видно главное меню. Проверено на одной BMW G30.",
 }
 
 CARPLAY_TURN = {
@@ -137,17 +137,17 @@ NAV_PROBE = {
     'small holds the most text per code.': 'маленький вмещает больше текста в код.',
 }
 
-NAV_TO_CARPLAY = {
-    'NAV to CarPlay': 'NAV to CarPlay',
+IDRIVE_BUTTONS = {
+    'iDrive Buttons': 'iDrive Buttons',
     "What it does: the NAV and MAP buttons on the iDrive controller open CarPlay instead of BMW navigation, even when no route is running in CarPlay. Normally the car does this only while Waze, Google Maps or Apple Maps is guiding you. How: press NAV or MAP briefly, and when you let go the app switches the screen to CarPlay. The BMW map may flash for a moment first. CarPlay opens on the screen it was on last, so if you were in Waze, you get Waze. - Works in the background, starts with the car, no need to open it. - Settings: on / off, NAV and MAP separately, and a delay (none by default). - Hold the button longer (0.7 s) to get BMW navigation; this can be switched off, then CarPlay opens at once on the press. - Optional, off by default: holding MENU (0.3 to 1.5 s, 0.4 s by default) opens the car's Apps screen. The main menu shows first for a moment. Tested on one BMW G30.": "Что делает: кнопки NAV и MAP на контроллере iDrive открывают CarPlay вместо навигации BMW, даже если в CarPlay нет маршрута. Штатно машина так делает, только пока Waze, Google Maps или Apple Maps ведут по маршруту. Как: коротко нажмите NAV или MAP, и когда отпустите кнопку, приложение переключит экран на CarPlay. Сначала может на мгновение мелькнуть карта BMW. CarPlay открывается на том экране, где был в последний раз: если был Waze, будет Waze. - Работает в фоне, запускается вместе с машиной, открывать не нужно. - Настройки: включить или выключить, NAV и MAP по отдельности, задержка (по умолчанию нет). - Чтобы открыть навигацию BMW, держите кнопку дольше (0,7 с); это можно выключить, тогда CarPlay открывается сразу по нажатию. - По желанию, по умолчанию выключено: удержание MENU (от 0,3 до 1,5 с, по умолчанию 0,4 с) открывает экран Apps машины. Сначала на мгновение видно главное меню. Проверено на одной BMW G30.",
     'Enabled': 'Включено',
     'NAV opens CarPlay': 'NAV открывает CarPlay',
     'MAP opens CarPlay': 'MAP открывает CarPlay',
     'Holding NAV/MAP opens BMW map': 'Удержание NAV/MAP открывает карту BMW',
     'Holding MENU opens Apps': 'Удержание MENU открывает Apps',
-    'Delay, ms': 'Задержка, мс',
+    'NAV/MAP: delay, ms': 'NAV/MAP: задержка, мс',
     'MENU hold time, ms': 'Время удержания MENU, мс',
     '400 (recommended)': '400 (рекомендуется)',
 }
 
-APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'nav_to_carplay': NAV_TO_CARPLAY}
+APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'idrive_buttons': IDRIVE_BUTTONS}

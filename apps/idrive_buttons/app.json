@@ -1,20 +1,20 @@
 {
-  "id": "nav_to_carplay",
-  "title": "NAV to CarPlay",
+  "id": "idrive_buttons",
+  "title": "iDrive Buttons",
   "description": "What it does: the NAV and MAP buttons on the iDrive controller open CarPlay instead of BMW navigation, even when no route is running in CarPlay. Normally the car does this only while Waze, Google Maps or Apple Maps is guiding you. How: press NAV or MAP briefly, and when you let go the app switches the screen to CarPlay. The BMW map may flash for a moment first. CarPlay opens on the screen it was on last, so if you were in Waze, you get Waze. - Works in the background, starts with the car, no need to open it. - Settings: on / off, NAV and MAP separately, and a delay (none by default). - Hold the button longer (0.7 s) to get BMW navigation; this can be switched off, then CarPlay opens at once on the press. - Optional, off by default: holding MENU (0.3 to 1.5 s, 0.4 s by default) opens the car's Apps screen. The main menu shows first for a moment. Tested on one BMW G30.",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
   "repoTitle": "GitHub Repository",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "bundleNotices": [
-    "NAV to CarPlay - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-apps).",
+    "iDrive Buttons - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-apps).",
     "",
     "Bundled runtime: kit/*: MIT License (cauliflowermossgrape/idrive7-apps)."
   ],
-  "loggingId": "NVCP",
-  "iconGlyph": "NAV",
+  "loggingId": "IDBT",
+  "iconGlyph": "BTN",
   "mguHmi": [
     "ID7"
   ],
@@ -39,7 +39,7 @@
     {
       "name": "MAIN",
       "kind": "menu",
-      "title": "NAV to CarPlay",
+      "title": "iDrive Buttons",
       "settings": true,
       "items": [
         ["text", "STATUS", ""]
@@ -51,9 +51,9 @@
     {"key": "nav", "label": "NAV opens CarPlay", "type": "bool", "default": true},
     {"key": "map", "label": "MAP opens CarPlay", "type": "bool", "default": true},
     {"key": "hold", "label": "Holding NAV/MAP opens BMW map", "type": "bool", "default": true},
+    {"key": "delay", "label": "NAV/MAP: delay, ms", "type": "number", "default": 0, "steps": [0, 100, 200, 300, 500, 700, 1000]},
     {"key": "menu", "label": "Holding MENU opens Apps", "type": "bool", "default": false},
     {"key": "menuHold", "label": "MENU hold time, ms", "type": "choice", "default": "400",
-     "options": [["300", "300"], ["400", "400 (recommended)"], ["500", "500"], ["600", "600"], ["700", "700"], ["800", "800"], ["900", "900"], ["1000", "1000"], ["1100", "1100"], ["1200", "1200"], ["1300", "1300"], ["1400", "1400"], ["1500", "1500"]]},
-    {"key": "delay", "label": "Delay, ms", "type": "number", "default": 0, "steps": [0, 100, 200, 300, 500, 700, 1000]}
+     "options": [["300", "300"], ["400", "400 (recommended)"], ["500", "500"], ["600", "600"], ["700", "700"], ["800", "800"], ["900", "900"], ["1000", "1000"], ["1100", "1100"], ["1200", "1200"], ["1300", "1300"], ["1400", "1400"], ["1500", "1500"]]}
   ]
 }
