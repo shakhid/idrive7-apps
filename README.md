@@ -19,7 +19,7 @@ My own app for plug-in hybrids (made for my BMW 530e): it **switches the drive m
 
 ## iDrive Buttons (app 0.1.8)
 
-My own app: the **NAV and MAP buttons on the iDrive controller open CarPlay** instead of BMW navigation, even without a route in CarPlay (normally the car does this only while Waze, Google Maps or Apple Maps is guiding).
+My own app: the **NAV and MAP buttons on the iDrive controller open CarPlay** instead of BMW navigation, even without a route in CarPlay (normally the car does this only while Waze, Google Maps or Apple Maps is guiding). Holding **MENU** can open the car's Apps screen.
 
 * Press NAV or MAP briefly: when you let go, the app switches the screen to CarPlay. The BMW map may flash for a moment first (the car handles the button before the app, this can't be avoided). CarPlay opens where it was last: if you were in Waze, you get Waze.
 * **Settings**: on / off, NAV and MAP separately, a delay (none by default).
@@ -61,8 +61,8 @@ Screenshots from the app's demo mode (not photos from the car):
 
 | App | Version | Based on |
 |---|---|---|
-| **Auto Drive Mode**: switches the drive mode by speed, optionally NAV and / or MAP open CarPlay (my own app) | 0.2.7 | my own app |
-| **iDrive Buttons**: the NAV and MAP buttons open CarPlay instead of BMW navigation (my own app) | 0.1.8 | my own app |
+| **Auto Drive Mode**: switches the drive mode by speed, optionally NAV and / or MAP open CarPlay and holding MENU opens the car's Apps screen (my own app) | 0.2.7 | my own app |
+| **iDrive Buttons**: the NAV and MAP buttons open CarPlay instead of BMW navigation, holding MENU opens the car's Apps screen (my own app) | 0.1.8 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
 | **Cluster Themes**: cluster themes (GT3, M, Vector, Sport, Track, Drag, Rally, Cruise, Ribbon and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets**: gear, shift lights, boost, temperatures, g-forces and song on the head-up display | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
@@ -109,7 +109,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 ## iDrive Buttons (приложение 0.1.8)
 
-Моё приложение: **кнопки NAV и MAP на контроллере iDrive открывают CarPlay** вместо навигации BMW, даже без маршрута в CarPlay (штатно машина так делает, только пока ведут Waze, Google Maps или Apple Maps).
+Моё приложение: **кнопки NAV и MAP на контроллере iDrive открывают CarPlay** вместо навигации BMW, даже без маршрута в CarPlay (штатно машина так делает, только пока ведут Waze, Google Maps или Apple Maps). А удержание **MENU** может открывать экран Apps машины.
 
 * Коротко нажимаешь NAV или MAP: когда отпускаешь кнопку, приложение переключает экран на CarPlay. Сначала может на мгновение мелькнуть карта BMW (кнопку первой обрабатывает машина, этого не избежать). CarPlay открывается там, где был в последний раз: если был Waze, будет Waze.
 * **Настройки**: включить или выключить, NAV и MAP по отдельности, задержка (по умолчанию нет).
@@ -151,8 +151,8 @@ Cockpit Plus: моя доработка [Cockpit 3.3.1 от snorkmitzumi](https:
 
 | Приложение | Версия | Основа |
 |---|---|---|
-| **Auto Drive Mode** — режим движения переключается по скорости, по желанию NAV и (или) MAP открывают CarPlay (моё приложение) | 0.2.7 | моё приложение |
-| **iDrive Buttons** — кнопки NAV и MAP открывают CarPlay вместо навигации BMW (моё приложение) | 0.1.8 | моё приложение |
+| **Auto Drive Mode** — режим движения переключается по скорости, по желанию NAV и (или) MAP открывают CarPlay, а удержание MENU открывает экран Apps (моё приложение) | 0.2.7 | моё приложение |
+| **iDrive Buttons** — кнопки NAV и MAP открывают CarPlay вместо навигации BMW, удержание MENU открывает экран Apps машины (моё приложение) | 0.1.8 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.9.22 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.9.22 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
