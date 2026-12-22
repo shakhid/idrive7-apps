@@ -1,8 +1,8 @@
 {
   "id": "nav_probe",
   "title": "NAV Probe",
-  "description": "A test program for the developer: finds out how holding the MENU button could open the car's Apps menu. Learns the number of the Apps screen while you open it by hand, then asks the car for that screen when MENU is held. Logs the controller's buttons and the screen in front. It only asks the car to show a screen (Apps, CarPlay or its own); nothing else is sent. - Press Find Apps, open Apps by hand, wait 5 seconds and open this app again. - Go to another screen and hold MENU for a second. - Press Auto and film the screen for one round.",
-  "version": "0.3.2",
+  "description": "A test program for the developer: shows the number of any button pressed on the iDrive controller, how long it was held and what came on the screen, large enough for one photo. The hold test: holding COM or MEDIA opens the car's Apps screen. It only asks the car to show a screen (Apps, CarPlay or its own); nothing else is sent. - Hold COM for 3 seconds, then MEDIA for 3 seconds, open this app again and take a photo. - Press Hold test, then hold COM or MEDIA for a second: Apps should open.",
+  "version": "0.4.0",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -89,32 +89,36 @@
       "title": "NAV Probe",
       "buttons": [
         [
-          "BTN_FIND",
-          "Find Apps"
-        ],
-        [
-          "BTN_AUTO",
-          "Auto"
+          "BTN_KEYS",
+          "Hold test"
         ],
         [
           "BTN_MODE",
           "Switch"
         ],
         [
+          "BTN_AUTO",
+          "Auto"
+        ],
+        [
           "BTN_NEXT",
           "Next page"
+        ],
+        [
+          "BTN_PREV",
+          "Previous page"
         ],
         [
           "BTN_APPS",
           "Open Apps"
         ],
         [
-          "BTN_HOLD",
-          "Hold MENU test"
+          "BTN_FIND",
+          "Find Apps"
         ],
         [
-          "BTN_PREV",
-          "Previous page"
+          "BTN_HOLD",
+          "Hold MENU test"
         ],
         [
           "BTN_SIZE",

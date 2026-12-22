@@ -81,7 +81,7 @@ assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join(
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.3.2');
+assert.strictEqual(spec.version, '0.4.0');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], 'rs', k + '.' + f)));
@@ -91,7 +91,7 @@ assert.deepStrictEqual([].concat(...ms).sort(), ['CarPlayManager.requestProjecte
 const mainSrc = fs.readFileSync(path.join(APP_SRC, 'main.js'), 'utf8');
 assert.deepStrictEqual((mainSrc.match(/signals\.call\(\w+(\.\w+)?, ('\w+'|\w+)/g) || []).map((x) => x.split(', ')[1]).sort(), ["'StatusGraphicalContext'", "'requestGraphicalContext'", 'OPEN'], 'the calls in the code');
 assert(!/executeFunction/.test(mainSrc) && !/Steuern/.test(mainSrc));
-assert(spec.screens[0].buttons.slice(0, 3).map((b) => b[0]).join() === 'BTN_FIND,BTN_AUTO,BTN_MODE', 'the ones needed first: the car shows four');
+assert(spec.screens[0].buttons.slice(0, 3).map((b) => b[0]).join() === 'BTN_KEYS,BTN_MODE,BTN_AUTO', 'the ones needed first: the car shows four');
 assert(!/signals\.set\(/.test(mainSrc), 'nothing set');
 assert(spec.description.indexOf('•') < 0, 'no bullet in the Store text');
 const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["nav_probe"]))'], { cwd: ROOT, encoding: 'utf8' }));
@@ -178,7 +178,7 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.3\.2 /.test(bg.events()[0]));
+    assert(/^==== start 0\.4\.0 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
@@ -201,13 +201,13 @@ async function mainTest() {
     await app.start(ctx);
     await new Promise((res) => setTimeout(res, 10));
     assert.ok(shown.MAIN_GFX, 'the page is drawn');
-    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_HOLD', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PREV', 'BTN_SIZE']);
+    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_HOLD', 'BTN_KEYS', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PREV', 'BTN_SIZE']);
     assert.strictEqual(sent.length, 0, 'nothing sent before the button');
     await clicks.BTN_OPEN();
     assert.deepStrictEqual(sent, [[CP, 'requestProjectedScreen', { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0, url: '' }]], 'one request, the catalog\'s arguments');
     const ev2 = bg.events().join('\n');
     assert(/OPEN requestProjectedScreen sent \{"reason":"USER"/.test(ev2) && /OPEN answer \{"accepted":true\}/.test(ev2), ev2);
-    for (let i = 0; i < 9; i++) { await clicks.BTN_MODE(); await clicks.BTN_NEXT(); await clicks.BTN_SIZE(); }   // every section and size draws
+    for (let i = 0; i < 10; i++) { await clicks.BTN_MODE(); await clicks.BTN_NEXT(); await clicks.BTN_SIZE(); }   // every section and size draws
     await clicks.BTN_AUTO();
     await loops.MAIN();
     assert(/useCaseIds UC1 \["uc\.UC1","uc\.apps"\]/.test(bg.apps().join('\n')) && /useCaseIds UC2/.test(bg.apps().join('\n')), 'the use cases: ' + bg.apps().join('\n'));
@@ -236,6 +236,18 @@ async function mainTest() {
     assert.deepStrictEqual(opened, ['MAIN'], 'Apps instead of the own screen');
     assert(/visibleContext":77/.test(fs.readFileSync(path.join(data, 'nav_probe-apps.json'), 'utf8')), 'kept for the next start');
     sent.length = 1;
+    // the hold test: off at start; then holding a key that is not MENU, NAV or MAP asks for the Apps screen, once
+    const com = (v) => key({ frontOperationButton1: 'KEINE_BETAETIGUNG', frontOperationButton3: v });
+    com('TASTE_KURZ_GEDRUECKT'); await wait(500); com('KEINE_BETAETIGUNG');
+    assert.strictEqual(sent.length, 1, 'the test is off: nothing asked');
+    await clicks.BTN_KEYS();
+    assert.strictEqual(bg.buttons.testing(), true);
+    await clicks.BTN_HOLD();                                       // the MENU test off: MENU is not a key of this one
+    down(); await wait(500); up(); assert.strictEqual(sent.length, 1);
+    com('TASTE_KURZ_GEDRUECKT'); await wait(150); com('KEINE_BETAETIGUNG'); await wait(400);
+    assert.strictEqual(sent.length, 1, 'a short press stays BMW\'s');
+    com('TASTE_KURZ_GEDRUECKT'); await wait(500); com('TASTE_LANG_GEDRUECKT'); await wait(20); com('KEINE_BETAETIGUNG');
+    assert.deepStrictEqual(sent.splice(1), [['de.bmw.infotainment.hmi.hmicontrol.HMIControl', 'requestGraphicalContext', { initiator: 'SPEECH', context: { visibleContext: 77, focusIndex: 2, listIndex: 0 } }]]);
     // the QR texts read back to the events and the catalog
     const qrlog = require(path.join(S, 'kit', 'qrlog'));
     const zlib = require('zlib');
@@ -247,4 +259,29 @@ async function mainTest() {
     delete process.env.MGU_SOMEIP_CATALOG;
 }
 
+function buttonsTest() {
+    const { createButtons } = require(path.join(APP_SRC, 'buttons'));
+    let now = 0;
+    const b = createButtons({ now: () => now, setTimeout: () => 1, clearTimeout() {}, ask() {}, changed() {}, log() {} });
+    const key = (n, v) => { const o = {}; for (let i = 1; i < 8; i++) o['frontOperationButton' + i] = i === n ? v : 'KEINE_BETAETIGUNG'; o.frontOperationButton8 = 'SIGNAL_UNBEFUELLT'; b.onButtons(o); };
+    assert.deepStrictEqual(b.page('en').rows, [{ big: 'Press or hold a button on the controller', small: '' }]);
+    b.onScreen({ visibleContext: 20000 }); b.onApp('HOME');
+    key(3, 'TASTE_KURZ_GEDRUECKT');
+    assert.strictEqual(b.page('en').rows[0].big, 'Button 3: pressed');
+    now = 150; b.onScreen({ visibleContext: 111 }); b.onApp('TELEPHONE');
+    now = 2000; key(3, 'TASTE_LANG_GEDRUECKT'); b.onScreen({ visibleContext: 222 }); b.onApp('SETTINGS');
+    now = 3040; key(0);
+    now = 9000; b.onScreen({ visibleContext: 333 });                   // long after: not this press's
+    assert.deepStrictEqual(b.page('ru').rows, [{ big: 'Кнопка 3: держали 3,0 с, долгое', small: 'BMW: 0,1 с TELEPHONE 111;  2,0 с SETTINGS 222' }]);
+    key(6, 'TASTE_KURZ_GEDRUECKT'); now = 9200; key(0);
+    assert.deepStrictEqual(b.page('en').rows[0], { big: 'Button 6 (NAV): held 0.2 s', small: 'BMW: the screen did not change' });
+    assert.strictEqual(b.page('en').test, 'Hold test is off');
+    assert.strictEqual(b.toggle(), true);
+    assert.strictEqual(b.page('en').test, 'Hold test is on: COM or MEDIA held opens Apps');
+    for (let i = 0; i < 9; i++) { key(1, 'TASTE_KURZ_GEDRUECKT'); key(0); }
+    assert.strictEqual(b.page('en').rows.length, 5);
+    assert.strictEqual(b.toggle(), false, 'off again');
+}
+
+buttonsTest();
 contextTest().then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });

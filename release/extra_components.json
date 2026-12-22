@@ -203,6 +203,22 @@
       "description": "English: Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, for NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the iDrive Buttons app; off by default). CarPlay opens when you let go of a short press, a longer hold (0.7 s) keeps BMW navigation (can be switched off: then CarPlay opens at once on the press), the delay can be set. Optionally a second press, with CarPlay on the screen, opens BMW navigation. The BMW map may flash for a moment first. - Optional, off by default: holding MENU (0.2 to 1 s, 0.4 s by default) opens the car's Apps screen. The main menu shows first for a moment. Tested on one BMW G30. Русский: Переключает режим движения по скорости. - Выбор режимов для низкой и высокой скорости, например Hybrid и Sport Individual. - Отдельные скорости для переключения вверх и вниз, с задержкой. - Ставит нужный режим при запуске машины. - Режим, выбранный вручную, не трогает, пока ты не вернёшься в один из двух. - По желанию, для NAV и MAP отдельно: кнопка открывает CarPlay вместо навигации BMW (как приложение iDrive Buttons; по умолчанию выключено). CarPlay открывается, когда отпускаете короткое нажатие, удержание дольше (0,7 с) оставляет навигацию BMW (можно выключить: тогда CarPlay открывается сразу по нажатию), задержку можно настроить. По желанию второе нажатие, когда CarPlay на экране, открывает навигацию BMW. Сначала может на мгновение мелькнуть карта BMW. - По желанию, по умолчанию выключено: удержание MENU (от 0,2 до 1 с, по умолчанию 0,4 с) открывает экран Apps машины. Сначала на мгновение видно главное меню. Проверено на одной BMW G30."
     },
     {
+      "id": "nav_probe",
+      "title": "NAV Probe",
+      "build": {
+        "python": "ru/build_auto.py",
+        "sdkFlag": "--no-sdk",
+        "args": [
+          "third_party/cauliflowermossgrape-idrive7-apps",
+          "{id}",
+          "--app-root",
+          "."
+        ],
+        "output": "dist/{id}@{version}.tgz"
+      },
+      "description": "English: A test program for the developer: shows the number of any button pressed on the iDrive controller, how long it was held and what came on the screen, large enough for one photo. The hold test: holding COM or MEDIA opens the car's Apps screen. It only asks the car to show a screen (Apps, CarPlay or its own); nothing else is sent. - Hold COM for 3 seconds, then MEDIA for 3 seconds, open this app again and take a photo. - Press Hold test, then hold COM or MEDIA for a second: Apps should open. Русский: Тестовая программа для разработчика: показывает номер любой нажатой кнопки контроллера iDrive, сколько её держали и какой экран открылся, крупно, чтобы хватило одного фото. Тест удержания: удержание COM или MEDIA открывает экран Apps машины. Программа только просит машину показать экран (Apps, CarPlay или свой); больше ничего не отправляется. - Подержите COM 3 секунды, потом MEDIA 3 секунды, снова откройте эту программу и сделайте фото. - Нажмите «Тест удержания» и подержите COM или MEDIA секунду: должен открыться экран Apps."
+    },
+    {
       "id": "idrive_buttons",
       "title": "iDrive Buttons",
       "build": {
@@ -315,7 +331,6 @@
     "signal_finder",
     "regen_probe",
     "carplay_turn",
-    "nav_probe",
     "nav_to_carplay"
   ]
 }
