@@ -11,9 +11,10 @@
  * (the mode and the last switch) are all it shows; the kit's own log stays as it is (a line at exit, errors).
  *
  * "NAV opens CarPlay" / "MAP opens CarPlay" (settings navCarplay, mapCarplay, each off by default = BMW's own): the same
- * as the iDrive Buttons app, with its controller (carplay.js, a copy of apps/idrive_buttons/logic.js). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
+ * as the iDrive Buttons app (carplay.js, ahead of apps/idrive_buttons/logic.js since 0.2.9). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
  * url "") when it is let go, after the carplayDelay setting (0 by default); a key held 0.7 s or longer is left to BMW,
  * unless the setting carplayHold is off: then CarPlay is asked for on the press itself.
+ * "Second press of NAV/MAP opens BMW map" (carplaySecond, off by default): pressed with CarPlay on the screen, the key is BMW's.
  * "Holding MENU opens Apps" (setting menu, off by default), held menuHold ms: menu.js, a copy of apps/idrive_buttons/menu.js.
  */
 const mgu = require('./kit/mgu');
@@ -50,7 +51,7 @@ function background(bg) {
     // NAV / MAP -> CarPlay: each key by its own setting (navCarplay, mapCarplay; off = BMW's own), its own delay (carplayDelay)
     const keys = carplay.createController({
         get: (k) => (k === 'nav' ? settings.get('navCarplay') === true : k === 'map' ? settings.get('mapCarplay') === true
-            : k === 'hold' ? settings.get('carplayHold') !== false : k === 'delay' ? Number(settings.get('carplayDelay')) || 0 : true),
+            : k === 'hold' ? settings.get('carplayHold') !== false : k === 'second' ? settings.get('carplaySecond') === true : k === 'delay' ? Number(settings.get('carplayDelay')) || 0 : true),
         now: () => Date.now(), setTimeout, clearTimeout,
         request: () => {
             if (!cp || !cp.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no CarPlay connection'));
