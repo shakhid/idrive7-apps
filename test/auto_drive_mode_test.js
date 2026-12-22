@@ -645,7 +645,7 @@ testAsync('the long press switched off: CarPlay on the press, asked again when t
  * a request brings CarPlay 300 ms later; `mute`: the car does not report its map, nor CarPlay's return after it */
 async function drive(cfg, presses, o) {
     const cp = require(path.join(APP, 'carplay.js'));
-    const N = { nav: 6, map: 7, menu: 1 }, seen = [];
+    const N = { nav: 6, map: 7, menu: 1, media: 2 }, seen = [];
     let t = 0, id = 0, q = [], screen = 'NATIVE', told = false, asks = 0;
     const at = (fn, ms) => { q.push({ id: ++id, t: t + ms, fn }); return id; };
     const show = (s) => { if (s === screen) return; screen = s; if (o.mute && (s === 'NATIVE' || told)) return; told = true; c.onScreen({ screenOwner: s }); };
@@ -680,7 +680,7 @@ testAsync('the second press opens BMW\'s map, the third CarPlay again', async ()
         const say = JSON.stringify({ hold, lag, mute, gap });
         const p = [0, 1, 2, 3].map((i) => [1000 + i * gap, i % 2 ? 'map' : 'nav']);
         assert.deepStrictEqual(await drive({ hold, second: true }, p, { lag, mute }), ['CarPlay', 'BMW', 'CarPlay', 'BMW'], say);
-        assert.deepStrictEqual(await drive({ hold, second: true }, [[1000, 'nav'], [1000 + gap, 'menu'], [1000 + 2 * gap, 'nav']], { lag, mute }), ['CarPlay', 'BMW', 'CarPlay'], 'MENU between: CarPlay ' + say);
+        for (const k of ['menu', 'media']) assert.deepStrictEqual(await drive({ hold, second: true }, [[1000, 'nav'], [1000 + gap, k], [1000 + 2 * gap, 'nav']], { lag, mute }), ['CarPlay', 'BMW', 'CarPlay'], k + ' between: CarPlay ' + say);
     }
     // quick presses: the last one decides
     for (const hold of [true, false]) for (const lag of [50, 150, 250]) for (const gap of [600, 1000, 1400]) {

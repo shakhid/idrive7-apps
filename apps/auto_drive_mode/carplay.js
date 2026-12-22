@@ -20,7 +20,6 @@
  * map; the next one opens CarPlay again. What was on the screen is judged when the key goes down: see shown().
  */
 const KEYS = { frontOperationButton6: 'nav', frontOperationButton7: 'map' };
-const MENU = 'frontOperationButton1';
 const SHORT = 'TASTE_KURZ_GEDRUECKT';
 const LONG = 'TASTE_LANG_GEDRUECKT';
 const LONG_MS = 700;          // held longer: a long press, left to the car
@@ -119,9 +118,7 @@ function createController(o) {
             Object.keys(v).forEach((b) => {
                 if (KEYS[b] || !/^frontOperationButton/.test(b)) return;
                 if (pressed(v[b]) && !pressed(was[b])) {
-                    const f = front;
-                    leave(-Infinity);
-                    if (b !== MENU) front = f;                               // MENU is the car's screen for sure, the others may stay in CarPlay
+                    leave(-Infinity);                                        // taken for the car's screen until the car says CarPlay
                     gen++; otherAt = now();
                 }
                 was[b] = v[b];
