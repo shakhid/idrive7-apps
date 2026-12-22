@@ -239,6 +239,56 @@ function calls(db, list) {
     return lines.length ? lines : ['(nothing)'];
 }
 
+// interfaces that may let a program open one of the HMI's own screens: written out with every method's arguments
+const OPENERS = /(usecase|hmi\.entrypoint|oapcontroller|oap\.(appbookmarks|privateentrypoint|triggerscontrol)|diaghmi|hmi\.remote2?\.remotehmiapplication|bookmark|favou?rite|launcher|appstore|hmicontrol|mainmenu)/i;
+// methods anywhere in the catalog whose name says they open or show something
+const OPENING = /^(open|show|launch|goto|goTo|jump|activate|switchTo|bring|navigateTo|enter|start|trigger|request|execute)\w*(app|screen|menu|context|usecase|entry|state|hmi|view|page|dialog|bookmark|key|button)/i;
+/** 'name(arg:Type, ...) -> out:Type' of a method or event entry */
+function signature(name, e) {
+    const list = (a) => (Array.isArray(a) ? a : []).map((x) => (x && x.name) + (x && x.dataRef ? ':' + last(x.dataRef) : '')).join(', ');
+    const out = list(e && (e.outputs || e.out));
+    return name + '(' + list(inArgs(e)) + ')' + (out ? ' -> ' + out : '');
+}
+/**
+ * openers(db) -> lines for "how can a program open the car's Apps menu": the methods anywhere whose names say open or
+ * show, every hmi.* interface by name, then the interfaces of OPENERS whole (instances, fields, methods and events
+ * with their arguments, the types those use). Read only.
+ */
+function openers(db) {
+    const root = db && typeof db === 'object' ? db : {};
+    const ifs = ifacesOf(root), all = Object.keys(ifs).sort();
+    const lines = [];
+    const add = (arr) => arr.forEach((l) => { if (lines.length < MAX_LINES) lines.push(l); });
+    add(['-- methods that open or show']);
+    all.forEach((iface) => {
+        const ms = names((ifs[iface] || {}).methods).filter((m) => OPENING.test(m));
+        if (ms.length && !OPENERS.test(iface) && lines.length < 150) add(packed(short(iface) + ':', ms));
+    });
+    add(['-- hmi interfaces']);
+    add(packed('', all.filter((i) => /\.hmi\./i.test(i)).map(short)));
+    add(['-- whole']);
+    const queue = [], seen = {};
+    all.filter((i) => OPENERS.test(i)).forEach((iface) => {
+        const u = ifs[iface] || {};
+        const inst = root.instanceIDs && root.instanceIDs[iface] ? Object.keys(root.instanceIDs[iface]) : [];
+        add(wrap('# ' + short(iface) + ' [' + inst.slice(0, 3).join(',') + (inst.length > 3 ? ',... ' + inst.length : '') + ']'));
+        const fs = u.fields && typeof u.fields === 'object' ? Object.keys(u.fields) : [];
+        if (fs.length) add(packed('F', fs.map((n) => n + ':' + access(u.fields[n]) + ':' + refsOf(u.fields[n]).map(last).join('/'))));
+        [['M', 'methods'], ['E', u.events ? 'events' : 'broadcasts']].forEach(([tag, kind]) => names(u[kind]).forEach((n) => add(wrap(tag + ' ' + signature(n, entryOf(u, kind, n))))));
+        refsOf(u).forEach((r) => { if (queue.indexOf(r) < 0) queue.push(r); });
+    });
+    for (let i = 0; i < queue.length && i < 120; i++) {
+        const name = last(queue[i]);
+        if (seen[queue[i]] || /^(U?Int\d+|Bool|Boolean|Float|Double|Utf\w*|String|ByteBuffer)$/.test(name)) continue;
+        seen[queue[i]] = true;
+        const d = findDef(root, queue[i]);
+        if (!d) continue;
+        add(wrap('T ' + name + ' ' + brief(d)));
+        refsOf(d).forEach((r) => { if (queue.indexOf(r) < 0) queue.push(r); });
+    }
+    return lines;
+}
+
 /** one live value as screen lines: 'HH:MM:SS.mmm name {json}' wrapped. */
 const eventLines = (time, name, value) => wrap(time + ' ' + name + ' ' + json(value === undefined ? null : value));
 
@@ -255,4 +305,4 @@ function services(subs) {
     return out.length ? out : ['(no services yet)'];
 }
 
-module.exports = { scan, detail, shape, findDef, refsOf, TARGETS, eventLines, services, WIDE, CORE, packed, calls, CALLS, buildArgs, defaultOf, json };
+module.exports = { scan, detail, shape, findDef, refsOf, TARGETS, eventLines, services, WIDE, CORE, packed, calls, CALLS, buildArgs, defaultOf, json, openers, signature, wrap };
