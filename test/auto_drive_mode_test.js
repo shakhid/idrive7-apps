@@ -387,7 +387,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.3.2');
+    assert.strictEqual(spec.version, '0.3.3');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -431,8 +431,10 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay'], k); });
     assert.strictEqual(by.carplaySecond.default, false);
     ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay'], k); });
-    assert.deepStrictEqual(by.knobHold.options.map((o) => Number(o[0])), [500, 600, 700, 800, 900, 1000, 1200, 1500, 2000]);
-    assert.strictEqual(by.knobHold.default, '1000');
+    assert.deepStrictEqual(by.knobHold.options.map((o) => Number(o[0])), [300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500]);
+    assert.strictEqual(by.knobHold.default, '700');
+    assert.deepStrictEqual(by.knobHold.options.filter((o) => o[0] !== o[1]), [['700', '700 (recommended)']]);
+    assert.ok(fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8').indexOf("'700 (recommended)': '700 (рекомендуется)'") >= 0);
     assert.deepStrictEqual(by.menuHold.options.map((o) => Number(o[0])), [200, 300, 400, 500, 600, 700, 800, 900, 1000]);
     assert.strictEqual(by.menuHold.default, '400');
     assert.deepStrictEqual(by.menuHold.options.filter((o) => o[0] !== o[1]), [['400', '400 (recommended)']]);
