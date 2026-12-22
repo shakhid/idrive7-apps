@@ -1,8 +1,8 @@
 {
   "id": "idrive_buttons",
   "title": "iDrive Buttons",
-  "description": "What it does: the NAV and MAP buttons on the iDrive controller open CarPlay instead of BMW navigation, even when no route is running in CarPlay. Normally the car does this only while Waze, Google Maps or Apple Maps is guiding you. How: press NAV or MAP briefly, and when you let go the app switches the screen to CarPlay. The BMW map may flash for a moment first. CarPlay opens on the screen it was on last, so if you were in Waze, you get Waze. - Works in the background, starts with the car, no need to open it. - Settings: on / off, NAV and MAP separately, and a delay (none by default). - Hold the button longer (0.7 s) to get BMW navigation; this can be switched off, then CarPlay opens at once on the press. - Optional, off by default: a second press, with CarPlay on the screen, opens BMW navigation. - Optional, off by default: holding MENU (0.2 to 1 s, 0.4 s by default) opens the car's Apps screen. The main menu shows first for a moment. Tested on one BMW G30.",
-  "version": "0.1.9",
+  "description": "What it does: the NAV and MAP buttons on the iDrive controller open CarPlay instead of BMW navigation, even when no route is running in CarPlay. Normally the car does this only while Waze, Google Maps or Apple Maps is guiding you. How: press NAV or MAP briefly, and when you let go the app switches the screen to CarPlay. The BMW map may flash for a moment first. CarPlay opens on the screen it was on last, so if you were in Waze, you get Waze. - Works in the background, starts with the car, no need to open it. - Settings: on / off, NAV and MAP separately, and a delay (none by default). - Holding NAV or MAP keeps the BMW map, or opens Apps or CarPlay (with CarPlay for both, it opens at once on the press). - Optional, off by default: a second press, with CarPlay on the screen, opens BMW navigation. - Optional, off by default: holding MENU, COM or MEDIA (0.2 to 1 s, 0.4 s by default), or the joystick up, down, left or right (0.3 to 1.5 s, 0.7 s by default), opens the car's Apps screen or CarPlay, chosen for each one. The car's own screen for the button shows first for a moment. Tested on one BMW G30.",
+  "version": "0.2.0",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -20,23 +20,24 @@
   ],
   "signals": {
     "de.bmw.infotainment.controlelements.FrontCCU": {
-      "_optional": "the controller's NAV, MAP and MENU buttons (read only)",
-      "statusPushButtonsState": "rs"
+      "_optional": "the controller's buttons and knob (read only)",
+      "statusPushButtonsState": "rs",
+      "statusRotaryEncoderState": "rs"
     },
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
-      "_optional": "who has the screen (read), and the request for CarPlay's screen on a NAV or MAP press",
+      "_optional": "who has the screen (read), and the request for CarPlay's screen on a NAV or MAP press or a hold",
       "_instances": "CarPlayManagerInst1",
       "_methods": ["requestProjectedScreen"],
       "_broadcasts": ["onScreenChange"]
     },
     "de.bmw.infotainment.hmi.hmicontext.HMIContext": {
-      "_optional": "the screen in front after a NAV or MAP press (read only)",
+      "_optional": "the screen in front after a NAV or MAP press or a hold (read only)",
       "_instances": "HMI_CID",
       "currentActiveApplication": "rs",
       "currentGraphicalContext": "rs"
     },
     "de.bmw.infotainment.hmi.hmicontrol.HMIControl": {
-      "_optional": "opening the car's Apps screen when MENU is held, and CarPlay's screen when it did not come back after a NAV or MAP press",
+      "_optional": "opening the car's Apps screen when a key or the knob is held, and CarPlay's screen when it did not come back after a NAV or MAP press",
       "_instances": "HMI_CID",
       "_methods": ["requestGraphicalContext"]
     }
@@ -46,21 +47,11 @@
       "name": "MAIN",
       "kind": "menu",
       "title": "iDrive Buttons",
-      "settings": ["enabled", "nav", "map", "delay", "hold", "second", "menu", "menuHold", ["button", "BTN_CHECK", "NAV/MAP check"]],
+      "settings": ["enabled", "nav", "map", "delay", "second", "navHold", "mapHold", "menu", "com", "media", "menuHold",
+        "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold"],
       "repoLink": true,
       "items": [
         ["text", "STATUS", ""]
-      ]
-    },
-    {
-      "name": "CHECK",
-      "kind": "menu",
-      "title": "NAV/MAP check",
-      "items": [
-        ["text", "CHECK_0", ""], ["text", "CHECK_1", ""],
-        ["text", "CHECK_2", ""], ["text", "CHECK_3", ""],
-        ["text", "CHECK_4", ""], ["text", "CHECK_5", ""],
-        ["text", "CHECK_6", ""]
       ]
     }
   ],
@@ -69,10 +60,17 @@
     {"key": "nav", "label": "NAV opens CarPlay", "type": "bool", "default": true},
     {"key": "map", "label": "MAP opens CarPlay", "type": "bool", "default": true},
     {"key": "delay", "label": "NAV/MAP: delay, ms", "type": "number", "default": 0, "steps": [0, 100, 200, 300, 500, 700, 1000]},
-    {"key": "hold", "label": "Holding NAV/MAP opens BMW map", "type": "bool", "default": true},
     {"key": "second", "label": "Second press of NAV/MAP opens BMW map", "type": "bool", "default": false},
-    {"key": "menu", "label": "Holding MENU opens Apps", "type": "bool", "default": false},
-    {"key": "menuHold", "label": "MENU hold time, ms", "type": "choice", "default": "400",
-     "options": [["200", "200"], ["300", "300"], ["400", "400 (recommended)"], ["500", "500"], ["600", "600"], ["700", "700"], ["800", "800"], ["900", "900"], ["1000", "1000"]]}
+    {"key": "navHold", "label": "Holding NAV", "type": "choice", "default": "bmw", "options": [["bmw", "BMW map"], ["apps", "Apps"], ["carplay", "CarPlay"]]},
+    {"key": "mapHold", "label": "Holding MAP", "type": "choice", "default": "bmw", "options": [["bmw", "BMW map"], ["apps", "Apps"], ["carplay", "CarPlay"]]},
+    {"key": "menu", "label": "Holding MENU", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"]]},
+    {"key": "com", "label": "Holding COM", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"]]},
+    {"key": "media", "label": "Holding MEDIA", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"]]},
+    {"key": "menuHold", "label": "Button hold time, ms", "type": "choice", "default": "400", "options": [["200", "200"], ["300", "300"], ["400", "400 (recommended)"], ["500", "500"], ["600", "600"], ["700", "700"], ["800", "800"], ["900", "900"], ["1000", "1000"]]},
+    {"key": "knobUp", "label": "Holding joystick up", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"]]},
+    {"key": "knobDown", "label": "Holding joystick down", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"]]},
+    {"key": "knobLeft", "label": "Holding joystick left", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"]]},
+    {"key": "knobRight", "label": "Holding joystick right", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"]]},
+    {"key": "knobHold", "label": "Joystick hold time, ms", "type": "choice", "default": "700", "options": [["300", "300"], ["400", "400"], ["500", "500"], ["600", "600"], ["700", "700 (recommended)"], ["800", "800"], ["900", "900"], ["1000", "1000"], ["1200", "1200"], ["1500", "1500"]]}
   ]
 }
