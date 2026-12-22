@@ -34,7 +34,7 @@ AUTO_DRIVE_MODE = {
     'Enabled': 'Включено',
     'NAV opens CarPlay': 'NAV открывает CarPlay',
     'MAP opens CarPlay': 'MAP открывает CarPlay',
-    'Long press opens BMW navigation': 'Долгое нажатие открывает навигацию BMW',
+    'Holding NAV/MAP opens BMW map': 'Удержание NAV/MAP открывает карту BMW',
     'Holding MENU opens Apps': 'Удержание MENU открывает Apps',
     'CarPlay: delay after the release, ms': 'CarPlay: задержка после отпускания, мс',
     'Low speed mode': 'Режим на низкой скорости',
@@ -139,7 +139,7 @@ NAV_TO_CARPLAY = {
     'Enabled': 'Включено',
     'NAV opens CarPlay': 'NAV открывает CarPlay',
     'MAP opens CarPlay': 'MAP открывает CarPlay',
-    'Long press opens BMW navigation': 'Долгое нажатие открывает навигацию BMW',
+    'Holding NAV/MAP opens BMW map': 'Удержание NAV/MAP открывает карту BMW',
     'Holding MENU opens Apps': 'Удержание MENU открывает Apps',
     'Delay after the release, ms': 'Задержка после отпускания, мс',
 }

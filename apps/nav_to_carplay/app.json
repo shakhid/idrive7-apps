@@ -50,7 +50,7 @@
     {"key": "enabled", "label": "Enabled", "type": "bool", "default": true},
     {"key": "nav", "label": "NAV opens CarPlay", "type": "bool", "default": true},
     {"key": "map", "label": "MAP opens CarPlay", "type": "bool", "default": true},
-    {"key": "hold", "label": "Long press opens BMW navigation", "type": "bool", "default": true},
+    {"key": "hold", "label": "Holding NAV/MAP opens BMW map", "type": "bool", "default": true},
     {"key": "menu", "label": "Holding MENU opens Apps", "type": "bool", "default": false},
     {"key": "delay", "label": "Delay after the release, ms", "type": "number", "default": 0, "steps": [0, 100, 200, 300, 500, 700, 1000]}
   ]

@@ -346,7 +346,7 @@
     },
     {
       "key": "carplayHold",
-      "label": "Long press opens BMW navigation",
+      "label": "Holding NAV/MAP opens BMW map",
       "type": "bool",
       "default": true
     },
