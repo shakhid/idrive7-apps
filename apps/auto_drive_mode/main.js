@@ -18,6 +18,8 @@
  * "Second press of NAV/MAP opens BMW map" (carplaySecond, off by default): pressed with CarPlay on the screen, the key is BMW's.
  * MENU, COM, MEDIA, NAV or MAP held menuHold ms, or the knob tilted knobHold ms, opens Apps, CarPlay or one of BMW's screens (screens.js), each by its own setting
  * (menu, com, media, knobUp, knobDown, knobLeft, knobRight; "Nothing" by default): holds.js.
+ * All of that only with "iDrive button assignment" ticked (keys, off by default): off, the keys and the knob are ignored and
+ * their settings are not in the menu (KEY_ROWS).
  */
 const fs = require('fs');
 const path = require('path');
@@ -36,6 +38,9 @@ const CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
 const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
 const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
+// the settings of the keys and the knob: in the menu only while "keys" is on
+const KEY_ROWS = ['navCarplay', 'mapCarplay', 'carplayDelay', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
+    'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold'];
 const HOLDS = { menu: 'menu', com: 'com', media: 'media', up: 'knobUp', down: 'knobDown', left: 'knobLeft', right: 'knobRight' };
 
 function background(bg) {
@@ -71,6 +76,14 @@ function background(bg) {
         ['nav', 'map'].forEach((k) => { if (settings.get(k + 'Carplay') === true) settings.set(k + 'Hold', 'carplay'); });
         settings.set('carplayHold', null);
     }
+    // up to 0.3.5 there was no "keys": on, once, for whoever has set anything for the keys (after the moves above; the kit saves all
+    // values with the first one changed, so one that is not its default was chosen)
+    if (settings.get('_keysV') !== 1) {
+        const chosen = bg.spec.settings.some((s) => KEY_ROWS.indexOf(s.key) >= 0 && settings.get(s.key) !== undefined && settings.get(s.key) !== s.default);
+        if (chosen) settings.set('keys', true);
+        settings.set('_keysV', 1);
+    }
+    const keysOn = () => settings.get('keys') === true;
     // a hold to tell apart from a short press? Not when both open CarPlay
     const holdCounts = (key) => settings.get(key + 'Hold') !== 'carplay';
     // what followed the last NAV / MAP presses, kept in memory only, and one more try for CarPlay's screen (trace.js)
@@ -98,7 +111,7 @@ function background(bg) {
     try { saved = JSON.parse(fs.readFileSync(screensFile, 'utf8')); } catch (e) { /* nothing read yet */ }
     const screens = createScreens({
         screens: SCREENS, saved, setTimeout,
-        wanted: () => ['nav', 'map'].concat(Object.keys(HOLDS)).map(holdAction),
+        wanted: () => (keysOn() ? ['nav', 'map'].concat(Object.keys(HOLDS)).map(holdAction) : []),
         read: () => field('currentGraphicalContext'),
         ask: showScreen,
         save: (all) => { try { fs.writeFileSync(screensFile, JSON.stringify(all)); } catch (e) { /* read-only: read again after the next start */ } },
@@ -129,7 +142,7 @@ function background(bg) {
             cp = s;
             return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); keys.onScreen(v); }), log) : null;
         })
-        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', (v) => { trace.onButtons(v); holds.onButtons(v); keys.onButtons(v); }), statusRotaryEncoderState: safe('knob', holds.onKnob) }, log))
+        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', (v) => { if (!keysOn()) return; trace.onButtons(v); holds.onButtons(v); keys.onButtons(v); }), statusRotaryEncoderState: safe('knob', (v) => { if (keysOn()) holds.onKnob(v); }) }, log))
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
         .then((s) => { hmi = s; })
         .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
@@ -143,6 +156,8 @@ mgu.run({
     async start(ctx) {
         const ui = ctx.ui;
         const bgx = ctx.background;
+        const showKeys = () => Promise.all(KEY_ROWS.map((k) => ui.visible('SET_' + k.toUpperCase(), ctx.settings.get('keys') === true)));
+        ctx.settings.onChange((key) => { if (key === 'keys') showKeys(); });
         const show = () => {
             if (!bgx) return Promise.resolve();
             const lines = statusLines(bgx.ctrl.status());
@@ -150,6 +165,7 @@ mgu.run({
         };
         show();
         if (bgx) bgx.setListener(show);
+        await showKeys();
     },
 });
 
