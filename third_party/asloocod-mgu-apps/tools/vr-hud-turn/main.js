@@ -36,7 +36,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 
 const LIGHT = 'de.bmw.body.Light';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';

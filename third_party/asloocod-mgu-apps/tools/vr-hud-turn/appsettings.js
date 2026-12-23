@@ -30,7 +30,7 @@ const KEYS = {
     middle: [(v) => MIDDLES.indexOf(v) >= 0, 'two'],    // what stands between the arrows (middle.js)
     middle_when: [(v) => v === 'always' || v === 'turn', 'always'],
     frost: [isBool, true],              // the snowflake before the temperature
-    hold: [isBool, true],               // Auto Hold's sign instead of the time
+    hold: [isBool, true],               // Auto Hold's sign instead of the temperature
     text_color: [(v) => ['white', 'gray', 'arrows'].indexOf(v) >= 0, 'white'],
     text_scale: [isInt(50, 200), 100],  // % of the middle's size
     text_brightness: [isInt(10, 100), 100],     // % of its own, apart from the arrows'

@@ -1,13 +1,13 @@
 'use strict';
 /*
  * middle.js - what stands between the arrows: the time level with the arrows and the outside temperature under
- * it, smaller and thinner (or both side by side, or one of them), a snowflake and the temperature in ice blue when it is cold, an "A" in a ring instead of the time while Auto Hold holds the car.
+ * it, smaller and thinner (or both side by side, or one of them), a snowflake and the temperature in ice blue when it is cold, an "A" in a ring in the temperature's place while Auto Hold holds the car (under the time where only the time is shown).
  * It is a picture of its own (an image layer, hud.js); the arrows stay the shader's. Black is see-through on the glass,
  * so a lower brightness is a darker colour.
  *
  *   viewOf(app, data)     -> what to show: { mode, clock, temp, frost, hold }, or null: nothing
  *   widthOf(app, data)    -> the room it takes between the arrows, px (0: the middle is off); the same for every time of
- *                            day, for Auto Hold and while a value is missing, so the arrows do not move with them
+ *                            day and for Auto Hold, so the arrows do not move with them
  *   draw(app, view, at)   -> the picture, RGBA, IW x IH, the middle at.dx px right of and at.dy px below the picture's own
  * The writing is glyphs.json (out of the kit's fonts), scaled to the size asked for.
  */
@@ -51,8 +51,8 @@ function viewOf(app, data) {
     if (mode === 'off') return null;
     const cold = typeof data.outside === 'number' && data.outside <= FROST_C;
     if (mode === 'frost') return cold ? { mode, clock: null, temp: null, frost: true, hold: false } : null;
-    const hold = hasTime(mode) && app.hold !== false && !!data.hold;
-    const clock = hasTime(mode) && !hold ? data.clock || null : null;
+    const hold = app.hold !== false && !!data.hold;
+    const clock = hasTime(mode) ? data.clock || null : null;
     const temp = hasTemp(mode) ? tempText(data.outside) : null;
     if (!clock && !temp && !hold) return null;
     return { mode, clock, temp, frost: temp !== null && cold && app.frost !== false, hold };
@@ -61,11 +61,13 @@ function viewOf(app, data) {
 /* the pieces of a line, left to right: { w, kind, text, font, cold } */
 const textPart = (text, size, font, cold) => ({ kind: 'text', text, font, cold: !!cold, w: textWidth(text, size, font) });
 const flakeR = (size) => size * CAP * 0.5;
-const ringR = (size) => size * 0.42;
+const ringR = (size) => size * 0.52;
+/* the temperature, or Auto Hold's sign in the room it takes, so the time beside it stays where it is */
 function tempParts(view, size, font) {
     const out = [];
     if (view.frost) out.push({ kind: 'flake', w: 2 * flakeR(size) + size * 0.25 });
     if (view.temp) out.push(textPart(view.temp, size, font, view.frost));
+    if (view.hold) return [{ kind: 'hold', w: Math.max(2 * ringR(size), sum(out)) }];
     return out;
 }
 const sum = (parts) => parts.reduce((w, p) => w + p.w, 0);
@@ -73,9 +75,8 @@ const sum = (parts) => parts.reduce((w, p) => w + p.w, 0);
 /* the view's lines: [{ size, parts }], one or two */
 function linesOf(view, k) {
     if (view.mode === 'frost') return [{ size: ALONE * k, parts: [{ kind: 'flake', w: 2 * flakeR(ALONE * k) }] }];
-    const time = (size) => (view.hold ? [{ kind: 'hold', w: 2 * ringR(size) }]
-        : view.clock ? [textPart(view.clock, size, 'bold')] : []);
-    if (view.mode === 'two') {
+    const time = (size) => (view.clock ? [textPart(view.clock, size, 'bold')] : []);
+    if (view.mode === 'two' || (view.mode === 'time' && view.hold)) {
         return [{ size: TIME * k, parts: time(TIME * k) }, { size: UNDER * k, parts: tempParts(view, UNDER * k, 'regular') }];
     }
     const size = { one: ONE, time: TIME, temp: ALONE }[view.mode] * k, a = time(size), b = tempParts(view, size, 'bold');
@@ -88,7 +89,9 @@ function widthOf(app, data) {
     if (mode === 'off') return 0;
     const full = mode === 'frost' ? { mode, frost: true }
         : viewOf(app, { clock: '00:00', outside: data.outside, hold: false }) || { mode, temp: '+00°' };
-    return Math.ceil(Math.max.apply(null, linesOf(full, scaleOf(app)).map((l) => sum(l.parts))));
+    // (what is shown now too: Auto Hold beside the time with no temperature known is wider)
+    const views = [full, viewOf(app, Object.assign({}, data, { clock: data.clock ? '00:00' : null }))].filter(Boolean);
+    return Math.ceil(Math.max.apply(null, views.map((v) => Math.max.apply(null, linesOf(v, scaleOf(app)).map((l) => sum(l.parts))))));
 }
 
 /* ---- drawing ---- */
@@ -175,7 +178,7 @@ function draw(app, view, at, arrows) {
         l.parts.forEach((p) => {
             if (p.kind === 'text') putText(px, p.text, x, Math.round(mid + l.size * CAP / 2), l.size, p.cold ? lit(ICE) : text, p.font);
             else if (p.kind === 'flake') putFlake(px, x + flakeR(l.size), mid, flakeR(l.size), lit(ICE));
-            else putHold(px, x + ringR(l.size), mid, ringR(l.size), lit(HOLD));
+            else putHold(px, x + p.w / 2, mid, ringR(l.size), lit(HOLD));
             x += p.w;
         });
     });
