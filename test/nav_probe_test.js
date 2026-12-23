@@ -282,11 +282,11 @@ async function mainTest() {
 /* ---------- screens.js on a fake clock ---------- */
 async function screensTest() {
     const { createScreens, KEEP } = require(path.join(APP_SRC, 'screens'));
-    let now = 0, timers = [], saved = null, own = true, screen = 300, app = 'APPS', reply = { errorCode: 'OK' }, land = null;
+    let now = 0, timers = [], saved = null, own = true, screen = 55, app = 'APPS', reply = { errorCode: 'OK' }, land = null;
     const asked = [], log = [];
     const ctxOf = (n) => ({ visibleContext: n, focusIndex: n + 1, listIndex: 0 });
     const mk = (extra) => createScreens(Object.assign({ read: async () => { if (screen === null) throw new Error('down'); return ctxOf(screen); },
-        request: async (who, c) => { asked.push([who, c.visibleContext]); if (reply instanceof Error) throw reply; if (land !== null) { own = false; screen = land; } return reply; },
+        request: async (who, c) => { asked.push([who, c.visibleContext]); if (reply instanceof Error) throw reply; if (land !== null) screen = land; return reply; },
         app: () => app, own: () => own, boot: 'a', saved: null, save: (x) => { saved = JSON.parse(JSON.stringify(x)); }, log: (l) => log.push(l), changed() {},
         now: () => now, setTimeout: (fn, ms) => { const x = { fn, at: now + ms }; timers.push(x); return x; }, clearTimeout: (x) => { timers = timers.filter((y) => y !== x); } }, extra));
     const flush = () => new Promise((res) => setImmediate(res));
@@ -300,25 +300,25 @@ async function screensTest() {
     await visit(20000, 5000); await visit(20588, 9000); await visit(111, 1500);
     assert.strictEqual(s.selected(), null, 'the menu, Apps and a short look are no rows');
     await visit(300, 5000, 'ONLINE'); await visit(20588, 1000); await visit(300, 5000, 'ONLINE'); await visit(700, 5000, 'VEHICLE');
-    own = true; screen = 300; await run(1000); s.toggle();
+    own = true; screen = 55; await run(4000); s.toggle();
     assert.strictEqual(timers.length, 0, 'nothing runs after the recording');
-    assert.deepStrictEqual(saved.rows.map((x) => x.context.visibleContext), [300, 300, 700], 'two programs with one number stay two rows');
-    assert(/NAV Probe is 300/.test(s.page('en').status), 'and its own number is shown');
-    // the car answers OK, not E_OK: one request
-    s.next(); s.next(); land = 700;
+    assert.deepStrictEqual(saved.rows.map((x) => x.context.visibleContext), [300, 700], 'one row a number');
+    assert(/NAV Probe is 55/.test(s.page('en').status), 'and its own number is shown');
+    // the car answers OK, not E_OK: one request; the kit still says "visible" (own), the number counts
+    s.next(); land = 700;
     let p = s.show(); await flush(); await run(2000);
     assert.strictEqual(await p, 'opened');
     assert.deepStrictEqual(asked, [['SPEECH', 700]]);
     // after a restart of the head unit: kept, marked, both results shown
-    land = 20000; own = true; screen = 300;
+    land = 20000; screen = 55;
     const s2 = mk({ boot: 'b', saved });
     p = s2.show(); await flush(); await run(2000);
     assert.strictEqual(await p, 'other');
-    assert(/^\d\d:\d\d same number;  after a restart: \d\d:\d\d another screen 20000$/.test(s2.page('en').rows[2].small), s2.page('en').rows[2].small);
-    land = null; own = true; reply = { errorCode: 'E_REQUEST_NOT_SUPPORTED' }; asked.length = 0;
+    assert(/^\d\d:\d\d same number;  after a restart: \d\d:\d\d another screen 20000$/.test(s2.page('en').rows[1].small), s2.page('en').rows[1].small);
+    land = null; screen = 55; reply = { errorCode: 'E_REQUEST_NOT_SUPPORTED' }; asked.length = 0;
     p = s2.show(); await flush(); await run(2000);
     assert.strictEqual(await p, 'refused');
-    assert.strictEqual(asked.length, 3); assert.strictEqual(saved.rows[2].tries.length, 2);
+    assert.strictEqual(asked.length, 3); assert.strictEqual(saved.rows[1].tries.length, 2);
     reply = new Error('no service'); p = s2.show(); await run(2000); assert.strictEqual(await p, 'refused');
     reply = 'OK'; p = s2.show(); await run(2000); assert.strictEqual(await p, 'stayed');
     own = false; screen = null; p = s2.show(); await run(2000); assert.strictEqual(await p, 'unknown');
