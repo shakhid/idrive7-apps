@@ -15,8 +15,18 @@ const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 const SOURCE = path.join(ROOT, 'third_party/bimmer-lab-apps');
 
+/** The clock stands still: the pages show the time, and two drawings are compared (the minute changed between them once in CI). */
+function stopClock() {
+    const Real = Date, at = new Real(2026, 0, 5, 10, 10).getTime();
+    global.Date = class extends Real {
+        constructor(...a) { if (a.length) super(...a); else super(at); }
+        static now() { return at; }
+    };
+}
+
 /** Child process: draws the page of a built app; prints { tab: [[text, x, y, width, size]] }. */
 function draw(stage, lang, pageFile) {
+    stopClock();
     const { headUnit } = require(path.join(SOURCE, 'kit/tools/hu-stub.js'));
     const js = path.join(stage, 'source/javascript');
     const data = fs.mkdtempSync(path.join(os.tmpdir(), 'hw-data-'));
