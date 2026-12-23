@@ -337,7 +337,8 @@ test('app.json: id, version, autostart, read-only keys, the one method; the word
     assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled', 'nav', 'map', 'delay', 'second', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold', 'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold']);
     assert.strictEqual(spec.settings.find((s) => s.key === 'second').default, false);
     const adm = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'auto_drive_mode', 'app.json'), 'utf8'));
-    spec.settings.slice(5).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset; assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
+    spec.settings.slice(5).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset; if (y.options) y.options = y.options.filter((q) => ['sport', 'tyres', 'trip'].indexOf(q[0]) < 0);       // those in ADM first
+        assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
     assert.deepStrictEqual(spec.signals['de.bmw.infotainment.hmi.hmicontrol.HMIControl']._methods, ['requestGraphicalContext']);
     const comp = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components.find((c) => c.id === 'idrive_buttons');
     assert(comp && comp.title === 'iDrive Buttons' && /^English: .* Русский: /.test(comp.description) && comp.description.indexOf('•') < 0);

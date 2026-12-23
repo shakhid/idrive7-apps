@@ -16,15 +16,18 @@
  * navHold / mapHold: what a hold of the key does. 'bmw' (default): as above; 'apps': the Apps screen (holds.js); 'carplay':
  * CarPlay, for a key that opens CarPlay anyway on the press itself.
  * "Second press of NAV/MAP opens BMW map" (carplaySecond, off by default): pressed with CarPlay on the screen, the key is BMW's.
- * MENU, COM, MEDIA, NAV or MAP held menuHold ms, or the knob tilted knobHold ms, opens Apps or CarPlay, each by its own setting
+ * MENU, COM, MEDIA, NAV or MAP held menuHold ms, or the knob tilted knobHold ms, opens Apps, CarPlay or one of BMW's screens (screens.js), each by its own setting
  * (menu, com, media, knobUp, knobDown, knobLeft, knobRight; "Nothing" by default): holds.js.
  */
+const fs = require('fs');
+const path = require('path');
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
 const { watchState } = require('./vehiclestate');
 const { statusLines, request } = require('./view');
 const carplay = require('./carplay');
-const { createHolds, APPS } = require('./holds');
+const { createHolds, SCREENS } = require('./holds');
+const { createScreens } = require('./screens');
 const { createTrace } = require('./trace');
 
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
@@ -87,14 +90,26 @@ function background(bg) {
         request: () => trace.asked(askCarplay()),
     });
     // the keys and the knob held (holds.js), apart from "Enabled" like NAV / MAP
+    const holdAction = (key) => (key !== 'nav' && key !== 'map' ? settings.get(HOLDS[key])
+        : settings.get(key + 'Hold') === 'carplay' && settings.get(key + 'Carplay') === true ? 'none' : settings.get(key + 'Hold'));
+    // the car's screens and where the knob stands on them (screens.js): the numbers read from the car are the one thing kept in a file
+    const screensFile = path.join(bg.dataDir || '.', 'auto_drive_mode-screens.json');
+    let saved = null;
+    try { saved = JSON.parse(fs.readFileSync(screensFile, 'utf8')); } catch (e) { /* nothing read yet */ }
+    const screens = createScreens({
+        screens: SCREENS, saved, setTimeout,
+        wanted: () => ['nav', 'map'].concat(Object.keys(HOLDS)).map(holdAction),
+        read: () => field('currentGraphicalContext'),
+        ask: showScreen,
+        save: (all) => { try { fs.writeFileSync(screensFile, JSON.stringify(all)); } catch (e) { /* read-only: read again after the next start */ } },
+    });
     let owner = null;                                  // CarPlayManager's screen owner: PROJECTED = CarPlay
     const holds = createHolds({
-        action: (key) => (key !== 'nav' && key !== 'map' ? settings.get(HOLDS[key])
-            : settings.get(key + 'Hold') === 'carplay' && settings.get(key + 'Carplay') === true ? 'none' : settings.get(key + 'Hold')),
+        action: holdAction,
         holdMs: (tilt) => settings.get(tilt ? 'knobHold' : 'menuHold'),
         setTimeout, clearTimeout,
-        show: (action) => (action === 'apps' ? showScreen(APPS) : askCarplay()),
-        shown: (action) => (action === 'apps' ? field('currentGraphicalContext').then((c) => (c && c.visibleContext !== undefined ? Number(c.visibleContext) === APPS.visibleContext : null))
+        show: (action) => (screens.has(action) ? screens.show(action) : askCarplay()),
+        shown: (action) => (screens.has(action) ? field('currentGraphicalContext').then((c) => screens.is(action, c))
             : owner === null ? null : owner === 'PROJECTED'),
         // the hold takes the screen: whatever still brings CarPlay back after a NAV / MAP press ends
         taken: () => { trace.taken(); keys.taken(); },
@@ -102,7 +117,7 @@ function background(bg) {
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
     log.info('auto drive mode ' + bg.spec.version + ': ' + JSON.stringify({ low: settings.get('low'), high: settings.get('high'),
         up: settings.get('up'), down: settings.get('down'), delay: settings.get('delay'), manual: settings.get('manual'), atStart: settings.get('atStart') }));
-    settings.onChange(safe('settings', () => ctrl.reload()));
+    settings.onChange(safe('settings', () => { ctrl.reload(); screens.watch(); }));
     // one at a time: the binding takes its set-ups in turn (signals.js)
     Promise.resolve()
         .then(() => signals.watch(V2, '1', { statusCarSpeed2: safe('speed', ctrl.onSpeed) }, log))
@@ -118,7 +133,7 @@ function background(bg) {
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
         .then((s) => { hmi = s; })
         .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
-        .then((s) => { hmc = s; })
+        .then((s) => { hmc = s; screens.watch(); })
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
     return { ctrl, keys, trace, setListener: (fn) => { listener = fn; } };
 }

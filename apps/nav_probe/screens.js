@@ -2,9 +2,9 @@
 /*
  * screens.js - the Screens page of NAV Probe: which number the HMI gives the screens the person opens (a program from the
  * Store, a screen of BMW's), and whether asking for that number opens the same screen again, also after the head unit
- * restarted. While recording, the screen in front is read twice a second; one that stays STAY_MS becomes a row. Every
- * visit is its own row: two programs may turn out to share one number, and that must show. Only the request that shows a
- * screen is sent, on a press or a hold. No car or kit code (tests: a fake clock).
+ * restarted. While recording, the screen in front is read twice a second; one that stays STAY_MS becomes a row, once
+ * per number (each program of the Store has its own, found on a BMW G30). NAV Probe is told by its number, not by the kit's
+ * "visible", which could still say yes with another screen in front. Only the request that shows a screen is sent, on a press or a hold. No car or kit code (tests: a fake clock).
  */
 const TICK_MS = 500, STAY_MS = 3000, AFTER_MS = 1500, RECORD_MS = 10 * 60000;
 const KEEP = 6;
@@ -23,7 +23,7 @@ const EN = { empty: 'Nothing recorded yet', idle: 'Press Record, open a program 
 
 /**
  * o: { read() -> Promise<context>, request(initiator, context) -> Promise<reply>, app() -> the HMI's application or null,
- *      own() -> is NAV Probe's page in front, boot (changes when the head unit restarts), saved, save(state), log(line),
+ *      own() -> is NAV Probe's page in front (asked only when Record is pressed there), boot (changes when the head unit restarts), saved, save(state), log(line),
  *      changed(), now, setTimeout, clearTimeout }
  */
 function createScreens(o) {
@@ -42,16 +42,19 @@ function createScreens(o) {
         keep();
     }
     function seen(r, c) {
-        const id = numberOf(c), own = !!o.own(), t = o.now(), key = id + (own ? ' own' : '');
-        if (key !== r.key) {
-            r.key = key; r.since = t; r.row = null;
+        const id = numberOf(c), t = o.now();
+        if (id === null) return;
+        if (r.first) { r.first = false; if (o.own() && state.own !== id) { state.own = id; keep(); } }
+        const own = id === state.own;
+        if (id !== r.key) {
+            r.key = id; r.since = t; r.row = null;
             o.log('SCREEN ' + JSON.stringify(c) + ' ' + (o.app() || '') + (own ? ' (NAV Probe in front)' : ''));
         }
-        if (id === null) return;
-        if (own) { if (state.own !== id) { state.own = id; keep(); } return; }
-        if (SKIP.indexOf(id) >= 0) return;
+        if (own || SKIP.indexOf(id) >= 0) return;
         if (r.row) { r.row.context = c; r.row.app = o.app(); return; }          // the last look at it, with its focus
         if (t - r.since < STAY_MS) return;
+        r.row = state.rows.find((x) => numberOf(x.context) === id);
+        if (r.row) { r.row.context = c; r.row.app = o.app(); return; }
         r.row = { context: c, app: o.app(), at: t, boot: o.boot, tries: [] };
         state.rows.push(r.row);
         if (state.rows.length > KEEP) { state.rows.shift(); state.sel = Math.max(0, state.sel - 1); }
@@ -71,7 +74,7 @@ function createScreens(o) {
         recording: () => !!rec,
         toggle() {
             if (rec) { stop('button'); return; }
-            rec = { start: o.now(), key: null, since: 0, row: null, timer: null, failed: false };
+            rec = { start: o.now(), first: true, key: null, since: 0, row: null, timer: null, failed: false };
             o.log('---- record screens ----');
             changed();
             tick(rec);
@@ -97,8 +100,8 @@ function createScreens(o) {
                 if (!ok) return done('refused', last.slice(0, 40));
                 return new Promise((res) => o.setTimeout(res, AFTER_MS)).then(() => o.read()).then((c) => {
                     const id = numberOf(c);
-                    if (o.own()) return done('stayed');
-                    return id === want ? done('opened') : done('other', id);
+                    if (id === want) return done('opened');
+                    return id === state.own ? done('stayed') : done('other', id);
                 }, () => done('unknown'));
             });
         },
