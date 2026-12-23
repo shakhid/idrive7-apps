@@ -454,7 +454,7 @@ testAsync("BMW's screens (screens.js): the focus is read from the car once, only
 });
 
 testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' controller; off by default (BMW\'s own)', async () => {
-    [['carplay.js', 'logic.js'], ['holds.js', 'holds.js'], ['trace.js', 'trace.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
+    [['carplay.js', 'logic.js'], ['holds.js', 'holds.js'], ['trace.js', 'trace.js'], ['screens.js', 'screens.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
     ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'bool'); assert.strictEqual(by[k].default, false); });
     assert.strictEqual(by.carplayDelay.default, 0);

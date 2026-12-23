@@ -10,10 +10,14 @@
  * Since 0.1.9, a setting (second, off by default): pressed with CarPlay on the screen, the key is BMW's.
  * Since 0.2.0: NAV, MAP, MENU, COM or MEDIA held menuHold ms, or the joystick tilted knobHold ms, opens Apps or CarPlay, each by
  * its own setting (holds.js, the same file as in Auto Drive Mode; HMIControl.requestGraphicalContext).
+ * Since 0.2.1 also Sport Displays, Tyres or Trip data (screens.js, the same file too).
  */
+const fs = require('fs');
+const path = require('path');
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
-const { createHolds, APPS } = require('./holds');
+const { createHolds, SCREENS } = require('./holds');
+const { createScreens } = require('./screens');
 const { createTrace } = require('./trace');
 const { statusLines } = require('./view');
 
@@ -65,19 +69,31 @@ function background(bg) {
         log: (l) => log.info(l),
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
     });
+    // the car's screens and where the knob stands on them (screens.js): the numbers read from the car are kept in a file
+    const screensFile = path.join(bg.dataDir || '.', 'idrive_buttons-screens.json');
+    let saved = null;
+    try { saved = JSON.parse(fs.readFileSync(screensFile, 'utf8')); } catch (e) { /* nothing read yet */ }
+    const screens = createScreens({
+        screens: SCREENS, saved, setTimeout,
+        wanted: () => Object.keys(HOLDS).map(holdAction),
+        read: () => field('currentGraphicalContext'),
+        ask: showScreen,
+        save: (all) => { try { fs.writeFileSync(screensFile, JSON.stringify(all)); } catch (e) { log.warn('screens: ' + (e && e.message || e)); } },
+    });
     // the keys and the joystick held (holds.js)
     let owner = null;                                  // CarPlayManager's screen owner: PROJECTED = CarPlay
     const holds = createHolds({
         action: holdAction,
         holdMs: (tilt) => settings.get(tilt ? 'knobHold' : 'menuHold'),
         setTimeout, clearTimeout,
-        show: (action) => (action === 'apps' ? showScreen(APPS) : askCarplay()),
-        shown: (action) => (action === 'apps' ? field('currentGraphicalContext').then((c) => (c && c.visibleContext !== undefined ? Number(c.visibleContext) === APPS.visibleContext : null))
+        show: (action) => (screens.has(action) ? screens.show(action) : askCarplay()),
+        shown: (action) => (screens.has(action) ? field('currentGraphicalContext').then((c) => screens.is(action, c))
             : owner === null ? null : owner === 'PROJECTED'),
         // the hold takes the screen: whatever still brings CarPlay back after a NAV / MAP press ends
         taken: () => { trace.taken(); ctrl.taken(); },
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
+    settings.onChange(safe('settings', () => screens.watch()));
     log.info('idrive buttons ' + bg.spec.version + ' started');
     // one at a time: the binding takes its set-ups in turn (signals.js)
     Promise.resolve()
@@ -92,9 +108,9 @@ function background(bg) {
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
         .then((s) => { hmi = s; if (s && s.error) log.warn('HMI: ' + s.error); })
         .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
-        .then((s) => { hmc = s; })
+        .then((s) => { hmc = s; screens.watch(); })
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
-    return { ctrl, trace, held: () => Object.keys(HOLDS).filter((k) => ['apps', 'carplay'].indexOf(holdAction(k)) >= 0), setListener: (fn) => { listener = fn; } };
+    return { ctrl, trace, held: () => Object.keys(HOLDS).filter((k) => holdAction(k) === 'carplay' || screens.has(holdAction(k))), setListener: (fn) => { listener = fn; } };
 }
 
 mgu.run({

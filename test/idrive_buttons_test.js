@@ -313,6 +313,12 @@ test('main.js: background wiring, the one request and its url', async () => {
     assert.deepStrictEqual(await knob('WEST_KURZ_GEDRUECKT', 400), [APPS]);
     assert.deepStrictEqual(await knob('OST_KURZ_GEDRUECKT', 400), []);
     assert.deepStrictEqual(bg.held(), ['nav', 'map', 'com', 'media', 'left']);
+    // BMW's own screens, by their numbers, also in the line of the holds set
+    const ids = () => calls.splice(0).map((c) => c[3].context && c[3].context.visibleContext);
+    const hold = async (k) => { calls.length = 0; handlers.statusPushButtonsState(keys({ [k]: SHORT })); await wait(400); handlers.statusPushButtonsState(keys()); await wait(100); return ids(); };
+    Object.assign(cfg, { menu: 'sport', com: 'tyres', media: 'trip' });
+    assert.deepStrictEqual([await hold('frontOperationButton1'), await hold('frontOperationButton4'), await hold('frontOperationButton5')], [[21093], [20398], [20711]]);
+    assert.deepStrictEqual(bg.held(), ['nav', 'map', 'menu', 'com', 'media', 'left']);
     cfg.enabled = false;
     assert.deepStrictEqual([await down('frontOperationButton4', 400), await knob('WEST_KURZ_GEDRUECKT', 400), bg.held()], [[], [], []], 'the whole app off');
     const src = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
@@ -324,7 +330,7 @@ test('main.js: background wiring, the one request and its url', async () => {
 test('app.json: id, version, autostart, read-only keys, the one method; the words and the font', () => {
     assert.strictEqual(spec.id, 'idrive_buttons');
     assert.strictEqual(spec.title, 'iDrive Buttons');
-    assert.strictEqual(spec.version, '0.2.0');
+    assert.strictEqual(spec.version, '0.2.1');
     const png = fs.readFileSync(path.join(APP, 'icon.png'));
     assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
     assert.strictEqual(png.readUInt32BE(20), 140);
@@ -337,13 +343,12 @@ test('app.json: id, version, autostart, read-only keys, the one method; the word
     assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled', 'nav', 'map', 'delay', 'second', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold', 'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold']);
     assert.strictEqual(spec.settings.find((s) => s.key === 'second').default, false);
     const adm = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'auto_drive_mode', 'app.json'), 'utf8'));
-    spec.settings.slice(5).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset; if (y.options) y.options = y.options.filter((q) => ['sport', 'tyres', 'trip'].indexOf(q[0]) < 0);       // those in ADM first
-        assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
+    spec.settings.slice(5).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset;  assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
     assert.deepStrictEqual(spec.signals['de.bmw.infotainment.hmi.hmicontrol.HMIControl']._methods, ['requestGraphicalContext']);
     const comp = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components.find((c) => c.id === 'idrive_buttons');
     assert(comp && comp.title === 'iDrive Buttons' && /^English: .* Русский: /.test(comp.description) && comp.description.indexOf('•') < 0);
     const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["idrive_buttons"]))'], { cwd: ROOT, encoding: 'utf8' }));
-    [spec.title, spec.description].concat(spec.settings.map((s) => s.label), ['400 (recommended)', '700 (recommended)', 'BMW map', 'Nothing']).forEach((e) => assert.ok(words[e], 'ru: ' + e));
+    [spec.title, spec.description].concat(spec.settings.map((s) => s.label), ['400 (recommended)', '700 (recommended)', 'BMW map', 'Nothing', 'Sport Displays', 'Tyres', 'Trip data']).forEach((e) => assert.ok(words[e], 'ru: ' + e));
     assert.strictEqual(words[spec.title], spec.title, 'the name stays English');
     const atlas = JSON.parse(fs.readFileSync(path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'localization', 'fonts', 'cyrillic-ru.json'), 'utf8'));
     const glyphs = new Set();
