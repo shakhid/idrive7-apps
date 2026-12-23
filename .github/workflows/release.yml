@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Per-app release tag (cluster_metrics@0.9.14, cockpit_combo@3.1.7, cockpit_plus@1.5.1, sys_monitor@1.0.9, jap_sysmon@1.0.6, amn_sideview@0.5.4, amn-sideview-cam@0.2.0, ambient_config@2.8.13, live_data@1.2.16, redline@2.1.16, live_adjustments@0.9.25, vr-hud-turn@0.2.6, vr_hud_turn@0.1.7, auto_drive_mode@0.1.6, cluster_themes@0.19.11, idrive_hud_widgets@0.15.10, cluster_centre@0.12.1, cluster_info@1.6.11, cluster_layouts@0.31.1)'
+        description: 'Per-app release tag (cluster_metrics@0.9.14, cockpit_combo@3.1.7, cockpit_plus@1.5.1, sys_monitor@1.0.9, jap_sysmon@1.0.6, amn_sideview@0.5.4, amn-sideview-cam@0.2.0, ambient_config@2.8.13, live_data@1.2.16, redline@2.1.16, live_adjustments@0.9.25, vr-hud-turn@0.3.0, vr_hud_turn@0.2.0, auto_drive_mode@0.1.6, cluster_themes@0.19.11, idrive_hud_widgets@0.15.10, cluster_centre@0.12.1, cluster_info@1.6.11, cluster_layouts@0.31.1)'
         required: true
         default: 'cluster_metrics@0.9.14'
 

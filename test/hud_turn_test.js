@@ -1,7 +1,8 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.2.7, приложение vr_hud_turn 0.1.10):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.0, приложение vr_hud_turn 0.2.0):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
+ * Между стрелками время, температура, снежинка и знак Auto Hold отдельной картинкой.
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
  * подписывается (никаких записей в блоки) и что настройки и пакет согласованы.
  */
@@ -16,6 +17,9 @@ const main = require(path.join(TOOL, 'main.js'));
 const config = require(path.join(TOOL, 'config.js'));
 const appsettings = require(path.join(TOOL, 'appsettings.js'));
 const arrow = require(path.join(TOOL, 'arrow.js'));
+const middle = require(path.join(TOOL, 'middle.js'));
+const cardata = require(path.join(TOOL, 'cardata.js'));
+const { middlePlace } = require(path.join(TOOL, 'hud.js'));
 
 let passed = 0;
 async function test(name, fn) {
@@ -30,16 +34,20 @@ async function rig(app) {
     const log = [];
     const sets = [];
     let visible = 0;
+    const pic = { visible: 0, x: 0, y: 0, sent: 0, px: null };
+    let refreshed = 0;
     const client = {
         effect: (o) => { visible = o.visible; return 1; },
         uniform: (ref, name, v) => { uniforms[name] = v[0]; },
-        set: (ref, o) => { sets.push(o); if (o.visible !== undefined) visible = o.visible; },
+        image: (o) => { Object.assign(pic, { iw: o.iw, ih: o.ih, visible: o.visible }); return 2; },
+        pixels: (ref, rects, px) => { assert.strictEqual(ref, 2); assert.strictEqual(px.length, pic.iw * pic.ih * 4); pic.px = px; pic.sent++; },
+        set: (ref, o) => { if (ref === 2) { Object.assign(pic, o); return; } sets.push(o); if (o.visible !== undefined) visible = o.visible; },
         on() {}, connect() {}, close() {},
     };
     const handlers = {};
-    const someip = { watch: async (iface, inst, h) => { handlers[iface] = h; return { available: true, error: null }; } };
+    const someip = { watch: async (iface, inst, h) => { handlers[iface] = h; return { available: true, error: null, refresh: () => { refreshed++; } }; } };
     const deps = {
-        cfg: config.merge(config.DEFAULTS, {}), client, someip, now: () => now, log: (l) => log.push(l),
+        cfg: config.merge(config.DEFAULTS, {}), client, someip, now: () => now, wall: () => now, log: (l) => log.push(l),
         setTimeout: (fn, ms) => { const t = { at: now + ms, fn }; timers.push(t); return t; },
         clearTimeout: (t) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
         appSettings: () => app,
@@ -59,7 +67,10 @@ async function rig(app) {
     const light = (dir) => handlers['de.bmw.body.Light'].StatusFunctionsIndicators({ controlIndicateDirection: dir });
     const seen = () => ({ visible, left: uniforms.u_left, right: uniforms.u_right, ghost: uniforms.u_ghost,
         gr: uniforms.u_gr, gg: uniforms.u_gg, gb: uniforms.u_gb });
-    return { svc, advance, light, seen, uniforms, log, handlers, sets };
+    const clock = (h, m, s) => handlers['de.bmw.infotainment.KombiIF'].statusShowTimeDate({ statusDisplayClockTimeDate: 1, displayHour: h, displayMinute: m, displaySecond: s || 0 });
+    const temp = (raw) => handlers['de.bmw.infrastructure.EnvironmentalInformation'].ExteriorTemperature({ temperatureExterior: raw });
+    const hold = (raw) => handlers['de.bmw.chassis.VehicleStabilizationManagement'].StandStillFunction({ statusAutoH: raw });
+    return { svc, advance, light, seen, uniforms, log, handlers, sets, pic, clock, temp, hold, refreshed: () => refreshed };
 }
 
 const LEFT = 'DAUER_BLINKEN_LEFT_EIN'.replace('LEFT', 'LINKS');
@@ -197,12 +208,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.2.7');
+        assert.strictEqual(comp.version, '0.3.0');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.1.10');
+        assert.strictEqual(app.version, '0.2.0');
         assert.strictEqual(app.versionRow, true, 'внизу меню строка с версией вместо строк авторов');
         assert.ok(!/ • /.test(app.description), 'в описании нет «•» (в Store он показывается как «?»)');
         assert.ok(/\/run\/vr-hud-turn\/ctl\.sock/.test(fs.readFileSync(path.join(APP, 'request.js'), 'utf8')));
@@ -224,11 +235,12 @@ const OFF = 'BLINKEN_AUS';
         used.forEach((n) => assert.ok(allowed.has(n), 'someip.js calls ' + n));
         ['init', 'getValue', 'subscribe'].forEach((n) => assert.ok(used.has(n), n + ' expected'));
         assert.ok(/binding\.buildProxy\(/.test(sm));
-        // подписки сервиса: только эти два интерфейса; режим езды (FES) с 0.2.7 не читается
+        // подписки сервиса: Light, скорость и три необязательных (часы, температура, Auto Hold); режим езды (FES) с 0.2.7 не читается
         const mj = fs.readFileSync(path.join(TOOL, 'main.js'), 'utf8');
         assert.ok(/const LIGHT = 'de\.bmw\.body\.Light'/.test(mj) && /const V2 = /.test(mj));
         assert.ok(!/FES|drivingexcitement|require\('\.\/mode'\)/.test(mj), 'режим езды не читается');
         assert.strictEqual((mj.match(/await watch\(/g) || []).length, 2);
+        assert.deepStrictEqual(mj.match(/await watchOptional\(\w+/g).map((x) => x.split('(')[1]), ['KOMBI', 'ENVIRONMENT', 'STABILITY']);
     });
 
     await test('без Sport: одно место стрелок во всех режимах, «Выше / ниже в Sport» убрана', async () => {
@@ -248,6 +260,187 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(commandFor('up'), 'show');
         r.svc.onSpeed({ speedVehicleCentreOfGravity: 0 });
         assert.strictEqual(await r.svc.handle('show sport'), 'ok normal');
+    });
+
+    /* ---- середина между стрелками ---- */
+    const read = (s) => appsettings.read('/x', { readFileSync: () => JSON.stringify(s) });
+    const lines = (app, data) => { const v = middle.viewOf(app, data); return v && middle.linesOf(v, 1).map((l) => l.parts.map((p) => p.text || p.kind).join('')); };
+    const RAW = (c) => (c + 40) * 2;
+
+    await test('температура: raw × 0,5 − 40, 255 и мусор = нет данных; знак всегда', () => {
+        assert.strictEqual(cardata.tempOf({ temperatureExterior: 110 }), 15);
+        assert.strictEqual(cardata.tempOf({ temperatureExterior: 80 }), 0);
+        assert.strictEqual(cardata.tempOf({ temperatureExterior: 0 }), -40);
+        assert.strictEqual(cardata.tempOf({ temperatureExterior: 87 }), 3.5);
+        [{ temperatureExterior: 255 }, { temperatureExterior: '110' }, {}, null, undefined].forEach((v) => assert.strictEqual(cardata.tempOf(v), null));
+        assert.deepStrictEqual([15, 0, -0.5, -7, 3.5, -12.5].map(middle.tempText), ['+15°', '+0°', '–1°', '–7°', '+4°', '–13°']);
+        assert.strictEqual(middle.tempText(null), null);
+    });
+
+    await test('раскладка: две строки, одна строка, по отдельности, снежинка, выключено', () => {
+        const d = { clock: '22:30', outside: 15 }, cold = { clock: '22:30', outside: 3 };
+        assert.deepStrictEqual(lines({ middle: 'two' }, d), ['22:30', '+15°']);
+        assert.deepStrictEqual(lines({ middle: 'two' }, cold), ['22:30', 'flake+3°']);
+        assert.deepStrictEqual(lines({ middle: 'two', frost: false }, cold), ['22:30', '+3°']);
+        assert.deepStrictEqual(lines({ middle: 'two' }, { clock: '22:30', outside: 3.5 }), ['22:30', '+4°']);
+        assert.deepStrictEqual(lines({ middle: 'one' }, d), ['22:30 · +15°']);
+        assert.deepStrictEqual(lines({ middle: 'time' }, cold), ['22:30']);
+        assert.deepStrictEqual(lines({ middle: 'temp' }, d), ['+15°']);
+        assert.deepStrictEqual(lines({ middle: 'frost' }, cold), ['flake']);
+        assert.strictEqual(lines({ middle: 'frost' }, d), null);
+        assert.strictEqual(lines({ middle: 'off' }, d), null);
+        // нет сигнала температуры: строки температуры нет, разделителя тоже
+        assert.deepStrictEqual(lines({ middle: 'two' }, { clock: '22:30', outside: null }), ['22:30', '']);
+        assert.deepStrictEqual(lines({ middle: 'one' }, { clock: '22:30', outside: null }), ['22:30']);
+    });
+
+    /* the picture's drawn box, in canvas px */
+    const box = (pic) => {
+        let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+        for (let y = 0; y < pic.ih; y++) for (let x = 0; x < pic.iw; x++) if (pic.px[(y * pic.iw + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        return { x0: pic.x + x0, x1: pic.x + x1 + 1, y0: pic.y + y0, y1: pic.y + y1 + 1 };
+    };
+    await test('две строки по центру пары, стрелки 56, зазор до текста около 10 px; двигается вместе с парой', async () => {
+        for (const app of [{}, { shift: 120, up: 60 }, { shift: 250, up: 150 }, { shift: -250, up: -120 }]) {
+            const r = await rig(read(app));
+            r.clock(20, 0); r.temp(RAW(15)); r.light(LEFT);
+            const b = box(r.pic), u = r.uniforms, inner = u.u_margin + Math.round(56 * 0.55) + 28;
+            assert.strictEqual(u.u_size, 56);
+            assert.ok(Math.abs((b.x0 + b.x1) / 2 - u.u_cx) <= 2 ,  JSON.stringify([b, u]));
+            assert.ok(b.x0 - inner >= 8 && b.x0 - inner <= 14, 'left gap ' + (b.x0 - inner));
+            assert.ok(2 * u.u_cx - inner - b.x1 >= 8 && 2 * u.u_cx - inner - b.x1 <= 14, 'right gap');
+            // время на уровне стрелок (цифры 27 px), температура под ним
+            assert.ok(Math.abs((b.y0 + 13.5) - u.u_y) <= 2, 'the time is level with the arrows');
+            assert.ok(b.y1 - u.u_y >= 42 && b.y1 - u.u_y <= 48, 'the temperature is under it: ' + (b.y1 - u.u_y));
+        }
+        assert.deepStrictEqual(middlePlace(780, 470, 400, 128), { x: 400, y: 352, dx: 180, dy: 54 });
+        const cold = middle.linesOf(middle.viewOf({ middle: 'two' }, { clock: '07:45', outside: 2 }), 1);
+        assert.deepStrictEqual([cold[0].parts[0].cold, cold[1].parts[1].cold, cold[1].parts[1].font], [false, true, 'regular'], 'the temperature in the snowflake colour, thinner');
+        assert.ok(cold[1].size < cold[0].size);
+    });
+
+    await test('старые сохранённые настройки: размер и расстояние прежние; расстояние растёт, только если текст не помещается', async () => {
+        const old = { up: 10, shift: 30, gap: 0, scale: 100, color: 'green' };
+        const before = config.placement(config.DEFAULTS, 'normal', { up: 10, shift: 30 });
+        const at = (s) => { const a = read(s); return config.placement(config.DEFAULTS, 'normal', a, middle.widthOf(a, { clock: null, outside: 15 })); };
+        assert.deepStrictEqual(at(old), before);
+        assert.deepStrictEqual([before.size, before.margin], [40, 220]);
+        const g = (p) => 2 * (p.cx - p.margin - Math.round(p.size * 0.55) - Math.round(p.size * 0.5));
+        assert.strictEqual(g(at(Object.assign({}, old, { gap: 200 }))), 200);
+        assert.ok(g(at(Object.assign({}, old, { gap: 20 }))) >= 82 + 8);
+        assert.strictEqual(g(at(Object.assign({}, old, { gap: 20, middle: 'off' }))), 20);
+        // середина выключена: всё как в 0.2.7
+        assert.deepStrictEqual(at({ middle: 'off' }), config.placement(config.DEFAULTS, 'normal', {}));
+        assert.strictEqual(read({ wide: 20 }).gap, 0);
+        // свои size и margin в config.json остаются
+        const mine = config.placement(config.merge(config.DEFAULTS, { size: 60, margin: 150 }), 'normal', read({}), 82);
+        assert.deepStrictEqual([mine.size, mine.margin], [60, 150]);
+        // без приложения выключить нечем: середины нет
+        assert.strictEqual(appsettings.read(null, {}).middle, 'off');
+    });
+
+    await test('всегда: текст виден без поворотника, стрелки скрыты; картинка меняется раз в минуту', async () => {
+        const r = await rig(read({}));
+        assert.strictEqual(r.pic.visible, 0, 'nothing known yet');
+        r.clock(22, 30, 15);
+        assert.deepStrictEqual([r.pic.visible, r.pic.sent, r.seen().visible], [1, 1, 0]);
+        r.advance(44000);
+        assert.strictEqual(r.pic.sent, 1);
+        r.advance(1500);
+        assert.strictEqual(r.pic.sent, 2, 'at 22:31');
+        r.advance(5 * 60000);
+        assert.strictEqual(r.pic.sent, 7);
+        r.light(LEFT); r.advance(5000); r.light(OFF);
+        assert.strictEqual(r.pic.sent, 7, 'the flashing does not draw the text again');
+        assert.strictEqual(r.refreshed(), 0);
+        r.advance(6 * 60000);
+        assert.strictEqual(r.refreshed(), 1, 'the car clock read again after 10 min');
+    });
+
+    await test('только во время мигания: до и после поворотника текста нет; «Показать стрелки» показывает и его', async () => {
+        const r = await rig(read({ middle_when: 'turn' }));
+        r.clock(22, 30); r.temp(RAW(15));
+        assert.strictEqual(r.pic.visible, 0);
+        r.light(RIGHT);
+        assert.strictEqual(r.pic.visible, 1);
+        r.advance(330);
+        assert.strictEqual(r.pic.visible, 1, 'stays between the flashes');
+        r.light(OFF);
+        assert.strictEqual(r.pic.visible, 0);
+        await r.svc.handle('show');
+        assert.strictEqual(r.pic.visible, 1);
+        r.advance(15100);
+        assert.strictEqual(r.pic.visible, 0);
+    });
+
+    await test('Auto Hold: A вместо времени, температура остаётся; выключается; сырое значение в логе один раз', async () => {
+        const HOLDS = 'AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG';
+        assert.deepStrictEqual([HOLDS, HOLDS + '_NICHT', 2, 1, 0, 'X', undefined].map((x) => cardata.autoHoldOf({ statusAutoH: x })), ['holding', 'on', 'holding', 'on', null, null, null]);
+        assert.deepStrictEqual(lines({ middle: 'two' }, { clock: '22:30', outside: 15, hold: true }), ['hold', '+15°']);
+        assert.deepStrictEqual(lines({ middle: 'one' }, { clock: '22:30', outside: 15, hold: true }), ['hold · +15°']);
+        assert.deepStrictEqual(lines({ middle: 'two', hold: false }, { clock: '22:30', outside: 15, hold: true }), ['22:30', '+15°']);
+        assert.deepStrictEqual(lines({ middle: 'temp' }, { clock: '22:30', outside: 15, hold: true }), ['+15°']);
+        const r = await rig(read({}));
+        r.clock(22, 30); r.temp(RAW(15));
+        const green = () => { for (let i = 0; i < r.pic.px.length; i += 4) if (r.pic.px[i + 3] > 200 && r.pic.px[i] === 0 && r.pic.px[i + 1] === 217) return true; return false; };
+        const where = r.uniforms.u_margin;
+        [HOLDS + '_NICHT', HOLDS, HOLDS].forEach(r.hold);
+        assert.ok(green());
+        assert.strictEqual(r.uniforms.u_margin, where, 'the arrows do not move');
+        [HOLDS + '_NICHT', HOLDS, HOLDS + '_NICHT'].forEach(r.hold);
+        assert.ok(!green());
+        assert.strictEqual(r.log.filter((l) => /^Auto Hold statusAutoH/.test(l)).length, 2);
+    });
+
+    await test('температура живёт 10 минут; часы: «--:--» и незаполненное не время', async () => {
+        const r = await rig(read({ middle: 'temp' }));
+        r.temp(RAW(15));
+        assert.strictEqual(r.pic.visible, 1);
+        r.advance(9 * 60000);
+        r.temp(255);
+        assert.strictEqual(r.pic.visible, 1);
+        r.advance(61000);
+        assert.strictEqual(r.pic.visible, 0);
+        const t = { statusDisplayClockTimeDate: 1, displayHour: 23, displayMinute: 59, displaySecond: 30 };
+        assert.strictEqual(cardata.clockOf(t), 86370);
+        [{ statusDisplayClockTimeDate: 2 }, { statusDisplayClockTimeDate: 15 }, { displayHour: 255 }].forEach((x) => assert.strictEqual(cardata.clockOf(Object.assign({}, t, x)), null));
+        let mono = 0, wall = 0;
+        const c = cardata.createClock(() => mono, () => wall);
+        assert.strictEqual(c.text(), null);
+        c.set(t); mono = wall = 31000;
+        assert.deepStrictEqual([c.text(), c.untilMinute(), c.doubtful()], ['00:00', 59000, false]);
+        wall += 3600000;
+        assert.deepStrictEqual([c.text(), c.doubtful()], ['00:00', true], 'the unit setting its clock does not move the time');
+    });
+
+    await test('вид текста: цвет и яркость свои; сервис не падает без необязательных сигналов', async () => {
+        const bright = (app) => { const a = Object.assign({ middle: 'time' }, app), px = middle.draw(a, middle.viewOf(a, { clock: '22:30' }), { dx: 0, dy: 0 }, [0, 0.85, 0.3]);
+            for (let i = 0; i < px.length; i += 4) if (px[i + 3] === 255) return Array.from(px.slice(i, i + 3)); return null; };
+        assert.deepStrictEqual(bright({}), [255, 255, 255]);
+        assert.deepStrictEqual(bright({ text_brightness: 40, brightness: 100 }), [102, 102, 102]);
+        assert.deepStrictEqual(bright({ text_color: 'arrows' }), [0, 217, 77]);
+        assert.deepStrictEqual(bright({ text_color: 'gray' }), [115, 120, 122]);
+        const log = [];
+        await main.run({ cfg: config.merge(config.DEFAULTS, {}), log: (l) => log.push(l), now: () => 0, setTimeout: () => 1, clearTimeout() {}, appSettings: () => read({}),
+            client: { effect: () => 1, image: () => 2, uniform() {}, set() {}, pixels() {}, on() {}, connect() {} },
+            someip: { watch: async (i) => ({ available: false, error: /Light|Vehicle2/.test(i) ? null : 'no config' }) } });
+        assert.strictEqual(log.filter((l) => /\(optional\)$/.test(l)).length, 3);
+    });
+
+    await test('настройки программы и сервиса согласованы; файлы сервиса в component.json', () => {
+        const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')), d = {};
+        app.settings.forEach((s) => { d[s.key] = s.default; });
+        const got = read(d);
+        assert.deepStrictEqual(Object.assign({}, got, { wide: undefined }), Object.assign({ wide: undefined }, d));
+        const def = read({});
+        assert.deepStrictEqual(got, def, 'the same defaults on both sides');
+        app.settings.forEach((s) => (s.options ? s.options.map((o) => o[0]) : s.steps || [true, false]).forEach((v) => assert.strictEqual(read({ [s.key]: v })[s.key], v, s.key + ' ' + v)));
+        assert.deepStrictEqual(app.settings[0].options.map((o) => o[0]), middle.MODES);
+        const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8')), names = comp.files.map((f) => f.path);
+        fs.readdirSync(TOOL).filter((f) => /\.(js|json)$/.test(f) && f !== 'component.json').forEach((f) => assert.ok(names.includes(f), f + ' is not installed'));
+        const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
+        assert.strictEqual(store.find((c) => c.id === 'vr_hud_turn').requires['vr-hud-turn'], comp.version);
+        assert.strictEqual(store.find((c) => c.id === 'vr-hud-turn').description, comp.description);
     });
 
     console.log(passed + ' passed' + (process.exitCode ? ', FAILED' : ''));

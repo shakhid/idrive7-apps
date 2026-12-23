@@ -5,12 +5,25 @@
  * arrow.js's shader; u_left / u_right light a side. The layer is made hidden and shown only while an indicator is
  * on (setActive): the HUD slot shares its scene with cluster-render's `panel` target, and on the car the slot came
  * within 37 ms (2026-11-07), so holding it buys nothing. cluster-render keeps it 3 s after (hud_linger_ms).
+ * What stands between the arrows (middle.js) is an image layer of its own beside it, shown and hidden by itself
+ * (setMiddle): shown all the time it keeps the HUD slot all the time.
  * Only changes are sent. The client reconnects by itself and makes the layer again with its last settings.
  */
 
 const NOT_REACHABLE_MS = 5000;
 
-/* opts.setTimeout / clearTimeout: to say once that cluster-render was not reachable NOT_REACHABLE_MS after the start */
+/* the canvas; image: the middle's picture, px */
+const W = 800, H = 480;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/* where the w x h picture centred on (cx, y) goes, kept on the canvas: { x, y, dx, dy } (dx, dy: how far its middle then
+ * has to be drawn from its own) */
+function middlePlace(cx, y, w, h) {
+    const px = clamp(Math.round(cx - w / 2), 0, W - w), py = clamp(Math.round(y - h / 2), 0, H - h);
+    return { x: px, y: py, dx: cx - w / 2 - px, dy: y - h / 2 - py };
+}
+
+/* opts.image: { w, h } of the middle's picture (none: no such layer); opts.setTimeout / clearTimeout: to say once that cluster-render was not reachable NOT_REACHABLE_MS after the start */
 function createHud(client, fragmentShader, log, opts) {
     let ref = 0;
     let ready = false;
@@ -18,6 +31,7 @@ function createHud(client, fragmentShader, log, opts) {
     let visible = 0;
     const sent = { u_left: null, u_right: null, u_y: null, u_margin: null, u_cx: null, u_size: null, u_r: null, u_g: null, u_b: null, u_ghost: null, u_gr: null, u_gg: null, u_gb: null };
     let geom = null, rgb = null, ghostRgb = null;
+    let mid = 0, midVisible = 0, midKey = null, midAt = '';
 
     function sendValue(name, v) {
         if (!ref || sent[name] === v) return;
@@ -55,6 +69,10 @@ function createHud(client, fragmentShader, log, opts) {
             send('u_right', false);
             send('u_ghost', false);
             sendGeometry();
+            if (opts && opts.image && client.image) {
+                mid = client.image({ target: 'hud', klass: 'overlay', visible: 0, x: 0, y: 0, w: opts.image.w, h: opts.image.h, iw: opts.image.w, ih: opts.image.h, fps: 5 });
+                if (!mid) log('hud: cluster-render client refused the picture between the arrows');
+            }
             client.on('ready', () => {
                 ready = true;
                 if (check !== null && opts.clearTimeout) opts.clearTimeout(check);
@@ -100,6 +118,26 @@ function createHud(client, fragmentShader, log, opts) {
             ghostRgb = c ? [c[0], c[1], c[2]] : null;
             sendGeometry();
         },
+        /* the picture between the arrows: at (middlePlace), key (what is on it: drawn again only when it changes), draw() ->
+         * its RGBA; null: hidden */
+        setMiddle(m) {
+            if (!mid) return;
+            if (m) {
+                const at = m.at.x + ',' + m.at.y;
+                if (m.key !== midKey) {
+                    midKey = m.key;
+                    client.pixels(mid, null, m.draw());
+                }
+                if (at !== midAt) {
+                    midAt = at;
+                    client.set(mid, { x: m.at.x, y: m.at.y });
+                }
+            }
+            const v = m ? 1 : 0;
+            if (midVisible === v) return;
+            midVisible = v;
+            client.set(mid, { visible: v });
+        },
         show(s) {
             send('u_left', s.left);
             send('u_right', s.right);
@@ -108,4 +146,4 @@ function createHud(client, fragmentShader, log, opts) {
     };
 }
 
-module.exports = { createHud };
+module.exports = { createHud, middlePlace };

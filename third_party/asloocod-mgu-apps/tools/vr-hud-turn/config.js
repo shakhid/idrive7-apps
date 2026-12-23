@@ -67,19 +67,28 @@ function load(file, readFileSync) {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const offset = (o, k, dflt) => (o && Number.isInteger(o[k]) ? o[k] : dflt);
 
+/* the arrows' height and distance to what stands between them, px; the least distance with a gap of the driver's own */
+const MIDDLE_SIZE = 56, MIDDLE_PAD = 10, MIDDLE_PAD_MIN = 4;
+
 /* where the arrows go: { y, margin, cx, size }. mode 'sport' takes y_sport (anything else y); app: the offsets from the
  * vr_hud_turn app (appsettings.js): up px higher, shift px to the right (the pair's centre cx = W / 2 + shift),
  * gap px between the inner ends (0 or none: the gap the config's margin gives, less 2 * wide for old settings),
- * scale % of size. margin is the left tip's x; the right arrow is its mirror image about cx. Kept on the canvas. */
-function placement(cfg, mode, app) {
+ * scale % of size. A gap of -1 and a scale of 0 are "by itself": as without them when the middle is off; with something
+ * between the arrows (middle: its width, px) the arrows are MIDDLE_SIZE high and MIDDLE_PAD from it. A gap that was set
+ * stays, unless the middle would run into the arrows; so do a size and margin set in config.json. margin is the left
+ * tip's x; the right arrow is its mirror image about cx. Kept on the canvas. */
+function placement(cfg, mode, app, middle) {
     const sport = mode === 'sport';     // idrive7-ru 0.2.7: the service always asks for 'normal'
     const up = offset(app, 'up', 0);
-    const size = clamp(Math.round(cfg.size * offset(app, 'scale', 100) / 100), 20, 400);
+    const scale = offset(app, 'scale', 0);
+    const own = middle > 0 && cfg.size === DEFAULTS.size ? MIDDLE_SIZE : cfg.size;
+    const size = clamp(Math.round(scale > 0 ? cfg.size * scale / 100 : own), 20, 400);
     const len = Math.round(size * 0.55) + Math.round(size * 0.5);
     const W = 800;
-    const gapSet = offset(app, 'gap', 0);
+    const gapSet = offset(app, 'gap', -1);
     const base = W - 2 * (cfg.margin + len) + 2 * offset(app, 'wide', 0);
-    const gap = clamp(gapSet > 0 ? gapSet : base, 0, Math.max(0, W - 2 * len));
+    const fit = gapSet < 0 && middle > 0 && cfg.margin === DEFAULTS.margin ? middle + 2 * MIDDLE_PAD : Math.max(gapSet > 0 ? gapSet : base, middle > 0 ? middle + 2 * MIDDLE_PAD_MIN : 0);
+    const gap = clamp(fit, 0, Math.max(0, W - 2 * len));
     const half = gap / 2 + len;
     const cx = clamp(W / 2 + offset(app, 'shift', 0), Math.min(half, W / 2), Math.max(W - half, W / 2));
     return {
@@ -99,10 +108,15 @@ const COLORS = Object.freeze({
     blue: Object.freeze([0.2, 0.6, 1]),
 });
 
-/* the arrows' colour, [r, g, b] 0-1: the app's colour (else `color`) times its brightness (% , else 100) */
-function look(cfg, app) {
+/* the arrows' colour without its brightness, [r, g, b] 0-1: the app's colour, else `color` */
+function baseColor(cfg, app) {
     const name = app && typeof app.color === 'string' && Object.prototype.hasOwnProperty.call(COLORS, app.color) ? app.color : 'green';
-    const base = COLORS[name] || cfg.color;
+    return COLORS[name] || cfg.color;
+}
+
+/* the arrows' colour times its brightness (% , else 100) */
+function look(cfg, app) {
+    const base = baseColor(cfg, app);
     const k = offset(app, 'brightness', 100) / 100;
     return base.map((v) => Math.round(clamp(v * k, 0, 1) * 1000) / 1000);
 }
@@ -123,4 +137,4 @@ function ghostLook(app) {
     return base.map((v) => Math.round(clamp(v * k, 0, 1) * 1000) / 1000);
 }
 
-module.exports = { DEFAULTS, COLORS, GHOSTS, merge, load, placement, look, ghostLook };
+module.exports = { DEFAULTS, COLORS, GHOSTS, merge, load, placement, baseColor, look, ghostLook };

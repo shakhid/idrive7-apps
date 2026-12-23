@@ -13,12 +13,16 @@ const MUST = 'de.bmw.body.Light';
 const APPMGMT = '/usr/lib/oap-mainapp/src/AppManagement/AppManagement.js';
 
 /* Light for the indicators (CDS2.statusIndicate, the other candidate, sent nothing on the car, 2026-11-07); FES for the
- * driving mode, Vehicle2 for the speed (as vr-start-sound) */
+ * driving mode, Vehicle2 for the speed (as vr-start-sound); KombiIF, EnvironmentalInformation and
+ * VehicleStabilizationManagement for the middle between the arrows (cardata.js) */
 const MANIFEST = {
     proxies: {
         'de.bmw.body.Light': { attributes: { StatusFunctionsIndicators: 's', StatusFunctionsIndicators2: 's' }, instances: '1' },
         'de.bmw.infotainment.drivingexcitement.FES': { attributes: { statusFESVehicleDynamicSwitchHMI: 'rs' }, instances: '1' },
         'de.bmw.infotainment.vehicle.Vehicle2': { attributes: { statusCarSpeed2: 'rs' }, instances: '1' },
+        'de.bmw.infotainment.KombiIF': { attributes: { statusShowTimeDate: 'rs' }, instances: '1' },
+        'de.bmw.infrastructure.EnvironmentalInformation': { attributes: { ExteriorTemperature: 's' }, instances: '1' },
+        'de.bmw.chassis.VehicleStabilizationManagement': { attributes: { StandStillFunction: 's' }, instances: '1' },
     },
 };
 
