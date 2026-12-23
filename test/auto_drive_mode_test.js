@@ -387,14 +387,14 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.3.5');
+    assert.strictEqual(spec.version, '0.3.6');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplaySecond', 'com', 'delay', 'down', 'enabled', 'high', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'menu', 'menuHold', 'navCarplay', 'navHold', 'up']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplaySecond', 'com', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'menu', 'menuHold', 'navCarplay', 'navHold', 'up']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -404,11 +404,17 @@ test('app.json: version, signals (one setter), settings and their defaults', () 
     assert.ok(/^[A-Z0-9]{4}$/.test(spec.loggingId));
 });
 
-test('the menu: two sections, every setting in exactly one of them, the headings in Russian too', () => {
+test('the menu: the drive mode section, then after an empty row the switch of the buttons with their settings under it', () => {
     const list = spec.screens[0].settings, heads = list.filter((x) => Array.isArray(x) && x[0] === 'header');
     assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), spec.settings.map((s) => s.key).sort());
-    assert.deepStrictEqual(heads.map((h) => [h[0], h[2]]), [['header', 'Drive mode'], ['header', 'iDrive button assignment']]);
+    assert.deepStrictEqual(heads.map((h) => [h[0], h[2]]), [['header', 'Drive mode']]);
     assert.strictEqual(spec.screens[0].repoLink, true, 'the link row stays');
+    const at = list.indexOf('keys');
+    assert.deepStrictEqual(list[at - 1], ['text', 'GAP_KEYS', '']);
+    assert.strictEqual(list[at - 2], 'atStart');
+    const rows = fs.readFileSync(path.join(APP, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
+    assert.deepStrictEqual(list.slice(at + 1), rows, 'all below the switch are hidden with it');
+    assert.strictEqual(spec.settings.find((s) => s.key === 'keys').default, false);
     const words = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
     heads.forEach((h) => assert.ok(words.indexOf("'" + h[2] + "': '") >= 0, h[2]));
 });
@@ -501,6 +507,7 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     });
     Object.assign(cfg, { navCarplay: false, mapCarplay: false, navHold: 'bmw', mapHold: 'bmw' });
     ['200', '1000', '400'].forEach((v) => { cfg.menuHold = v; run(); assert.strictEqual(cfg.menuHold, v); });
+    cfg.keys = true;
     await new Promise((res) => setTimeout(res, 30));
     await new Promise((res) => setTimeout(res, 30));
     assert.ok(handlers.statusPushButtonsState && on.onScreenChange, 'keys and the screen owner are read');
@@ -877,4 +884,74 @@ testAsync('the second press opens BMW\'s map, the third CarPlay again', async ()
     }
     // a long press stays BMW's; the next short one opens CarPlay
     assert.deepStrictEqual(await drive({ hold: true, second: true }, [[1000, 'nav'], [5000, 'nav', 900], [9000, 'nav']], { lag: 50 }), ['CarPlay', 'BMW', 'CarPlay']);
+});
+
+testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on only for whoever has set a button; off = the buttons are ignored', async () => {
+    const os = require('os');
+    const S = fs.mkdtempSync(path.join(os.tmpdir(), 'admo_up_'));
+    for (const f of fs.readdirSync(APP)) if (/\.js$/.test(f)) fs.copyFileSync(path.join(APP, f), path.join(S, f));
+    fs.mkdirSync(path.join(S, 'kit'));
+    fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__admoUp = a; } };\n');
+    require(path.join(S, 'main'));
+    const app = global.__admoUp;
+    // the kit's own Settings class, on a real settings.json
+    const kit = fs.readFileSync(path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'runtime', 'mgu.js'), 'utf8').replace(/\r\n/g, '\n');
+    const cls = kit.match(/class Settings[\s\S]*?\n}\n/)[0];
+    const open = (dir) => new (new Function('fs', 'path', 'DATA_DIR', 'log', cls + '\nreturn Settings;')(fs, path, dir, { warn() {}, error() {} }))(spec.settings);
+    const defaults = {}; spec.settings.forEach((s) => { if (s.key !== 'keys') defaults[s.key] = s.default; });
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const boot = async (dir) => {
+        const h = {}, calls = [], settings = open(dir);
+        const signals = { watch: async (i, n, x) => { Object.assign(h, x || {}); return { available: true, proxy: { iface: i, getValue: async () => ({}) } }; }, on: async () => {},
+            call: async (p, m) => { calls.push(m); return {}; }, set: async () => ({}) };
+        const bg = await app.background({ settings, signals, spec, dataDir: dir });
+        const vis = {};
+        await app.start({ settings, background: bg, ui: { text: async () => {}, visible: async (n, on) => { vis[n] = on; } } });
+        await wait(30);
+        return { settings, h, calls, vis };
+    };
+    const saved = (v) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'admo_set_')); if (v) fs.writeFileSync(path.join(d, 'settings.json'), JSON.stringify(v)); return d; };
+    const holdMenu = async (r) => { const b = (x) => r.h.statusPushButtonsState({ frontOperationButton1: x }); b('KEINE_BETAETIGUNG'); b('TASTE_KURZ_GEDRUECKT'); await wait(260); b('KEINE_BETAETIGUNG'); };
+
+    // the owner's kind of file: own speeds and buttons
+    const mine = Object.assign({}, defaults, { low: 'PHEV_HYBRID_ECO', up: 45, down: 17, delay: 0.5, manual: false, navCarplay: true, mapCarplay: true, carplayDelay: 100, navHold: 'carplay',
+        menu: 'apps', com: 'tyres', media: 'sport', menuHold: '200', knobUp: 'trip', knobHold: '900', _reset_knobHold: 1 });
+    const dir = saved(mine);
+    // the numbers of the three screens, read by 0.3.5 (unknown ones would be looked for every 2 s)
+    const nums = JSON.stringify({ sport: { visibleContext: 21093, focusIndex: 1, listIndex: 0 }, tyres: { visibleContext: 20398, focusIndex: 1, listIndex: 0 }, trip: { visibleContext: 20711, focusIndex: 1, listIndex: 0 } });
+    fs.writeFileSync(path.join(dir, 'auto_drive_mode-screens.json'), nums);
+    let r = await boot(dir);
+    const onDisk = () => JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
+    assert.deepStrictEqual(onDisk(), Object.assign({}, mine, { keys: true, _keysV: 1 }), 'every value as it was');
+    assert.strictEqual(Object.keys(r.vis).length, 15);
+    assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === true));
+    await holdMenu(r);
+    assert.deepStrictEqual(r.calls, ['requestGraphicalContext']);
+    // switched off by hand: hidden, ignored, kept off after a restart, the values still there
+    r.settings.set('keys', false);
+    assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === false), 'hidden at once');
+    await holdMenu(r);
+    r.h.statusRotaryEncoderState({ frontRotaryEncoderDeflection: 'NORD_KURZ_GEDRUECKT' });
+    await wait(950);
+    assert.strictEqual(r.calls.length, 1, 'off: nothing is asked for');
+    r = await boot(dir);
+    assert.deepStrictEqual(onDisk(), Object.assign({}, mine, { keys: false, _keysV: 1 }));
+    r.settings.set('keys', true);
+    assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === true), 'shown at once');
+    r.calls.length = 0;
+    await holdMenu(r);
+    assert.deepStrictEqual(r.calls, ['requestGraphicalContext'], 'on again: the old choice works at once, without a restart');
+
+    // each button setting alone is enough
+    const list = spec.screens[0].settings;
+    for (const k of list.slice(list.indexOf('keys') + 1)) {
+        const s = spec.settings.find((x) => x.key === k), other = s.type === 'bool' ? true : (s.options ? s.options.map((x) => x[0]) : s.steps).find((x) => x !== s.default);
+        assert.strictEqual((await boot(saved(Object.assign({ _reset_knobHold: 1 }, defaults, { [k]: other })))).settings.get('keys'), true, k);
+    }
+    // only speeds changed, and a new install: off
+    for (const v of [Object.assign({ _reset_knobHold: 1 }, defaults, { up: 40 }), null]) {
+        const n = await boot(saved(v));
+        assert.strictEqual(n.settings.get('keys'), false);
+        assert.ok(Object.keys(n.vis).length === 15 && Object.keys(n.vis).every((k) => n.vis[k] === false));
+    }
 });
