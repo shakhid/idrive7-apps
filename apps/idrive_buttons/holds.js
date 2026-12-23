@@ -1,7 +1,7 @@
 'use strict';
 /*
  * holds.js - a key or the knob of the controller held does what its setting says: 'apps' (the car's Apps screen),
- * 'carplay', or 'none' (default). Without car or kit code (tests run it on a fake clock).
+ * 'carplay', a screen of BMW's ('sport', 'tyres', 'trip'), or 'none' (default). Without car or kit code (tests run it on a fake clock).
  *
  * Keys (FrontCCU.statusPushButtonsState, found with NAV Probe on the owner's BMW G30): MENU = 1, COM = 4, MEDIA = 5, NAV = 6, MAP = 7.
  * The car opens its own screen on the press itself and does nothing more for a hold, so the action comes on top of that
@@ -18,17 +18,26 @@ const TILTS = { NORD: 'up', OST: 'right', SUED: 'down', WEST: 'left' };
 const MAPS = ['nav', 'map'];
 const DOWN = ['TASTE_KURZ_GEDRUECKT', 'TASTE_LANG_GEDRUECKT'];
 const HOLD_MS = 400, TILT_MS = 700, CHECK_MS = 500;
-const APPS = { visibleContext: 20588, focusIndex: 23259, listIndex: 1 };       // the HMI's number of the Apps screen (NAV Probe)
+// the HMI's numbers of its screens, found with NAV Probe on a BMW G30. Only the car's own: a Store program's number moves
+// when the head unit restarts
+const SCREENS = {
+    apps: { visibleContext: 20588, focusIndex: 23259, listIndex: 1 },
+    // the focus of these three is not known: the app reads it from the car (Auto Drive Mode's screens.js)
+    sport: { visibleContext: 21093 },       // Sport Displays
+    tyres: { visibleContext: 20398 },
+    trip: { visibleContext: 20711 },
+};
+const APPS = SCREENS.apps;
 
 /**
- * o: { action(key) -> 'none' | 'apps' | 'carplay', holdMs(tilt) -> ms, setTimeout, clearTimeout,
+ * o: { action(key) -> 'none' | 'carplay' | a name of SCREENS, holdMs(tilt) -> ms, setTimeout, clearTimeout,
  *      show(action), shown(action) -> true / false / null (not known), or a Promise of it; taken() before the action of a tilt, NAV or MAP }
  */
 function createHolds(o) {
     const was = {};
     let timer = null, check = null, held = null;       // held: { key, tilt, action, fired }, what is down now
     let tilt = null, turn = null, push = null;
-    const active = (a) => a === 'apps' || a === 'carplay';
+    const active = (a) => a === 'carplay' || Object.prototype.hasOwnProperty.call(SCREENS, a);
     const show = (a) => { Promise.resolve().then(() => o.show(a)).catch(() => { /* refused: the screen stays as it is */ }); };
     const drop = () => {
         if (timer) { o.clearTimeout(timer); timer = null; }
@@ -92,4 +101,4 @@ function createHolds(o) {
     };
 }
 
-module.exports = { createHolds, KEYS, TILTS, HOLD_MS, TILT_MS, CHECK_MS, APPS };
+module.exports = { createHolds, KEYS, TILTS, HOLD_MS, TILT_MS, CHECK_MS, APPS, SCREENS };

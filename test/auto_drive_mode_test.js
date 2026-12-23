@@ -387,7 +387,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.3.4');
+    assert.strictEqual(spec.version, '0.3.5');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -407,7 +407,7 @@ test('app.json: version, signals (one setter), settings and their defaults', () 
 test('the menu: two sections, every setting in exactly one of them, the headings in Russian too', () => {
     const list = spec.screens[0].settings, heads = list.filter((x) => Array.isArray(x) && x[0] === 'header');
     assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), spec.settings.map((s) => s.key).sort());
-    assert.deepStrictEqual(heads.map((h) => [h[0], h[2]]), [['header', 'Drive mode'], ['header', 'Button assignment']]);
+    assert.deepStrictEqual(heads.map((h) => [h[0], h[2]]), [['header', 'Drive mode'], ['header', 'iDrive button assignment']]);
     assert.strictEqual(spec.screens[0].repoLink, true, 'the link row stays');
     const words = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
     heads.forEach((h) => assert.ok(words.indexOf("'" + h[2] + "': '") >= 0, h[2]));
@@ -423,14 +423,44 @@ test('release: the component is registered with its version and a Russian descri
     spec.settings.forEach((s) => assert.ok(words.indexOf("'" + s.label + "'") >= 0, 'ru: ' + s.label));
 });
 
+testAsync("BMW's screens (screens.js): the focus is read from the car once, only while a chosen screen lacks it", async () => {
+    const { createScreens, TICK_MS, RETRY_MS } = require(path.join(APP, 'screens.js')), { SCREENS } = require(path.join(APP, 'holds.js'));
+    const settle = () => new Promise((res) => setImmediate(res));
+    const make = (saved) => {
+        const r = { chosen: ['none', 'apps', 'bmw', 'carplay'], timers: [], asked: [], saves: [], front: null, reply: () => ({ errorCode: 'OK' }) };
+        r.s = createScreens({ screens: SCREENS, saved, wanted: () => r.chosen, read: async () => { if (r.front instanceof Error) throw r.front; return r.front; },
+            ask: async (c) => { r.asked.push(c); return r.reply(c); }, save: (x) => r.saves.push(JSON.parse(JSON.stringify(x))), setTimeout: (fn, ms) => { r.timers.push([fn, ms]); return r.timers.length; } });
+        r.tick = async () => { const t = r.timers.shift(); t[0](); await settle(); return t[1]; };
+        return r;
+    };
+    const SPORT = { visibleContext: 21093, focusIndex: 23800, listIndex: 2 }, plain = { visibleContext: 21093, focusIndex: 0, listIndex: 0 };
+    const r = make(null);
+    r.s.watch(); assert.strictEqual(r.timers.length, 0, 'nothing chosen that needs it: no reading');
+    r.chosen = ['sport']; r.s.watch(); r.s.watch(); assert.strictEqual(r.timers.length, 1);
+    await r.s.show('sport'); assert.deepStrictEqual(r.asked, [plain], 'not known yet: 0 and 0');
+    r.front = { visibleContext: 20000, focusIndex: 5, listIndex: 0 }; assert.strictEqual(await r.tick(), TICK_MS); assert.strictEqual(r.saves.length, 0);
+    r.front = new Error('timeout'); await r.tick(); assert.strictEqual(r.timers[0][1], RETRY_MS);
+    r.front = SPORT; await r.tick();
+    assert.deepStrictEqual(r.saves, [{ sport: SPORT }]); assert.strictEqual(r.timers.length, 0, 'read: no more reading');
+    r.asked.length = 0; await r.s.show('sport'); assert.deepStrictEqual(r.asked, [SPORT]);
+    r.asked.length = 0; r.reply = (c) => ({ errorCode: c === SPORT || c.focusIndex ? 'NOT_POSSIBLE' : 'OK' }); await r.s.show('sport');
+    assert.deepStrictEqual(r.asked, [SPORT, plain], 'refused: 0 and 0');
+    // after a restart: from the file; a broken file counts as none
+    const k = make({ sport: SPORT, tyres: 'x', trip: { visibleContext: 1, focusIndex: 1, listIndex: 1 } });
+    k.chosen = ['sport']; k.s.watch(); assert.strictEqual(k.timers.length, 0);
+    await k.s.show('sport'); await k.s.show('trip'); await k.s.show('apps');
+    assert.deepStrictEqual(k.asked, [SPORT, { visibleContext: 20711, focusIndex: 0, listIndex: 0 }, SCREENS.apps]);
+    assert.deepStrictEqual([k.s.is('sport', SPORT), k.s.is('trip', SPORT), k.s.is('trip', null), k.s.has('trip'), k.s.has('carplay')], [true, false, null, true, false]);
+});
+
 testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' controller; off by default (BMW\'s own)', async () => {
     [['carplay.js', 'logic.js'], ['holds.js', 'holds.js'], ['trace.js', 'trace.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
     ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'bool'); assert.strictEqual(by[k].default, false); });
     assert.strictEqual(by.carplayDelay.default, 0);
-    ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay'], k); });
+    ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay', 'sport', 'tyres', 'trip'], k); });
     assert.strictEqual(by.carplaySecond.default, false);
-    ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay'], k); });
+    ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay', 'sport', 'tyres', 'trip'], k); });
     assert.deepStrictEqual(by.knobHold.options.map((o) => Number(o[0])), [300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500]);
     assert.strictEqual(by.knobHold.default, '700');
     assert.deepStrictEqual(by.knobHold.options.filter((o) => o[0] !== o[1]), [['700', '700 (recommended)']]);
@@ -534,6 +564,15 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     assert.deepStrictEqual(calls[5].slice(2), ['requestGraphicalContext', { initiator: 'SPEECH', context: { visibleContext: 20588, focusIndex: 23259, listIndex: 1 } }]);
     await new Promise((res) => setTimeout(res, 600));
     assert.strictEqual(calls.length, 6, 'the screen is not known (no HMIContext here): not asked again');
+    // BMW's own screens, each by its number
+    const { SCREENS } = require(path.join(APP, 'holds.js'));
+    assert.deepStrictEqual(Object.keys(SCREENS).map((k) => [k, SCREENS[k].visibleContext]), [['apps', 20588], ['sport', 21093], ['tyres', 20398], ['trip', 20711]]);
+    for (const k of ['sport', 'tyres', 'trip']) {
+        calls.length = 0; cfg.media = k;
+        handlers.statusPushButtonsState(press(5, 'TASTE_KURZ_GEDRUECKT')); await new Promise((res) => setTimeout(res, 260)); handlers.statusPushButtonsState(press(5, IDLE));
+        assert.deepStrictEqual(calls.map((c) => c.slice(2)), [['requestGraphicalContext', { initiator: 'SPEECH', context: { visibleContext: SCREENS[k].visibleContext, focusIndex: 0, listIndex: 0 } }]], k);
+    }
+    cfg.media = 'none';
     // NAV and MAP held
     const wait = (ms) => new Promise((res) => setTimeout(res, ms));
     const APPS = 'requestGraphicalContext', CPS = 'requestProjectedScreen';
