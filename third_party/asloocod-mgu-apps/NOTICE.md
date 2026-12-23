@@ -1,6 +1,6 @@
 # Notice
 
-«Поворотники на HUD» (`vr_hud_turn` 0.1.9 и сервис `vr-hud-turn` 0.2.7; версии оригинала 0.1.2 и 0.2.3).
+«Поворотники на HUD» (`vr_hud_turn` 0.2.0 и сервис `vr-hud-turn` 0.3.0; версии оригинала 0.1.2 и 0.2.3).
 
 Автор оригинала: **asloocod** ([asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public),
 коммит из `UPSTREAM_COMMIT`). Исходный код под MIT (`tools/vr-hud-turn/LICENSE.idrive7-apps`, `kit/LICENSE.idrive7-apps`:
@@ -22,3 +22,5 @@ MGU App Kit от cauliflowermossgrape и переводчика).
 Английский интерфейс добавил shakhid: исходник `app.json` и сообщения приложения теперь английские, русский текст остаётся в словаре сборки (`ru/app_words.py`, `vr_hud_turn`) и выбирается по языку машины.
 
 Без Sport (приложение 0.1.9, сервис 0.2.7): одно место стрелок во всех режимах, режим езды не читается; машину по-прежнему только читает.
+
+Середина (приложение 0.2.0, сервис 0.3.0): между стрелками время, температура снаружи, снежинка и знак Auto Hold отдельным слоем; чтение температуры и Auto Hold по образцу Redline (cauliflowermossgrape, `hud-signals.js`). Глифы `glyphs.json` взяты из шрифтов kit (Ubuntu).

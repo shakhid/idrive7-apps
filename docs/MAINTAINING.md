@@ -57,7 +57,7 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 
 ## Поворотники на HUD
 
-Сборка: `python3 ru/build_auto.py third_party/asloocod-mgu-apps vr_hud_turn --no-sdk`. Релиз: теги `vr-hud-turn@0.2.7`, затем `vr_hud_turn@0.1.10` (0.1.10: название всегда английское). С 0.1.9 / 0.2.7 Sport убран: одно место стрелок во всех режимах, сервис режим езды (FES) не читает, mode.js удалён. Тест: `node test/hud_turn_test.js`.
+Сборка: `python3 ru/build_auto.py third_party/asloocod-mgu-apps vr_hud_turn --no-sdk`. Релиз: теги `vr-hud-turn@0.3.0`, затем `vr_hud_turn@0.2.0`. 0.3.0 / 0.2.0: время, температура, снежинка и Auto Hold между стрелками (`middle.js`, `cardata.js`, `glyphs.json`): отдельный слой-картинка, время с приборки (`KombiIF.statusShowTimeDate`, часы головного устройства идут по UTC). В настройках расстояние «Авто» = −1, размер «Авто» = 0; старые сохранённые 0 и 100 значат то же, что раньше. 0.1.10: название всегда английское. С 0.1.9 / 0.2.7 Sport убран: одно место стрелок во всех режимах, сервис режим езды (FES) не читает, mode.js удалён. Тест: `node test/hud_turn_test.js`.
 
 Мои изменения (серая / белая не мигающая стрелка) уже в `tools/vr-hud-turn` и `apps/vr_hud_turn`: при обновлении оригинала переносить их заново (диф с `UPSTREAM_COMMIT`). Тесты: `node test/hud_turn_test.js`.
 

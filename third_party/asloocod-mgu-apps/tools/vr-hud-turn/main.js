@@ -10,6 +10,9 @@
  *   lit stay on in gray or white (the app's setting) while a turn signal or the hazard lights are on
  *   the vr_hud_turn app (iDrive) -> its offsets (appsettings.js); "show" on its socket (control.js) lights both arrows
  *   de.bmw.infotainment.vehicle.Vehicle2 statusCarSpeed2 -> "show" only while (nearly) standing
+ *   KombiIF statusShowTimeDate, EnvironmentalInformation ExteriorTemperature, VehicleStabilizationManagement
+ *   StandStillFunction -> the time, the outside temperature and Auto Hold between the arrows (cardata.js, middle.js):
+ *   a picture of its own, always there or with the arrows only (the app's settings); each optional
  *   the app's "rec start / stop" -> every event into record.log (recorder.js); "share" -> a page on the car's hotspot
  *   to take the log to a phone (share.js)
  *
@@ -22,7 +25,9 @@ const config = require('./config');
 const signal = require('./signal');
 const { createBlinker } = require('./blinker');
 const { shader } = require('./arrow');
-const { createHud } = require('./hud');
+const { createHud, middlePlace } = require('./hud');
+const middle = require('./middle');
+const cardata = require('./cardata');
 const { createSomeip } = require('./someip');
 const oapgen = require('./oapgen');
 const { createEventLog } = require('./eventlog');
@@ -31,10 +36,16 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.2.7';
+const VERSION = '0.3.0';
 
 const LIGHT = 'de.bmw.body.Light';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
+const KOMBI = 'de.bmw.infotainment.KombiIF';
+const ENVIRONMENT = 'de.bmw.infrastructure.EnvironmentalInformation';
+const STABILITY = 'de.bmw.chassis.VehicleStabilizationManagement';
+/* the car's clock read again this often, against the unit's clock running off */
+const CLOCK_READ_MS = 10 * 60 * 1000;
+const OPTIONAL_RETRY_MS = 5 * 60 * 1000;
 const APP_RETRY_MS = 60000;
 /* the log page on the car's hotspot: the interface and the way of the Store's phone page (its port 8470, ours 8471) */
 const SHARE = { port: 8471, iface: 'wlan_bridge', open_ms: 10 * 60 * 1000 };
@@ -51,7 +62,7 @@ const PATHS = {
     binding: '/usr/lib/someip.node',
 };
 
-/* deps: { cfg, client, someip, now, setTimeout, clearTimeout, log, appSettings() -> the app's offsets (optional),
+/* deps: { cfg, client, someip, now, wall (the unit's wall clock, ms; Date.now when left out), setTimeout, clearTimeout, log, appSettings() -> the app's offsets (optional),
  * listen(handle) -> the app's socket (optional), recorder (recorder.js, optional), share (share.js, optional) };
  * resolves once the subscriptions were tried */
 async function run(deps) {
@@ -60,7 +71,8 @@ async function run(deps) {
     /* a line for the recording only (log() lines reach it too) */
     const trace = (line) => { if (recorder) recorder.write(line); };
     const blinker = createBlinker(cfg);
-    const hud = createHud(deps.client, shader(), log, { setTimeout: deps.setTimeout, clearTimeout: deps.clearTimeout });
+    const hud = createHud(deps.client, shader(), log, { setTimeout: deps.setTimeout, clearTimeout: deps.clearTimeout,
+        image: { w: middle.IW, h: middle.IH } });
     const readApp = () => (deps.appSettings ? deps.appSettings() : {});
     const lastRaw = {};
     let timer = null, staleTimer = null;
@@ -68,10 +80,56 @@ async function run(deps) {
     let speedKmh = null, app = readApp(), lastPlace = '';
     // "show" from the app: both arrows until showUntil
     let showUntil = 0;
+    // what stands between the arrows: the car's clock, the outside temperature { c, at }, Auto Hold
+    const clock = cardata.createClock(now, deps.wall || Date.now);
+    let outside = null, hold = null, midTimer = null, kombi = null, clockRead = 0, lastMiddle = '';
     const showing = (t) => t < showUntil && blinker.direction() === 'none';
 
+    const middleData = (t) => ({ clock: clock.text(), outside: outside && t - outside.at < cardata.TEMP_MS ? outside.c : null,
+        hold: hold === 'holding' });
+
+    /* the picture between the arrows, centred on the pair p; with the arrows only: while a turn signal or "show" is on */
+    function placeMiddle(t, p) {
+        const data = middleData(t), on = app.middle_when !== 'turn' || blinker.direction() !== 'none' || showing(t) || cfg.test_pattern;
+        const view = on ? middle.viewOf(app, data) : null;
+        if (view) {
+            const at = middlePlace(p.cx, p.y, middle.IW, middle.IH), arrows = config.baseColor(cfg, app);
+            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.text_scale, app.text_brightness, arrows]);
+            hud.setMiddle({ at, key, draw: () => middle.draw(app, view, at, arrows) });
+        } else hud.setMiddle(null);
+        // the time is left out: a line a minute would push everything else out of events.log
+        const text = view ? [view.mode, view.clock ? 'time' : '', view.frost ? 'snowflake' : '', view.temp || '', view.hold ? 'Auto Hold' : ''].filter(Boolean).join(' ') : 'nothing';
+        if (text !== lastMiddle) {
+            if (lastMiddle || view) log('middle: ' + text);
+            lastMiddle = text;
+        }
+    }
+
+    /* the next minute or the end of the temperature, whichever is first; not at all with the middle off */
+    function armMiddle(t) {
+        if (midTimer !== null) deps.clearTimeout(midTimer);
+        midTimer = null;
+        if (!middle.widthOf(app, middleData(t))) return;
+        const left = outside ? outside.at + cardata.TEMP_MS - t : 0;
+        const waits = [clock.untilMinute(), left > 0 ? left : null].filter((x) => x !== null);
+        if (!waits.length) return;
+        midTimer = deps.setTimeout(() => {
+            midTimer = null;
+            const at = now();
+            if (kombi && (clock.doubtful() || at - clockRead >= CLOCK_READ_MS)) {
+                clockRead = at;
+                kombi.refresh();
+            }
+            if (outside && at - outside.at >= cardata.TEMP_MS) {
+                outside = null;
+                log('outside temperature: nothing for ' + cardata.TEMP_MS / 60000 + ' min');
+            }
+            update();
+        }, Math.min.apply(null, waits));
+    }
+
     function place(t) {
-        const p = config.placement(cfg, 'normal', app);
+        const p = config.placement(cfg, 'normal', app, middle.widthOf(app, middleData(t)));
         const rgb = config.look(cfg, app);
         const ghost = config.ghostLook(app);
         const text = 'y ' + p.y + ' margin ' + p.margin + ' cx ' + p.cx + ' size ' + p.size + ' color ' + rgb.join(',') +
@@ -83,6 +141,8 @@ async function run(deps) {
         hud.setGeometry(p);
         hud.setColor(rgb);
         hud.setGhostColor(config.ghostLook(app));
+        placeMiddle(t, p);
+        armMiddle(t);
     }
     // flash starts this turn: an Indicators2 event that repeats the previous Indicators2 value, at least half a cycle after
     // the last flash start (or the turn's start). Only a car that sends them (X6 G06: one every 640 ms) can be judged stale;
@@ -166,6 +226,36 @@ async function run(deps) {
         if (after !== before) trace('speed ' + (after === null ? 'none' : after + ' km/h') + ' at ' + Math.round(now()));
     }
 
+    /* each new raw value logged once: the names and numbers differ by car */
+    const seen = {};
+    function once(what, raw) {
+        const text = raw === undefined ? 'undefined' : JSON.stringify(raw), k = what + ' ' + text;
+        if (seen[k] || Object.keys(seen).length >= 48) return;
+        seen[k] = true;
+        log(k);
+    }
+    function onClock(v) {
+        const known = clock.text() !== null;
+        if (!clock.set(v)) { once('car clock: no time in', v); return; }
+        clockRead = now();
+        if (!known) log('car clock: ' + clock.text());
+        update();
+    }
+    function onTemperature(v) {
+        const c = cardata.tempOf(v);
+        if (c === null) { once('outside temperature: no value in', v); return; }
+        if (!outside || outside.c !== c) trace('outside ' + c);
+        outside = { c, at: now() };
+        update();
+    }
+    function onStandStill(v) {
+        once('Auto Hold statusAutoH', v !== null && typeof v === 'object' ? v.statusAutoH : v);
+        const next = cardata.autoHoldOf(v);
+        if (next === hold) return;
+        hold = next;
+        update();
+    }
+
     /* the app's recording buttons */
     function rec(cmd) {
         if (!recorder) return { on: false, sec: 0, bytes: 0 };
@@ -200,6 +290,17 @@ async function run(deps) {
         });
     }
 
+    /* a signal the arrows do without: said once when it is not there, tried again now and then */
+    function watchOptional(iface, handlers, onAvail, again) {
+        return deps.someip.watch(iface, '1', handlers, onAvail).then((res) => {
+            if (res.error) {
+                if (!again) log(iface + ': ' + res.error + ' (optional)');
+                deps.setTimeout(() => { watchOptional(iface, handlers, onAvail, true); }, OPTIONAL_RETRY_MS);
+            } else if (iface === KOMBI) kombi = res;
+            return res;
+        });
+    }
+
     log('vr-hud-turn: ' + JSON.stringify(cfg));
     log('app settings ' + JSON.stringify(app));
     hud.start();
@@ -212,6 +313,9 @@ async function run(deps) {
         StatusFunctionsIndicators2: (p) => onLight('StatusFunctionsIndicators2', p),
     }, onAvailability);
     await watch(V2, { statusCarSpeed2: onSpeed }, (a) => { if (!a) speedKmh = null; });
+    await watchOptional(KOMBI, { statusShowTimeDate: onClock });
+    await watchOptional(ENVIRONMENT, { ExteriorTemperature: onTemperature });
+    await watchOptional(STABILITY, { StandStillFunction: onStandStill }, (a) => { if (!a && hold !== null) { hold = null; update(); } });
     return { onLight, onAvailability, onSpeed, handle };
 }
 

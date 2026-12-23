@@ -1,9 +1,9 @@
 {
   "id": "vr-hud-turn",
   "kind": "tool",
-  "version": "0.2.7",
+  "version": "0.3.0",
   "title": "Turn signals on HUD, service",
-  "description": "English: Draws the turn signal arrows on the head-up display for the Turn signals on HUD app. - Position, colour and brightness are set in the app, the same in every driving mode. - Draws through Cluster renderer, only reads the car. Русский: Рисует стрелки поворотников на проекции для приложения «Поворотники на HUD». - Положение, цвет и яркость задаются в приложении, одинаково во всех режимах езды. - Рисует через Cluster renderer, машину только читает.",
+  "description": "English: Draws the turn signal arrows on the head-up display for the Turn signals on HUD app, with the time and the outside temperature between them. - Position, size, colour and brightness are set in the app, the same in every driving mode. - Draws through Cluster renderer, only reads the car. Русский: Рисует на проекции стрелки поворотников, а между ними время и температуру снаружи, для приложения «Поворотники на HUD». - Положение, размер, цвет и яркость задаются в приложении, одинаково во всех режимах езды. - Рисует через Cluster renderer, машину только читает.",
   "mguHmi": [
     "ID7"
   ],
@@ -29,6 +29,11 @@
       "mode": "0644"
     },
     {
+      "path": "cardata.js",
+      "from": "cardata.js",
+      "mode": "0644"
+    },
+    {
       "path": "config.js",
       "from": "config.js",
       "mode": "0644"
@@ -44,6 +49,11 @@
       "mode": "0644"
     },
     {
+      "path": "glyphs.json",
+      "from": "glyphs.json",
+      "mode": "0644"
+    },
+    {
       "path": "hud.js",
       "from": "hud.js",
       "mode": "0644"
@@ -51,6 +61,11 @@
     {
       "path": "main.js",
       "from": "main.js",
+      "mode": "0644"
+    },
+    {
+      "path": "middle.js",
+      "from": "middle.js",
       "mode": "0644"
     },
     {

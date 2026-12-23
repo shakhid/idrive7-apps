@@ -25,9 +25,10 @@ function createSomeip(binding, configDir, readFileSync, log) {
     }
 
     /* handlers = { field: fn(value) }; onAvailability(bool), optional, on every change of the provider; resolves
-     * { available, error } (error: null or a string). Fields with a getter are read whenever the provider comes. */
+     * { available, error, refresh() } (error: null or a string). Fields with a getter are read whenever the provider
+     * comes, and by refresh(). */
     async function watch(iface, instance, handlers, onAvailability) {
-        const res = { iface, available: false, error: null };
+        const res = { iface, available: false, error: null, refresh() {} };
         if (!binding) { res.error = 'someip native binding not available'; return res; }
         const fields = Object.keys(handlers || {});
         const call = (f, v) => {
@@ -41,6 +42,7 @@ function createSomeip(binding, configDir, readFileSync, log) {
                     p.getValue(f, 3000).then((v) => call(f, v)).catch((e) => log(iface + '.' + f + ' get: ' + e));
                 }
             });
+            res.refresh = () => { setImmediate(() => { if (res.available) fetchAll(); }); };
             await nativeTick(() => {
                 try {
                     return p.subscribeToAvailability((a) => {

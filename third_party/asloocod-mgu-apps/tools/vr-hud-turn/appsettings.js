@@ -13,16 +13,27 @@ const OAP_ROOT = '/var/opt/public/oap';
 const isInt = (lo, hi) => (v) => Number.isInteger(v) && v >= lo && v <= hi;
 const COLOR_NAMES = ['green', 'white', 'yellow', 'orange', 'blue'];     // config.js COLORS
 const GHOST_NAMES = ['gray', 'white', 'off'];                          // config.js GHOSTS
+const MIDDLES = ['two', 'one', 'time', 'temp', 'frost', 'off'];           // middle.js MODES
+const isBool = (v) => typeof v === 'boolean';
 const KEYS = {
     up: [isInt(-200, 200), 0],          // px higher on the HUD
     wide: [isInt(-150, 150), 0],        // px further apart (towards the edges); old settings only, `gap` replaced it
     shift: [isInt(-250, 250), 0],       // px, the pair to the right (+) or left (-)
-    gap: [isInt(0, 760), 0],            // px between the arrows' inner ends; 0: as the config's margin gives
-    scale: [isInt(50, 200), 100],       // % of the size
+    // px between the arrows' inner ends; 0: as the config's margin gives (the only default before 0.3.0, so a saved 0
+    // stays that); -1: by itself, to fit the middle
+    gap: [isInt(-1, 760), -1],
+    scale: [(v) => v === 0 || isInt(50, 200)(v), 0],    // % of the size; 0: by itself (larger with something in the middle)
     color: [(v) => COLOR_NAMES.indexOf(v) >= 0, 'green'],
     ghost: [(v) => GHOST_NAMES.indexOf(v) >= 0, 'gray'],   // the arrow that is not flashing: gray, white or none
     ghost_brightness: [isInt(10, 100), 100],   // % of that arrow's colour, its own, apart from `brightness`
     brightness: [isInt(10, 100), 100],  // %
+    middle: [(v) => MIDDLES.indexOf(v) >= 0, 'two'],    // what stands between the arrows (middle.js)
+    middle_when: [(v) => v === 'always' || v === 'turn', 'always'],
+    frost: [isBool, true],              // the snowflake before the temperature
+    hold: [isBool, true],               // Auto Hold's sign instead of the time
+    text_color: [(v) => ['white', 'gray', 'arrows'].indexOf(v) >= 0, 'white'],
+    text_scale: [isInt(50, 200), 100],  // % of the middle's size
+    text_brightness: [isInt(10, 100), 100],     // % of its own, apart from the arrows'
 };
 
 /* { dir, gid } of the installed app named appId under oapRoot, or null */
@@ -39,7 +50,7 @@ function findApp(oapRoot, appId, fs) {
     return null;
 }
 
-/* { up, wide, shift, gap, scale, color, brightness } from the app's settings (no app, no file: no offsets) */
+/* every key of KEYS from the app's settings; no app: nothing in the middle (it could not be switched off) */
 function read(appDir, fs) {
     let s = null;
     if (appDir) {
@@ -50,6 +61,9 @@ function read(appDir, fs) {
         const v = s && typeof s === 'object' ? s[k] : undefined;
         out[k] = KEYS[k][0](v) ? v : KEYS[k][1];
     });
+    // settings older than `gap`: the distance `wide` gave
+    if (out.wide !== 0 && s.gap === undefined) out.gap = 0;
+    if (!appDir) out.middle = 'off';
     return out;
 }
 
