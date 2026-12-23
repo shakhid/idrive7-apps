@@ -40,7 +40,7 @@ VR_HUD_TURN = {
     'Always': 'Всегда',
     'Only while flashing': 'Только во время мигания',
     'Snowflake at +3 °C and colder': 'Снежинка при +3 °C и ниже',
-    'Auto Hold instead of the time': 'Auto Hold вместо времени',
+    'Auto Hold instead of the temperature': 'Auto Hold вместо температуры',
     'Text colour': 'Цвет текста',
     'As the arrows': 'Как стрелки',
     'Text size, %': 'Размер текста, %',

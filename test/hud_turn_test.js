@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.0, приложение vr_hud_turn 0.2.0):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.1, приложение vr_hud_turn 0.2.1):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
  * Между стрелками время, температура, снежинка и знак Auto Hold отдельной картинкой.
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
@@ -208,12 +208,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.3.0');
+        assert.strictEqual(comp.version, '0.3.1');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.2.0');
+        assert.strictEqual(app.version, '0.2.1');
         assert.strictEqual(app.versionRow, true, 'внизу меню строка с версией вместо строк авторов');
         assert.ok(!/ • /.test(app.description), 'в описании нет «•» (в Store он показывается как «?»)');
         assert.ok(/\/run\/vr-hud-turn\/ctl\.sock/.test(fs.readFileSync(path.join(APP, 'request.js'), 'utf8')));
@@ -373,13 +373,25 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(r.pic.visible, 0);
     });
 
-    await test('Auto Hold: A вместо времени, температура остаётся; выключается; сырое значение в логе один раз', async () => {
+    await test('Auto Hold: A вместо температуры, время остаётся; выключается; сырое значение в логе один раз', async () => {
         const HOLDS = 'AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG';
         assert.deepStrictEqual([HOLDS, HOLDS + '_NICHT', 2, 1, 0, 'X', undefined].map((x) => cardata.autoHoldOf({ statusAutoH: x })), ['holding', 'on', 'holding', 'on', null, null, null]);
-        assert.deepStrictEqual(lines({ middle: 'two' }, { clock: '22:30', outside: 15, hold: true }), ['hold', '+15°']);
-        assert.deepStrictEqual(lines({ middle: 'one' }, { clock: '22:30', outside: 15, hold: true }), ['hold · +15°']);
+        assert.deepStrictEqual(lines({ middle: 'two' }, { clock: '22:30', outside: 15, hold: true }), ['22:30', 'hold']);
+        assert.deepStrictEqual(lines({ middle: 'one' }, { clock: '22:30', outside: 15, hold: true }), ['22:30 · hold']);
+        assert.deepStrictEqual(lines({ middle: 'two' }, { clock: '22:30', outside: 1, hold: true }), ['22:30', 'hold'], 'no snowflake either');
+        assert.deepStrictEqual(lines({ middle: 'two' }, { clock: '22:30', outside: null, hold: true }), ['22:30', 'hold']);
+        assert.deepStrictEqual(lines({ middle: 'time' }, { clock: '22:30', outside: 15, hold: true }), ['22:30', 'hold'], 'under the time');
+        assert.strictEqual(lines({ middle: 'frost' }, { clock: '22:30', outside: 15, hold: true }), null);
+        // время и стрелки не сдвигаются; без температуры знаку хватает места
+        const partsOf = (hold) => middle.linesOf(middle.viewOf({ middle: 'one' }, { clock: '22:30', outside: 15, hold }), 1)[0].parts.reduce((w, p) => w + p.w, 0);
+        assert.ok(Math.abs(partsOf(true) - partsOf(false)) < 1e-9);
+        ['two', 'one', 'time', 'temp'].forEach((m) => [15, -12, null].forEach((outside) => {
+            const d = { clock: '22:30', outside, hold: true }, w = middle.widthOf({ middle: m }, d);
+            if (outside !== null) assert.strictEqual(w, middle.widthOf({ middle: m }, Object.assign({}, d, { hold: false })), m + ' ' + outside);
+            middle.linesOf(middle.viewOf({ middle: m }, d), 1).forEach((l) => assert.ok(l.parts.reduce((s, p) => s + p.w, 0) <= w, m + ' fits'));
+        }));
         assert.deepStrictEqual(lines({ middle: 'two', hold: false }, { clock: '22:30', outside: 15, hold: true }), ['22:30', '+15°']);
-        assert.deepStrictEqual(lines({ middle: 'temp' }, { clock: '22:30', outside: 15, hold: true }), ['+15°']);
+        assert.deepStrictEqual(lines({ middle: 'temp' }, { clock: '22:30', outside: 15, hold: true }), ['hold']);
         const r = await rig(read({}));
         r.clock(22, 30); r.temp(RAW(15));
         const green = () => { for (let i = 0; i < r.pic.px.length; i += 4) if (r.pic.px[i + 3] > 200 && r.pic.px[i] === 0 && r.pic.px[i + 1] === 217) return true; return false; };
