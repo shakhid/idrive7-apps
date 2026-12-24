@@ -112,7 +112,7 @@ function parse(text) {
         if (!m || m[5] === 'SDK_INFO' || m[5] === 'SDK_WARN') return;             // stack lines, and BMW's own chatter
         const bad = m[5] !== 'INFO' || /^(the car did not take |not connected: )/.test(m[6]);
         const msg = m[6].replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, LINE_MAX);
-        if (!bad && NOISE.test(msg)) return;
+        if (!bad && NOISE.test(msg) || /AnalyticsService/.test(msg)) return;      // (BMW's analytics: off, "works as designed")
         out.push({ day: m[3] + '.' + m[2], time: m[4], bad, msg });
     });
     return out;

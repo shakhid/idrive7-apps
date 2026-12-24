@@ -203,7 +203,17 @@ mgu.run({
         // the log as QR codes for a phone's camera
         const codes = createQrPage({ file: logFile, version: ctx.spec.version });
         const showCode = () => { const cv = ctx.canvas(codes.W, codes.H); codes.draw(cv, ctx.theme()); return ui.image('QR_GFX', cv); };
-        ui.onClick('BTN_LOG_QR', () => { codes.open(); return Promise.resolve(ui.open('QR')).then(showCode); });
+        // The kit sends the rows of a drawn screen (its title, its buttons, the picture's own row) only for the app's first
+        // screen, right before it opens it. This one is not the first: without this it opens empty (seen in the car, 0.3.7)
+        const rowsOf = (name) => {
+            const st = ui.comp(name);
+            if (!st || !st.updateResources) return Promise.resolve();
+            const p = Promise.resolve().then(() => st.updateResources()).catch((e) => ctx.log.warn('screen ' + name + ': ' + (e && e.message || JSON.stringify(e))));
+            return Promise.race([p, new Promise((res) => setTimeout(res, 1500))]);
+        };
+        ui.onClick('BTN_LOG_QR', () => { codes.open(); return rowsOf('QR').then(() => ui.open('QR')).then(showCode); });
+        // while it is on the screen, as every drawn screen: the kit sends the same picture again every 5 s, should the HMI have lost it
+        ctx.loop('QR', 0.5, () => (codes.codes().length ? showCode() : null));
         ui.onClick('BTN_QR_NEXT', () => { codes.turn(1); return showCode(); });
         ui.onClick('BTN_QR_PREV', () => { codes.turn(-1); return showCode(); });
         ui.onClick('BTN_QR_SIZE', () => { codes.nextSize(); return showCode(); });
