@@ -11,6 +11,7 @@
  * Since 0.2.0: NAV, MAP, MENU, COM or MEDIA held menuHold ms, or the joystick tilted knobHold ms, opens Apps or CarPlay, each by
  * its own setting (holds.js, the same file as in Auto Drive Mode; HMIControl.requestGraphicalContext).
  * Since 0.2.1 also Sport Displays, Tyres or Trip data (screens.js, the same file too).
+ * Since 0.2.2 the keys and BMW's screens are connected first and CarPlay last: a hold for Apps does not wait for the phone.
  */
 const fs = require('fs');
 const path = require('path');
@@ -97,18 +98,19 @@ function background(bg) {
     log.info('idrive buttons ' + bg.spec.version + ' started');
     // one at a time: the binding takes its set-ups in turn (signals.js)
     Promise.resolve()
-        .then(() => signals.watch(CP, 'CarPlayManagerInst1', {}, log))
-        .then((s) => {
-            cp = s;
-            if (s && s.error) { log.warn('CarPlay: ' + s.error); return null; }
-            return s && s.proxy && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); ctrl.onScreen(v); }), log) : null;
-        })
         .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', (v) => { trace.onButtons(v); holds.onButtons(v); ctrl.onButtons(v); }), statusRotaryEncoderState: safe('knob', holds.onKnob) }, log))
         .then((s) => { if (s && s.error) log.warn('keys: ' + s.error); })
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
         .then((s) => { hmi = s; if (s && s.error) log.warn('HMI: ' + s.error); })
         .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
         .then((s) => { hmc = s; screens.watch(); })
+        // CarPlay last: nothing else waits for it (it may answer late, or not at all without a phone), as in Auto Drive Mode 0.3.7
+        .then(() => signals.watch(CP, 'CarPlayManagerInst1', {}, log))
+        .then((s) => {
+            cp = s;
+            if (s && s.error) { log.warn('CarPlay: ' + s.error); return null; }
+            return s && s.proxy && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); ctrl.onScreen(v); }), log) : null;
+        })
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
     return { ctrl, trace, held: () => Object.keys(HOLDS).filter((k) => holdAction(k) === 'carplay' || screens.has(holdAction(k))), setListener: (fn) => { listener = fn; } };
 }
@@ -117,12 +119,15 @@ mgu.run({
     background,
     async start(ctx) {
         const ui = ctx.ui, bgx = ctx.background;
-        const show = () => {
-            if (!bgx) return Promise.resolve();
+        // written only while the menu is on the screen (and once at the start), as in Auto Drive Mode 0.3.9: a key pressed with the
+        // menu closed gives the HMI nothing to do
+        const show = (always) => {
+            if (!bgx || (always !== true && !ui.isVisible('MAIN'))) return Promise.resolve();
             return ui.text('STATUS', statusLines(Object.assign({ held: bgx.held() }, bgx.ctrl.status()))[0]);
         };
-        show();
-        if (bgx) bgx.setListener(show);
+        show(true);
+        if (bgx) bgx.setListener(() => show());
+        ui.onVisible((name, on) => { if (name === 'MAIN' && on) show(); });
         ctx.settings.onChange(() => show());
     },
 });

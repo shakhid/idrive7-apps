@@ -283,6 +283,29 @@ test('main.js: background wiring, the one request and its url', async () => {
     handlers.statusPushButtonsState(keys());
     await new Promise((res) => setTimeout(res, 20));
     assert.deepStrictEqual(calls, [['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'CarPlayManagerInst1', 'requestProjectedScreen', { url: '' }]]);
+    // CarPlay that never answers at the start (no phone): the keys and BMW's screens work all the same
+    {
+        const h = {}, order = [], asked = [], wait = (ms) => new Promise((res) => setTimeout(res, ms));
+        const slow = Object.assign({}, signals, {
+            watch: (iface, inst, x) => { order.push(iface.split('.').pop()); Object.assign(h, x); return /CarPlay/.test(iface) ? new Promise(() => {}) : Promise.resolve({ available: true, proxy: { iface, inst, getValue: async () => ({ visibleContext: 20588 }) } }); },
+            call: async (p, m) => { asked.push(m); return {}; },
+        });
+        const c2 = Object.assign({}, cfg, { menu: 'apps', com: 'carplay', menuHold: '200' });
+        const b2 = app.background({ settings: { get: (k) => c2[k], set() {}, onChange() {} }, signals: slow, spec, dataDir: S, log: { info() {}, warn() {}, error() {} } });
+        await wait(20);
+        assert.deepStrictEqual(order, ['FrontCCU', 'HMIControl', 'HMIContext', 'CarPlayManager']);
+        h.statusPushButtonsState(MENU()); await wait(300); h.statusPushButtonsState(keys()); await wait(20);
+        assert.deepStrictEqual(asked, ['requestGraphicalContext']);
+        h.statusPushButtonsState(keys({ frontOperationButton4: SHORT })); await wait(300); h.statusPushButtonsState(keys()); await wait(20);
+        assert.deepStrictEqual(asked, ['requestGraphicalContext'], 'CarPlay itself cannot be asked yet, and nothing breaks');
+        // the status line: once at the start, then only while the menu is open
+        const wrote = []; let open = false, vis = null;
+        await app.start({ ui: { text: async (n) => { wrote.push(n); }, isVisible: () => open, onVisible: (fn) => { vis = fn; } }, background: b2, settings: { onChange() {} } });
+        assert.strictEqual(wrote.length, 1);
+        h.statusPushButtonsState(NAV()); await wait(20); h.statusPushButtonsState(keys()); await wait(20);
+        assert.strictEqual(wrote.length, 1, 'the menu is closed: nothing goes to the HMI');
+        open = true; vis('MAIN', true); assert.strictEqual(wrote.length, 2);
+    }
     const texts = {}, clicks = {};
     await app.start({ ui: { text: async (n, s) => { texts[n] = s; }, isVisible: () => true, onClick: (n, fn) => { clicks[n] = fn; }, open: (n) => { clicks.opened = n; }, onVisible: (fn) => { clicks.visible = fn; } }, background: bg, settings: { onChange() {} } });
     assert(/^On: NAV, MAP open CarPlay$/.test(texts.STATUS) && !('LAST' in texts), JSON.stringify(texts));
@@ -330,7 +353,7 @@ test('main.js: background wiring, the one request and its url', async () => {
 test('app.json: id, version, autostart, read-only keys, the one method; the words and the font', () => {
     assert.strictEqual(spec.id, 'idrive_buttons');
     assert.strictEqual(spec.title, 'iDrive Buttons');
-    assert.strictEqual(spec.version, '0.2.1');
+    assert.strictEqual(spec.version, '0.2.2');
     const png = fs.readFileSync(path.join(APP, 'icon.png'));
     assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
     assert.strictEqual(png.readUInt32BE(20), 140);
