@@ -4,6 +4,8 @@
 
 An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps for the BMW iDrive 7 head unit (MGU). The apps switch language by themselves: **Russian when the head unit is set to Russian, English otherwise** (live, no restart).
 
+> Unofficial hobby project, not affiliated with BMW AG. The apps are provided "as is", without warranty. You install them at your own risk. Change settings only when parked, and don't get distracted while driving.
+
 ## Auto Drive Mode (app 0.4.0)
 
 For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster.
@@ -70,7 +72,7 @@ Screenshots from the app's demo mode (not photos from the car):
 
 | App | Version | Based on |
 |---|---|---|
-| **Auto Drive Mode**: switches the drive mode by speed, optionally NAV and / or MAP open CarPlay and holding a button or the joystick opens Apps, CarPlay, Sport Displays, Tyres or Trip data (my own app) | 0.3.6 | my own app |
+| **Auto Drive Mode**: switches the drive mode by speed, optionally NAV and / or MAP open CarPlay and holding a button or the joystick opens Apps, CarPlay, Sport Displays, Tyres or Trip data (my own app) | 0.4.0 | my own app |
 | **iDrive Buttons**: the NAV and MAP buttons open CarPlay instead of BMW navigation, holding a button or the joystick opens Apps, CarPlay, Sport Displays, Tyres or Trip data (my own app) | 0.2.2 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes**: cluster themes (GT3, M, Vector, Sport, Track, Drag, Rally, Cruise, Ribbon and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
@@ -103,6 +105,8 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 *English version above.*
 
 Источник [MGU Store](https://github.com/robertnisipeanu/mgu-store) с приложениями для головного устройства BMW iDrive 7 (MGU). Язык приложения переключается сам: **русский, когда головное устройство на русском, иначе английский** (на лету, без перезапуска).
+
+> Неофициальный любительский проект, не связан с BMW AG. Программы предоставляются «как есть», без гарантий. Вы устанавливаете их на свой риск. Настраивайте только на стоянке и не отвлекайтесь за рулём.
 
 ## Auto Drive Mode (приложение 0.4.0)
 
@@ -169,7 +173,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 
 | Приложение | Версия | Основа |
 |---|---|---|
-| **Auto Drive Mode** — режим движения переключается по скорости, по желанию NAV и (или) MAP открывают CarPlay, а удержание кнопки или джойстика открывает Apps, CarPlay, Sport Displays, шины или данные о поездке (моё приложение) | 0.3.6 | моё приложение |
+| **Auto Drive Mode** — режим движения переключается по скорости, по желанию NAV и (или) MAP открывают CarPlay, а удержание кнопки или джойстика открывает Apps, CarPlay, Sport Displays, шины или данные о поездке (моё приложение) | 0.4.0 | моё приложение |
 | **iDrive Buttons** — кнопки NAV и MAP открывают CarPlay вместо навигации BMW, удержание кнопки или джойстика открывает Apps, CarPlay, Sport Displays, шины или данные о поездке (моё приложение) | 0.2.2 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
