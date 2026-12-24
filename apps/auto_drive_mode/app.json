@@ -1,8 +1,8 @@
 {
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode",
-  "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, off by default: iDrive button assignment. Tick it in the menu and its settings appear below; while it is off the app leaves the buttons alone. - For NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the iDrive Buttons app; off by default). CarPlay opens when you let go of a short press, the delay can be set. Holding NAV or MAP keeps the BMW map, or opens Apps, CarPlay, Sport Displays, Tyres or Trip data (with CarPlay for both, it opens at once on the press). Optionally a second press, with CarPlay on the screen, opens BMW navigation. The BMW map may flash for a moment first. - Holding MENU, COM or MEDIA (0.2 to 1 s, 0.4 s by default), or the joystick up, down, left or right (0.3 to 1.5 s, 0.7 s by default), opens one of the car's screens (Apps, Sport Displays, Tyres, Trip data) or CarPlay, chosen for each one (nothing by default). The car's own screen for the button shows first for a moment. Tested on one BMW G30.",
-  "version": "0.3.6",
+  "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, off by default: iDrive button assignment. Tick it in the menu and its settings appear below; while it is off the app leaves the buttons alone. - For NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the iDrive Buttons app; off by default). CarPlay opens when you let go of a short press, the delay can be set. Holding NAV or MAP keeps the BMW map, or opens Apps, CarPlay, Sport Displays, Tyres or Trip data (with CarPlay for both, it opens at once on the press). Optionally a second press, with CarPlay on the screen, opens BMW navigation. The BMW map may flash for a moment first. - Holding MENU, COM or MEDIA (0.2 to 1 s, 0.4 s by default), or the joystick up, down, left or right (0.3 to 1.5 s, 0.7 s by default), opens one of the car's screens (Apps, Sport Displays, Tyres, Trip data) or CarPlay, chosen for each one (nothing by default). The car's own screen for the button shows first for a moment. - A log of what the app does and of errors, on the last row of the menu; QR codes take it to your phone. Tested on one BMW G30.",
+  "version": "0.3.7",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -74,7 +74,8 @@
         "keys",
         "navCarplay", "mapCarplay", "carplayDelay", "carplaySecond",
         "navHold", "mapHold", "menu", "com", "media", "menuHold",
-        "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold"
+        "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold",
+        ["button", "BTN_LOG", "Log"]
       ],
       "repoLink": true,
       "items": [
@@ -88,6 +89,64 @@
           "LAST",
           ""
         ]
+      ]
+    },
+    {
+      "name": "LOG",
+      "kind": "menu",
+      "title": "Log",
+      "items": [
+        ["button", "BTN_LOG_REFRESH", "Newest lines"],
+        ["button", "BTN_LOG_START", "Last start"],
+        ["button", "BTN_LOG_QR", "To your phone (QR codes)"],
+        ["button", "LOG_0", ""],
+        ["button", "LOG_1", ""],
+        ["button", "LOG_2", ""],
+        ["button", "LOG_3", ""],
+        ["button", "LOG_4", ""],
+        ["button", "LOG_5", ""],
+        ["button", "LOG_6", ""],
+        ["button", "LOG_7", ""],
+        ["button", "LOG_8", ""],
+        ["button", "LOG_9", ""],
+        ["button", "LOG_10", ""],
+        ["button", "LOG_11", ""],
+        ["button", "LOG_12", ""],
+        ["button", "LOG_13", ""],
+        ["button", "LOG_14", ""],
+        ["button", "LOG_15", ""],
+        ["button", "LOG_16", ""],
+        ["button", "LOG_17", ""],
+        ["button", "LOG_18", ""],
+        ["button", "LOG_19", ""],
+        ["button", "LOG_20", ""],
+        ["button", "LOG_21", ""],
+        ["button", "LOG_22", ""],
+        ["button", "LOG_23", ""],
+        ["button", "LOG_24", ""],
+        ["button", "LOG_25", ""],
+        ["button", "LOG_26", ""],
+        ["button", "LOG_27", ""],
+        ["button", "LOG_28", ""],
+        ["button", "LOG_29", ""],
+        ["button", "LOG_30", ""],
+        ["button", "LOG_31", ""],
+        ["button", "LOG_32", ""],
+        ["button", "LOG_33", ""],
+        ["button", "LOG_34", ""],
+        ["button", "LOG_35", ""],
+        ["button", "LOG_36", ""],
+        ["button", "LOG_37", ""],
+        ["button", "LOG_38", ""],
+        ["button", "LOG_39", ""]
+      ]
+    },
+    {
+      "name": "QR",
+      "kind": "canvas",
+      "title": "Log",
+      "buttons": [
+        ["BTN_QR_NEXT", "Next page"], ["BTN_QR_PREV", "Previous page"], ["BTN_QR_SIZE", "Code size"]
       ]
     }
   ],

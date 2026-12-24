@@ -4,7 +4,7 @@
 
 An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps for the BMW iDrive 7 head unit (MGU). The apps switch language by themselves: **Russian when the head unit is set to Russian, English otherwise** (live, no restart).
 
-## Auto Drive Mode (app 0.3.6)
+## Auto Drive Mode (app 0.3.7)
 
 For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster.
 
@@ -19,7 +19,8 @@ For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**,
 * **Optional: iDrive button assignment**, one tick at the end of the menu, off by default: the app leaves the buttons alone. Tick it and the settings for the buttons and the joystick appear below it (the next two points). If you only want the buttons, there is the separate iDrive Buttons app.
 * **NAV and MAP open CarPlay**, each button separately (for example NAV opens CarPlay and MAP opens BMW navigation; both off by default). Works like the iDrive Buttons app: CarPlay opens when you let go of a short press, the delay can be set, a second press with CarPlay on the screen can open BMW navigation (off by default), and the BMW map may flash for a moment first. Use one of the two apps for this, not both.
 * **Holding MENU, COM or MEDIA, or the joystick up, down, left or right**, opens one of the car's screens (Apps, Sport Displays, Tyres, Trip data) or CarPlay, chosen for each one (nothing by default). The hold time can be set: 200 to 1000 ms for the buttons (400 recommended), 300 to 1500 ms for the joystick (700 recommended). A short press or tilt stays the car's own. **Holding NAV or MAP** has its own choice: the BMW map (default), or any of these. If both the press and the hold open CarPlay, it opens at once on the press.
-* Runs in the background, writes no log, doesn't keep the car awake. English and Russian.
+* **Log**, the last row of the menu: what the app did lately, errors, and how long each step of its start took. "To your phone" shows the whole log as QR codes to photograph, as in Redline. It stays in the car, at most about 128 KB.
+* Runs in the background, doesn't keep the car awake. English and Russian.
 
 
 ## iDrive Buttons (app 0.2.1)
@@ -102,7 +103,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 Источник [MGU Store](https://github.com/robertnisipeanu/mgu-store) с приложениями для головного устройства BMW iDrive 7 (MGU). Язык приложения переключается сам: **русский, когда головное устройство на русском, иначе английский** (на лету, без перезапуска).
 
-## Auto Drive Mode (приложение 0.3.6)
+## Auto Drive Mode (приложение 0.3.7)
 
 Для подзаряжаемого гибрида (сделано для BMW 530e): **переключает режим движения по скорости**, например Hybrid на малой скорости и Sport Individual на большой.
 
@@ -117,7 +118,8 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * **По желанию: назначение кнопок iDrive**, одна галочка в конце меню, по умолчанию снята: программа кнопки не трогает. Поставь её, и под ней появятся настройки кнопок и джойстика (следующие два пункта). Если нужны только кнопки, есть отдельное приложение iDrive Buttons.
 * **NAV и MAP открывают CarPlay**, каждая кнопка отдельно (например NAV открывает CarPlay, а MAP навигацию BMW; по умолчанию обе выключены). Работает как приложение iDrive Buttons: CarPlay открывается, когда отпускаешь короткое нажатие, задержку можно настроить, второе нажатие при открытом CarPlay может открывать навигацию BMW (по умолчанию выключено), а сначала может на мгновение мелькнуть карта BMW. Для этого нужно одно из двух приложений, не оба.
 * **Удержание MENU, COM или MEDIA либо джойстика вверх, вниз, влево или вправо** открывает экран машины (Apps, Sport Displays, шины, данные о поездке) или CarPlay, на выбор для каждого (по умолчанию ничего). Время удержания настраивается: для кнопок от 200 до 1000 мс (рекомендуется 400), для джойстика от 300 до 1500 мс (рекомендуется 700). Короткое нажатие или наклон остаётся за машиной. У **удержания NAV и MAP** свой выбор: карта BMW (по умолчанию) или любой из этих экранов. Если и нажатие, и удержание открывают CarPlay, он открывается сразу по нажатию.
-* Работает в фоне, лог не пишет, машине спать не мешает. Английский и русский.
+* **Лог**, последняя строка меню: что программа делала, ошибки и сколько занял каждый шаг запуска. «На телефон» показывает весь лог QR-кодами, которые нужно сфотографировать, как в Redline. Лог остаётся в машине, не больше примерно 128 КБ.
+* Работает в фоне, машине спать не мешает. Английский и русский.
 
 ## iDrive Buttons (приложение 0.2.1)
 

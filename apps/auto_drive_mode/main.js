@@ -7,8 +7,9 @@
  * It reads the speed, the driving mode and the car's state, and asks for a mode the way the car's own switch does
  * (de.bmw.infotainment.drivingexcitement.FES fesVehicleDynamicSwitchHMI, as eDrive's Battery Control does). Nothing
  * runs while the car is not drive-ready: only the passive subscriptions, no timers, no reading of its own, so it
- * does not keep the car awake. What it decides is in logic.js. The app writes no log of its own: the screen's two lines
- * (the mode and the last switch) are all it shows; the kit's own log stays as it is (a line at exit, errors).
+ * does not keep the car awake. What it decides is in logic.js. What it does goes to the kit's log file, with
+ * the time of each step of the start; the "Log" screen shows the newest lines (applog.js) and
+ * gives the log to a phone as QR codes (qrpage.js).
  *
  * "NAV opens CarPlay" / "MAP opens CarPlay" (settings navCarplay, mapCarplay, each off by default = BMW's own): the same
  * as the iDrive Buttons app (carplay.js, a copy of apps/idrive_buttons/logic.js). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
@@ -22,7 +23,10 @@
  * their settings are not in the menu (KEY_ROWS).
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+// the one drawn page (qrpage.js) goes to the HMI as a picture: no connection to the GPU renderer, no timer waiting for it
+process.env.MGU_RENDERER = 'software';
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
 const { watchState } = require('./vehiclestate');
@@ -31,7 +35,10 @@ const carplay = require('./carplay');
 const { createHolds, SCREENS } = require('./holds');
 const { createScreens } = require('./screens');
 const { createTrace } = require('./trace');
+const applog = require('./applog');
+const { createQrPage } = require('./qrpage');
 
+const LOG_FILE = 'auto_drive_mode.log';           // the kit's, by the app's id
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
 const CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
@@ -45,8 +52,8 @@ const HOLDS = { menu: 'menu', com: 'com', media: 'media', up: 'knobUp', down: 'k
 
 function background(bg) {
     const { settings, signals } = bg;
-    /* no log: nothing of the app's own is written, neither to the file nor to the system log (the kit's log is not used) */
-    const log = { error() {}, warn() {}, info() {}, debug() {} };
+    const log = applog.createLog(bg.log, { file: path.join(bg.dataDir || '.', LOG_FILE) });
+    log.mark('start: reason ' + (bg.app && bg.app.startReason) + ', the head unit is up ' + Math.round(os.uptime()) + ' s');
     let fes = null, listener = null;
     const ctrl = createController({
         get: (k) => settings.get(k),
@@ -101,6 +108,7 @@ function background(bg) {
             : k === 'hold' ? holdCounts(key) : k === 'second' ? settings.get('carplaySecond') === true : k === 'delay' ? Number(settings.get('carplayDelay')) || 0 : true),
         now: () => Date.now(), setTimeout, clearTimeout,
         request: () => trace.asked(askCarplay()),
+        log: (line) => log.info(line),
     });
     // the keys and the knob held (holds.js), apart from "Enabled" like NAV / MAP
     const holdAction = (key) => (key !== 'nav' && key !== 'map' ? settings.get(HOLDS[key])
@@ -121,32 +129,50 @@ function background(bg) {
         action: holdAction,
         holdMs: (tilt) => settings.get(tilt ? 'knobHold' : 'menuHold'),
         setTimeout, clearTimeout,
-        show: (action) => (screens.has(action) ? screens.show(action) : askCarplay()),
+        show: (action) => {
+            log.info('hold: ' + action + ' asked');
+            const p = Promise.resolve(screens.has(action) ? screens.show(action) : askCarplay());
+            // a refusal comes as an error or as an answer with an error code in it
+            p.then((r) => { const c = r ? r.errorCode : undefined; if (c !== undefined && ['OK', 'E_OK', 0].indexOf(c) < 0) throw new Error(c); })
+                .catch((e) => log.warn('hold: ' + action + ' failed: ' + (e && e.message || e)));
+            return p;
+        },
         shown: (action) => (screens.has(action) ? field('currentGraphicalContext').then((c) => screens.is(action, c))
             : owner === null ? null : owner === 'PROJECTED'),
         // the hold takes the screen: whatever still brings CarPlay back after a NAV / MAP press ends
         taken: () => { trace.taken(); keys.taken(); },
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
-    log.info('auto drive mode ' + bg.spec.version + ': ' + JSON.stringify({ low: settings.get('low'), high: settings.get('high'),
-        up: settings.get('up'), down: settings.get('down'), delay: settings.get('delay'), manual: settings.get('manual'), atStart: settings.get('atStart') }));
+    // the first value of each signal, with its time since the app started: what a late start waits for
+    const got = {};
+    const first = (name, fn) => safe(name, (v) => { if (!got[name]) { got[name] = true; log.mark('first value: ' + name); } fn(v); });
+    const connected = (name, s) => {
+        if (s && s.proxy && !s.error) log.mark('connected: ' + name + (s.available ? '' : ', no answer yet'));
+        else log.mark('not connected: ' + name + ': ' + (s && s.error || 'nothing'));
+        return s;
+    };
     settings.onChange(safe('settings', () => { ctrl.reload(); screens.watch(); }));
     // one at a time: the binding takes its set-ups in turn (signals.js)
     Promise.resolve()
-        .then(() => signals.watch(V2, '1', { statusCarSpeed2: safe('speed', ctrl.onSpeed) }, log))
-        .then(() => signals.watch(FES, '1', { statusFESVehicleDynamicSwitchHMI: safe('mode', ctrl.onMode) }, log))
-        .then((s) => { fes = s; if (s && s.error) log.warn('driving mode: ' + s.error); })
-        .then(() => watchState(signals, log, safe('state', ctrl.onState)))
+        .then(() => signals.watch(V2, '1', { statusCarSpeed2: first('speed', ctrl.onSpeed) }, log))
+        .then((s) => connected('speed', s))
+        .then(() => signals.watch(FES, '1', { statusFESVehicleDynamicSwitchHMI: first('driving mode', ctrl.onMode) }, log))
+        .then((s) => { fes = connected('driving mode', s); })
+        .then(() => watchState(signals, log, first('car state', (n) => { log.info('car state ' + n); ctrl.onState(n); })))
+        .then((s) => connected('car state', s))
+        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: first('buttons', (v) => { if (!keysOn()) return; trace.onButtons(v); holds.onButtons(v); keys.onButtons(v); }), statusRotaryEncoderState: first('joystick', (v) => { if (keysOn()) holds.onKnob(v); }) }, log))
+        .then((s) => connected('buttons', s))
+        .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
+        .then((s) => { hmi = connected('screen control', s); })
+        .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
+        .then((s) => { hmc = connected('current screen', s); screens.watch(); })
+        // CarPlay last: nothing else waits for it (it may answer late, or not at all without a phone)
         .then(() => signals.watch(CP, 'CarPlayManagerInst1', {}, log))
         .then((s) => {
-            cp = s;
+            cp = connected('carplay', s);
             return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); keys.onScreen(v); }), log) : null;
         })
-        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', (v) => { if (!keysOn()) return; trace.onButtons(v); holds.onButtons(v); keys.onButtons(v); }), statusRotaryEncoderState: safe('knob', (v) => { if (keysOn()) holds.onKnob(v); }) }, log))
-        .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
-        .then((s) => { hmi = s; })
-        .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
-        .then((s) => { hmc = s; screens.watch(); })
+        .then(() => log.mark('all connected'))
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
     return { ctrl, keys, trace, setListener: (fn) => { listener = fn; } };
 }
@@ -165,6 +191,22 @@ mgu.run({
         };
         show();
         if (bgx) bgx.setListener(show);
+        // the "Log" screen: read when it opens and on its two buttons
+        const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
+        const showLog = (start) => {
+            const lines = applog.rows(logFile, start);
+            return Promise.all(Array.from({ length: applog.ROWS }, (x, i) => Promise.all([ui.text('LOG_' + i, lines[i] || ''), ui.visible('LOG_' + i, i < lines.length)])));
+        };
+        ui.onClick('BTN_LOG', () => showLog().then(() => ui.open('LOG')));
+        ui.onClick('BTN_LOG_REFRESH', () => showLog());
+        ui.onClick('BTN_LOG_START', () => showLog(true));
+        // the log as QR codes for a phone's camera
+        const codes = createQrPage({ file: logFile, version: ctx.spec.version });
+        const showCode = () => { const cv = ctx.canvas(codes.W, codes.H); codes.draw(cv, ctx.theme()); return ui.image('QR_GFX', cv); };
+        ui.onClick('BTN_LOG_QR', () => { codes.open(); return Promise.resolve(ui.open('QR')).then(showCode); });
+        ui.onClick('BTN_QR_NEXT', () => { codes.turn(1); return showCode(); });
+        ui.onClick('BTN_QR_PREV', () => { codes.turn(-1); return showCode(); });
+        ui.onClick('BTN_QR_SIZE', () => { codes.nextSize(); return showCode(); });
         await showKeys();
     },
 });
