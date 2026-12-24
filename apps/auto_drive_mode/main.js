@@ -19,6 +19,7 @@
  * "Second press of NAV/MAP opens BMW map" (carplaySecond, off by default): pressed with CarPlay on the screen, the key is BMW's.
  * MENU, COM, MEDIA, NAV or MAP held menuHold ms, or the knob tilted knobHold ms, opens Apps, CarPlay or one of BMW's screens (screens.js), each by its own setting
  * (menu, com, media, knobUp, knobDown, knobLeft, knobRight; "Nothing" by default): holds.js.
+ * "No iPhone: open COM menu" (noPhone, off by default): where any of these opens CarPlay and no iPhone is connected, the car's COM screen opens (nophone.js).
  * All of that only with "iDrive button assignment" ticked (keys, off by default): off, the keys and the knob are ignored and
  * their settings are not in the menu (KEY_ROWS).
  */
@@ -35,6 +36,7 @@ const carplay = require('./carplay');
 const { createHolds, SCREENS } = require('./holds');
 const { createScreens } = require('./screens');
 const { createTrace } = require('./trace');
+const { createNoPhone } = require('./nophone');
 const applog = require('./applog');
 const { createWake } = require('./wake');
 const { createQrPage } = require('./qrpage');
@@ -48,7 +50,7 @@ const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
 const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 // the settings of the keys and the knob: in the menu only while "keys" is on
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'carplayDelay', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
-    'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold'];
+    'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'noPhone'];
 const HOLDS = { menu: 'menu', com: 'com', media: 'media', up: 'knobUp', down: 'knobDown', left: 'knobLeft', right: 'knobRight' };
 
 function background(bg) {
@@ -111,12 +113,25 @@ function background(bg) {
         keep: (key) => settings.get(key === 'NAV' ? 'navCarplay' : 'mapCarplay') === true && settings.get('carplaySecond') !== true,
         hold: (key) => holdCounts(key.toLowerCase()),
     });
+    let owner = null;                                  // CarPlayManager's screen owner: PROJECTED = CarPlay
+    // without an iPhone: the COM screen in CarPlay's place (nophone.js); every request for CarPlay goes through it
+    const noPhone = createNoPhone({
+        on: () => settings.get('noPhone') === true,
+        up: () => isUp(cp || {}),
+        seen: () => settings.get('_phoneSeen'), see: (bits) => settings.set('_phoneSeen', bits),
+        projected: () => owner === 'PROJECTED',
+        read: () => Promise.all([field('currentGraphicalContext'), field('currentActiveApplication').catch(() => null)]).then(([context, app]) => ({ context, app })),
+        show: showScreen,
+        taken: () => { trace.taken(); keys.taken(); },
+        setTimeout, log: (line) => log.info(line),
+    });
+    const wantCarplay = () => noPhone.carplay(askCarplay);
     // NAV / MAP -> CarPlay: each key by its own setting (navCarplay, mapCarplay; off = BMW's own), its own delay (carplayDelay)
     const keys = carplay.createController({
         get: (k, key) => (k === 'nav' ? settings.get('navCarplay') === true : k === 'map' ? settings.get('mapCarplay') === true
             : k === 'hold' ? holdCounts(key) : k === 'second' ? settings.get('carplaySecond') === true : k === 'delay' ? Number(settings.get('carplayDelay')) || 0 : true),
         now: () => Date.now(), setTimeout, clearTimeout,
-        request: () => trace.asked(askCarplay()),
+        request: () => trace.asked(wantCarplay()),
         log: (line) => log.info(line),
     });
     // the keys and the knob held (holds.js), apart from "Enabled" like NAV / MAP
@@ -133,7 +148,6 @@ function background(bg) {
         ask: showScreen,
         save: (all) => { try { fs.writeFileSync(screensFile, JSON.stringify(all)); } catch (e) { /* read-only: read again after the next start */ } },
     });
-    let owner = null;                                  // CarPlayManager's screen owner: PROJECTED = CarPlay
     const holds = createHolds({
         action: holdAction,
         holdMs: (tilt) => settings.get(tilt ? 'knobHold' : 'menuHold'),
@@ -141,14 +155,14 @@ function background(bg) {
         show: (action) => {
             log.info('hold: ' + action + ' asked');
             const t0 = Date.now();
-            const p = Promise.resolve(screens.has(action) ? screens.show(action) : askCarplay());
+            const p = Promise.resolve(screens.has(action) ? screens.show(action) : wantCarplay());
             // a refusal comes as an error or as an answer with an error code in it
             p.then((r) => { const c = r ? r.errorCode : undefined; if (c !== undefined && ['OK', 'E_OK', 0].indexOf(c) < 0) throw new Error(c); log.info('hold: ' + action + ' answered after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s'); })
                 .catch((e) => log.warn('hold: ' + action + ' failed: ' + (e && e.message || e)));
             return p;
         },
         shown: (action) => (screens.has(action) ? field('currentGraphicalContext').then((c) => screens.is(action, c))
-            : owner === null ? null : owner === 'PROJECTED'),
+            : noPhone.shown(() => (owner === null ? null : owner === 'PROJECTED'))),
         // the hold takes the screen: whatever still brings CarPlay back after a NAV / MAP press ends
         taken: () => { trace.taken(); keys.taken(); },
     });
@@ -170,14 +184,14 @@ function background(bg) {
         .then((s) => { fes = connected('driving mode', s); })
         .then(() => watchState(signals, log, first('car state', (n) => { log.info('car state ' + n); wake.onState(n); ctrl.onState(n); })))
         .then((s) => connected('car state', s))
-        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: first('buttons', (v) => { if (!keysOn()) return; wake.onButtons(v); trace.onButtons(v); holds.onButtons(v); keys.onButtons(v); }), statusRotaryEncoderState: first('joystick', (v) => { if (keysOn()) { wake.onKnob(v); holds.onKnob(v); } }) }, log))
+        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: first('buttons', (v) => { if (!keysOn()) return; wake.onButtons(v); noPhone.onButtons(v); trace.onButtons(v); holds.onButtons(v); keys.onButtons(v); }), statusRotaryEncoderState: first('joystick', (v) => { if (keysOn()) { wake.onKnob(v); noPhone.onKnob(v); holds.onKnob(v); } }) }, log))
         .then((s) => { ccu = connected('buttons', s); })
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
         .then((s) => { hmi = connected('screen control', s); })
         .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
         .then((s) => { hmc = connected('current screen', s); screens.watch(); })
         // CarPlay last: nothing else waits for it (it may answer late, or not at all without a phone)
-        .then(() => signals.watch(CP, 'CarPlayManagerInst1', {}, log))
+        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', noPhone.onSetup) }, log))
         .then((s) => {
             cp = connected('carplay', s);
             return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); keys.onScreen(v); }), log) : null;
