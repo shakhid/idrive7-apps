@@ -36,6 +36,7 @@ const { createHolds, SCREENS } = require('./holds');
 const { createScreens } = require('./screens');
 const { createTrace } = require('./trace');
 const applog = require('./applog');
+const { createWake } = require('./wake');
 const { createQrPage } = require('./qrpage');
 
 const LOG_FILE = 'auto_drive_mode.log';           // the kit's, by the app's id
@@ -65,7 +66,15 @@ function background(bg) {
         log: (line) => log.info(line),
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
     });
-    let cp = null, hmi = null, hmc = null;
+    let cp = null, hmi = null, hmc = null, ccu = null;
+    // the keys as they arrive after a start, for the log only (wake.js)
+    const isUp = (s) => { try { return !!(s.proxy.isAvailable ? s.proxy.isAvailable() : s.available); } catch (e) { return false; } };
+    const wake = createWake({
+        now: () => Date.now(), log: (line) => log.info(line),
+        setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); if (t && t.unref) t.unref(); return t; },
+        up: () => { const all = { buttons: ccu, 'screen control': hmi, carplay: cp }, out = {}; Object.keys(all).forEach((n) => { if (all[n] && all[n].proxy) out[n] = isUp(all[n]); }); return out; },
+    });
+    wake.open();
     // up to 0.2.7 the MENU hold time went to 1500 ms: a longer saved time becomes the longest on offer (the kit keeps saved values as they are)
     if (Number(settings.get('menuHold')) > 1000) settings.set('menuHold', '1000');
     // up to 0.3.0 "menu" was a checkbox for Apps
@@ -131,9 +140,10 @@ function background(bg) {
         setTimeout, clearTimeout,
         show: (action) => {
             log.info('hold: ' + action + ' asked');
+            const t0 = Date.now();
             const p = Promise.resolve(screens.has(action) ? screens.show(action) : askCarplay());
             // a refusal comes as an error or as an answer with an error code in it
-            p.then((r) => { const c = r ? r.errorCode : undefined; if (c !== undefined && ['OK', 'E_OK', 0].indexOf(c) < 0) throw new Error(c); })
+            p.then((r) => { const c = r ? r.errorCode : undefined; if (c !== undefined && ['OK', 'E_OK', 0].indexOf(c) < 0) throw new Error(c); log.info('hold: ' + action + ' answered after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s'); })
                 .catch((e) => log.warn('hold: ' + action + ' failed: ' + (e && e.message || e)));
             return p;
         },
@@ -158,10 +168,10 @@ function background(bg) {
         .then((s) => connected('speed', s))
         .then(() => signals.watch(FES, '1', { statusFESVehicleDynamicSwitchHMI: first('driving mode', ctrl.onMode) }, log))
         .then((s) => { fes = connected('driving mode', s); })
-        .then(() => watchState(signals, log, first('car state', (n) => { log.info('car state ' + n); ctrl.onState(n); })))
+        .then(() => watchState(signals, log, first('car state', (n) => { log.info('car state ' + n); wake.onState(n); ctrl.onState(n); })))
         .then((s) => connected('car state', s))
-        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: first('buttons', (v) => { if (!keysOn()) return; trace.onButtons(v); holds.onButtons(v); keys.onButtons(v); }), statusRotaryEncoderState: first('joystick', (v) => { if (keysOn()) holds.onKnob(v); }) }, log))
-        .then((s) => connected('buttons', s))
+        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: first('buttons', (v) => { if (!keysOn()) return; wake.onButtons(v); trace.onButtons(v); holds.onButtons(v); keys.onButtons(v); }), statusRotaryEncoderState: first('joystick', (v) => { if (keysOn()) { wake.onKnob(v); holds.onKnob(v); } }) }, log))
+        .then((s) => { ccu = connected('buttons', s); })
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
         .then((s) => { hmi = connected('screen control', s); })
         .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
@@ -184,13 +194,23 @@ mgu.run({
         const bgx = ctx.background;
         const showKeys = () => Promise.all(KEY_ROWS.map((k) => ui.visible('SET_' + k.toUpperCase(), ctx.settings.get('keys') === true)));
         ctx.settings.onChange((key) => { if (key === 'keys') showKeys(); });
-        const show = () => {
-            if (!bgx) return Promise.resolve();
-            const lines = statusLines(bgx.ctrl.status());
-            return Promise.all([ui.text('STATUS', lines[0]), ui.text('LAST', lines[1])]);
+        // The two status lines are written only while the menu is on the screen, a changed line only, one write at a time: up to
+        // 0.3.8 every km/h went to the HMI, also with the menu closed, and it stopped answering at the start of a drive (the
+        // owner's log, 2026-12-24)
+        let written = [], writing = false, again = false;
+        const show = (always) => {
+            if (!bgx || (always !== true && !ui.isVisible('MAIN'))) return Promise.resolve();
+            if (writing) { again = true; return Promise.resolve(); }
+            writing = true;
+            const lines = statusLines(bgx.ctrl.status()), was = written;
+            written = lines;
+            return Promise.all(['STATUS', 'LAST'].map((n, i) => (lines[i] !== was[i] ? ui.text(n, lines[i]) : null)))
+                .catch(() => { written = []; })
+                .then(() => { writing = false; if (again) { again = false; return show(); } return null; });
         };
-        show();
-        if (bgx) bgx.setListener(show);
+        show(true);
+        if (bgx) bgx.setListener(() => show());
+        ui.onVisible((name, on) => { if (name === 'MAIN' && on) { written = []; show(); } });
         // the "Log" screen: read when it opens and on its two buttons
         const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
         const showLog = (start) => {

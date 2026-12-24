@@ -54,6 +54,9 @@ function trim(file) {
 /* the kit's lines that say nothing about the app's work */
 const NOISE = /^(click |mapped entry |entry point |state |loop |screen resources done|settings screen done|app start done|widget )/;
 
+/* warnings that are none: BMW's analytics is off ("works as designed"); the kit looks for a settings screen this app has not */
+const CHATTER = /AnalyticsService|^no RHMI component named SETTINGS$/;
+
 /* a line of the log -> Russian; what is not here stays as written */
 const RU = [
     [/^starting \S+ (\S+)$/, 'ЗАПУСК программы, версия $1'],
@@ -85,16 +88,23 @@ const RU = [
     [/^manual choice (.*?) while a request waited: left alone$/, 'Режим выбран вручную: $1, не трогаю'],
     [/^manual choice (.*?): left alone until .*$/, 'Режим выбран вручную: $1, не трогаю'],
     [/^back in (.*?)( while a request waited)?: the speed rule works again$/, 'Снова $1: переключение по скорости работает'],
+    [/^key (\w+) (down|up)$/, (m, a, b) => (b === 'down' ? 'Нажато: ' : 'Отпущено: ') + key(a)],
+    [/^(not )?available: (.+)$/, (m, no, a) => (no ? 'НЕ на связи: ' : 'На связи: ') + word(a)],
+    [/^the app stood still for (\S+) s$/, 'Программа стояла $1 с'],
     [/^(nav|map): CarPlay asked again$/i, 'Кнопка $1: CarPlay запрошен ещё раз'],
     [/^(nav|map): CarPlay asked$/i, 'Кнопка $1: CarPlay запрошен'],
     [/^(nav|map): CarPlay refused (.*)$/i, 'Кнопка $1: CarPlay отказал: $2'],
     [/^(nav|map): (.*)$/i, 'Кнопка $1: ошибка: $2'],
     [/^hold: (\w+) asked$/, (m, a) => 'Удержание: открываю ' + word(a)],
+    [/^hold: (\w+) answered after (\S+) s$/, (m, a, b) => 'Удержание: iDrive ответил, ' + word(a) + ' (' + b + ' с)'],
+    [/^.*: no answer from HMI after (\d+) s$/, 'iDrive не ответил экрану программы за $1 с'],
     [/^hold: (\w+) failed: (.*)$/, (m, a, b) => 'Удержание: не открылось ' + word(a) + ': ' + b],
 ];
 const WORDS = { speed: 'скорость', 'driving mode': 'режим движения', 'car state': 'состояние машины', buttons: 'кнопки iDrive', joystick: 'джойстик',
     'screen control': 'управление экраном', 'current screen': 'текущий экран', apps: 'Apps', carplay: 'CarPlay', sport: 'Sport Displays', tyres: 'шины', trip: 'данные о поездке' };
 const word = (w) => WORDS[w] || w;
+const KEY_NAMES = { menu: 'MENU', com: 'COM', media: 'MEDIA', nav: 'NAV', map: 'MAP', up: 'джойстик вверх', down: 'джойстик вниз', left: 'джойстик влево', right: 'джойстик вправо' };
+const key = (k) => KEY_NAMES[k] || k.replace('frontOperationButton', 'кнопка ');
 const STATES = { 1: 'стоит, выключена', 2: 'стоит, выключена', 3: 'стоит, выключена', 5: 'в машине кто-то есть', 7: 'зажигание включено', 8: 'запускается', 10: 'готова ехать', 12: 'выключается' };
 const reason = (w) => (w === 'start' ? 'при старте' : w.replace(/^speed over (.*)$/, 'скорость от $1').replace(/^speed under (.*)$/, 'скорость до $1'));
 
@@ -112,7 +122,7 @@ function parse(text) {
         if (!m || m[5] === 'SDK_INFO' || m[5] === 'SDK_WARN') return;             // stack lines, and BMW's own chatter
         const bad = m[5] !== 'INFO' || /^(the car did not take |not connected: )/.test(m[6]);
         const msg = m[6].replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, LINE_MAX);
-        if (!bad && NOISE.test(msg) || /AnalyticsService/.test(msg)) return;      // (BMW's analytics: off, "works as designed")
+        if (!bad && NOISE.test(msg) || CHATTER.test(msg)) return;
         out.push({ day: m[3] + '.' + m[2], time: m[4], bad, msg });
     });
     return out;
