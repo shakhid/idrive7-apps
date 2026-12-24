@@ -1,0 +1,10 @@
+# NAV button gate (nav-buttongate): the HMI came up healthy with nav-buttongate.so: reset the guard
+[Unit]
+Description=nav-buttongate check
+After=hmi.service hmi8.service
+RequiresMountsFor=/var/opt/nav-buttongate
+
+[Service]
+# runs on after the check (never exits): a service that stops makes the head unit reboot
+Type=simple
+ExecStart=/bin/sh /var/opt/nav-buttongate/current/guard.sh check

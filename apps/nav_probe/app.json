@@ -1,9 +1,12 @@
 {
   "id": "nav_probe",
   "title": "NAV Probe",
-  "description": "A test program for the developer: finds out whether a program from Apps (for example Redline) or a screen of the car can be opened by its number. It only asks the car to show a screen; nothing else is sent. - Press Record, open each program or screen for 5 seconds, come back and press Record again. - Next chooses a row, Open screen opens it. - Hold test: COM, MEDIA or the joystick held opens the chosen row. - Take a photo of the page. Switch shows QR codes with the log.",
-  "version": "0.5.0",
+  "description": "A test program for the developer: finds out whether a program from Apps (for example Redline) or a screen of the car can be opened by its number. It only asks the car to show a screen; nothing else is sent. - Press Record, open each program or screen for 5 seconds, come back and press Record again. - Next chooses a row, Open screen opens it. - Hold test: COM, MEDIA or the joystick held opens the chosen row. - Take a photo of the page. Switch shows QR codes with the log. - With the NAV button gate tool (installed with it): the QR events end with what the car's screen program itself receives for NAV and MAP; nothing is changed.",
+  "version": "0.5.1",
   "autostart": true,
+  "requires": {
+    "nav-buttongate": "0.1.0"
+  },
   "license": "MIT",
   "vendor": "custom",
   "repoTitle": "GitHub Repository",

@@ -302,6 +302,32 @@
         ],
         "output": "third_party/eroobeeroo-idrive7-cluster-info/dist/{id}@{version}.tgz"
       }
+    },
+    {
+      "id": "nav-buttongate",
+      "kind": "tool",
+      "path": "tools/nav-buttongate",
+      "title": "NAV button gate",
+      "description": "English: For NAV Probe, a test for the developer. Step 1: only writes down what the car's screen program (HMI) receives when NAV and MAP are pressed; it changes nothing. Loads into the HMI at the next start of the car, like the Controller gate. After two starts in a row where the HMI did not come up healthy with it, it is left out by itself. Remove it in the Store when the test is over. Русский: Для NAV Probe, тест для разработчика. Шаг 1: только записывает, что получает программа экрана машины (HMI) при нажатии NAV и MAP; ничего не меняет. Загружается в HMI при следующем запуске машины, как Controller gate. Если HMI два запуска подряд не поднялась нормально с ней, она отключается сама. После теста удалите её в магазине."
+    },
+    {
+      "id": "nav_probe",
+      "title": "NAV Probe",
+      "requires": {
+        "nav-buttongate": "0.1.0"
+      },
+      "build": {
+        "python": "ru/build_auto.py",
+        "sdkFlag": "--no-sdk",
+        "args": [
+          "third_party/cauliflowermossgrape-idrive7-apps",
+          "{id}",
+          "--app-root",
+          "."
+        ],
+        "output": "dist/{id}@{version}.tgz"
+      },
+      "description": "English: A test program for the developer: finds out whether a program from Apps (for example Redline) or a screen of the car can be opened by its number. It only asks the car to show a screen; nothing else is sent. - Press Record, open each program or screen for 5 seconds, come back and press Record again. - Next chooses a row, Open screen opens it. - Hold test: COM, MEDIA or the joystick held opens the chosen row. - Take a photo of the page. Switch shows QR codes with the log. - With the NAV button gate tool (installed with it): the QR events end with what the car's screen program itself receives for NAV and MAP; nothing is changed. Русский: Тестовая программа для разработчика: проверяет, можно ли открыть программу из Apps (например, Redline) или экран машины по его номеру. Программа только просит машину показать экран; больше ничего не отправляется. - Нажмите «Запись», откройте каждую программу или экран на 5 секунд, вернитесь и снова нажмите «Запись». - «Дальше» выбирает строку, «Открыть экран» открывает её. - «Тест удержания»: удержание COM, MEDIA или джойстика открывает выбранную строку. - Сфотографируйте страницу. «Переключить» показывает QR-коды с журналом. - С утилитой NAV button gate (ставится вместе с программой): в конце QR-событий то, что получает сама программа экрана машины при нажатии NAV и MAP; ничего не меняется."
     }
   ],
   "removed": [
@@ -315,7 +341,6 @@
     "signal_finder",
     "regen_probe",
     "carplay_turn",
-    "nav_to_carplay",
-    "nav_probe"
+    "nav_to_carplay"
   ]
 }

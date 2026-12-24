@@ -23,6 +23,8 @@
  *     and the hold test: COM or MEDIA held asks for the Apps screen (buttons.js); since 0.4.1 the knob's tilts too. For adding them to the other apps.
  *   - Since 0.5, Screens (the first page): records the numbers of the screens the person opens (a Store program, a screen of
  *     BMW's) and asks for the chosen one again (screens.js); the hold test opens it too. For choosing what a hold opens.
+ *   - Since 0.5.1: the QR events end with the HMI log of the NAV button gate (tool nav-buttongate, hmilog.js): what the
+ *     HMI itself receives for the buttons, written down inside it. Step 1 of hiding NAV/MAP from BMW's map: only read.
  *   - Interfaces, Details, Types: what the head unit's SOME/IP catalog (/etc/oap/someip/someip-interfaces.json) has
  *     about the buttons, CarPlay and the HMI's screens and applications (finder.js).
  *   - QR events, QR catalog: the same as QR codes (the kit's QR log: kit/runtime/qrlog.js) for phone photos or a
@@ -38,6 +40,7 @@ const qrlog = require('./kit/qrlog');
 const { createContexts } = require('./context');
 const { createButtons } = require('./buttons');
 const { createScreens } = require('./screens');
+const hmilog = require('./hmilog');
 const { t, getLanguage } = require('./kit/i18n');
 const { scan, detail, shape, eventLines, services, calls, buildArgs, json, openers, wrap } = require('./finder');
 
@@ -303,7 +306,7 @@ mgu.run({
         const lines = (m) => [[], [], [], bgx.live(), methods(), r.ifaces.length ? r.ifaces : none('(no matching interfaces)'),
             r.core.length ? r.core : none('(no matching interfaces)'), r.types, bgx.services(), bgx.apps()][m] || [];
         // the QR texts: the events oldest first (the newest stay when they don't all fit), and the catalog's sections
-        const qrText = (m) => (m === QR_EVENTS ? ['== Services'].concat(bgx.services(), ['== Events'], bgx.events().slice(-QR_NEWEST)).join('\n')
+        const qrText = (m) => (m === QR_EVENTS ? ['== Services'].concat(bgx.services(), ['== Events'], bgx.events().slice(-QR_NEWEST), hmilog.lines()).join('\n')
             : ['== Catalog', r.total + ' interfaces'].concat(r.shape || [], ['== Interfaces'], r.ifaces, ['== Details'], r.core, ['== Types'], r.types, ['== Methods'], methods(), ['== Apps search'], bgx.apps()).join('\n'));
         let lastOpen = '';
         let m = 0, n = 0, size = 1, qrList = null, qrCodes = {}, dirty = true, auto = false, flipAt = 0;

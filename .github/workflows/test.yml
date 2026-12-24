@@ -63,6 +63,9 @@ jobs:
       - name: NAV Probe test
         run: node test/nav_probe_test.js
 
+      - name: NAV button gate (the HMI library, log only)
+        run: node test/nav_buttongate_test.js
+
       - name: iDrive Buttons test
         run: node test/idrive_buttons_test.js
 
