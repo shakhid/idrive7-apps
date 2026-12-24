@@ -81,7 +81,7 @@ assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join(
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.5.0');
+assert.strictEqual(spec.version, '0.5.1');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], 'rs', k + '.' + f)));
@@ -181,7 +181,7 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.5\.0 /.test(bg.events()[0]));
+    assert(/^==== start 0\.5\.1 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
@@ -377,4 +377,18 @@ function buttonsTest() {
     return knobTest(createButtons);
 }
 
-Promise.resolve(buttonsTest()).then(screensTest).then(contextTest).then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });
+function hmilogTest() {
+    const hmilog = require(path.join(APP_SRC, 'hmilog'));
+    const t0 = new Date(2026, 11, 25, 10, 0, 0, 5).getTime();
+    const text = [t0 + ' start nav-buttongate 0.1.0 pid 7 hook ok', (t0 + 1) + ' new 1234.8003 t02 i0001 len 1',
+        (t0 + 2) + ' new b508.8001 t02 i0001 len 3: 01 00 00', (t0 + 900) + ' ccu b508.8001 t02 i0001 len 3: 00 00 06', '-- line limit reached', ''].join('\n');
+    assert.deepStrictEqual(hmilog.lines({ read: () => text }), ['== HMI log (1 starts, 1 other services seen)', '10:00:00.005 start nav-buttongate 0.1.0 pid 7 hook ok',
+        '10:00:00.007 new b508.8001 t02 i0001 len 3: 01 00 00', '10:00:00.905 ccu b508.8001 t02 i0001 len 3: 00 00 06', '-- line limit reached']);
+    assert.strictEqual(hmilog.lines({ read: () => text, newest: 1 }).length, 2, 'only the newest');
+    const missing = hmilog.lines({ read: () => { const e = new Error('x'); e.code = 'ENOENT'; throw e; } });
+    assert(/not installed/.test(missing[0]), missing[0]);
+    assert.strictEqual(hmilog.FILE, '/var/opt/nav-buttongate/log/hmi.log');
+    assert.deepStrictEqual(spec.requires, { 'nav-buttongate': '0.1.0' }, 'the Store installs the tool with the app');
+}
+
+Promise.resolve(hmilogTest()).then(buttonsTest).then(screensTest).then(contextTest).then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });

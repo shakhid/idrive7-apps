@@ -1,0 +1,15 @@
+# NAV button gate (nav-buttongate): decides at boot whether the HMI (hmi.service) loads nav-buttongate.so.
+# After mgu-inputgate's guard, so that the controller gate (if installed) is in /run/mgu-inputgate.env and both load.
+[Unit]
+Description=nav-buttongate boot guard
+DefaultDependencies=no
+RequiresMountsFor=/var/opt/nav-buttongate
+After=mgu-inputgate-guard.service
+Before=hmi.service hmi8.service
+
+[Service]
+Type=oneshot
+# stays "active" after it ran: a service that stops makes the head unit's lifecycle reboot the unit
+RemainAfterExit=yes
+TimeoutStartSec=10
+ExecStart=/bin/sh /var/opt/nav-buttongate/current/guard.sh boot
