@@ -2,7 +2,7 @@
   "id": "vr_hud_turn",
   "title": "Turn signals on HUD",
   "description": "Turn signal arrows on the head-up display, with the time and the outside temperature between them. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "vendor": "custom",
   "loggingId": "VRHT",
   "iconGlyph": "HUD",
@@ -85,6 +85,25 @@
           "Nothing"
         ]
       ]
+    },
+    {
+      "key": "text_level",
+      "label": "Arrows level with",
+      "type": "choice",
+      "default": "time",
+      "options": [
+        [
+          "time",
+          "The time"
+        ],
+        [
+          "both",
+          "The middle of both lines"
+        ]
+      ],
+      "when": {
+        "middle": "two"
+      }
     },
     {
       "key": "middle_when",

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.1, приложение vr_hud_turn 0.2.1):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.2, приложение vr_hud_turn 0.2.2):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
  * Между стрелками время, температура, снежинка и знак Auto Hold отдельной картинкой.
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
@@ -208,12 +208,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.3.1');
+        assert.strictEqual(comp.version, '0.3.2');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.2.1');
+        assert.strictEqual(app.version, '0.2.2');
         assert.strictEqual(app.versionRow, true, 'внизу меню строка с версией вместо строк авторов');
         assert.ok(!/ • /.test(app.description), 'в описании нет «•» (в Store он показывается как «?»)');
         assert.ok(/\/run\/vr-hud-turn\/ctl\.sock/.test(fs.readFileSync(path.join(APP, 'request.js'), 'utf8')));
@@ -317,6 +317,29 @@ const OFF = 'BLINKEN_AUS';
         const cold = middle.linesOf(middle.viewOf({ middle: 'two' }, { clock: '07:45', outside: 2 }), 1);
         assert.deepStrictEqual([cold[0].parts[0].cold, cold[1].parts[1].cold, cold[1].parts[1].font], [false, true, 'regular'], 'the temperature in the snowflake colour, thinner');
         assert.ok(cold[1].size < cold[0].size);
+    });
+
+    await test('«Стрелки на уровне»: середина двух строк; без температуры и с одной строкой время на уровне стрелок', async () => {
+        const mid = (b) => (b.y0 + b.y1) / 2;
+        for (const app of [{}, { text_scale: 160 }, { up: 60, shift: 120 }]) {
+            const r = await rig(read(Object.assign({ text_level: 'both' }, app)));
+            r.clock(20, 0); r.temp(RAW(15));
+            const b = box(r.pic);
+            assert.ok(Math.abs(mid(b) - r.uniforms.u_y) <= 1.5, JSON.stringify([app, b, r.uniforms.u_y]));
+            const x = r.uniforms.u_margin;
+            r.hold(2);
+            assert.strictEqual(box(r.pic).y0, b.y0, 'Auto Hold does not move the time');
+            assert.strictEqual(r.uniforms.u_margin, x);
+        }
+        const alone = await rig(read({ text_level: 'both' }));
+        alone.clock(20, 0);
+        assert.ok(Math.abs(mid(box(alone.pic)) - alone.uniforms.u_y) <= 1.5);
+        const one = await rig(read({ text_level: 'both', middle: 'time' }));
+        one.clock(20, 0);
+        const y0 = box(one.pic).y0;
+        one.hold(2);
+        assert.strictEqual(box(one.pic).y0, y0);
+        assert.strictEqual(read({ text_level: 'x' }).text_level, 'time');
     });
 
     await test('старые сохранённые настройки: размер и расстояние прежние; расстояние растёт, только если текст не помещается', async () => {

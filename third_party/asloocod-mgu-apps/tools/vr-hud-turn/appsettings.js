@@ -31,6 +31,7 @@ const KEYS = {
     middle_when: [(v) => v === 'always' || v === 'turn', 'always'],
     frost: [isBool, true],              // the snowflake before the temperature
     hold: [isBool, true],               // Auto Hold's sign instead of the temperature
+    text_level: [(v) => v === 'time' || v === 'both', 'time'],  // two lines: the arrows level with the time, or with the middle of both
     text_color: [(v) => ['white', 'gray', 'arrows'].indexOf(v) >= 0, 'white'],
     text_scale: [isInt(50, 200), 100],  // % of the middle's size
     text_brightness: [isInt(10, 100), 100],     // % of its own, apart from the arrows'
