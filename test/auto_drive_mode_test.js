@@ -27,8 +27,11 @@ function testAsync(name, fn) {
         (e) => { console.error('FAIL ' + name + '\n' + (e && e.stack || e)); process.exitCode = 1; });
 }
 
+const QUIET = { error() {}, warn() {}, info() {}, debug() {} };
 const KMH = (v) => Math.round(v / 0.015625);     // statusCarSpeed2 raw
 const MODE = (name) => ({ actualValueModeDrivingExperience: name });
+
+const LOGGED = new Set();      // every line logic.js wrote in these tests
 
 /* a controller on a fake clock and a fake car: sent = the modes asked for; the car takes them unless `deaf` */
 function rig(settings, opts) {
@@ -39,7 +42,7 @@ function rig(settings, opts) {
     const sent = [], logs = [];
     const r = { sent, logs, cfg, deaf: !!opts.deaf };
     r.c = logic.createController({
-        get: (k) => cfg[k], now: () => t, log: (l) => logs.push(l), changed: () => {},
+        get: (k) => cfg[k], now: () => t, log: (l) => { logs.push(l); LOGGED.add(l); }, changed: () => {},
         setTimeout: (fn, ms) => { const x = { fn, at: t + ms, live: true }; timers.push(x); return x; },
         clearTimeout: (x) => { if (x) x.live = false; },
         send: (m) => { sent.push(m); if (!r.deaf) r.later = m; return Promise.resolve(); },
@@ -387,7 +390,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.3.6');
+    assert.strictEqual(spec.version, '0.3.7');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -413,7 +416,8 @@ test('the menu: the drive mode section, then after an empty row the switch of th
     assert.deepStrictEqual(list[at - 1], ['text', 'GAP_KEYS', '']);
     assert.strictEqual(list[at - 2], 'atStart');
     const rows = fs.readFileSync(path.join(APP, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
-    assert.deepStrictEqual(list.slice(at + 1), rows, 'all below the switch are hidden with it');
+    assert.deepStrictEqual(list.slice(at + 1, -1), rows, 'all below the switch are hidden with it');
+    assert.deepStrictEqual(list[list.length - 1], ['button', 'BTN_LOG', 'Log']);
     assert.strictEqual(spec.settings.find((s) => s.key === 'keys').default, false);
     const words = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
     heads.forEach((h) => assert.ok(words.indexOf("'" + h[2] + "': '") >= 0, h[2]));
@@ -495,7 +499,7 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     };
     const cfg = {};
     spec.settings.forEach((s) => { cfg[s.key] = s.default; });
-    const run = () => app.background({ settings: { get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; }, onChange() {} }, signals, spec });
+    const run = () => app.background({ settings: { get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; }, onChange() {} }, signals, spec, log: QUIET });
     ['1500', '1100'].forEach((v) => { cfg.menuHold = v; run(); assert.strictEqual(cfg.menuHold, '1000', v + ' saved by an older version'); });
     [[true, 'apps'], [false, 'none'], ['carplay', 'carplay']].forEach(([v, now]) => { cfg.menu = v; run(); assert.strictEqual(cfg.menu, now, 'menu saved as ' + v); });
     cfg.menu = 'none';
@@ -663,13 +667,6 @@ testAsync('holds.js: each key and tilt by its own action, once, while down; the 
 });
 
 console.log(passed + ' tests passed');
-
-test('main.js: the app writes no log of its own (a silent log object, not the kit\'s)', () => {
-    const src = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
-    assert.ok(/const \{ settings, signals \} = bg;/.test(src));
-    assert.ok(/const log = \{ error\(\) \{\}, warn\(\) \{\}, info\(\) \{\}, debug\(\) \{\} \};/.test(src));
-    assert.ok(!/bg\.log|, log, signals/.test(src));
-});
 
 test('down equal to or above up: no back and forth at that speed, the low mode 1 km/h under it', () => {
     [[30, 30, 2], [30, 30, 0], [30, 40, 2], [1, 1, 0]].forEach(([up, down, delay]) => {
@@ -864,7 +861,7 @@ testAsync('trace.js: the rows of the check screen; CarPlay\'s screen by its numb
         assert.deepStrictEqual(r.shows, [], JSON.stringify([over, then]));
     }
     // the check screen left the menu in 0.3.4
-    assert.deepStrictEqual(spec.screens.map((x) => x.name), ['MAIN']);
+    assert.deepStrictEqual(spec.screens.map((x) => x.name), ['MAIN', 'LOG']);
     assert.ok(!/BTN_CHECK|CHECK_0/.test(JSON.stringify(spec) + fs.readFileSync(path.join(APP, 'main.js'), 'utf8')));
 });
 
@@ -904,9 +901,9 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
         const h = {}, calls = [], settings = open(dir);
         const signals = { watch: async (i, n, x) => { Object.assign(h, x || {}); return { available: true, proxy: { iface: i, getValue: async () => ({}) } }; }, on: async () => {},
             call: async (p, m) => { calls.push(m); return {}; }, set: async () => ({}) };
-        const bg = await app.background({ settings, signals, spec, dataDir: dir });
+        const bg = await app.background({ settings, signals, spec, dataDir: dir, log: QUIET });
         const vis = {};
-        await app.start({ settings, background: bg, ui: { text: async () => {}, visible: async (n, on) => { vis[n] = on; } } });
+        await app.start({ settings, background: bg, ui: { text: async () => {}, onClick() {}, visible: async (n, on) => { vis[n] = on; } } });
         await wait(30);
         return { settings, h, calls, vis };
     };
@@ -944,7 +941,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
 
     // each button setting alone is enough
     const list = spec.screens[0].settings;
-    for (const k of list.slice(list.indexOf('keys') + 1)) {
+    for (const k of list.slice(list.indexOf('keys') + 1, -1)) {
         const s = spec.settings.find((x) => x.key === k), other = s.type === 'bool' ? true : (s.options ? s.options.map((x) => x[0]) : s.steps).find((x) => x !== s.default);
         assert.strictEqual((await boot(saved(Object.assign({ _reset_knobHold: 1 }, defaults, { [k]: other })))).settings.get('keys'), true, k);
     }
@@ -954,4 +951,79 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
         assert.strictEqual(n.settings.get('keys'), false);
         assert.ok(Object.keys(n.vis).length === 15 && Object.keys(n.vis).every((k) => n.vis[k] === false));
     }
+});
+
+testAsync('the log: each step of the start with its time, a missing or failing signal named, and the Log screen', async () => {
+    const os = require('os'), applog = require(path.join(APP, 'applog.js'));
+    const S = fs.mkdtempSync(path.join(os.tmpdir(), 'admo_log_'));
+    for (const f of fs.readdirSync(APP)) if (/\.js$/.test(f)) fs.copyFileSync(path.join(APP, f), path.join(S, f));
+    fs.mkdirSync(path.join(S, 'kit'));
+    fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__admoLog = a; } };\n');
+    fs.writeFileSync(path.join(S, 'kit', 'i18n.js'), "module.exports = { getLanguage: () => global.__admoLang };\n");
+    require(path.join(S, 'main'));
+    const app = global.__admoLog, file = path.join(S, 'auto_drive_mode.log'), h = {};
+    const line = (lvl) => (m) => fs.appendFileSync(file, new Date().toISOString() + ' ' + lvl + ' ' + m + '\n');
+    const log = { info: line('INFO'), warn: line('WARN'), error: line('ERROR'), debug() {} };
+    const cfg = {}; spec.settings.forEach((s) => { cfg[s.key] = s.default; });
+    Object.assign(cfg, { keys: true, media: 'apps', menuHold: '200' });
+    const settings = { get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; }, onChange() {} };
+    const signals = { on: async () => {}, set: async () => ({}), call: async () => { throw new Error('NOT_POSSIBLE'); },
+        watch: async (i, n, x) => { Object.assign(h, x || {}); return /CarPlay/.test(i) ? { available: false, proxy: null, error: 'no provider' } : { available: !/HMIControl/.test(i), proxy: { getValue: async () => ({}) } }; } };
+    const bg = await app.background({ settings, signals, spec, dataDir: S, log, app: { startReason: 'AUTOSTART' } });
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    await wait(50);
+    h.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 }); h.statusCarSpeed2({ speedVehicleCentreOfGravity: 64 });
+    h.statusFESVehicleDynamicSwitchHMI(MODE('PHEV_HYBRID_STANDARD'));
+    h.VehicleCondition({ statusConditionVehicle: 'FAHREN' });
+    h.statusPushButtonsState({ frontOperationButton5: 'TASTE_KURZ_GEDRUECKT' }); await wait(260);
+    h.statusPushButtonsState({ frontOperationButton5: 'KEINE_BETAETIGUNG' }); await wait(30);
+    const quiet = log.warn, codes = []; log.warn = (m) => codes.push(m);
+    signals.call = async () => ({ errorCode: 'BUSY' });
+    h.statusPushButtonsState({ frontOperationButton5: 'TASTE_KURZ_GEDRUECKT' }); await wait(260);
+    h.statusPushButtonsState({ frontOperationButton5: 'KEINE_BETAETIGUNG' }); await wait(30);
+    assert.deepStrictEqual(codes, ['hold: apps failed: BUSY'], 'a refusal in the answer'); log.warn = quiet;
+    const text = fs.readFileSync(file, 'utf8');
+    [/INFO start: reason AUTOSTART, the head unit is up \d+ s \(\+[\d.]+ s\)/, /connected: speed \(\+[\d.]+ s\)/, /not connected: carplay: no provider \(\+/, /connected: screen control, no answer yet \(\+/,
+        /all connected \(\+/, /first value: driving mode \(\+/, /car state 10/, /drive cycle: start/, /hold: apps asked/, /WARN hold: apps failed: NOT_POSSIBLE/].forEach((re) => assert.ok(re.test(text), re + '\n' + text));
+    assert.strictEqual(text.match(/first value: speed/g).length, 1, 'the first one only: the speed is not logged as it comes');
+    // the screen
+    const clicks = {}, shown = {}, vis = {}, opened = [];
+    const ui = { text: async (n, t) => { shown[n] = t; }, visible: async (n, on) => { vis[n] = on; }, onClick: (n, fn) => { clicks[n] = fn; }, open: async (n) => opened.push(n) };
+    await app.start({ settings, background: bg, ui, dataDir: S });
+    const names = spec.screens[1].items.map((x) => x[1]);
+    assert.deepStrictEqual(names, ['BTN_LOG_REFRESH', 'BTN_LOG_START'].concat(Array.from({ length: applog.ROWS }, (x, i) => 'LOG_' + i)));
+    global.__admoLang = 'ru';
+    await clicks.BTN_LOG();
+    assert.deepStrictEqual(opened, ['LOG']);
+    assert.ok(/время по UTC/.test(shown.LOG_0) && /Удержание: открываю Apps/.test(shown.LOG_1) && /! Удержание: не открылось Apps: NOT_POSSIBLE/.test(shown.LOG_2), shown.LOG_2);
+    const all = Object.keys(shown).filter((k) => /^LOG_/.test(k) && vis[k]).map((k) => shown[k]);
+    assert.ok(all.some((x) => /НЕ подключено: CarPlay: no provider/.test(x)) && all.some((x) => /Машина: готова ехать/.test(x)));
+    assert.ok(all.every((x) => x.length <= applog.WIDTH + 6) && vis['LOG_' + (applog.ROWS - 1)] === false);
+    global.__admoLang = 'en';
+    await clicks.BTN_LOG_REFRESH();
+    assert.ok(/! hold: apps failed/.test(shown.LOG_2));
+    line('INFO')('starting auto_drive_mode 0.3.7'); line('INFO')('car state 8'); line('INFO')('car state 10');
+    await clicks.BTN_LOG_START();
+    assert.deepStrictEqual([shown.LOG_1, shown.LOG_2, shown.LOG_3].map((x) => x.slice(9)), ['starting auto_drive_mode 0.3.7', 'car state 8', 'car state 10']);
+    assert.strictEqual(vis.LOG_4, false);
+    // no file; a crash with its stack; BMW's own chatter left out; more lines than rows
+    const none = require(path.join(S, 'applog.js')).rows(path.join(S, 'none.log'));
+    assert.deepStrictEqual(none, ['The log is empty']);
+    const p = applog.parse('2026-12-24T10:00:00.000Z FATAL uncaught: Error: x\n    at y\n2026-12-24T10:00:01.000Z SDK_WARN z\n2026-12-24T10:00:02.000Z INFO click BTN_LOG\n');
+    assert.deepStrictEqual(p, [{ day: '24.12', time: '10:00:00', bad: true, msg: 'uncaught: Error: x' }]);
+    const big = path.join(S, 'big.log');
+    fs.writeFileSync(big, Array.from({ length: 5000 }, (x, i) => '2026-12-24T10:00:00.000Z INFO car state ' + i + '\n').join(''));
+    const r = applog.rows(big);
+    assert.ok(r.length === applog.ROWS && /car state 4999$/.test(r[1]));
+    // the same fault many times a second: one line a minute
+    let t = 0; const got = [], l = applog.createLog({ info() {}, error() {}, warn: (x) => got.push(x) }, { now: () => t });
+    for (; t < 120000; t += 100) l.warn('speed: x');
+    assert.strictEqual(got.length, 2);
+});
+
+test('every line logic.js writes has its Russian text', () => {
+    const { russian, modes } = require(path.join(APP, 'applog.js'));
+    assert.ok(LOGGED.size > 20);
+    LOGGED.forEach((l) => assert.ok(/[а-я]/i.test(russian(modes(l))), l));
+    ['nav: CarPlay asked', 'map: CarPlay asked again', 'nav: CarPlay refused X', 'starting auto_drive_mode 0.3.7', 'registered active', 'exit code 0 rss=40MB', 'initialized (start reason AUTOSTART)'].forEach((l) => assert.ok(/[а-я]/i.test(russian(l)), l));
 });
