@@ -412,7 +412,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.3.7');
+    assert.strictEqual(spec.version, '0.3.8');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -927,7 +927,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
             call: async (p, m) => { calls.push(m); return {}; }, set: async () => ({}) };
         const bg = await app.background({ settings, signals, spec, dataDir: dir, log: QUIET });
         const vis = {};
-        await app.start({ settings, background: bg, dataDir: dir, spec, ui: { text: async () => {}, onClick() {}, visible: async (n, on) => { vis[n] = on; } } });
+        await app.start({ loop() {}, settings, background: bg, dataDir: dir, spec, ui: { text: async () => {}, onClick() {}, visible: async (n, on) => { vis[n] = on; } } });
         await wait(30);
         return { settings, h, calls, vis };
     };
@@ -1017,8 +1017,10 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     const ui = { text: async (n, t) => { shown[n] = t; }, visible: async (n, on) => { vis[n] = on; }, onClick: (n, fn) => { clicks[n] = fn; }, open: async (n) => opened.push(n) };
     const drawn = [], images = [];
     ui.image = async (n) => images.push(n);
+    ui.comp = (n) => ({ updateResources: async () => { opened.push('rows ' + n); } });
+    const loops = {};
     const cv = { clear() { drawn.length = 0; }, fillRect() {}, text: (s) => drawn.push(s) };
-    await app.start({ settings, background: bg, ui, dataDir: S, spec, canvas: () => cv, theme: () => ({}) });
+    await app.start({ settings, background: bg, ui, dataDir: S, spec, canvas: () => cv, theme: () => ({}), loop: (n, fps, fn) => { loops[n] = fn; } });
     const names = spec.screens[1].items.map((x) => x[1]);
     assert.deepStrictEqual(names, ['BTN_LOG_REFRESH', 'BTN_LOG_START', 'BTN_LOG_QR'].concat(Array.from({ length: applog.ROWS }, (x, i) => 'LOG_' + i)));
     global.__admoLang = 'ru';
@@ -1036,8 +1038,11 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     assert.deepStrictEqual([shown.LOG_1, shown.LOG_2, shown.LOG_3].map((x) => x.slice(9)), ['starting auto_drive_mode 0.3.7', 'car state 8', 'car state 10']);
     assert.strictEqual(vis.LOG_4, false);
     // QR codes for a phone: the log is in them, every button of the page works
+    loops.QR(); assert.strictEqual(images.length, 0, 'nothing to draw before it was opened');
     await clicks.BTN_LOG_QR();
-    assert.deepStrictEqual([opened.pop(), images.length], ['QR', 1]);
+    // the screen's rows go to the HMI before it opens, or it opens empty (seen in the car, 0.3.7)
+    assert.deepStrictEqual([opened.slice(-2), images.length], [['rows QR', 'QR'], 1]);
+    await loops.QR(); assert.strictEqual(images.pop(), 'QR_GFX');
     assert.ok(drawn.indexOf('Page 1 of 1') >= 0, drawn.join('|'));
     const { createQrPage } = require(path.join(S, 'qrpage.js')), pg = createQrPage({ file, version: '0.3.7' });
     pg.open();
@@ -1049,7 +1054,7 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     // no file; a crash with its stack; BMW's own chatter left out; more lines than rows
     const none = require(path.join(S, 'applog.js')).rows(path.join(S, 'none.log'));
     assert.deepStrictEqual(none, ['The log is empty']);
-    const p = applog.parse('2026-12-24T10:00:00.000Z FATAL uncaught: Error: x\n    at y\n2026-12-24T10:00:01.000Z SDK_WARN z\n2026-12-24T10:00:02.000Z INFO click BTN_LOG\n');
+    const p = applog.parse('2026-12-24T10:00:00.000Z FATAL uncaught: Error: x\n    at y\n2026-12-24T10:00:01.000Z SDK_WARN z\n2026-12-24T10:00:01.000Z SDK_ERROR AnalyticsServiceImpl::sendPlatformEvent Works as designed\n2026-12-24T10:00:02.000Z INFO click BTN_LOG\n');
     assert.deepStrictEqual(p, [{ day: '24.12', time: '10:00:00', bad: true, msg: 'uncaught: Error: x' }]);
     const big = path.join(S, 'big.log');
     fs.writeFileSync(big, Array.from({ length: 5000 }, (x, i) => '2026-12-24T10:00:00.000Z INFO car state ' + i + '\n').join(''));
