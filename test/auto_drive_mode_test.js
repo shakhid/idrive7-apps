@@ -412,14 +412,14 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.3.9');
+    assert.strictEqual(spec.version, '0.3.10');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplaySecond', 'com', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'menu', 'menuHold', 'navCarplay', 'navHold', 'up']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplaySecond', 'com', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'up']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -502,7 +502,7 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     assert.deepStrictEqual(by.menuHold.options.filter((o) => o[0] !== o[1]), [['400', '400 (recommended)']]);
     assert.ok(fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8').indexOf("'400 (recommended)': '400 (рекомендуется)'") >= 0);
     const nto = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', 'app.json'), 'utf8'));
-    const bare = (x) => Object.assign({}, x, { _optional: '' });
+    const bare = (x) => { const y = Object.assign({}, x, { _optional: '' }); delete y.entryButtonSetup; return y; };      // the iPhone signal: only here so far
     ['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'de.bmw.infotainment.hmi.hmicontrol.HMIControl'].forEach((i) => assert.deepStrictEqual(bare(spec.signals[i]), bare(nto.signals[i]), i));
     assert.strictEqual(spec.signals['de.bmw.infotainment.controlelements.FrontCCU'].statusRotaryEncoderState, 'rs');
     const os = require('os');
@@ -687,6 +687,89 @@ testAsync('holds.js: each key and tilt by its own action, once, while down; the 
     r.key(6, SHORT); await r.wait(500); r.key(0); await r.wait(3000); r.key(7, SHORT); await r.wait(3000); r.key(0);
     assert.deepStrictEqual([r.shows.map((x) => x[1]), r.tilts], [['apps', 'apps'], 1]);
     r = rigH(Object.assign({}, base, { fail: true })); r.key(1, SHORT); await r.wait(3000); assert.strictEqual(r.shows.length, 1);
+});
+
+testAsync('nophone.js: COM in CarPlay\'s place without an iPhone; at once when the car\'s signal is proven, else after a wait; never over what the driver does', async () => {
+    const { createNoPhone, numberOf, COM, WAIT_MS } = require(path.join(APP, 'nophone.js'));
+    assert.deepStrictEqual([0, 15, '15', 15n, { value: 0 }, { entryButtonSetup: 15 }, null, undefined, {}, true, 'x'].map(numberOf), [0, 15, 15, 15, 0, 15, null, null, null, null, null]);
+    const IDLE = 'KEINE_BETAETIGUNG', SHORT = 'TASTE_KURZ_GEDRUECKT';
+    const rigN = (x) => {
+        let t = 0, timers = [];
+        const r = Object.assign({ on: true, up: true, seen: 0, owner: null, front: 111, app: 'HOME', asks: 0, coms: [], taken: 0 }, x);
+        const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+        r.n = createNoPhone({ on: () => r.on, up: () => r.up, seen: () => r.seen, see: (b) => { r.seen = b; }, projected: () => r.owner === 'PROJECTED',
+            read: () => (r.blind ? Promise.reject(new Error('no')) : Promise.resolve({ context: { visibleContext: r.front }, app: r.app })),
+            show: (c) => { assert.strictEqual(c, COM); r.coms.push(t); if (!r.deaf) r.front = COM.visibleContext; return Promise.resolve({ errorCode: 'OK' }); },
+            taken: () => { r.taken++; }, log() {}, setTimeout: (fn, ms) => { timers.push({ fn, at: t + ms }); } });
+        r.want = async () => { r.n.carplay(() => { r.asks++; return Promise.resolve({}); }); await flush(); };
+        r.wait = async (ms) => { const end = t + ms; for (;;) { const y = timers.filter((z) => z.at <= end).sort((a, b) => a.at - b.at)[0]; if (!y) break; timers = timers.filter((z) => z !== y); t = y.at; y.fn(); await flush(); } t = end; await flush(); };
+        r.key = (s) => r.n.onButtons({ frontOperationButton4: s });
+        r.knob = (turn, d) => r.n.onKnob({ frontRotaryEncoderOperation: turn, frontRotaryEncoderPushButton: IDLE, frontRotaryEncoderDeflection: d || 'MITTELSTELLUNG' });
+        return r;
+    };
+    // the setting off: as before
+    let r = rigN({ on: false, seen: 3 }); r.n.onSetup(0); await r.want(); await r.wait(9000);
+    assert.deepStrictEqual([r.asks, r.coms, r.taken], [1, [], 0]);
+    // the signal unknown, or only one value seen so far: CarPlay is asked for, COM after the wait, once for all repeats
+    for (const v of [undefined, 0, 15]) {
+        r = rigN(); if (v !== undefined) r.n.onSetup(v);
+        assert.strictEqual(r.n.phone(), null);
+        await r.want(); await r.wait(500); await r.want(); await r.wait(700); await r.want(); await r.wait(9000);
+        assert.deepStrictEqual([r.asks, r.coms, r.taken], [3, [WAIT_MS], 1], String(v));
+    }
+    // CarPlay came; it is in front unreported; the driver went on: a key, the knob, the touch screen; COM is there already
+    const during = { came: () => { r.owner = 'PROJECTED'; }, unreported: () => { r.app = 'CARPLAY'; }, key: () => r.key(SHORT), knob: () => r.knob(2), tilt: () => r.knob(1, 'WEST_KURZ_GEDRUECKT'), touch: () => { r.front = 222; }, com: () => { r.front = COM.visibleContext; }, off: () => { r.on = false; } };
+    for (const k of Object.keys(during)) { r = rigN(); r.key(IDLE); r.knob(1); await r.want(); await r.wait(2000); during[k](); await r.wait(9000); assert.deepStrictEqual(r.coms, [], k); }
+    // the press's own release, a tilt let go, the car's own screen coming late, a screen that can't be read: COM all the same
+    r = rigN(); r.key(SHORT); r.knob(1, 'WEST_KURZ_GEDRUECKT'); await r.want(); r.key(IDLE); r.knob(1); await r.wait(900); r.front = 333; await r.wait(9000); assert.strictEqual(r.coms.length, 1);
+    r = rigN({ blind: true }); await r.want(); await r.wait(9000); assert.strictEqual(r.coms.length, 1);
+    // both values seen: the signal is believed
+    r = rigN(); r.n.onSetup(15); r.n.onSetup(0); assert.deepStrictEqual([r.seen, r.n.phone()], [3, false]);
+    await r.want(); await r.wait(9000);
+    assert.deepStrictEqual([r.asks, r.coms, r.taken], [0, [0], 1], 'at once, CarPlay not asked');
+    r = rigN({ seen: 3 }); r.n.onSetup(0); await r.want(); await r.wait(900); r.front = 333; await r.wait(9000);
+    assert.deepStrictEqual(r.coms, [0, 1200], 'BMW\'s map came late over it: once more');
+    r = rigN({ seen: 3 }); r.n.onSetup(0); await r.want(); await r.wait(300); r.knob(1); r.knob(2); r.front = 333; await r.wait(9000);
+    assert.deepStrictEqual(r.coms, [0], 'the driver turned the knob: left alone');
+    r.front = 444; assert.strictEqual(await r.n.shown(() => 'x'), false); r.front = COM.visibleContext; assert.strictEqual(await r.n.shown(() => 'x'), true);
+    // a phone is there: slow CarPlay is no reason for COM; the provider gone: the last value counts for nothing; CarPlay on the screen wins over the signal
+    r = rigN({ seen: 3 }); r.n.onSetup(15); await r.want(); await r.wait(9000); assert.deepStrictEqual([r.asks, r.coms], [1, []]); assert.strictEqual(await r.n.shown(() => 'x'), 'x');
+    r.up = false; await r.want(); await r.wait(9000); assert.strictEqual(r.coms.length, 1);
+    r = rigN({ seen: 3, owner: 'PROJECTED' }); r.n.onSetup(0); await r.want(); await r.wait(9000); assert.deepStrictEqual([r.asks, r.coms], [1, []]);
+});
+
+testAsync('noPhone in the app: NAV, a key and a tilt open COM without an iPhone, nothing brings CarPlay back; with one, CarPlay', async () => {
+    const os = require('os'), S = fs.mkdtempSync(path.join(os.tmpdir(), 'admo_np_'));
+    for (const f of fs.readdirSync(APP)) if (/\.js$/.test(f)) fs.copyFileSync(path.join(APP, f), path.join(S, f));
+    fs.mkdirSync(path.join(S, 'kit'));
+    fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__admoNp = a; } };\n');
+    KIT_QR(S);
+    require(path.join(S, 'main'));
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms)), IDLE = 'KEINE_BETAETIGUNG', SHORT = 'TASTE_KURZ_GEDRUECKT';
+    const boot = async (over) => {
+        const cfg = {}, r = { calls: [], h: {}, on: {}, front: 20140, cfg };
+        spec.settings.forEach((s) => { cfg[s.key] = s.default; });
+        Object.assign(cfg, { keys: true, noPhone: true, navCarplay: true, menuHold: '200', knobHold: '300', com: 'carplay', knobLeft: 'carplay' }, over);
+        const signals = { set: async () => ({}), on: async (p, n, fn) => { r.on[n] = fn; },
+            watch: async (i, n, x) => { Object.assign(r.h, x || {}); return { available: true, proxy: { iface: i, isAvailable: () => true, getValue: async (f) => (f === 'currentGraphicalContext' ? { visibleContext: r.front } : 'HOME') } }; },
+            call: async (p, m, a) => { r.calls.push(a.context ? a.context.visibleContext : 'carplay'); if (a.context) r.front = a.context.visibleContext; return a.context ? { errorCode: 'OK' } : { RequestProjectedScreenError: 'NO_ERROR' }; } };
+        global.__admoNp.background({ settings: { get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; }, onChange() {} }, signals, spec, dataDir: S, log: QUIET });
+        await wait(40);
+        r.key = async (n, ms) => { const v = (s) => { const o = {}; for (let i = 1; i < 8; i++) o['frontOperationButton' + i] = i === n ? s : IDLE; return o; }; r.h.statusPushButtonsState(v(SHORT)); await wait(ms); r.h.statusPushButtonsState(v(IDLE)); };
+        r.tilt = async (ms) => { const v = (d) => ({ frontRotaryEncoderOperation: 1, frontRotaryEncoderPushButton: IDLE, frontRotaryEncoderDeflection: d }); r.h.statusRotaryEncoderState(v('MITTELSTELLUNG')); r.h.statusRotaryEncoderState(v('WEST_KURZ_GEDRUECKT')); await wait(ms); r.h.statusRotaryEncoderState(v('MITTELSTELLUNG')); };
+        return r;
+    };
+    const known = async (n) => { const r = await boot({ _phoneSeen: 3 }); r.h.entryButtonSetup(n); return r; };
+    await Promise.all([
+        (async () => { const r = await known(0); await r.key(6, 100); await wait(3200); assert.deepStrictEqual(r.calls, [20003], 'NAV'); })(),
+        (async () => { const r = await known(0); await r.key(4, 260); await wait(3200); assert.deepStrictEqual(r.calls, [20003], 'COM held'); })(),
+        (async () => { const r = await known(0); await r.tilt(1400); r.front = 1; await wait(3200); assert.deepStrictEqual(r.calls, [20003, 20003], 'a tilt, its release left COM: once more'); })(),
+        (async () => { const r = await known(15); await r.key(4, 260); await wait(3500); assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay'), 'an iPhone is there'); })(),
+        (async () => { const r = await boot(); await r.key(6, 100); await wait(3400); assert.strictEqual(r.calls.pop(), 20003); assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay'), 'not known: CarPlay first'); })(),
+        (async () => { const r = await boot(); await r.key(6, 100); await wait(300); r.on.onScreenChange({ screenOwner: 'PROJECTED' }); await wait(3200); assert.ok(r.calls.every((c) => c === 'carplay'), 'CarPlay came'); })(),
+        (async () => { const r = await boot({ noPhone: false, _phoneSeen: 3 }); r.h.entryButtonSetup(0); await r.key(6, 100); await wait(3400); assert.ok(r.calls.length && r.calls.indexOf(20003) < 0, 'off: as before'); })(),
+        (async () => { const r = await boot(); r.h.entryButtonSetup(0); r.h.entryButtonSetup(15); assert.strictEqual(r.cfg._phoneSeen, 3); })(),
+    ]);
 });
 
 console.log(passed + ' tests passed');
@@ -944,7 +1027,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     let r = await boot(dir);
     const onDisk = () => JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
     assert.deepStrictEqual(onDisk(), Object.assign({}, mine, { keys: true, _keysV: 1 }), 'every value as it was');
-    assert.strictEqual(Object.keys(r.vis).length, 15);
+    assert.strictEqual(Object.keys(r.vis).length, 16);
     assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === true));
     await holdMenu(r);
     assert.deepStrictEqual(r.calls, ['requestGraphicalContext']);
@@ -973,7 +1056,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     for (const v of [Object.assign({ _reset_knobHold: 1 }, defaults, { up: 40 }), null]) {
         const n = await boot(saved(v));
         assert.strictEqual(n.settings.get('keys'), false);
-        assert.ok(Object.keys(n.vis).length === 15 && Object.keys(n.vis).every((k) => n.vis[k] === false));
+        assert.ok(Object.keys(n.vis).length === 16 && Object.keys(n.vis).every((k) => n.vis[k] === false));
     }
 });
 

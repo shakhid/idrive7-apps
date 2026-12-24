@@ -1,8 +1,8 @@
 {
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode",
-  "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, off by default: iDrive button assignment. Tick it in the menu and its settings appear below; while it is off the app leaves the buttons alone. - For NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the iDrive Buttons app; off by default). CarPlay opens when you let go of a short press, the delay can be set. Holding NAV or MAP keeps the BMW map, or opens Apps, CarPlay, Sport Displays, Tyres or Trip data (with CarPlay for both, it opens at once on the press). Optionally a second press, with CarPlay on the screen, opens BMW navigation. The BMW map may flash for a moment first. - Holding MENU, COM or MEDIA (0.2 to 1 s, 0.4 s by default), or the joystick up, down, left or right (0.3 to 1.5 s, 0.7 s by default), opens one of the car's screens (Apps, Sport Displays, Tyres, Trip data) or CarPlay, chosen for each one (nothing by default). The car's own screen for the button shows first for a moment. - A log of what the app does and of errors, on the last row of the menu; QR codes take it to your phone. Tested on one BMW G30.",
-  "version": "0.3.9",
+  "description": "Switches the drive mode by speed. - Pick the low and high speed modes, for example Hybrid and Sport Individual. - Separate speeds for switching up and down, with a delay. - Sets your mode when the car starts. - A mode you pick yourself is left alone until you are back in one of the two. - Optional, off by default: iDrive button assignment. Tick it in the menu and its settings appear below; while it is off the app leaves the buttons alone. - For NAV and MAP separately: the button opens CarPlay instead of BMW navigation (as the iDrive Buttons app; off by default). CarPlay opens when you let go of a short press, the delay can be set. Holding NAV or MAP keeps the BMW map, or opens Apps, CarPlay, Sport Displays, Tyres or Trip data (with CarPlay for both, it opens at once on the press). Optionally a second press, with CarPlay on the screen, opens BMW navigation. Optionally, without an iPhone connected, whatever opens CarPlay opens the COM menu instead. The BMW map may flash for a moment first. - Holding MENU, COM or MEDIA (0.2 to 1 s, 0.4 s by default), or the joystick up, down, left or right (0.3 to 1.5 s, 0.7 s by default), opens one of the car's screens (Apps, Sport Displays, Tyres, Trip data) or CarPlay, chosen for each one (nothing by default). The car's own screen for the button shows first for a moment. - A log of what the app does and of errors, on the last row of the menu; QR codes take it to your phone. Tested on one BMW G30.",
+  "version": "0.3.10",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -39,14 +39,15 @@
       "statusRotaryEncoderState": "rs"
     },
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
-      "_optional": "who has the screen (read), and the request for CarPlay's screen on a NAV or MAP press or a hold",
+      "_optional": "who has the screen and whether an iPhone is connected (read), and the request for CarPlay's screen on a NAV or MAP press or a hold",
       "_instances": "CarPlayManagerInst1",
       "_methods": [
         "requestProjectedScreen"
       ],
       "_broadcasts": [
         "onScreenChange"
-      ]
+      ],
+      "entryButtonSetup": "rs"
     },
     "de.bmw.infotainment.hmi.hmicontext.HMIContext": {
       "_optional": "the screen in front after a NAV or MAP press or a hold (read only)",
@@ -55,7 +56,7 @@
       "currentGraphicalContext": "rs"
     },
     "de.bmw.infotainment.hmi.hmicontrol.HMIControl": {
-      "_optional": "opening the car's Apps screen when a key or the knob is held, and CarPlay's screen when it did not come back after a NAV or MAP press",
+      "_optional": "opening the car's Apps screen when a key or the knob is held, its COM screen when no iPhone is connected, and CarPlay's screen when it did not come back after a NAV or MAP press",
       "_instances": "HMI_CID",
       "_methods": [
         "requestGraphicalContext"
@@ -74,7 +75,7 @@
         "keys",
         "navCarplay", "mapCarplay", "carplayDelay", "carplaySecond",
         "navHold", "mapHold", "menu", "com", "media", "menuHold",
-        "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold",
+        "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold", "noPhone",
         ["button", "BTN_LOG", "Log"]
       ],
       "repoLink": true,
@@ -545,6 +546,12 @@
       "default": "700",
       "reset": 1,
       "options": [["300", "300"], ["400", "400"], ["500", "500"], ["600", "600"], ["700", "700 (recommended)"], ["800", "800"], ["900", "900"], ["1000", "1000"], ["1200", "1200"], ["1500", "1500"]]
+    },
+    {
+      "key": "noPhone",
+      "label": "No iPhone: open COM menu",
+      "type": "bool",
+      "default": false
     },
     {
       "key": "carplayDelay",
