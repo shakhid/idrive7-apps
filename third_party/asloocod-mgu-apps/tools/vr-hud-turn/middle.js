@@ -171,9 +171,12 @@ function draw(app, view, at, arrows) {
     const k = (Number.isInteger(app.text_brightness) ? app.text_brightness : 100) / 100;
     const lit = (c) => c.map((v) => v * k);
     const text = lit(app.text_color === 'arrows' && arrows ? arrows : COLORS[app.text_color] || COLORS.white);
-    // the first line is level with the arrows, the second one under it
-    linesOf(view, scaleOf(app)).forEach((l, n) => {
-        const mid = IH / 2 + at.dy + n * LINE_STEP * scaleOf(app);
+    // the first line is level with the arrows, the second one under it; or (text_level 'both') the two lines' middle is
+    const lines = linesOf(view, scaleOf(app));
+    const up = view.mode === 'two' && app.text_level === 'both' && lines.every((l) => l.parts.length)
+        ? (LINE_STEP * scaleOf(app) + (lines[1].size - lines[0].size) * CAP / 2) / 2 : 0;
+    lines.forEach((l, n) => {
+        const mid = IH / 2 + at.dy - up + n * LINE_STEP * scaleOf(app);
         let x = IW / 2 + at.dx - sum(l.parts) / 2;
         l.parts.forEach((p) => {
             if (p.kind === 'text') putText(px, p.text, x, Math.round(mid + l.size * CAP / 2), l.size, p.cold ? lit(ICE) : text, p.font);

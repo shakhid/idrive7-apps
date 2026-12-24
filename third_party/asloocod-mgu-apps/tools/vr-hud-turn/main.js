@@ -36,7 +36,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.3.1';
+const VERSION = '0.3.2';
 
 const LIGHT = 'de.bmw.body.Light';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
@@ -94,7 +94,7 @@ async function run(deps) {
         const view = on ? middle.viewOf(app, data) : null;
         if (view) {
             const at = middlePlace(p.cx, p.y, middle.IW, middle.IH), arrows = config.baseColor(cfg, app);
-            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.text_scale, app.text_brightness, arrows]);
+            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.text_scale, app.text_brightness, app.text_level, arrows]);
             hud.setMiddle({ at, key, draw: () => middle.draw(app, view, at, arrows) });
         } else hud.setMiddle(null);
         // the time is left out: a line a minute would push everything else out of events.log

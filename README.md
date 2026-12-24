@@ -33,7 +33,7 @@ The **NAV and MAP buttons on the iDrive controller open CarPlay** instead of BMW
 * **Optional: holding MENU, COM or MEDIA, or the joystick up, down, left or right**, opens one of the car's screens (Apps, Sport Displays, Tyres, Trip data) or CarPlay, chosen for each one (nothing by default). The hold time can be set: 200 to 1000 ms for the buttons (400 recommended), 300 to 1500 ms for the joystick (700 recommended). The car's own screen for the button shows first for a moment. Tested on one BMW G30; the screens may have other numbers on other iDrive versions.
 * Runs in the background and starts with the car. English and Russian.
 
-## Turn signals on HUD (app 0.2.1 + service 0.3.1)
+## Turn signals on HUD (app 0.2.2 + service 0.3.2)
 
 Turn signal arrows on the head-up display, flashing with the car. Original by [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT); I added:
 
@@ -85,7 +85,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | **Live Data**: live ECU data, trip computer, custom screens, widget | 1.2.24 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.24 |
 | **Redline**: tachometer, shift lights, HUD | 2.2.4 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.4 |
 | **Engine Config**: exhaust flap, BM3 / MHD engine maps | 0.9.30 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.30 |
-| **Turn signals on HUD**: turn signal arrows on the projection, with my placement and non-flashing arrow options | 0.2.1, service 0.3.1 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3, then my changes |
+| **Turn signals on HUD**: turn signal arrows on the projection, with my placement and non-flashing arrow options | 0.2.2, service 0.3.2 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3, then my changes |
 
 ## Install
 
@@ -130,7 +130,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * **По желанию: удержание MENU, COM или MEDIA либо джойстика вверх, вниз, влево или вправо** открывает экран машины (Apps, Sport Displays, шины, данные о поездке) или CarPlay, на выбор для каждого (по умолчанию ничего). Время удержания настраивается: для кнопок от 200 до 1000 мс (рекомендуется 400), для джойстика от 300 до 1500 мс (рекомендуется 700). Сначала на мгновение виден обычный экран этой кнопки. Проверено на одной BMW G30; в других версиях iDrive номера этих экранов могут отличаться.
 * Работает в фоне и запускается вместе с машиной. Английский и русский.
 
-## Turn signals on HUD (приложение 0.2.1 + сервис 0.3.1)
+## Turn signals on HUD (приложение 0.2.2 + сервис 0.3.2)
 
 Стрелки поворотников на проекции, мигают в такт машине. Оригинал [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT), я добавил:
 
@@ -182,7 +182,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 | **Live Data** — живые данные блоков, бортовой компьютер, свои экраны, виджет | 1.2.24 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.24 |
 | **Redline** — тахометр, индикаторы переключения, HUD | 2.2.4 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.4 |
 | **Engine Config** — заслонка выхлопа, карты двигателя BM3 / MHD | 0.9.30 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.30 |
-| **Turn signals on HUD** — стрелки поворотников на проекции; я добавил сдвиг пары влево и вправо, расстояние между стрелками и серую или белую не мигающую стрелку | 0.2.1, сервис 0.3.1 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3, дальше мои изменения |
+| **Turn signals on HUD** — стрелки поворотников на проекции; я добавил сдвиг пары влево и вправо, расстояние между стрелками и серую или белую не мигающую стрелку | 0.2.2, сервис 0.3.2 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3, дальше мои изменения |
 
 ## Установка
 

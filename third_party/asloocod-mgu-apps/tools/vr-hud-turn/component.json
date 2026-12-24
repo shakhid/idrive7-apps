@@ -1,7 +1,7 @@
 {
   "id": "vr-hud-turn",
   "kind": "tool",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "title": "Turn signals on HUD, service",
   "description": "English: Draws the turn signal arrows on the head-up display for the Turn signals on HUD app, with the time and the outside temperature between them. - Position, size, colour and brightness are set in the app, the same in every driving mode. - Draws through Cluster renderer, only reads the car. Русский: Рисует на проекции стрелки поворотников, а между ними время и температуру снаружи, для приложения «Поворотники на HUD». - Положение, размер, цвет и яркость задаются в приложении, одинаково во всех режимах езды. - Рисует через Cluster renderer, машину только читает.",
   "mguHmi": [
