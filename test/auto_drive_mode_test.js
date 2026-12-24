@@ -31,6 +31,12 @@ const QUIET = { error() {}, warn() {}, info() {}, debug() {} };
 const KMH = (v) => Math.round(v / 0.015625);     // statusCarSpeed2 raw
 const MODE = (name) => ({ actualValueModeDrivingExperience: name });
 
+/* the kit's QR parts next to a copy of the app */
+const KIT = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'runtime');
+const KIT_QR = (dir) => {
+    ['qr.js', 'qrlog.js', 'qrlog-dict-1.txt'].forEach((f) => fs.copyFileSync(path.join(KIT, f), path.join(dir, 'kit', f)));
+    fs.writeFileSync(path.join(dir, 'kit', 'sheet.js'), 'module.exports = {};\n');
+};
 const LOGGED = new Set();      // every line logic.js wrote in these tests
 
 /* a controller on a fake clock and a fake car: sent = the modes asked for; the car takes them unless `deaf` */
@@ -488,6 +494,7 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     for (const f of fs.readdirSync(APP)) if (/\.js(on)?$/.test(f)) fs.copyFileSync(path.join(APP, f), path.join(S, f));
     fs.mkdirSync(path.join(S, 'kit'));
     fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__admo = a; } };\n');
+    KIT_QR(S);
     require(path.join(S, 'main'));
     const app = global.__admo;
     const handlers = {}, calls = [], on = {};
@@ -861,7 +868,7 @@ testAsync('trace.js: the rows of the check screen; CarPlay\'s screen by its numb
         assert.deepStrictEqual(r.shows, [], JSON.stringify([over, then]));
     }
     // the check screen left the menu in 0.3.4
-    assert.deepStrictEqual(spec.screens.map((x) => x.name), ['MAIN', 'LOG']);
+    assert.deepStrictEqual(spec.screens.map((x) => x.name), ['MAIN', 'LOG', 'QR']);
     assert.ok(!/BTN_CHECK|CHECK_0/.test(JSON.stringify(spec) + fs.readFileSync(path.join(APP, 'main.js'), 'utf8')));
 });
 
@@ -889,6 +896,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     for (const f of fs.readdirSync(APP)) if (/\.js$/.test(f)) fs.copyFileSync(path.join(APP, f), path.join(S, f));
     fs.mkdirSync(path.join(S, 'kit'));
     fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__admoUp = a; } };\n');
+    KIT_QR(S);
     require(path.join(S, 'main'));
     const app = global.__admoUp;
     // the kit's own Settings class, on a real settings.json
@@ -903,7 +911,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
             call: async (p, m) => { calls.push(m); return {}; }, set: async () => ({}) };
         const bg = await app.background({ settings, signals, spec, dataDir: dir, log: QUIET });
         const vis = {};
-        await app.start({ settings, background: bg, ui: { text: async () => {}, onClick() {}, visible: async (n, on) => { vis[n] = on; } } });
+        await app.start({ settings, background: bg, dataDir: dir, spec, ui: { text: async () => {}, onClick() {}, visible: async (n, on) => { vis[n] = on; } } });
         await wait(30);
         return { settings, h, calls, vis };
     };
@@ -960,6 +968,7 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     fs.mkdirSync(path.join(S, 'kit'));
     fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__admoLog = a; } };\n');
     fs.writeFileSync(path.join(S, 'kit', 'i18n.js'), "module.exports = { getLanguage: () => global.__admoLang };\n");
+    KIT_QR(S);
     require(path.join(S, 'main'));
     const app = global.__admoLog, file = path.join(S, 'auto_drive_mode.log'), h = {};
     const line = (lvl) => (m) => fs.appendFileSync(file, new Date().toISOString() + ' ' + lvl + ' ' + m + '\n');
@@ -989,9 +998,12 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     // the screen
     const clicks = {}, shown = {}, vis = {}, opened = [];
     const ui = { text: async (n, t) => { shown[n] = t; }, visible: async (n, on) => { vis[n] = on; }, onClick: (n, fn) => { clicks[n] = fn; }, open: async (n) => opened.push(n) };
-    await app.start({ settings, background: bg, ui, dataDir: S });
+    const drawn = [], images = [];
+    ui.image = async (n) => images.push(n);
+    const cv = { clear() { drawn.length = 0; }, fillRect() {}, text: (s) => drawn.push(s) };
+    await app.start({ settings, background: bg, ui, dataDir: S, spec, canvas: () => cv, theme: () => ({}) });
     const names = spec.screens[1].items.map((x) => x[1]);
-    assert.deepStrictEqual(names, ['BTN_LOG_REFRESH', 'BTN_LOG_START'].concat(Array.from({ length: applog.ROWS }, (x, i) => 'LOG_' + i)));
+    assert.deepStrictEqual(names, ['BTN_LOG_REFRESH', 'BTN_LOG_START', 'BTN_LOG_QR'].concat(Array.from({ length: applog.ROWS }, (x, i) => 'LOG_' + i)));
     global.__admoLang = 'ru';
     await clicks.BTN_LOG();
     assert.deepStrictEqual(opened, ['LOG']);
@@ -1006,6 +1018,17 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     await clicks.BTN_LOG_START();
     assert.deepStrictEqual([shown.LOG_1, shown.LOG_2, shown.LOG_3].map((x) => x.slice(9)), ['starting auto_drive_mode 0.3.7', 'car state 8', 'car state 10']);
     assert.strictEqual(vis.LOG_4, false);
+    // QR codes for a phone: the log is in them, every button of the page works
+    await clicks.BTN_LOG_QR();
+    assert.deepStrictEqual([opened.pop(), images.length], ['QR', 1]);
+    assert.ok(drawn.indexOf('Page 1 of 1') >= 0, drawn.join('|'));
+    const { createQrPage } = require(path.join(S, 'qrpage.js')), pg = createQrPage({ file, version: '0.3.7' });
+    pg.open();
+    const code = pg.codes()[0], nl = code.indexOf(10);
+    assert.ok(/^MGULOG2 d1 auto_drive_mode 0\.3\.7 1\/1$/.test(code.slice(0, nl)));
+    assert.ok(/hold: apps failed/.test(require('zlib').inflateRawSync(code.slice(nl + 1), { dictionary: fs.readFileSync(path.join(S, 'kit', 'qrlog-dict-1.txt')) }).toString()));
+    for (const b of spec.screens[2].buttons) await clicks[b[0]]();
+    assert.strictEqual(images.length, 4);
     // no file; a crash with its stack; BMW's own chatter left out; more lines than rows
     const none = require(path.join(S, 'applog.js')).rows(path.join(S, 'none.log'));
     assert.deepStrictEqual(none, ['The log is empty']);
@@ -1015,6 +1038,12 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     fs.writeFileSync(big, Array.from({ length: 5000 }, (x, i) => '2026-12-24T10:00:00.000Z INFO car state ' + i + '\n').join(''));
     const r = applog.rows(big);
     assert.ok(r.length === applog.ROWS && /car state 4999$/.test(r[1]));
+    // kept small: a long run stays under the limit with the newest lines, the kit's older copy goes
+    const small = path.join(S, 'small.log'); fs.writeFileSync(small + '.1', 'old');
+    const w = applog.createLog({ info: (x) => fs.appendFileSync(small, '2026-12-24T10:00:00.000Z INFO ' + x + '\n') }, { file: small });
+    for (let i = 0; i < 6000; i++) { w.info('car state ' + i); if (i % 500 === 0) assert.ok(fs.statSync(small).size < applog.MAX_BYTES + 5000); }
+    assert.ok(!fs.existsSync(small + '.1') && /car state 5999$/.test(applog.rows(small)[1]));
+    assert.ok(/^2026-/.test(fs.readFileSync(small, 'utf8')) && fs.statSync(small).size > 30000);
     // the same fault many times a second: one line a minute
     let t = 0; const got = [], l = applog.createLog({ info() {}, error() {}, warn: (x) => got.push(x) }, { now: () => t });
     for (; t < 120000; t += 100) l.warn('speed: x');

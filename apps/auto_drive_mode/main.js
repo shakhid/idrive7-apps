@@ -8,7 +8,8 @@
  * (de.bmw.infotainment.drivingexcitement.FES fesVehicleDynamicSwitchHMI, as eDrive's Battery Control does). Nothing
  * runs while the car is not drive-ready: only the passive subscriptions, no timers, no reading of its own, so it
  * does not keep the car awake. What it decides is in logic.js. What it does goes to the kit's log file, with
- * the time of each step of the start; the "Log" screen shows the newest lines (applog.js).
+ * the time of each step of the start; the "Log" screen shows the newest lines (applog.js) and
+ * gives the log to a phone as QR codes (qrpage.js).
  *
  * "NAV opens CarPlay" / "MAP opens CarPlay" (settings navCarplay, mapCarplay, each off by default = BMW's own): the same
  * as the iDrive Buttons app (carplay.js, a copy of apps/idrive_buttons/logic.js). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
@@ -24,6 +25,8 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+// the one drawn page (qrpage.js) goes to the HMI as a picture: no connection to the GPU renderer, no timer waiting for it
+process.env.MGU_RENDERER = 'software';
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
 const { watchState } = require('./vehiclestate');
@@ -33,7 +36,9 @@ const { createHolds, SCREENS } = require('./holds');
 const { createScreens } = require('./screens');
 const { createTrace } = require('./trace');
 const applog = require('./applog');
+const { createQrPage } = require('./qrpage');
 
+const LOG_FILE = 'auto_drive_mode.log';           // the kit's, by the app's id
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
 const CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
@@ -47,7 +52,7 @@ const HOLDS = { menu: 'menu', com: 'com', media: 'media', up: 'knobUp', down: 'k
 
 function background(bg) {
     const { settings, signals } = bg;
-    const log = applog.createLog(bg.log);
+    const log = applog.createLog(bg.log, { file: path.join(bg.dataDir || '.', LOG_FILE) });
     log.mark('start: reason ' + (bg.app && bg.app.startReason) + ', the head unit is up ' + Math.round(os.uptime()) + ' s');
     let fes = null, listener = null;
     const ctrl = createController({
@@ -185,7 +190,7 @@ mgu.run({
         show();
         if (bgx) bgx.setListener(show);
         // the "Log" screen: read when it opens and on its two buttons
-        const logFile = path.join(ctx.dataDir || '.', 'auto_drive_mode.log');
+        const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
         const showLog = (start) => {
             const lines = applog.rows(logFile, start);
             return Promise.all(Array.from({ length: applog.ROWS }, (x, i) => Promise.all([ui.text('LOG_' + i, lines[i] || ''), ui.visible('LOG_' + i, i < lines.length)])));
@@ -193,6 +198,13 @@ mgu.run({
         ui.onClick('BTN_LOG', () => showLog().then(() => ui.open('LOG')));
         ui.onClick('BTN_LOG_REFRESH', () => showLog());
         ui.onClick('BTN_LOG_START', () => showLog(true));
+        // the log as QR codes for a phone's camera
+        const codes = createQrPage({ file: logFile, version: ctx.spec.version });
+        const showCode = () => { const cv = ctx.canvas(codes.W, codes.H); codes.draw(cv, ctx.theme()); return ui.image('QR_GFX', cv); };
+        ui.onClick('BTN_LOG_QR', () => { codes.open(); return Promise.resolve(ui.open('QR')).then(showCode); });
+        ui.onClick('BTN_QR_NEXT', () => { codes.turn(1); return showCode(); });
+        ui.onClick('BTN_QR_PREV', () => { codes.turn(-1); return showCode(); });
+        ui.onClick('BTN_QR_SIZE', () => { codes.nextSize(); return showCode(); });
         await showKeys();
     },
 });

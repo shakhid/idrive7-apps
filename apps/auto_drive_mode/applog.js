@@ -2,29 +2,32 @@
 /*
  * applog.js - the app's log and its "Log" screen. No car code here, so tests can load it.
  *
- * The file is the kit's own (data/auto_drive_mode.log, 256 KB and one older copy, .1), which also has the kit's lines: the
+ * The file is the kit's own (data/auto_drive_mode.log), kept small here: over 128 KB it is cut to its newest 64 KB (the kit
+ * itself would let it grow to 256 KB and keep one older copy, .1). It also has the kit's lines: the
  * start, its steps, errors and a crash's reason. Written in English; the screen shows it in the car's language, newest
  * first; "Last start" shows the last start from its first line. It is read only when the screen opens or a button is pressed.
  */
 const fs = require('fs');
 const { tr, nameOf } = require('./view');
 
-const ROWS = 40, WIDTH = 72, TAIL_BYTES = 48 * 1024, SAME_MS = 60000, LINE_MAX = 200;
+const ROWS = 40, WIDTH = 72, TAIL_BYTES = 48 * 1024, MAX_BYTES = 128 * 1024, KEEP_BYTES = 64 * 1024, LOOK_EVERY = 50, SAME_MS = 60000, LINE_MAX = 200;
 const secs = (s) => (Math.round(s * 10) / 10).toFixed(1);
 
 /* log: the kit's. The same warning or error is written at most once a minute (a fault in a signal's handler could come many
- * times a second). mark(text): a line with the time since the app started. now() and up() (seconds) are for the tests. */
+ * times a second). mark(text): a line with the time since the app started. file: the kit's log file, its size looked at
+ * on the start and every LOOK_EVERY lines. now() and up() (seconds) are for the tests. */
 function createLog(log, o) {
     const now = o && o.now || Date.now, up = o && o.up || (() => process.uptime());
-    let seen = {};
+    let seen = {}, n = 0;
+    const write = (lvl, line) => { if (o && o.file && n++ % LOOK_EVERY === 0) trim(o.file); log[lvl](line); };
     const limited = (lvl) => (line) => {
         const t = now(), at = seen[line];
         if (at !== undefined && t - at < SAME_MS && t >= at) return;
         if (Object.keys(seen).length > 100) seen = {};
         seen[line] = t;
-        log[lvl](line);
+        write(lvl, line);
     };
-    return { info: (l) => log.info(l), debug() {}, warn: limited('warn'), error: limited('error'), mark: (l) => log.info(l + ' (+' + secs(up()) + ' s)') };
+    return { info: (l) => write('info', l), debug() {}, warn: limited('warn'), error: limited('error'), mark: (l) => write('info', l + ' (+' + secs(up()) + ' s)') };
 }
 
 /* the end of the file, whole lines; '' when there is none */
@@ -36,6 +39,16 @@ function tail(file, bytes) {
         const got = fs.readSync(fd, buf, 0, n, size - n), s = buf.toString('utf8', 0, got);
         return n < size ? s.slice(s.indexOf('\n') + 1) : s;
     } catch (e) { return ''; } finally { fs.closeSync(fd); }
+}
+
+/* a file over MAX_BYTES keeps its newest KEEP_BYTES (written whole, then renamed over it); the kit's older copy goes */
+function trim(file) {
+    try { fs.unlinkSync(file + '.1'); } catch (e) { /* there is none */ }
+    try {
+        if (fs.statSync(file).size <= MAX_BYTES) return;
+        fs.writeFileSync(file + '.tmp', tail(file, KEEP_BYTES));
+        fs.renameSync(file + '.tmp', file);
+    } catch (e) { /* no file yet, or read-only */ }
 }
 
 /* the kit's lines that say nothing about the app's work */
@@ -120,11 +133,9 @@ function wrap(s, n) {
 /* the rows of the screen, at most ROWS: the newest line first, or with start the last start of the app from its first line
  * on; a long line goes on in the next row, a day before its lines */
 function rows(file, start) {
-    let text = tail(file, TAIL_BYTES);
-    if (text.length < TAIL_BYTES / 2) text = tail(file + '.1', TAIL_BYTES / 2) + text;
     const out = [];
     let day = null;
-    let lines = parse(text);
+    let lines = parse(tail(file, TAIL_BYTES));
     if (start) lines = lines.slice(Math.max(0, lines.map((l) => /^starting /.test(l.msg)).lastIndexOf(true)));
     else lines.reverse();
     for (const l of lines) {
@@ -136,4 +147,4 @@ function rows(file, start) {
     return out.length ? out.slice(0, ROWS) : [tr('The log is empty', 'Лог пока пуст')];
 }
 
-module.exports = { createLog, rows, parse, russian, modes, wrap, ROWS, WIDTH, SAME_MS };
+module.exports = { createLog, rows, parse, russian, modes, wrap, ROWS, WIDTH, SAME_MS, MAX_BYTES, KEEP_BYTES };
