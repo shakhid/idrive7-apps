@@ -255,9 +255,25 @@ test('a mode the car reports in the first seconds is its start, not a choice', (
     assert.deepStrictEqual(r.sent, ['PHEV_SPORT_INDIVIDUAL']);
 });
 
-test('the car does not take it: five requests two seconds apart, then a pause of ten', () => {
+test('in the first minute of a drive the car is asked every two seconds without the pause, until it takes the mode', () => {
     const r = rig({}, { deaf: true });
-    r.drive();
+    r.state(2); r.mode('PHEV_HYBRID_STANDARD'); r.speed(0); r.state(8); r.state(10); r.wait(3000);
+    r.speed(40); r.wait(2000);
+    r.wait(20000);
+    assert.strictEqual(r.sent.length, 11);
+    r.deaf = false; r.wait(2000);
+    assert.strictEqual(r.c.status().mode, 'PHEV_SPORT_INDIVIDUAL');
+    assert.strictEqual(r.c.status().last.kind, 'switched');
+    r.wait(60000); assert.strictEqual(r.sent.length, 12, 'taken: not asked any more');
+    // never taken: it gives up after the minute, and the pause is back
+    const q = rig({}, { deaf: true });
+    q.state(2); q.mode('PHEV_HYBRID_STANDARD'); q.speed(0); q.state(8); q.state(10); q.wait(3000); q.speed(40); q.wait(60000);
+    assert.strictEqual(q.c.status().last.kind, 'failed');
+});
+
+test('later in the drive: five requests two seconds apart, then a pause of ten', () => {
+    const r = rig({}, { deaf: true });
+    r.drive(); r.wait(60000);
     r.speed(40);
     r.wait(2000);
     assert.strictEqual(r.sent.length, 1);
@@ -992,6 +1008,7 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     h.statusPushButtonsState({ frontOperationButton5: 'KEINE_BETAETIGUNG' }); await wait(30);
     assert.deepStrictEqual(codes, ['hold: apps failed: BUSY'], 'a refusal in the answer'); log.warn = quiet;
     const text = fs.readFileSync(file, 'utf8');
+    assert.ok(['connected: car state', 'connected: buttons', 'connected: screen control', 'connected: current screen'].every((x) => text.indexOf(x) >= 0 && text.indexOf(x) < text.indexOf('not connected: carplay')), 'nothing waits for CarPlay');
     [/INFO start: reason AUTOSTART, the head unit is up \d+ s \(\+[\d.]+ s\)/, /connected: speed \(\+[\d.]+ s\)/, /not connected: carplay: no provider \(\+/, /connected: screen control, no answer yet \(\+/,
         /all connected \(\+/, /first value: driving mode \(\+/, /car state 10/, /drive cycle: start/, /hold: apps asked/, /WARN hold: apps failed: NOT_POSSIBLE/].forEach((re) => assert.ok(re.test(text), re + '\n' + text));
     assert.strictEqual(text.match(/first value: speed/g).length, 1, 'the first one only: the speed is not logged as it comes');

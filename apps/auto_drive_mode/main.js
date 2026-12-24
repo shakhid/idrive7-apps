@@ -160,17 +160,19 @@ function background(bg) {
         .then((s) => { fes = connected('driving mode', s); })
         .then(() => watchState(signals, log, first('car state', (n) => { log.info('car state ' + n); ctrl.onState(n); })))
         .then((s) => connected('car state', s))
-        .then(() => signals.watch(CP, 'CarPlayManagerInst1', {}, log))
-        .then((s) => {
-            cp = connected('carplay', s);
-            return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); keys.onScreen(v); }), log) : null;
-        })
         .then(() => signals.watch(CCU, '1', { statusPushButtonsState: first('buttons', (v) => { if (!keysOn()) return; trace.onButtons(v); holds.onButtons(v); keys.onButtons(v); }), statusRotaryEncoderState: first('joystick', (v) => { if (keysOn()) holds.onKnob(v); }) }, log))
         .then((s) => connected('buttons', s))
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
         .then((s) => { hmi = connected('screen control', s); })
         .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
-        .then((s) => { hmc = connected('current screen', s); screens.watch(); log.mark('all connected'); })
+        .then((s) => { hmc = connected('current screen', s); screens.watch(); })
+        // CarPlay last: nothing else waits for it (it may answer late, or not at all without a phone)
+        .then(() => signals.watch(CP, 'CarPlayManagerInst1', {}, log))
+        .then((s) => {
+            cp = connected('carplay', s);
+            return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); keys.onScreen(v); }), log) : null;
+        })
+        .then(() => log.mark('all connected'))
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
     return { ctrl, keys, trace, setListener: (fn) => { listener = fn; } };
 }

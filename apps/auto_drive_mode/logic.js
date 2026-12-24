@@ -14,14 +14,15 @@
  *   - "Manual choice wins": a mode the car reports that was not asked for here is the driver's; nothing more is sent
  *     for the rest of the drive cycle.
  * Only a plug-in hybrid (its modes are PHEV_*). Sending is the car's own switch, as eDrive's Battery Control does: up
- * to TRIES requests TRY_MS apart until the car reports the mode; then a pause of RETRY_AFTER_MS.
+ * to TRIES requests TRY_MS apart until the car reports the mode; then a pause of RETRY_AFTER_MS. In the first EARLY_MS of
+ * a drive cycle the car may not take a mode yet: there the requests go on, TRY_MS apart, without the pause.
  *
  * Mode numbers on the wire, and the request, after batterycontrol.js of idrive7-apps (MIT, see LICENSE.idrive7-apps).
  */
 const MODES = { 15: 'PHEV_SPORT_STANDARD', 16: 'PHEV_SPORT_INDIVIDUAL', 17: 'PHEV_HYBRID_STANDARD', 18: 'PHEV_HYBRID_ECO', 19: 'PHEV_HYBRID_COMFORT',
     20: 'PHEV_ELECTRIC_STANDARD', 21: 'PHEV_ELECTRIC_INDIVIDUAL', 22: 'PHEV_BATTERYCONTROL', 23: 'PHEV_SPORT_PLUS' };
 const START_DEFAULT = 'PHEV_HYBRID_STANDARD';
-const TRIES = 5, TRY_MS = 2000, RETRY_AFTER_MS = 10000, START_WINDOW_MS = 60000, START_DELAY_MS = 1000, SETTLE_MS = 8000, OWN_MS = 30000;
+const TRIES = 5, TRY_MS = 2000, RETRY_AFTER_MS = 10000, START_WINDOW_MS = 60000, EARLY_MS = 60000, START_DELAY_MS = 1000, SETTLE_MS = 8000, OWN_MS = 30000;
 const NO_VALUE = /^(INITIALISIERUNG|SIGNAL_|RESERVIERT)/;
 const SPEED_FACTOR = 0.015625;     // statusCarSpeed2: 1/64 km/h, 65535 not available
 
@@ -98,7 +99,7 @@ function createController(deps) {
         p.timer = null;
         if (mode === p.target) { pending = null; return; }
         if (!on() || state !== 10 || !p.stillWanted()) { log('request for ' + p.target + ' dropped (no longer wanted)'); pending = null; return; }
-        if (p.tries >= TRIES) {
+        if (p.tries >= TRIES && !(cycle && now() - cycle.since < EARLY_MS)) {
             log('the car did not take ' + p.target + ' after ' + p.tries + ' requests (mode ' + mode + '), pause ' + RETRY_AFTER_MS / 1000 + ' s');
             blockedUntil = now() + RETRY_AFTER_MS;
             if (blockTimer !== null) deps.clearTimeout(blockTimer);
@@ -110,7 +111,7 @@ function createController(deps) {
         p.tries++;
         p.lastT = now();
         own = { mode: p.target, until: now() + OWN_MS };
-        log('switching to ' + p.target + ' (' + p.why + ', request ' + p.tries + ', mode now ' + mode + ', speed ' + (speed === null ? '?' : Math.round(speed)) + ' km/h)');
+        if (p.tries <= TRIES || p.tries % 5 === 0) log('switching to ' + p.target + ' (' + p.why + ', request ' + p.tries + ', mode now ' + mode + ', speed ' + (speed === null ? '?' : Math.round(speed)) + ' km/h)');
         let res;
         try { res = deps.send(p.target); } catch (e) { res = Promise.reject(e); }
         Promise.resolve(res).catch((e) => { if (mode !== p.target) log('request: ' + (e && e.message || e)); });
@@ -217,4 +218,4 @@ function createController(deps) {
     return api;
 }
 
-module.exports = { MODES, START_DEFAULT, TRIES, TRY_MS, RETRY_AFTER_MS, SETTLE_MS, modeOf, speedOf, createController };
+module.exports = { MODES, START_DEFAULT, TRIES, TRY_MS, RETRY_AFTER_MS, EARLY_MS, SETTLE_MS, modeOf, speedOf, createController };
