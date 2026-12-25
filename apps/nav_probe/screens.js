@@ -26,6 +26,8 @@ const EN = { empty: 'Nothing recorded yet', idle: 'Press Record, open a program 
  *      own() -> is NAV Probe's page in front (asked only when Record is pressed there), boot (changes when the head unit restarts), saved, save(state), log(line),
  *      changed(), now, setTimeout, clearTimeout }
  */
+const NEVER = [21238];
+
 function createScreens(o) {
     const s = o.saved && Array.isArray(o.saved.rows) ? o.saved : {};
     const state = { rows: (s.rows || []).filter((r) => r && numberOf(r.context) !== null).slice(-KEEP), sel: 0, own: typeof s.own === 'number' ? s.own : null };
@@ -87,6 +89,8 @@ function createScreens(o) {
             if (!row) return Promise.resolve(null);
             if (rec) stop('opening');
             const want = numberOf(row.context), a = { boot: o.boot, at: o.now(), what: 'wait' };
+            // CarPlay's window (21238) asked for by its number shows nothing but black (the owner, 2026-12-25): never asked for
+            if (NEVER.indexOf(want) >= 0) { o.log('SHOW ' + want + ' not asked: CarPlay\'s window, black without CarPlay\'s request'); return Promise.resolve('not asked'); }
             // two results at most: in the run of the head unit it was recorded in, and the latest after a restart
             row.tries = row.tries.filter((x) => x.boot !== o.boot && x.boot === row.boot).concat(a);
             changed();
@@ -121,4 +125,4 @@ function createScreens(o) {
     };
 }
 
-module.exports = { createScreens, TICK_MS, STAY_MS, AFTER_MS, RECORD_MS, KEEP };
+module.exports = { NEVER, createScreens, TICK_MS, STAY_MS, AFTER_MS, RECORD_MS, KEEP };
