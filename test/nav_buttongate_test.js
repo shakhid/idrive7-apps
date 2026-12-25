@@ -124,7 +124,7 @@ assert('zz-nav-buttongate.conf' > 'zz-mgu-inputgate.conf', 'our drop-in is read 
 const ext = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8'));
 const tool = ext.components.find((c) => c.id === 'nav-buttongate');
 assert(tool && tool.kind === 'tool' && tool.title === comp.title, 'in the Store under its new name');
-assert(!ext.components.some((c) => c.id === 'nav_probe') && ext.removed.indexOf('nav_probe') >= 0, 'NAV Probe left the Store again after the test (2026-12-25)');
+assert(ext.removed.indexOf('nav_probe') < 0 && ext.components.some((c) => c.id === 'nav_probe' && c.requires['nav-buttongate']), 'NAV Probe back for the CarPlay maps / audio test (0.5.2), with the service');
 
 fs.rmSync(T, { recursive: true, force: true });
 console.log('nav button gate: ok');
