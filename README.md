@@ -37,6 +37,12 @@ For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**,
 
 The **iDrive controller's buttons open what you choose**: CarPlay, Apps or a BMW screen, on a short press or on a hold. The buttons work the same as in Auto Drive Mode.
 
+<img src="docs/screenshots/idrive_buttons_press_en.jpg" alt="iDrive Buttons: the app menu, what a press of each button opens" width="640">
+
+<img src="docs/screenshots/idrive_buttons_hold_en.jpg" alt="iDrive Buttons: the app menu, what holding each button opens" width="640">
+
+*App menu*
+
 * **A short press of NAV, MAP, COM or MEDIA**, each separately: CarPlay (as it was left, or its maps, audio, now playing or calls), Apps, Sport Displays, Tyre pressure, Trip data, Mobile devices, COM menu, or the car's own screen. After a fresh install NAV and MAP open CarPlay, COM and MEDIA stay the car's own. It opens when you let go. A second press of NAV or MAP with CarPlay on the screen can open BMW navigation (off by default).
 * **A hold** of NAV, MAP, MENU, COM or MEDIA, or of the joystick up, down, left or right, opens one of the same screens, chosen for each one. The hold time can be set: 200 to 1000 ms for the buttons (400 recommended), 300 to 1500 ms for the joystick (700 recommended).
 * **Without an iPhone** the car can open its COM menu or Mobile devices where CarPlay was chosen.
@@ -140,6 +146,12 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 ## iDrive Buttons (приложение 0.2.3)
 
 **Кнопки контроллера iDrive открывают то, что выберешь**: CarPlay, Apps или экран BMW, по короткому нажатию или по удержанию. Кнопки работают так же, как в Auto Drive Mode.
+
+<img src="docs/screenshots/idrive_buttons_press_ru.jpg" alt="iDrive Buttons: меню программы, что открывает нажатие каждой кнопки" width="640">
+
+<img src="docs/screenshots/idrive_buttons_hold_ru.jpg" alt="iDrive Buttons: меню программы, что открывает удержание каждой кнопки" width="640">
+
+*Меню программы*
 
 * **Короткое нажатие NAV, MAP, COM или MEDIA**, каждая отдельно: CarPlay (как было, или его карты, аудио, «Сейчас играет» или вызовы), Apps, Sport Displays, давление в шинах, данные о поездке, «Моб. устройства», меню связи или обычный экран машины. После новой установки NAV и MAP открывают CarPlay, COM и MEDIA остаются как у BMW. Открывается, когда отпускаешь кнопку. Второе нажатие NAV или MAP при открытом CarPlay может открывать навигацию BMW (по умолчанию выключено).
 * **Удержание** NAV, MAP, MENU, COM или MEDIA либо джойстика вверх, вниз, влево или вправо открывает один из тех же экранов, на выбор для каждого. Время удержания настраивается: для кнопок от 200 до 1000 мс (рекомендуется 400), для джойстика от 300 до 1500 мс (рекомендуется 700).
