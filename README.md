@@ -49,13 +49,13 @@ The **iDrive controller's buttons open what you choose**: CarPlay, Apps or a BMW
 * Turn the buttons on in only one of the two apps (this or Auto Drive Mode).
 * Runs in the background and starts with the car. English and Russian. Tested on one BMW G30; the screens may have other numbers on other iDrive versions.
 
-## Turn signals on HUD (app 0.2.2 + service 0.3.3)
+## Turn signals on HUD (app 0.2.3 + service 0.3.4)
 
 Turn signal arrows on the head-up display, flashing with the car. Original by [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT); I added:
 
 * **Left / right, wider / narrower, higher / lower**: place the pair anywhere on the projection, even in the top corner;
 * **Gray / white arrow that is not flashing** while a signal or hazard is on (its own brightness);
-* **Time and outside temperature between the arrows**, always or only while flashing: two lines, one line, or one of them; a snowflake at +3 °C and colder, a green A in the temperature's place while Auto Hold holds the car (Auto Hold is not yet confirmed in a car);
+* **Time and outside temperature between the arrows**, always or only while flashing: two lines, one line, or one of them, each in its own size; a snowflake at +3 °C and colder, a green A in the temperature's place while Auto Hold holds the car (Auto Hold is not yet confirmed in a car);
 * an **English interface** (the original is Russian only).
 
 <img src="docs/screenshots/hud_turn_signals.jpg" alt="Turn signals on HUD: both arrows shifted to the top right of the projection" width="420">
@@ -101,7 +101,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | **Live Data**: live ECU data, trip computer, custom screens, widget | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline**: tachometer, shift lights, HUD | 2.2.9 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.9 |
 | **Engine Config**: exhaust flap, BM3 / MHD engine maps | 0.9.32 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.32 |
-| **Turn signals on HUD**: turn signal arrows on the projection, with my placement and non-flashing arrow options | 0.2.2, service 0.3.3 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3, then my changes |
+| **Turn signals on HUD**: turn signal arrows on the projection, with my placement and non-flashing arrow options | 0.2.3, service 0.3.4 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3, then my changes |
 
 Apps in this repository by other authors, with a Russian translation added (Cluster+, Cluster Themes, HUD Widgets, Cluster Centre, Cluster Info, Cluster Layouts, Cockpit, System Monitor, iDrive Monitor, Side View, Ambient config, Live Data, Redline, Engine Config): they are English when the head unit is not in Russian. Authors and licences are in the notices of each folder in `third_party/`. The Cockpit and Cluster Centre / Cluster Info / Cluster Layouts code is PolyForm Noncommercial 1.0.0 (noncommercial use only).
 
@@ -157,13 +157,13 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * Включай кнопки только в одной из двух программ (в этой или в Auto Drive Mode).
 * Работает в фоне и запускается вместе с машиной. Английский и русский. Проверено на одной BMW G30; в других версиях iDrive номера экранов могут отличаться.
 
-## Turn signals on HUD (приложение 0.2.2 + сервис 0.3.3)
+## Turn signals on HUD (приложение 0.2.3 + сервис 0.3.4)
 
 Стрелки поворотников на проекции, мигают в такт машине. Оригинал [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT), я добавил:
 
 * **Влево / вправо, шире / уже, выше / ниже**: пару стрелок можно поставить в любое место проекции, даже в верхний угол;
 * **Серую или белую не мигающую стрелку**, пока горит поворотник или аварийка (своя яркость);
-* **Время и температуру снаружи между стрелками**, всегда или только во время мигания: в две строки, в одну или что-то одно; снежинка при +3 °C и ниже, зелёная A на месте температуры, пока Auto Hold держит машину (Auto Hold в машине ещё не проверен);
+* **Время и температуру снаружи между стрелками**, всегда или только во время мигания: в две строки, в одну или что-то одно, размер у каждого свой; снежинка при +3 °C и ниже, зелёная A на месте температуры, пока Auto Hold держит машину (Auto Hold в машине ещё не проверен);
 * **английский интерфейс** (у оригинала только русский).
 
 <img src="docs/screenshots/hud_turn_signals.jpg" alt="Turn signals on HUD: обе стрелки сдвинуты в верхний правый угол проекции" width="420">
@@ -209,6 +209,6 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 | **Live Data** — живые данные блоков, бортовой компьютер, свои экраны, виджет | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline** — тахометр, индикаторы переключения, HUD | 2.2.9 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.9 |
 | **Engine Config** — заслонка выхлопа, карты двигателя BM3 / MHD | 0.9.32 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.32 |
-| **Turn signals on HUD** — стрелки поворотников на проекции; я добавил сдвиг пары влево и вправо, расстояние между стрелками и серую или белую не мигающую стрелку | 0.2.2, сервис 0.3.3 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3, дальше мои изменения |
+| **Turn signals on HUD** — стрелки поворотников на проекции; я добавил сдвиг пары влево и вправо, расстояние между стрелками и серую или белую не мигающую стрелку | 0.2.3, сервис 0.3.4 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3, дальше мои изменения |
 
 Приложения других авторов в этом репозитории, с добавленным русским переводом (Cluster+, Cluster Themes, HUD Widgets, Cluster Centre, Cluster Info, Cluster Layouts, Cockpit, System Monitor, iDrive Monitor, Side View, Ambient config, Live Data, Redline, Engine Config): на английском, когда головное устройство не на русском. Авторы и лицензии в уведомлениях каждой папки в `third_party/`. Код Cockpit и Cluster Centre / Cluster Info / Cluster Layouts под PolyForm Noncommercial 1.0.0 (только некоммерческое использование).

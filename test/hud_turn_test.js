@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.3, приложение vr_hud_turn 0.2.2):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.4, приложение vr_hud_turn 0.2.3):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
  * Между стрелками время, температура, снежинка и знак Auto Hold отдельной картинкой.
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
@@ -234,12 +234,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.3.3');
+        assert.strictEqual(comp.version, '0.3.4');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.2.2');
+        assert.strictEqual(app.version, '0.2.3');
         assert.strictEqual(app.versionRow, true, 'внизу меню строка с версией вместо строк авторов');
         assert.ok(!/ • /.test(app.description), 'в описании нет «•» (в Store он показывается как «?»)');
         assert.ok(/\/run\/vr-hud-turn\/ctl\.sock/.test(fs.readFileSync(path.join(APP, 'request.js'), 'utf8')));
@@ -340,14 +340,14 @@ const OFF = 'BLINKEN_AUS';
             assert.ok(b.y1 - u.u_y >= 42 && b.y1 - u.u_y <= 48, 'the temperature is under it: ' + (b.y1 - u.u_y));
         }
         assert.deepStrictEqual(middlePlace(780, 470, 400, 128), { x: 400, y: 352, dx: 180, dy: 54 });
-        const cold = middle.linesOf(middle.viewOf({ middle: 'two' }, { clock: '07:45', outside: 2 }), 1);
+        const cold = middle.linesOf(middle.viewOf({ middle: 'two' }, { clock: '07:45', outside: 2 }), { time: 1, temp: 1 });
         assert.deepStrictEqual([cold[0].parts[0].cold, cold[1].parts[1].cold, cold[1].parts[1].font], [false, true, 'regular'], 'the temperature in the snowflake colour, thinner');
         assert.ok(cold[1].size < cold[0].size);
     });
 
     await test('«Стрелки на уровне»: середина двух строк; без температуры и с одной строкой время на уровне стрелок', async () => {
         const mid = (b) => (b.y0 + b.y1) / 2;
-        for (const app of [{}, { text_scale: 160 }, { up: 60, shift: 120 }]) {
+        for (const app of [{}, { time_scale: 160, temp_scale: 160 }, { time_scale: 70, temp_scale: 160 }, { time_scale: 160, temp_scale: 70 }, { up: 60, shift: 120 }]) {
             const r = await rig(read(Object.assign({ text_level: 'both' }, app)));
             r.clock(20, 0); r.temp(RAW(15));
             const b = box(r.pic);
@@ -366,6 +366,52 @@ const OFF = 'BLINKEN_AUS';
         one.hold(2);
         assert.strictEqual(box(one.pic).y0, y0);
         assert.strictEqual(read({ text_level: 'x' }).text_level, 'time');
+    });
+
+    await test('размер времени и температуры отдельно: ничего не наезжает и не обрезается при любых сочетаниях', () => {
+        const S = [70, 100, 160], heights = {}, W = 800, H = 480;
+        const temps = [{ outside: 15 }, { outside: 2 }, { outside: -28 }, { outside: null }];
+        for (const m of middle.MODES.slice(0, 5)) for (const time_scale of S) for (const temp_scale of S) for (const t of temps) for (const hold of [false, true]) {
+            for (const more of [{}, { text_level: 'both' }, { shift: 250, up: 150 }, { shift: -250, up: -120 }]) {
+                if (more.text_level && m !== 'two') continue;
+                const app = read(Object.assign({ middle: m, time_scale, temp_scale }, more)), d = Object.assign({ clock: '20:08', hold }, t), what = JSON.stringify([m, time_scale, temp_scale, d, more]);
+                const view = middle.viewOf(app, d), w = middle.widthOf(app, d);
+                if (!view) continue;
+                const p = config.placement(config.DEFAULTS, 'normal', app, w), at = middlePlace(p.cx, p.y, middle.IW, middle.IH), px = middle.draw(app, view, at);
+                const b = box({ px, iw: middle.IW, ih: middle.IH, x: at.x, y: at.y });
+                const inner = p.margin + Math.round(p.size * 0.55) + Math.round(p.size * 0.5);
+                assert.ok(b.x0 - inner >= 6 && 2 * p.cx - inner - b.x1 >= 6, 'off the arrows ' + what + JSON.stringify([b, p]));
+                assert.ok(p.margin >= 0 && 2 * p.cx - p.margin <= W && b.y0 >= 0 && b.y1 <= H, 'on the canvas ' + what);
+                // the picture's border columns stay empty: nothing is cut there
+                for (let y = 0; y < middle.IH; y++) [0, middle.IW - 1].forEach((x) => assert.strictEqual(px[(y * middle.IW + x) * 4 + 3], 0, 'cut ' + what));
+                const rows = [];
+                for (let y = b.y0; y < b.y1; y++) { let on = false; for (let x = 0; x < middle.IW && !on; x++) on = px[((y - at.y) * middle.IW + x) * 4 + 3] > 40; rows.push(on); }
+                const gaps = rows.join().split('true').filter((s) => /false/.test(s)).map((s) => s.split('false').length - 1);
+                const two = middle.linesOf(view, { time: 1, temp: 1 }).filter((l) => l.parts.length).length === 2;
+                if (two) assert.ok(gaps.length === 1 && gaps[0] >= 5, 'the lines apart ' + gaps + what);
+                if (!more.up) heights[[m, time_scale, temp_scale, t.outside, hold, more.text_level]] = [b.x1 - b.x0, b.y1 - b.y0];
+            }
+        }
+        const h = (m, a, b) => heights[[m, a, b, 15, false, undefined]];
+        assert.ok(h('time', 70, 100)[1] < h('time', 100, 100)[1] && h('time', 100, 100)[1] < h('time', 160, 100)[1]);
+        assert.deepStrictEqual(h('time', 100, 70), h('time', 100, 160), 'the time does not go by the temperature');
+        assert.deepStrictEqual(h('temp', 70, 100), h('temp', 160, 100));
+        assert.ok(h('temp', 100, 70)[1] < h('temp', 100, 160)[1]);
+    });
+
+    await test('размер по умолчанию прежний; общий размер из старых настроек переходит в оба', () => {
+        const { moveTextScale } = require(path.join(APP, 'oldsettings.js'));
+        const v = middle.viewOf({ middle: 'two' }, { clock: '22:30', outside: 15 });
+        assert.deepStrictEqual(middle.linesOf(v, { time: 1, temp: 1 }).map((l) => l.size), [38, 26]);
+        const sizes = (s) => { const a = read(s); return [a.time_scale, a.temp_scale]; };
+        assert.deepStrictEqual(sizes({}), [100, 100]);
+        assert.deepStrictEqual(sizes({ text_scale: 130 }), [130, 130]);
+        assert.deepStrictEqual(sizes({ text_scale: 130, time_scale: 100, temp_scale: 80 }), [100, 80]);
+        assert.deepStrictEqual(sizes({ text_scale: 'x', time_scale: 500 }), [100, 100]);
+        const moved = (text) => { let out = null; const ok = moveTextScale('f', { readFileSync: () => { if (text === null) throw new Error('ENOENT'); return text; }, writeFileSync: (f, s) => { out = JSON.parse(s); } }); return [ok, out]; };
+        assert.deepStrictEqual(moved('{"up":10,"text_scale":130}'), [true, { up: 10, text_scale: 130, time_scale: 130, temp_scale: 130 }]);
+        assert.deepStrictEqual(moved('{"text_scale":130,"time_scale":100,"temp_scale":100}'), [false, null]);
+        assert.deepStrictEqual([moved('{"up":10}'), moved('{'), moved(null)], [[false, null], [false, null], [false, null]]);
     });
 
     await test('старые сохранённые настройки: размер и расстояние прежние; расстояние растёт, только если текст не помещается', async () => {
@@ -432,12 +478,12 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(lines({ middle: 'time' }, { clock: '22:30', outside: 15, hold: true }), ['22:30', 'hold'], 'under the time');
         assert.strictEqual(lines({ middle: 'frost' }, { clock: '22:30', outside: 15, hold: true }), null);
         // время и стрелки не сдвигаются; без температуры знаку хватает места
-        const partsOf = (hold) => middle.linesOf(middle.viewOf({ middle: 'one' }, { clock: '22:30', outside: 15, hold }), 1)[0].parts.reduce((w, p) => w + p.w, 0);
+        const partsOf = (hold) => middle.linesOf(middle.viewOf({ middle: 'one' }, { clock: '22:30', outside: 15, hold }), { time: 1, temp: 1 })[0].parts.reduce((w, p) => w + p.w, 0);
         assert.ok(Math.abs(partsOf(true) - partsOf(false)) < 1e-9);
         ['two', 'one', 'time', 'temp'].forEach((m) => [15, -12, null].forEach((outside) => {
             const d = { clock: '22:30', outside, hold: true }, w = middle.widthOf({ middle: m }, d);
             if (outside !== null) assert.strictEqual(w, middle.widthOf({ middle: m }, Object.assign({}, d, { hold: false })), m + ' ' + outside);
-            middle.linesOf(middle.viewOf({ middle: m }, d), 1).forEach((l) => assert.ok(l.parts.reduce((s, p) => s + p.w, 0) <= w, m + ' fits'));
+            middle.linesOf(middle.viewOf({ middle: m }, d), { time: 1, temp: 1 }).forEach((l) => assert.ok(l.parts.reduce((s, p) => s + p.w, 0) <= w, m + ' fits'));
         }));
         assert.deepStrictEqual(lines({ middle: 'two', hold: false }, { clock: '22:30', outside: 15, hold: true }), ['22:30', '+15°']);
         assert.deepStrictEqual(lines({ middle: 'temp' }, { clock: '22:30', outside: 15, hold: true }), ['hold']);

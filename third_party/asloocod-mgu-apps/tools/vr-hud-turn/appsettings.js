@@ -33,7 +33,8 @@ const KEYS = {
     hold: [isBool, true],               // Auto Hold's sign instead of the temperature
     text_level: [(v) => v === 'time' || v === 'both', 'time'],  // two lines: the arrows level with the time, or with the middle of both
     text_color: [(v) => ['white', 'gray', 'arrows'].indexOf(v) >= 0, 'white'],
-    text_scale: [isInt(50, 200), 100],  // % of the middle's size
+    time_scale: [isInt(70, 160), 100],  // % of the time's size
+    temp_scale: [isInt(70, 160), 100],  // % of the temperature's, the snowflake's and Auto Hold's sign's
     text_brightness: [isInt(10, 100), 100],     // % of its own, apart from the arrows'
 };
 
@@ -62,6 +63,8 @@ function read(appDir, fs) {
         const v = s && typeof s === 'object' ? s[k] : undefined;
         out[k] = KEYS[k][0](v) ? v : KEYS[k][1];
     });
+    // settings older than the two sizes: the one `text_scale` had for both
+    ['time_scale', 'temp_scale'].forEach((k) => { if (s && s[k] === undefined && KEYS[k][0](s.text_scale)) out[k] = s.text_scale; });
     // settings older than `gap`: the distance `wide` gave
     if (out.wide !== 0 && s.gap === undefined) out.gap = 0;
     if (!appDir) out.middle = 'off';

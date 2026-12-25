@@ -20,7 +20,8 @@ const FROST_C = 3;
 const ICE = [0.7, 0.89, 1], HOLD = [0, 0.85, 0.3];
 const COLORS = { white: [1, 1, 1], gray: [0.45, 0.47, 0.48] };
 /* px at 100 %: the letters' size (the time, alone or above; the temperature under it; both in one line; the temperature
- * or the snowflake alone), how far the second line's middle is under the first's; a digit's height as a share of its size */
+ * or the snowflake alone), how far the second line's middle is under the first's; a digit's height as a share of its size.
+ * The time and the temperature are scaled each by its own setting (scalesOf). */
 const TIME = 38, UNDER = 26, ONE = 32, ALONE = 35, LINE_STEP = 36, CAP = 45 / 64;
 const SEP = ' · ', SPACE = 0.25;
 
@@ -43,7 +44,11 @@ function tempText(c) {
 const modeOf = (app) => (app && MODES.indexOf(app.middle) >= 0 ? app.middle : 'off');
 const hasTime = (m) => m === 'two' || m === 'one' || m === 'time';
 const hasTemp = (m) => m === 'two' || m === 'one' || m === 'temp';
-const scaleOf = (app) => (app && Number.isInteger(app.text_scale) ? app.text_scale : 100) / 100;
+const share = (v) => (Number.isInteger(v) ? v : 100) / 100;
+/* { time, temp }: the driver's sizes, 1 = 100 %; the snowflake and Auto Hold's sign go with the temperature */
+const scalesOf = (app) => ({ time: share(app && app.time_scale), temp: share(app && app.temp_scale) });
+/* from the first line's middle to the second's: half a digit of each and the room between them, which grows with both */
+const stepOf = (k) => (TIME * k.time + UNDER * k.temp) * CAP / 2 + (LINE_STEP - (TIME + UNDER) * CAP / 2) * (k.time + k.temp) / 2;
 
 /* data: { clock: 'HH:MM' | null, outside: °C | null, hold: true while Auto Hold holds the car } */
 function viewOf(app, data) {
@@ -58,30 +63,37 @@ function viewOf(app, data) {
     return { mode, clock, temp, frost: temp !== null && cold && app.frost !== false, hold };
 }
 
-/* the pieces of a line, left to right: { w, kind, text, font, cold } */
-const textPart = (text, size, font, cold) => ({ kind: 'text', text, font, cold: !!cold, w: textWidth(text, size, font) });
+/* the pieces of a line, left to right: { w, size, kind, text, font, cold } */
+const textPart = (text, size, font, cold) => ({ kind: 'text', size, text, font, cold: !!cold, w: textWidth(text, size, font) });
 const flakeR = (size) => size * CAP * 0.5;
 const ringR = (size) => size * 0.52;
 /* the temperature, or Auto Hold's sign in the room it takes, so the time beside it stays where it is */
 function tempParts(view, size, font) {
     const out = [];
-    if (view.frost) out.push({ kind: 'flake', w: 2 * flakeR(size) + size * 0.25 });
+    if (view.frost) out.push({ kind: 'flake', size, w: 2 * flakeR(size) + size * 0.25 });
     if (view.temp) out.push(textPart(view.temp, size, font, view.frost));
-    if (view.hold) return [{ kind: 'hold', w: Math.max(2 * ringR(size), sum(out)) }];
+    if (view.hold) return [{ kind: 'hold', size, w: Math.max(2 * ringR(size), sum(out)) }];
     return out;
 }
 const sum = (parts) => parts.reduce((w, p) => w + p.w, 0);
 
-/* the view's lines: [{ size, parts }], one or two */
+/* the view's lines: [{ size, parts }], one or two (size: of its digits); k: scalesOf */
 function linesOf(view, k) {
-    if (view.mode === 'frost') return [{ size: ALONE * k, parts: [{ kind: 'flake', w: 2 * flakeR(ALONE * k) }] }];
+    if (view.mode === 'frost') return [{ size: ALONE * k.temp, parts: [{ kind: 'flake', size: ALONE * k.temp, w: 2 * flakeR(ALONE * k.temp) }] }];
     const time = (size) => (view.clock ? [textPart(view.clock, size, 'bold')] : []);
     if (view.mode === 'two' || (view.mode === 'time' && view.hold)) {
-        return [{ size: TIME * k, parts: time(TIME * k) }, { size: UNDER * k, parts: tempParts(view, UNDER * k, 'regular') }];
+        return [{ size: TIME * k.time, parts: time(TIME * k.time) }, { size: UNDER * k.temp, parts: tempParts(view, UNDER * k.temp, 'regular') }];
     }
-    const size = { one: ONE, time: TIME, temp: ALONE }[view.mode] * k, a = time(size), b = tempParts(view, size, 'bold');
+    const base = { one: ONE, time: TIME, temp: ALONE }[view.mode], a = time(base * k.time), b = tempParts(view, base * k.temp, 'bold');
+    const size = base * (a.length && b.length ? Math.min(k.time, k.temp) : a.length ? k.time : k.temp);
     const sep = a.length && b.length ? [textPart(SEP, size, 'bold')] : [];
     return [{ size, parts: a.concat(sep, b) }];
+}
+
+/* with the time only there is no temperature: Auto Hold's sign under it goes with the time */
+function sizesFor(app) {
+    const k = scalesOf(app);
+    return modeOf(app) === 'time' ? { time: k.time, temp: k.time } : k;
 }
 
 function widthOf(app, data) {
@@ -91,7 +103,7 @@ function widthOf(app, data) {
         : viewOf(app, { clock: '00:00', outside: data.outside, hold: false }) || { mode, temp: '+00°' };
     // (what is shown now too: Auto Hold beside the time with no temperature known is wider)
     const views = [full, viewOf(app, Object.assign({}, data, { clock: data.clock ? '00:00' : null }))].filter(Boolean);
-    return Math.ceil(Math.max.apply(null, views.map((v) => Math.max.apply(null, linesOf(v, scaleOf(app)).map((l) => sum(l.parts))))));
+    return Math.ceil(Math.max.apply(null, views.map((v) => Math.max.apply(null, linesOf(v, sizesFor(app)).map((l) => sum(l.parts))))));
 }
 
 /* ---- drawing ---- */
@@ -172,16 +184,16 @@ function draw(app, view, at, arrows) {
     const lit = (c) => c.map((v) => v * k);
     const text = lit(app.text_color === 'arrows' && arrows ? arrows : COLORS[app.text_color] || COLORS.white);
     // the first line is level with the arrows, the second one under it; or (text_level 'both') the two lines' middle is
-    const lines = linesOf(view, scaleOf(app));
+    const sizes = sizesFor(app), step = stepOf(sizes), lines = linesOf(view, sizes);
     const up = view.mode === 'two' && app.text_level === 'both' && lines.every((l) => l.parts.length)
-        ? (LINE_STEP * scaleOf(app) + (lines[1].size - lines[0].size) * CAP / 2) / 2 : 0;
+        ? (step + (lines[1].size - lines[0].size) * CAP / 2) / 2 : 0;
     lines.forEach((l, n) => {
-        const mid = IH / 2 + at.dy - up + n * LINE_STEP * scaleOf(app);
+        const mid = IH / 2 + at.dy - up + n * step;
         let x = IW / 2 + at.dx - sum(l.parts) / 2;
         l.parts.forEach((p) => {
-            if (p.kind === 'text') putText(px, p.text, x, Math.round(mid + l.size * CAP / 2), l.size, p.cold ? lit(ICE) : text, p.font);
-            else if (p.kind === 'flake') putFlake(px, x + flakeR(l.size), mid, flakeR(l.size), lit(ICE));
-            else putHold(px, x + p.w / 2, mid, ringR(l.size), lit(HOLD));
+            if (p.kind === 'text') putText(px, p.text, x, Math.round(mid + p.size * CAP / 2), p.size, p.cold ? lit(ICE) : text, p.font);
+            else if (p.kind === 'flake') putFlake(px, x + flakeR(p.size), mid, flakeR(p.size), lit(ICE));
+            else putHold(px, x + p.w / 2, mid, ringR(p.size), lit(HOLD));
             x += p.w;
         });
     });

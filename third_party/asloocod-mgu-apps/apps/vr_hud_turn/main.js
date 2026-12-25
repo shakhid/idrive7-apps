@@ -6,11 +6,17 @@
  * so the new place is seen at once. "Start / Stop log recording" and "Send log to phone": a recording of
  * everything the service sees, taken to a phone on the car's hotspot (a page the service opens for 10 minutes).
  */
+const fs = require('fs');
 const net = require('net');
+const path = require('path');
 const mgu = require('./kit/mgu');
 const { request, statusText, urlText, commandFor } = require('./request');
+const { moveTextScale } = require('./oldsettings');
 
 const TIMEOUT_MS = 5000;
+
+// before mgu.run() reads it; this file is in oap_<uid>/source/javascript, the settings in oap_<uid>/data (kit/mgu.js)
+moveTextScale(path.resolve(__dirname, '..', '..', 'data', 'settings.json'), fs);
 
 mgu.run({
     async start(ctx) {
