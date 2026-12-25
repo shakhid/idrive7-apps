@@ -57,6 +57,8 @@ const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 // the settings of the keys and the knob: in the menu only while "keys" is on
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'carplayDelay', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
     'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'noPhone', 'noPhoneWhen'];
+const HOME = { visibleContext: 20000, focusIndex: 0, listIndex: 0 };    // the HMI's Home screen (BMW G30)
+const GONE_MS = 10000, BACK_MS = 1500;
 const HOLDS = { menu: 'menu', com: 'com', media: 'media', up: 'knobUp', down: 'knobDown', left: 'knobLeft', right: 'knobRight' };
 
 function background(bg) {
@@ -91,8 +93,14 @@ function background(bg) {
         if (!hmi || !hmi.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no HMI connection'));
         return signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context }, 3000);
     };
+    // CarPlay asked for while the iPhone was going away left the screen black (the owner, 2026-12-25: joystick up held as
+    // CarPlay was disconnected; MENU brought the picture back). So: not asked when the car says there is no iPhone, and
+    // the iPhone gone within GONE_MS of a request: no more requests for it, and BMW's screen asked for (iPhoneGone below)
+    let carplayAt = -Infinity;
     const askCarplay = () => {
         if (!cp || !cp.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no CarPlay connection'));
+        if (noPhone.phone() === false) { log.info('CarPlay not asked: no iPhone'); return Promise.resolve({}); }
+        carplayAt = Date.now();
         return signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000);
     };
     // up to 0.3.1 one checkbox (carplayHold) for both keys: off = CarPlay on the press, now 'carplay' for each key that opens CarPlay
@@ -208,6 +216,20 @@ function background(bg) {
         touch: (f) => { const t = new Date(); fs.utimesSync(f, t, t); },
         setTimeout, log: (line) => log.info(line),
     });
+    // the iPhone went away right after CarPlay was asked for: whatever would ask again stops, and BACK_MS later the car's own
+    // screen is asked for ("No iPhone: open" if set, else Home), so the screen is not left on CarPlay's empty picture
+    const iPhoneGone = () => {
+        if (Date.now() - carplayAt > GONE_MS) return;
+        carplayAt = -Infinity;
+        trace.taken(); keys.taken(); holds.stop();
+        log.info('iPhone gone right after CarPlay was asked: no more requests');
+        setTimeout(() => {
+            const to = settings.get('noPhone') === 'mobile' ? SCREENS.mobile : settings.get('noPhone') === 'com' ? COM : HOME;
+            log.info('iPhone gone: ' + to.visibleContext + ' asked');
+            Promise.resolve().then(() => (to === SCREENS.mobile ? screens.show('mobile') : showScreen(to)))
+                .catch((e) => log.warn('iPhone gone: screen failed: ' + (e && e.message || e)));
+        }, BACK_MS);
+    };
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
     // the first value of each signal, with its time since the app started: what a late start waits for
     const got = {};
@@ -233,7 +255,7 @@ function background(bg) {
         .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
         .then((s) => { hmc = connected('current screen', s); screens.watch(); })
         // CarPlay last: nothing else waits for it (it may answer late, or not at all without a phone)
-        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', noPhone.onSetup) }, log))
+        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', (v) => { const was = noPhone.signal(); noPhone.onSetup(v); if (was !== null && was !== 0 && noPhone.signal() === 0) iPhoneGone(); }) }, log))
         .then((s) => {
             cp = connected('carplay', s);
             return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); keys.onScreen(v); }), log) : null;

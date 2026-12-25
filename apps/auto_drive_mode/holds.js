@@ -74,6 +74,8 @@ function createHolds(o) {
         if (h.fired && h.tilt) look(h.action);
     }
     return {
+        /** nothing more for what is held now: no action, no second request (the iPhone went away) */
+        stop() { drop(); held = null; },
         /** FrontCCU.statusPushButtonsState */
         onButtons(v) {
             if (!v || typeof v !== 'object') return;

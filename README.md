@@ -6,7 +6,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 
 > Unofficial hobby project, not affiliated with BMW AG. The apps are provided "as is", without warranty. You install them at your own risk. Change settings only when parked, and don't get distracted while driving.
 
-## Auto Drive Mode (app 0.4.2)
+## Auto Drive Mode (app 0.4.3)
 
 For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster.
 
@@ -73,7 +73,7 @@ Screenshots from the app's demo mode (not photos from the car):
 
 | App | Version | Based on |
 |---|---|---|
-| **Auto Drive Mode**: switches the drive mode by speed, optionally NAV and / or MAP and holding a button or the joystick open CarPlay or one of the car's screens: Apps, Sport Displays, Tyres, Trip data, Mobile devices, COM menu (my own app) | 0.4.2 | my own app |
+| **Auto Drive Mode**: switches the drive mode by speed, optionally NAV and / or MAP and holding a button or the joystick open CarPlay or one of the car's screens: Apps, Sport Displays, Tyres, Trip data, Mobile devices, COM menu (my own app) | 0.4.3 | my own app |
 | **iDrive Buttons**: the NAV and MAP buttons open CarPlay instead of BMW navigation, holding a button or the joystick opens Apps, CarPlay, Sport Displays, Tyres or Trip data (my own app) | 0.2.2 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes**: cluster themes (GT3, M, Vector, Sport, Track, Drag, Rally, Cruise, Ribbon and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
@@ -109,7 +109,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 > Неофициальный любительский проект, не связан с BMW AG. Программы предоставляются «как есть», без гарантий. Вы устанавливаете их на свой риск. Настраивайте только на стоянке и не отвлекайтесь за рулём.
 
-## Auto Drive Mode (приложение 0.4.2)
+## Auto Drive Mode (приложение 0.4.3)
 
 Для подзаряжаемого гибрида (сделано для BMW 530e): **переключает режим движения по скорости**, например Hybrid на малой скорости и Sport Individual на большой.
 
@@ -175,7 +175,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 
 | Приложение | Версия | Основа |
 |---|---|---|
-| **Auto Drive Mode** — режим движения переключается по скорости, по желанию NAV и (или) MAP и удержание кнопки или джойстика открывают CarPlay или экран машины: Apps, Sport Displays, шины, данные о поездке, «Моб. устройства», меню связи (моё приложение) | 0.4.2 | моё приложение |
+| **Auto Drive Mode** — режим движения переключается по скорости, по желанию NAV и (или) MAP и удержание кнопки или джойстика открывают CarPlay или экран машины: Apps, Sport Displays, шины, данные о поездке, «Моб. устройства», меню связи (моё приложение) | 0.4.3 | моё приложение |
 | **iDrive Buttons** — кнопки NAV и MAP открывают CarPlay вместо навигации BMW, удержание кнопки или джойстика открывает Apps, CarPlay, Sport Displays, шины или данные о поездке (моё приложение) | 0.2.2 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |

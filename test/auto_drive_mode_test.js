@@ -412,7 +412,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.4.2');
+    assert.strictEqual(spec.version, '0.4.3');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -770,7 +770,7 @@ testAsync('noPhone in the app: NAV, a key and a tilt open COM without an iPhone,
         (async () => { const r = await known(15); await r.key(4, 260); await wait(3500); assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay'), 'an iPhone is there'); })(),
         (async () => { const r = await boot(); await r.key(6, 100); await wait(3400); assert.strictEqual(r.calls.pop(), 20003); assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay'), 'not known: CarPlay first'); })(),
         (async () => { const r = await boot(); await r.key(6, 100); await wait(300); r.on.onScreenChange({ screenOwner: 'PROJECTED' }); await wait(3200); assert.ok(r.calls.every((c) => c === 'carplay'), 'CarPlay came'); })(),
-        (async () => { const r = await boot({ noPhone: false, _phoneSeen: 3 }); r.h.entryButtonSetup(0); await r.key(6, 100); await wait(3400); assert.ok(r.calls.length && r.calls.indexOf(20003) < 0, 'off: as before'); })(),
+        (async () => { const r = await boot({ noPhone: false, _phoneSeen: 3 }); r.h.entryButtonSetup(0); await r.key(6, 100); await wait(3400); assert.deepStrictEqual(r.calls, [], 'off and no iPhone: CarPlay not asked (0.4.3), BMW keeps the key'); })(),
         (async () => { const r = await boot(); r.h.entryButtonSetup(0); r.h.entryButtonSetup(15); assert.strictEqual(r.cfg._phoneSeen, 3); })(),
     ]);
 });
@@ -865,6 +865,24 @@ testAsync('Mobile devices (20214) on a short press and without an iPhone; the ga
     r.h.entryButtonSetup(15); r.cfg.noPhoneWhen = 'hold'; await wait(250);
     assert.strictEqual(r.gate(), 'nav map+', 'with an iPhone: as always');
     r.cfg.keys = false;                // Mobile devices' focus is read every 2 s while it is chosen: off, the test can end
+    // 0.4.3: the iPhone gone right after CarPlay was asked for by a hold: no more requests, BMW's Home screen asked for
+    r = await boot({ menu: 'carplay', _phoneSeen: 3 }); r.h.entryButtonSetup(15); await wait(50);
+    r.key(1, 700); await wait(250);
+    assert.deepStrictEqual(r.calls, ['carplay'], 'MENU held: CarPlay');
+    r.h.entryButtonSetup(0); await wait(700);
+    assert.deepStrictEqual(r.calls, ['carplay'], 'gone: not asked again');
+    await wait(1200);
+    assert.deepStrictEqual(r.calls, ['carplay', 20000], 'then BMW\'s Home');
+    // the car says there is no iPhone: CarPlay is not asked for (nothing set for none); a hold later on is nothing
+    r.calls.length = 0; await r.key(1, 400); await wait(800);
+    assert.deepStrictEqual(r.calls, [], 'no iPhone: nothing asked');
+    // the same with a short hold, and with "No iPhone: open" set: that screen
+    r = await boot({ menu: 'carplay', _phoneSeen: 3 }); r.h.entryButtonSetup(15); await r.key(1, 300); await wait(200);
+    r.calls.length = 0; r.h.entryButtonSetup(0); await wait(1800);
+    assert.ok(r.calls.indexOf(20000) >= 0, 'within 10 s: Home');
+    r = await boot({ menu: 'carplay', noPhone: 'com', _phoneSeen: 3 }); r.h.entryButtonSetup(15); await r.key(1, 300); await wait(200);
+    r.calls.length = 0; r.h.entryButtonSetup(0); await wait(1800);
+    assert.deepStrictEqual(r.calls, [20003], 'No iPhone: open COM menu: that one instead of Home');
     // gate.js alone: a write when the words change, a touch otherwise; a failure logged once
     const { createGate } = require(path.join(APP, 'gate.js'));
     const ops = [], logs = [];
