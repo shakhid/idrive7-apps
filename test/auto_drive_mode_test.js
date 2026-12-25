@@ -412,7 +412,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.4.4');
+    assert.strictEqual(spec.version, '0.4.5');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -496,12 +496,15 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     assert.strictEqual(by.noPhone.default, 'none'); assert.deepStrictEqual(by.noPhone.options.map((o) => o[0]), ['none', 'com', 'mobile']);
     assert.strictEqual(by.noPhoneWhen.default, 'both'); assert.deepStrictEqual(by.noPhoneWhen.options.map((o) => o[0]), ['both', 'hold']);
     assert.ok(!by.carplayDelay, 'no delay row since 0.4.4: always at once');
+    // 0.4.5: in the four press rows the car's own choice is marked "(default)"; the hold rows keep their labels
+    ['navCarplay', 'mapCarplay'].forEach((k) => assert.deepStrictEqual(by[k].options[0], ['bmw', 'BMW map (default)'], k));
+    ['navHold', 'mapHold'].forEach((k) => assert.deepStrictEqual(by[k].options[0], ['bmw', 'BMW map'], k));
     assert.strictEqual(by.comPress.default, 'bmw'); assert.strictEqual(by.comPress.label, 'Pressing COM');
     assert.deepStrictEqual(by.comPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile'], 'COM: its own menu is "bmw"');
-    assert.deepStrictEqual(by.comPress.options[0], ['bmw', 'COM menu']);
+    assert.deepStrictEqual(by.comPress.options[0], ['bmw', 'COM menu (default)']);
     assert.strictEqual(by.mediaPress.default, 'bmw'); assert.strictEqual(by.mediaPress.label, 'Pressing MEDIA');
     assert.deepStrictEqual(by.mediaPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com']);
-    assert.deepStrictEqual(by.mediaPress.options[0], ['bmw', 'MEDIA menu']);
+    assert.deepStrictEqual(by.mediaPress.options[0], ['bmw', 'MEDIA menu (default)']);
     ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
     assert.strictEqual(by.carplaySecond.default, false);
     ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
