@@ -1,7 +1,7 @@
 'use strict';
 /*
  * holds.js - a key or the knob of the controller held does what its setting says: 'apps' (the car's Apps screen),
- * 'carplay', a screen of BMW's ('sport', 'tyres', 'trip', 'mobile', 'com'), or 'none' (default). Without car or kit code (tests run it on a fake clock).
+ * 'carplay' (or 'cpmaps', 'cpmusic', 'cpnow', 'cpphone': an app of CarPlay), a screen of BMW's ('sport', 'tyres', 'trip', 'mobile', 'com'), or 'none' (default). Without car or kit code (tests run it on a fake clock).
  *
  * Keys (FrontCCU.statusPushButtonsState, found with NAV Probe on the owner's BMW G30): MENU = 1, COM = 4, MEDIA = 5, NAV = 6, MAP = 7.
  * The car opens its own screen on the press itself and does nothing more for a hold, so the action comes on top of that
@@ -30,6 +30,10 @@ const SCREENS = {
     com: { visibleContext: 20003, focusIndex: 0, listIndex: 0 },     // COM menu (as nophone.js opens it)
 };
 const APPS = SCREENS.apps;
+// CarPlay, and an app of it: CarPlayManager.requestProjectedScreen's url (found with NAV Probe 0.5.3 on 2026-12-25: "" as it
+// was left, maps: Maps, music: Music, nowplaying: Now Playing, mobilephone: Calls)
+const CARPLAY = { carplay: '', cpmaps: 'maps:', cpmusic: 'music:', cpnow: 'nowplaying:', cpphone: 'mobilephone:' };
+const isCarplay = (a) => Object.prototype.hasOwnProperty.call(CARPLAY, a);
 
 /**
  * o: { action(key) -> 'none' | 'carplay' | a name of SCREENS, holdMs(tilt) -> ms, setTimeout, clearTimeout,
@@ -39,7 +43,7 @@ function createHolds(o) {
     const was = {};
     let timer = null, check = null, held = null;       // held: { key, tilt, action, fired }, what is down now
     let tilt = null, turn = null, push = null;
-    const active = (a) => a === 'carplay' || Object.prototype.hasOwnProperty.call(SCREENS, a);
+    const active = (a) => isCarplay(a) || Object.prototype.hasOwnProperty.call(SCREENS, a);
     const show = (a) => { Promise.resolve().then(() => o.show(a)).catch(() => { /* refused: the screen stays as it is */ }); };
     const drop = () => {
         if (timer) { o.clearTimeout(timer); timer = null; }
@@ -63,7 +67,7 @@ function createHolds(o) {
             h.fired = true;
             if ((isTilt || MAPS.indexOf(key) >= 0) && o.taken) o.taken();
             show(h.action);
-            if (!isTilt && (h.action === 'carplay' || MAPS.indexOf(key) >= 0)) look(h.action);
+            if (!isTilt && (isCarplay(h.action) || MAPS.indexOf(key) >= 0)) look(h.action);
         }, Number(o.holdMs(isTilt)) || (isTilt ? TILT_MS : HOLD_MS));
     }
     function up(key) {
@@ -105,4 +109,4 @@ function createHolds(o) {
     };
 }
 
-module.exports = { createHolds, KEYS, TILTS, HOLD_MS, TILT_MS, CHECK_MS, APPS, SCREENS };
+module.exports = { CARPLAY, isCarplay, createHolds, KEYS, TILTS, HOLD_MS, TILT_MS, CHECK_MS, APPS, SCREENS };

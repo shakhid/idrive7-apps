@@ -38,7 +38,7 @@ const { createController } = require('./logic');
 const { watchState } = require('./vehiclestate');
 const { statusLines, request } = require('./view');
 const carplay = require('./carplay');
-const { createHolds, SCREENS } = require('./holds');
+const { createHolds, SCREENS, CARPLAY, isCarplay } = require('./holds');
 const { createScreens } = require('./screens');
 const { createTrace } = require('./trace');
 const { createNoPhone, COM } = require('./nophone');
@@ -98,11 +98,11 @@ function background(bg) {
     // CarPlay was disconnected; MENU brought the picture back). So: not asked when the car says there is no iPhone, and
     // the iPhone gone within GONE_MS of a request: no more requests for it, and BMW's screen asked for (iPhoneGone below)
     let carplayAt = -Infinity;
-    const askCarplay = () => {
+    const askCarplay = (url) => {
         if (!cp || !cp.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no CarPlay connection'));
         if (noPhone.phone() === false) { log.info('CarPlay not asked: no iPhone'); return Promise.resolve({}); }
         carplayAt = Date.now();
-        return signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000);
+        return signals.call(cp.proxy, 'requestProjectedScreen', { url: url || '' }, 4000);
     };
     // up to 0.3.1 one checkbox (carplayHold) for both keys: off = CarPlay on the press, now 'carplay' for each key that opens CarPlay
     if (settings.get('carplayHold') === false) {
@@ -121,18 +121,19 @@ function background(bg) {
     if (typeof settings.get('noPhone') === 'boolean') settings.set('noPhone', settings.get('noPhone') ? 'com' : 'none');
     const keysOn = () => settings.get('keys') === true;
     // what a short press of NAV / MAP does: 'bmw', 'carplay' or a screen of the car (holds.js SCREENS: Apps, Mobile devices, COM...)
-    const pressOf = (key) => { const v = settings.get(key + 'Carplay'); return v === 'carplay' || (typeof v === 'string' && Object.prototype.hasOwnProperty.call(SCREENS, v)) ? v : v === true ? 'carplay' : 'bmw'; };
+    const pressOf = (key) => { const v = settings.get(key + 'Carplay'); return isCarplay(v) || (typeof v === 'string' && Object.prototype.hasOwnProperty.call(SCREENS, v)) ? v : v === true ? 'carplay' : 'bmw'; };
     // "No iPhone: works on": the screen in CarPlay's place for a short NAV / MAP press too, or for a hold only
     const pressNoPhone = () => settings.get('noPhoneWhen') !== 'hold';
     // a hold to tell apart from a short press? Not when both open CarPlay
-    const holdCounts = (key) => settings.get(key + 'Hold') !== 'carplay';
+    const holdCounts = (key) => { const h = settings.get(key + 'Hold'); return h !== 'carplay' && !(isCarplay(h) && h === pressOf(key)); };
     // what followed the last NAV / MAP presses, kept in memory only, and one more try for CarPlay's screen (trace.js)
     const field = (f) => (hmc && hmc.proxy ? hmc.proxy.getValue(f, 1500) : Promise.reject(new Error('no HMIContext')));
     const trace = createTrace({
         now: () => Date.now(), setTimeout,
         read: () => Promise.all([field('currentGraphicalContext'), field('currentActiveApplication').catch(() => null)]).then(([context, app]) => ({ context, app })),
-        show: showScreen,
-        keep: (key) => pressOf(key.toLowerCase()) === 'carplay' && settings.get('carplaySecond') !== true,
+        // CarPlay's window by its number is black (2026-12-25): CarPlay is asked for again instead, with the key's url
+        show: (c) => (c && Number(c.visibleContext) === EMPTY_CP ? askCarplay(CARPLAY[lastPress] || '') : showScreen(c)),
+        keep: (key) => isCarplay(pressOf(key.toLowerCase())) && settings.get('carplaySecond') !== true,
         hold: (key) => holdCounts(key.toLowerCase()),
     });
     let owner = null;                                  // CarPlayManager's screen owner: PROJECTED = CarPlay
@@ -148,7 +149,8 @@ function background(bg) {
         taken: () => { trace.taken(); keys.taken(); },
         setTimeout, log: (line) => log.info(line),
     });
-    const wantCarplay = () => noPhone.carplay(askCarplay);
+    const wantCarplay = (url) => noPhone.carplay(() => askCarplay(url));
+    let lastPress = 'carplay';                         // the CarPlay choice of the last NAV / MAP press (trace.js's try again)
     // NAV / MAP -> CarPlay: each key by its own setting (navCarplay, mapCarplay; off = BMW's own), its own delay (carplayDelay)
     // a screen of the car on a short press: once for a press (carplay.js asks again in case the car's map came over CarPlay)
     let pressAt = -Infinity;
@@ -158,18 +160,18 @@ function background(bg) {
         return screens.show(name);
     };
     // CarPlay on a short press: without an iPhone the screen in its place only if "works on" says so; else asked as with no setting
-    const pressCarplay = () => (pressNoPhone() ? wantCarplay() : askCarplay());
+    const pressCarplay = (url) => (pressNoPhone() ? wantCarplay(url) : askCarplay(url));
     const keys = carplay.createController({
         get: (k, key) => (k === 'nav' || k === 'map' ? pressOf(k) !== 'bmw'
             : k === 'hold' ? holdCounts(key) : k === 'second' ? settings.get('carplaySecond') === true : k === 'delay' ? Number(settings.get('carplayDelay')) || 0
                 : k === 'longMs' ? (gate.words().split(' ').map((w) => w.replace('+', '')).indexOf(key) >= 0 ? 2000 : undefined) : true),
         now: () => Date.now(), setTimeout, clearTimeout,
-        request: (key) => (pressOf(key) === 'carplay' ? trace.asked(pressCarplay()) : showPress(pressOf(key))),
+        request: (key) => { const p = pressOf(key); if (!isCarplay(p)) return showPress(p); lastPress = p; return trace.asked(pressCarplay(CARPLAY[p])); },
         log: (line) => log.info(line),
     });
     // the keys and the knob held (holds.js), apart from "Enabled" like NAV / MAP
     const holdAction = (key) => (key !== 'nav' && key !== 'map' ? settings.get(HOLDS[key])
-        : settings.get(key + 'Hold') === 'carplay' && pressOf(key) === 'carplay' ? 'none' : settings.get(key + 'Hold'));
+        : isCarplay(settings.get(key + 'Hold')) && settings.get(key + 'Hold') === pressOf(key) ? 'none' : settings.get(key + 'Hold'));
     // the car's screens and where the knob stands on them (screens.js): the numbers read from the car are the one thing kept in a file
     const screensFile = path.join(bg.dataDir || '.', 'auto_drive_mode-screens.json');
     let saved = null;
@@ -189,7 +191,7 @@ function background(bg) {
         show: (action) => {
             log.info('hold: ' + action + ' asked');
             const t0 = Date.now();
-            const p = Promise.resolve(screens.has(action) ? screens.show(action) : wantCarplay());
+            const p = Promise.resolve(screens.has(action) ? screens.show(action) : wantCarplay(CARPLAY[action]));
             // a refusal comes as an error or as an answer with an error code in it
             p.then((r) => { const c = r ? r.errorCode : undefined; if (c !== undefined && ['OK', 'E_OK', 0].indexOf(c) < 0) throw new Error(c); log.info('hold: ' + action + ' answered after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s'); })
                 .catch((e) => log.warn('hold: ' + action + ' failed: ' + (e && e.message || e)));
@@ -205,7 +207,7 @@ function background(bg) {
     const gateWords = () => (!keysOn() ? [] : ['nav', 'map'].filter((k) => {
         const p = pressOf(k);
         if (p === 'bmw') return false;
-        if (p !== 'carplay') return true;            // a screen of the car
+        if (!isCarplay(p)) return true;              // a screen of the car
         if (settings.get('carplaySecond') === true && owner === 'PROJECTED') return false;
         const n = noPhone.signal();            // an iPhone there (as the car says; not yet believed is good enough here)
         return (n !== null && n !== 0) || (n === 0 && pressNoPhone() && (settings.get('noPhone') === 'com' || settings.get('noPhone') === 'mobile'));
