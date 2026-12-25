@@ -36,7 +36,9 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.3.2';
+const VERSION = '0.3.3';
+/* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
+const RECORD_LIMITS = { maxBytes: 512 * 1024, maxMs: 15 * 60 * 1000 };
 
 const LIGHT = 'de.bmw.body.Light';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
@@ -379,7 +381,7 @@ function listenForApp(handle, findApp, log) {
 function main() {
     const fs = require('fs');
     const events = createEventLog(PATHS.events, 256 * 1024, fs, Date.now);
-    const recorder = createRecorder(PATHS.record, fs, Date.now, { maxBytes: 2 * 1024 * 1024, maxMs: 30 * 60 * 1000 });
+    const recorder = createRecorder(PATHS.record, fs, Date.now, RECORD_LIMITS);
     const log = (line) => { console.log(line); events.write(line); recorder.write(line); };
     const loaded = config.load(PATHS.config, fs.readFileSync);
     if (loaded.warning) log(loaded.warning);
@@ -414,4 +416,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { run, boot, PATHS, VERSION };
+module.exports = { run, boot, PATHS, VERSION, RECORD_LIMITS };
