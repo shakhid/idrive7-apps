@@ -368,6 +368,7 @@ test('app.json: id, version, autostart, read-only keys, the one method; the word
     const adm = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps', 'auto_drive_mode', 'app.json'), 'utf8'));
     spec.settings.slice(5).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset;
         if (y.options) y.options = y.options.filter((o) => ['mobile', 'com', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone'].indexOf(o[0]) < 0);     // Auto Drive Mode 0.4.1-0.4.2 is ahead (Mobile devices, COM menu): iDrive Buttons waits for the owner
+        if (y.options) y.options = y.options.map((o) => (o[0] === 'tyres' ? [o[0], 'Tyres'] : o));     // renamed in Auto Drive Mode 0.4.5, not here yet
         assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
     assert.deepStrictEqual(spec.signals['de.bmw.infotainment.hmi.hmicontrol.HMIControl']._methods, ['requestGraphicalContext']);
     const comp = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components.find((c) => c.id === 'idrive_buttons');
