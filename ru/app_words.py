@@ -46,7 +46,8 @@ VR_HUD_TURN = {
     'Auto Hold instead of the temperature': 'Auto Hold вместо температуры',
     'Text colour': 'Цвет текста',
     'As the arrows': 'Как стрелки',
-    'Text size, %': 'Размер текста, %',
+    'Time size, %': 'Размер времени, %',
+    'Temperature size, %': 'Размер температуры, %',
     'Text brightness, %': 'Яркость текста, %',
     "Turn signal arrows on the head-up display, with the time and the outside temperature between them. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone.": "Стрелки поворотников на проекции, между ними время и температура снаружи. - Снежинка при +3 °C и ниже, зелёная A, пока Auto Hold держит машину. - Стрелки можно переместить в любое место проекции, одинаково во всех режимах езды. - Цвет, размер и яркость отдельно для мигающей стрелки, неактивной стрелки и текста. - Запись лога и передача его на телефон.",
 }
