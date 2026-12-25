@@ -1,9 +1,9 @@
 # iDrive Buttons Service (nav-buttongate)
 
-A tool for Auto Drive Mode: NAV and MAP open CarPlay (or Mobile devices) without BMW's map flashing first.**0.2.0 hides a short press of NAV or MAP from the HMI** while Auto Drive Mode asks for it. `nav-buttongate.so` is
+A tool for Auto Drive Mode: NAV, MAP, COM and MEDIA open CarPlay or a screen of the car without BMW's map or menu flashing first. **0.2.0 hides a short press of NAV or MAP from the HMI, 0.2.1 also COM and MEDIA,** while Auto Drive Mode asks for it. `nav-buttongate.so` is
 loaded into the HMI (HmiMain3D) with LD_PRELOAD and sees the buttons' event (FrontCCU `0xb508`, event `0x8001`: one byte
-per button, NAV byte 5, MAP byte 6; 00 up, 01 down, 02 held 2 s). While `/run/nav-buttongate/gate` is fresh (younger
-than 0.6 s; Auto Drive Mode's `gate.js` touches it every 200 ms) and names the key (`nav`, `map`), a press that starts
+per button, NAV byte 5, MAP byte 6, COM byte 3, MEDIA byte 4; 00 up, 01 down, 02 held 2 s). While `/run/nav-buttongate/gate` is fresh (younger
+than 0.6 s; Auto Drive Mode's `gate.js` touches it every 200 ms) and names the key (`nav`, `map`, `com`, `media`), a press that starts
 then is hidden from the HMI (01 becomes 00). Held 2 s, the HMI gets the press after all (BMW's map). `nav+` / `map+`:
 hidden also when held (the app has its own action for the hold). The app's own copy of the event is never changed.
 The file old, missing or empty: everything as without the tool. 0.1.0 only wrote down (the log below is still kept).

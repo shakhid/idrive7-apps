@@ -20,7 +20,8 @@
  * Setting `second` (off by default): a press made while CarPlay is on the screen is left to the car, which opens its own
  * map; the next one opens CarPlay again. What was on the screen is judged when the key goes down: see shown().
  */
-const KEYS = { frontOperationButton6: 'nav', frontOperationButton7: 'map' };
+// 0.4.4 (Auto Drive Mode): COM and MEDIA too, each by its own setting (get('com'), get('media')); off = BMW's own as before
+const KEYS = { frontOperationButton4: 'com', frontOperationButton5: 'media', frontOperationButton6: 'nav', frontOperationButton7: 'map' };
 const SHORT = 'TASTE_KURZ_GEDRUECKT';
 const LONG = 'TASTE_LANG_GEDRUECKT';
 const LONG_MS = 700;          // held longer: a long press, left to the car
@@ -89,7 +90,7 @@ function createController(o) {
             if (g !== gen || wantAt === -Infinity) return;
             if (i === BLIND_MS.length - 1 && owner === 'PROJECTED') return;      // the last one only while CarPlay is not back
             // `second`: CarPlay is reported there, and a request still on its way would undo a quick second press
-            if (o.get('second') === true && owner === 'PROJECTED' && ownerAt >= pressAt) return;
+            if (o.get('second', key) === true && owner === 'PROJECTED' && ownerAt >= pressAt) return;
             send(key, true);
         }, ms));
     }
@@ -132,7 +133,7 @@ function createController(o) {
                 const down = pressed(s), wasDown = pressed(prev), key = KEYS[b];
                 if (down && !wasDown) {
                     downAt[b] = now(); long[b] = false;
-                    const second = o.get('second') === true && shown();
+                    const second = o.get('second', key) === true && shown();
                     gen++; retry = null;
                     if (!on('enabled') || !on(key) || second) {          // this one is BMW's own
                         leave(now());

@@ -9,13 +9,13 @@
 //
 // The buttons (0.1.0's log, BMW G30): FrontCCU (service 0xb508) event 0x8001, one byte per button, byte i =
 // frontOperationButton(i+1): 00 not pressed, 01 pressed, 02 held (after 2 s), 07 not filled (button 8). NAV is byte 5,
-// MAP byte 6. The HMI opens its map on 01. Apps get their own copy of the event, over their own connection: only the
+// MAP byte 6, COM byte 3, MEDIA byte 4 (0.2.1). The HMI opens its map (or its menu) on 01. Apps get their own copy of the event, over their own connection: only the
 // HMI's copy is changed here.
 //
 // The gate: /run/nav-buttongate/gate (tmpfs, made by guard.sh), touched every ~200 ms by the app while it wants the
-// keys; its words "nav", "map" name them. Fresh (younger than GATE_MS) when a key goes down: that press is hidden from
+// keys; its words "nav", "map", "com", "media" name them. Fresh (younger than GATE_MS) when a key goes down: that press is hidden from
 // the HMI (01 -> 00). Held until the car says 02 (2 s): then the HMI gets the press (01) after all, so a long press
-// still opens BMW's map; from then on it gets the real bytes. "nav+" / "map+": hidden also when held (the app has its
+// still opens BMW's map; from then on it gets the real bytes. "nav+" / "map+" (and "com+", "media+"): hidden also when held (the app has its
 // own action for the hold). Let go before: the HMI saw nothing, the app acts on the
 // release. The app gone, hung or the file old: the gate is open, everything as without this library.
 //
@@ -57,7 +57,9 @@ const char *GATE_FILE = NBG_GATE;
 const long GATE_MS = 600;                  // the gate file older than this: open (the HMI gets every key)
 const uint8_t B_NONE = 0x00, B_SHORT = 0x01, B_LONG = 0x02;
 struct Key { const char *word, *all; unsigned idx; bool hidden, held_too; uint8_t was; };
-Key g_keys[] = { { "nav", "nav+", 5, false, false, B_NONE }, { "map", "map+", 6, false, false, B_NONE } };
+// 0.2.1: COM (byte 3) and MEDIA (byte 4) too, for Auto Drive Mode 0.4.4's "Pressing COM" / "Pressing MEDIA"
+Key g_keys[] = { { "nav", "nav+", 5, false, false, B_NONE }, { "map", "map+", 6, false, false, B_NONE },
+                 { "com", "com+", 3, false, false, B_NONE }, { "media", "media+", 4, false, false, B_NONE } };
 uint8_t g_last[16];                        // FrontCCU's buttons as last written down
 uint32_t g_lastn;
 const char *SYM = "_ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10shared_ptrIN7vsomeip7messageEE";
@@ -190,7 +192,7 @@ bool gate_has(const char *word)
     return strstr(words, word) != 0;
 }
 
-// under g_mu: NAV and MAP for the HMI; true if a byte was changed
+// under g_mu: NAV, MAP, COM and MEDIA for the HMI; true if a byte was changed
 bool gate_keys(uint8_t *d, uint32_t n, char *note, size_t cap)
 {
     bool changed = false;
@@ -247,7 +249,7 @@ void look(const std::shared_ptr<vsomeip::message> &msg)
 
 // For a look in /proc/<HMI>/maps: what this library is.
 extern "C" __attribute__((visibility("default"), used))
-const char nav_buttongate_mode[] = "nav-buttongate 0.2.0: hides a short NAV/MAP press while the gate is fresh";
+const char nav_buttongate_mode[] = "nav-buttongate 0.2.1: hides a short NAV/MAP/COM/MEDIA press while the gate is fresh";
 
 extern "C" void _ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10shared_ptrIN7vsomeip7messageEE(
     void *self, const std::shared_ptr<vsomeip::message> &msg)
@@ -261,6 +263,6 @@ __attribute__((constructor)) static void init()
 {
     g_real = reinterpret_cast<handle_proxy_receive_t>(dlsym(RTLD_NEXT, SYM));
     char s[96];
-    snprintf(s, sizeof s, "start nav-buttongate 0.2.0 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
+    snprintf(s, sizeof s, "start nav-buttongate 0.2.1 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
     log_text(s);
 }
