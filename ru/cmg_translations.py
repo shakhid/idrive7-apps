@@ -916,6 +916,7 @@ NEW_2512 = {
     'PERFECT SHIFT': 'ИДЕАЛЬНО',  # полная фраза не помещалась на HUD
     'Time and outside temperature': 'Время и наружная температура',
     'the time and the outside temperature': 'время и наружная температура',
+    'IAT': 'Впуск',
     'Intake air temperature (from the engine unit)': 'Температура впускного воздуха (из блока двигателя)',
     # Live Data: прямая связь с блоком двигателя
     "Direct engine link (beta): quicker reads over the car's network": 'Прямая связь с двигателем (бета): быстрее чтение по сети автомобиля',

@@ -3303,5 +3303,6 @@
   "The USB stick is full": "Флешка заполнена",
   "The USB stick cannot be written to": "Не удаётся записать на флешку",
   "No USB stick found": "Флешка не найдена",
-  "Copied to the USB stick, folder LiveData": "Скопировано на флешку, папка LiveData"
+  "Copied to the USB stick, folder LiveData": "Скопировано на флешку, папка LiveData",
+  "IAT": "Впуск"
 }

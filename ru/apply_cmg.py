@@ -178,6 +178,10 @@ def main():
           "['IAT', air, t.text, 270]].forEach(([name, c, col, x]) => {\n"
           "                if (name === 'Coolant' && require('./kit/i18n').getLanguage() === 'ru') name = 'ОЖ';\n",
           'тахометр: короткое «ОЖ»')
+    # Redline: подпись IAT на HUD заглавными, как «МАСЛО» и «ОЖ» (в словаре «Впуск» для тахометра и переключателя)
+    caps = "label: require('./kit/i18n').getLanguage() === 'ru' ? 'ВПУСК' : 'IAT',"
+    patch(rl / 'hud.js', "label: 'IAT',", caps, 'HUD: «ВПУСК»')
+    patch(rl / 'm-layout.js', "label: 'IAT',", caps, 'HUD, режим M: «ВПУСК»')
     # Live Data: вкладка Log склеивает «2:05 min  ·  0.4 MB» и число строк — единицы и форма слова отдельно
     ld = SRC / 'apps' / 'live_data' / 'main.js'
     patch(ld, "lasted(l.ms) + ' min  ·  ') + (l.size / 1048576).toFixed(1) + ' MB'",

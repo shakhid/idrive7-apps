@@ -140,7 +140,7 @@ function readings(settings, format, data, boost, intake, items) {
         if (id === 'intake') {
             if (Number.isFinite(intake))
                 result.intake = {
-                    label: 'IAT',
+                    label: require('./kit/i18n').getLanguage() === 'ru' ? 'ВПУСК' : 'IAT',
                     value: Math.round(opts.fahrenheit ? intake * 1.8 + 32 : intake) + '°',
                     tone: 'text',
                 };

@@ -639,7 +639,7 @@ function readoutsFor(d, gb, boost, sp, o, x) {
         items.push({ label: t[0], value: Math.round(o.fahrenheit ? v * 9 / 5 + 32 : v) + '°', tone: tone });
     });
     // the intake air (iat.js, #354), the engine's
-    if (eng && o.iat && isNum(x.iat)) items.push({ label: 'IAT', value: Math.round(o.fahrenheit ? x.iat * 9 / 5 + 32 : x.iat) + '°', tone: 'text' });
+    if (eng && o.iat && isNum(x.iat)) items.push({ label: require('./kit/i18n').getLanguage() === 'ru' ? 'ВПУСК' : 'IAT', value: Math.round(o.fahrenheit ? x.iat * 9 / 5 + 32 : x.iat) + '°', tone: 'text' });
     // outside: blue at 3 °C and below (ice is possible)
     if (o.outside && isNum(x.outside)) items.push({ label: 'OUTSIDE', value: Math.round(o.fahrenheit ? x.outside * 9 / 5 + 32 : x.outside) + '°', tone: x.outside <= 3 ? 'cold' : 'text' });
     // tyres: TYRES and the four pressures (hud-draw's 2x2 block), or the worst one where readouts are a label and a value
