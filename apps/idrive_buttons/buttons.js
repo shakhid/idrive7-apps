@@ -173,8 +173,13 @@ function createButtons(o) {
         file: process.env.MGU_NBG_GATE,                // (the tests' own file)
         words: gateWords,
         write: writeGate,
-        // another app (Auto Drive Mode or iDrive Buttons) may have made the file: its time cannot be set then, so it is written
-        touch: (f) => { const t = new Date(); try { fs.utimesSync(f, t, t); } catch (e) { writeGate(f, gate.words()); } },
+        // another app (Auto Drive Mode or iDrive Buttons) may have written the file since, or made it (its time cannot be set
+        // then): written again in both cases
+        touch: (f) => {
+            const t = new Date();
+            try { if (fs.readFileSync(f, 'utf8') === gate.words()) { fs.utimesSync(f, t, t); return; } } catch (e) { /* written below */ }
+            writeGate(f, gate.words());
+        },
         setTimeout, log: (line) => log.info(line),
     });
     // the button settings back to their defaults (0.4.4): the menu's "Reset buttons" (asks first), or MENU held 25 s (keyreset.js,

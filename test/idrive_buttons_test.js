@@ -370,8 +370,11 @@ test('the gate file made by the other app (its time cannot be set): written agai
         await wait(700);
         assert.strictEqual(r.words(), 'com', 'the gate works without CarPlay');
         assert.ok(Date.now() - fs.statSync(r.gate).mtimeMs < 450, 'still fresh');
+        fs.utimesSync = real;
+        fs.writeFileSync(r.gate, 'nav map');
+        await wait(450);
+        assert.strictEqual(r.words(), 'com', 'what the other app left is written over');
     } finally { fs.utimesSync = real; r.cfg.enabled = false; }
-    assert.strictEqual(fs.statSync(r.gate).mode & 0o666, fs.statSync(r.gate).mode & 0o666);
     const { writeGate } = require(path.join(APP, 'buttons.js'));
     const f = path.join(r.S, 'gate-new'); writeGate(f, 'nav');
     assert.strictEqual(fs.statSync(f).mode & 0o777, 0o666, 'the other app can write it');
