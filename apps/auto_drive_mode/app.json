@@ -1,8 +1,8 @@
 {
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode",
-  "description": "Switches the drive mode by speed. Also assigns the iDrive buttons to CarPlay, Apps and BMW screens.",
-  "version": "0.4.5",
+  "description": "Switches the drive mode by speed. Tick the checkbox to get everything iDrive Buttons does: see its description. Turn the buttons on in only one of the two apps.",
+  "version": "0.4.6",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",

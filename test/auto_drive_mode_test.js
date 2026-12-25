@@ -378,9 +378,11 @@ test('the car is asked for a mode and nothing else, in the car\'s own request', 
     const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
     assert.strictEqual((main.match(/signals\.set\(/g) || []).length, 1, 'one write in the app');
     assert.ok(/signals\.set\(fes\.proxy, 'fesVehicleDynamicSwitchHMI'/.test(main));
-    assert.ok(!/setInterval/.test(main + fs.readFileSync(path.join(APP, 'logic.js'), 'utf8') + fs.readFileSync(path.join(APP, 'carplay.js'), 'utf8')), 'no polling');
+    assert.ok(!/setInterval/.test(main + fs.readFileSync(path.join(APP, 'logic.js'), 'utf8') + ['carplay.js', 'buttons.js'].map((f) => fs.readFileSync(path.join(APP, f), 'utf8')).join('')), 'no polling');
+    const buttons = fs.readFileSync(path.join(APP, 'buttons.js'), 'utf8');
+    assert.ok(!/signals\.set\(/.test(buttons) && !/signals\.call\(/.test(main), 'the keys write no signal; their calls are in buttons.js');
     // two calls: CarPlay's screen on a NAV / MAP press (navCarplay, mapCarplay), an HMI screen by its number (Apps on MENU held; CarPlay's, trace.js), nothing else
-    assert.deepStrictEqual(main.match(/signals\.call\([^)]*\)/g), ["signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context }, 3000)",
+    assert.deepStrictEqual(buttons.match(/signals\.call\([^)]*\)/g), ["signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context }, 3000)",
         "signals.call(cp.proxy, 'requestProjectedScreen', { url: url || '' }, 4000)"]);
 });
 
@@ -412,7 +414,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.4.5');
+    assert.strictEqual(spec.version, '0.4.6');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -452,7 +454,8 @@ test('release: the component is registered with its version and its short Englis
     const c = rel.components.find((x) => x.id === 'auto_drive_mode');
     assert.ok(c, 'in extra_components.json');
     assert.strictEqual(c.description, spec.description, 'the owner (2026-12-25): a short description, in English only');
-    assert.ok(c.description.length < 140);
+    assert.ok(c.description.length < 180);
+    assert.deepStrictEqual(c.requires, { 'nav-buttongate': '0.2.1' }, 'the service comes with the app');
     const words = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
     assert.ok(words.indexOf(spec.description) >= 0, 'the description has its Russian line');
     spec.settings.forEach((s) => assert.ok(words.indexOf("'" + s.label + "'") >= 0, 'ru: ' + s.label));

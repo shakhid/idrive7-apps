@@ -1,7 +1,7 @@
 'use strict';
 /*
  * holds.js - a key or the knob of the controller held does what its setting says: 'apps' (the car's Apps screen),
- * 'carplay', a screen of BMW's ('sport', 'tyres', 'trip'), or 'none' (default). Without car or kit code (tests run it on a fake clock).
+ * 'carplay' (or 'cpmaps', 'cpmusic', 'cpnow', 'cpphone': an app of CarPlay), a screen of BMW's ('sport', 'tyres', 'trip', 'mobile', 'com'), or 'none' (default). Without car or kit code (tests run it on a fake clock).
  *
  * Keys (FrontCCU.statusPushButtonsState, found with NAV Probe on the owner's BMW G30): MENU = 1, COM = 4, MEDIA = 5, NAV = 6, MAP = 7.
  * The car opens its own screen on the press itself and does nothing more for a hold, so the action comes on top of that
@@ -16,6 +16,7 @@
 const KEYS = { frontOperationButton1: 'menu', frontOperationButton4: 'com', frontOperationButton5: 'media', frontOperationButton6: 'nav', frontOperationButton7: 'map' };
 const TILTS = { NORD: 'up', OST: 'right', SUED: 'down', WEST: 'left' };
 const MAPS = ['nav', 'map'];
+const PRESSES = ['nav', 'map', 'com', 'media'];       // a short press of these can be the app's (carplay.js): a hold ends it
 const DOWN = ['TASTE_KURZ_GEDRUECKT', 'TASTE_LANG_GEDRUECKT'];
 const HOLD_MS = 400, TILT_MS = 700, CHECK_MS = 500;
 // the HMI's numbers of its screens, found with NAV Probe on a BMW G30. Only the car's own: a Store program's number moves
@@ -26,18 +27,24 @@ const SCREENS = {
     sport: { visibleContext: 21093 },       // Sport Displays
     tyres: { visibleContext: 20398 },
     trip: { visibleContext: 20711 },
+    mobile: { visibleContext: 20214 },      // Mobile devices (MY_CAR), found with NAV Probe 0.5.1 on 2026-12-25
+    com: { visibleContext: 20003, focusIndex: 0, listIndex: 0 },     // COM menu (as nophone.js opens it)
 };
 const APPS = SCREENS.apps;
+// CarPlay, and an app of it: CarPlayManager.requestProjectedScreen's url (found with NAV Probe 0.5.3 on 2026-12-25: "" as it
+// was left, maps: Maps, music: Music, nowplaying: Now Playing, mobilephone: Calls)
+const CARPLAY = { carplay: '', cpmaps: 'maps:', cpmusic: 'music:', cpnow: 'nowplaying:', cpphone: 'mobilephone:' };
+const isCarplay = (a) => Object.prototype.hasOwnProperty.call(CARPLAY, a);
 
 /**
  * o: { action(key) -> 'none' | 'carplay' | a name of SCREENS, holdMs(tilt) -> ms, setTimeout, clearTimeout,
- *      show(action), shown(action) -> true / false / null (not known), or a Promise of it; taken() before the action of a tilt, NAV or MAP }
+ *      show(action), shown(action) -> true / false / null (not known), or a Promise of it; taken() before the action of a tilt, NAV, MAP, COM or MEDIA }
  */
 function createHolds(o) {
     const was = {};
     let timer = null, check = null, held = null;       // held: { key, tilt, action, fired }, what is down now
     let tilt = null, turn = null, push = null;
-    const active = (a) => a === 'carplay' || Object.prototype.hasOwnProperty.call(SCREENS, a);
+    const active = (a) => isCarplay(a) || Object.prototype.hasOwnProperty.call(SCREENS, a);
     const show = (a) => { Promise.resolve().then(() => o.show(a)).catch(() => { /* refused: the screen stays as it is */ }); };
     const drop = () => {
         if (timer) { o.clearTimeout(timer); timer = null; }
@@ -59,9 +66,9 @@ function createHolds(o) {
             timer = null;
             if (held !== h) return;
             h.fired = true;
-            if ((isTilt || MAPS.indexOf(key) >= 0) && o.taken) o.taken();
+            if ((isTilt || PRESSES.indexOf(key) >= 0) && o.taken) o.taken();
             show(h.action);
-            if (!isTilt && (h.action === 'carplay' || MAPS.indexOf(key) >= 0)) look(h.action);
+            if (!isTilt && (isCarplay(h.action) || MAPS.indexOf(key) >= 0)) look(h.action);
         }, Number(o.holdMs(isTilt)) || (isTilt ? TILT_MS : HOLD_MS));
     }
     function up(key) {
@@ -72,6 +79,8 @@ function createHolds(o) {
         if (h.fired && h.tilt) look(h.action);
     }
     return {
+        /** nothing more for what is held now: no action, no second request (the iPhone went away) */
+        stop() { drop(); held = null; },
         /** FrontCCU.statusPushButtonsState */
         onButtons(v) {
             if (!v || typeof v !== 'object') return;
@@ -101,4 +110,4 @@ function createHolds(o) {
     };
 }
 
-module.exports = { createHolds, KEYS, TILTS, HOLD_MS, TILT_MS, CHECK_MS, APPS, SCREENS };
+module.exports = { CARPLAY, isCarplay, createHolds, KEYS, TILTS, HOLD_MS, TILT_MS, CHECK_MS, APPS, SCREENS };

@@ -8,15 +8,18 @@ function tr(en, ru) {
     return lang === 'ru' ? ru : en;
 }
 
-/** the screen's line from the controller's status() and the holds that do something (one line since 0.1.5) */
+/** the screen's line: which keys do something of their own (buttons.js assigned()); one line since 0.1.5 */
 function statusLines(st) {
     if (!st.on) return [tr('Off', 'Выключено')];
-    const held = st.held || [], knob = held.some((k) => ['up', 'down', 'left', 'right'].indexOf(k) >= 0);
-    const names = ['nav', 'map', 'menu', 'com', 'media'].filter((k) => held.indexOf(k) >= 0).map((k) => k.toUpperCase()).concat(knob ? [tr('joystick', 'джойстик')] : []);
-    const parts = [];
-    if (st.nav || st.map) parts.push([st.nav ? 'NAV' : '', st.map ? 'MAP' : ''].filter(Boolean).join(', ') + tr(' open CarPlay', ' открывают CarPlay'));
-    if (names.length) parts.push(tr('holding: ', 'удержание: ') + names.join(', '));
-    return [parts.length ? tr('On: ', 'Включено: ') + parts.join('; ') : tr('NAV and MAP both off', 'NAV и MAP обе выключены')];
+    const names = (list) => {
+        const knob = list.some((k) => ['up', 'down', 'left', 'right'].indexOf(k) >= 0);
+        return ['nav', 'map', 'menu', 'com', 'media'].filter((k) => list.indexOf(k) >= 0).map((k) => k.toUpperCase())
+            .concat(knob ? [tr('joystick', 'джойстик')] : []).join(', ');
+    };
+    const press = st.press || [], held = st.held || [], parts = [];
+    if (press.length) parts.push(tr('press: ', 'нажатие: ') + names(press));
+    if (held.length) parts.push(tr('holding: ', 'удержание: ') + names(held));
+    return [parts.length ? tr('On: ', 'Включено: ') + parts.join('; ') : tr("All buttons are the car's own", 'Все кнопки как у BMW')];
 }
 
 module.exports = { statusLines, tr };
