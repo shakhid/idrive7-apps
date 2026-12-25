@@ -20,7 +20,7 @@ Modelled on `mgu-inputgate` (cauliflowermossgrape/idrive7-apps, `kit/renderd/inp
   mgu-inputgate's, so the LD_PRELOAD the HMI gets holds both libraries;
 - nothing is restarted on install: it loads at the next start of the car.
 
-The log (`/var/opt/nav-buttongate/log/hmi.log`): at most 5000 lines per HMI start, 256 KB per file (then
+The log (`/var/opt/nav-buttongate/log/hmi.log`): at most 5000 lines per HMI start, 64 KB per file (128 KB in all) (then
 `hmi.log.1`). A line is the wall clock in ms, then `start ...`, `nav hidden`, `map held: to BMW`, or `new`/`ccu`/`key`,
 service.method, message type, instance, length and the payload bytes in hex (as the car sent them). `new` is the first
 time each service/method pair passes the hook (bytes for FrontCCU only); `ccu` is a change of FrontCCU's buttons (not the

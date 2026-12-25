@@ -246,6 +246,14 @@ IDRIVE_BUTTONS = {
     'No iPhone: works on': 'Без iPhone срабатывает',
     'Press and hold': 'Нажатие и удержание',
     'Hold only': 'Только удержание',
+    'Log': 'Лог',
+    'Newest lines': 'Последние события',
+    'Last start': 'Последний запуск',
+    'To your phone (QR codes)': 'На телефон (QR-коды)',
+    'Next page': 'Следующая страница',
+    'Previous page': 'Предыдущая страница',
+    'Code size': 'Размер кода',
+    'Service log': 'Лог сервиса',
 }
 
 APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'idrive_buttons': IDRIVE_BUTTONS}

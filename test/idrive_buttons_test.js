@@ -253,6 +253,8 @@ function car(over, saved) {
     const S = fs.mkdtempSync(path.join(os.tmpdir(), 'idbt_'));
     for (const f of fs.readdirSync(APP)) fs.copyFileSync(path.join(APP, f), path.join(S, f));
     fs.mkdirSync(path.join(S, 'kit'));
+    const RT = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'runtime');
+    fs.readdirSync(RT).filter((f) => /\.(js|txt|json)$/.test(f) && f !== 'mgu.js').forEach((f) => fs.copyFileSync(path.join(RT, f), path.join(S, 'kit', f)));
     fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__idbt = a; } };\n');
     require(path.join(S, 'main'));
     const app = global.__idbt, h = {}, on = {}, calls = [], cfg = {}, listeners = [];
@@ -339,7 +341,7 @@ test('main.js: "Reset buttons" and MENU held 25 s put every key back to the car\
     await r.start();
     const texts = {}, clicks = {}, lines = [];
     let open = false, vis = null, focused = true;
-    await r.app.start({ settings: r.settings, background: r.bg, ui: { text: async (n, t) => { texts[n] = t; if (n === 'STATUS') lines.push(t); }, onClick: (n, fn) => { clicks[n] = fn; }, isVisible: () => open, hasFocus: () => focused, onVisible: (fn) => { vis = fn; }, onFocus() {} } });
+    await r.app.start({ settings: r.settings, background: r.bg, spec, loop() {}, ui: { text: async (n, t) => { texts[n] = t; if (n === 'STATUS') lines.push(t); }, onClick: (n, fn) => { clicks[n] = fn; }, isVisible: () => open, hasFocus: () => focused, onVisible: (fn) => { vis = fn; }, onFocus() {} } });
     assert.strictEqual(lines.length, 1, 'once at the start');
     r.cfg.navHold = 'apps'; r.settings.set('navHold', 'apps');
     assert.strictEqual(lines.length, 1, 'the menu is closed: nothing goes to the HMI');
@@ -381,23 +383,49 @@ test('the gate file made by the other app (its time cannot be set): written agai
     writeGate(f, 'map+'); writeGate(f, 'map'); assert.strictEqual(fs.readFileSync(f, 'utf8'), 'map');
 });
 
+test('"Log": the app\'s log at most 128 KB as in Auto Drive Mode, the service\'s log there too, both in the QR codes', async () => {
+    const applog = require(path.join(APP, 'applog.js'));
+    assert.strictEqual(applog.MAX_BYTES, 128 * 1024);
+    const r = car();
+    const file = path.join(r.S, 'idrive_buttons.log'), svc = path.join(r.S, 'hmi.log');
+    const stampLine = '2026-12-25T10:00:00.000Z INFO x' + 'y'.repeat(60) + '\n';
+    fs.writeFileSync(file, stampLine.repeat(4000)); fs.writeFileSync(file + '.1', stampLine.repeat(10));
+    fs.writeFileSync(svc, '1798192800000 start nav-buttongate 0.2.2 pid 1 hook ok\n1798192801000 new 1234.8003 t02\n1798192802000 nav hidden\n');
+    process.env.MGU_NBG_LOG = svc;
+    try {
+        await r.start();
+        assert.ok(fs.statSync(file).size <= applog.KEEP_BYTES + 4096 && !fs.existsSync(file + '.1'), 'cut on the start');
+        const texts = {}, clicks = {}, opened = [];
+        await r.app.start({ settings: r.settings, background: r.bg, dataDir: r.S, spec, log: { warn() {} }, loop() {}, theme: () => ({}), canvas: () => ({}),
+            ui: { text: async (n, t) => { texts[n] = t; }, visible: async () => {}, open: async (n) => { opened.push(n); }, onClick: (n, fn) => { clicks[n] = fn; }, isVisible: () => false, onVisible() {}, onFocus() {} } });
+        await clicks.BTN_LOG();
+        assert.deepStrictEqual(opened, ['LOG']);
+        await clicks.BTN_LOG_SERVICE();
+        assert.ok(/ nav hidden$/.test(texts.LOG_0) && / start nav-buttongate/.test(texts.LOG_1), 'newest first, other services left out: ' + texts.LOG_0);
+        assert.strictEqual(texts.LOG_2, '');
+    } finally { delete process.env.MGU_NBG_LOG; r.cfg.enabled = false; }
+    const buttons = spec.screens[1].items.map((x) => x[1]).concat(spec.screens[2].buttons.map((x) => x[0]), ['BTN_LOG']);
+    const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
+    buttons.filter((b) => /^BTN_/.test(b)).forEach((b) => assert.ok(main.indexOf("ui.onClick('" + b + "'") >= 0, b + ' is wired'));
+});
+
 test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'s; the service is required; the words and the font', () => {
     assert.strictEqual(spec.id, 'idrive_buttons');
     assert.strictEqual(spec.title, 'iDrive Buttons');
-    assert.strictEqual(spec.version, '0.2.3');
+    assert.strictEqual(spec.version, '0.2.4');
     const png = fs.readFileSync(path.join(APP, 'icon.png'));
     assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
     assert.strictEqual(png.readUInt32BE(20), 140);
     assert.strictEqual(spec.autostart, true);
     assert(spec.description.indexOf('•') < 0);
     const ADM = path.join(ROOT, 'apps', 'auto_drive_mode');
-    ['buttons.js', 'carplay.js', 'holds.js', 'nophone.js', 'gate.js', 'keyreset.js', 'screens.js', 'trace.js'].forEach((f) =>
+    ['applog.js', 'qrpage.js', 'buttons.js', 'carplay.js', 'holds.js', 'nophone.js', 'gate.js', 'keyreset.js', 'screens.js', 'trace.js'].forEach((f) =>
         assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(ADM, f), 'utf8'), f + ' = apps/auto_drive_mode/' + f));
     const adm = JSON.parse(fs.readFileSync(path.join(ADM, 'app.json'), 'utf8'));
     const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
     assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled'].concat(rows));
     assert.deepStrictEqual(spec.screens[0].settings.filter((x) => typeof x === 'string'), spec.settings.map((x) => x.key), 'every setting is in the menu');
-    assert.deepStrictEqual(spec.screens[0].settings[spec.screens[0].settings.length - 1], ['button', 'BTN_RESET_KEYS', 'Reset buttons']);
+    assert.deepStrictEqual(spec.screens[0].settings.slice(-2), [['button', 'BTN_RESET_KEYS', 'Reset buttons'], ['button', 'BTN_LOG', 'Log']]);
     spec.settings.slice(1).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset;
         if (x.key === 'navCarplay' || x.key === 'mapCarplay') { assert.strictEqual(x.default, 'carplay', x.key + ': a fresh install, as before'); y.default = 'carplay'; }
         assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
@@ -408,14 +436,15 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
     assert.deepStrictEqual(comp.requires, { 'nav-buttongate': '0.2.1' });
     assert.deepStrictEqual(comps.find((c) => c.id === 'auto_drive_mode').requires, comp.requires, 'kept while either app is installed');
     const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["idrive_buttons"]))'], { cwd: ROOT, encoding: 'utf8' }));
-    const shown = [spec.title, spec.description, 'Reset buttons'];
+    const shown = [spec.title, spec.description, 'Reset buttons', 'Log'];
+    spec.screens[1].items.forEach((x) => { if (x[2]) shown.push(x[2]); }); spec.screens[2].buttons.forEach((x) => shown.push(x[1]));
     spec.settings.forEach((s) => { shown.push(s.label); (s.options || []).forEach((o) => { if (/[a-z]/.test(o[1])) shown.push(o[1]); }); });
     shown.forEach((e) => assert.ok(words[e], 'ru: ' + e));
     assert.strictEqual(words[spec.title], spec.title, 'the name stays English');
     const atlas = JSON.parse(fs.readFileSync(path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'localization', 'fonts', 'cyrillic-ru.json'), 'utf8'));
     const glyphs = new Set();
     atlas.sizes.forEach((s) => Object.keys(s.glyphs).forEach((g) => glyphs.add(Number(g))));
-    const ruLines = ['Выключено', 'Все кнопки как у BMW', 'Включено: ', 'нажатие: ', 'удержание: ', 'джойстик', 'Сбросить кнопки', 'Кнопки сброшены', 'Нажмите ещё раз для сброса'];
+    const ruLines = ['Выключено', 'Все кнопки как у BMW', 'Включено: ', 'нажатие: ', 'удержание: ', 'джойстик', 'Сбросить кнопки', 'Кнопки сброшены', 'Нажмите ещё раз для сброса', 'Лога сервиса нет: поставьте сервис и перезапустите машину'];
     Object.values(words).concat(ruLines).forEach((w) => [...w].forEach((ch) => assert.ok(ch.codePointAt(0) < 128 || glyphs.has(ch.codePointAt(0)), 'font: ' + ch)));
 });
 

@@ -9,9 +9,9 @@ const { tr } = require('./view');
 
 const W = 1600, H = 520, SIZES = ['large', 'medium', 'small'];
 
-function createQrPage(o) {          // o: { file, version }
+function createQrPage(o) {          // o: { file, version, name, extra() -> lines after the log's (page 1) }
     let list = [], page = 0, size = 1;
-    const load = () => { list = qrlog.pages(qrlog.logText(o.file), SIZES[size], 'auto_drive_mode ' + o.version); page = Math.min(page, list.length - 1); };
+    const load = () => { list = qrlog.pages([qrlog.logText(o.file)].concat(o.extra ? o.extra() : []).join('\n'), SIZES[size], (o.name || 'auto_drive_mode') + ' ' + o.version); page = Math.min(page, list.length - 1); };
     return {
         W, H,
         open() { page = 0; load(); },

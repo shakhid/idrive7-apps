@@ -36,6 +36,9 @@ boot)
         exit 0
     fi
     mkdir -p "$D/log" && chmod 1777 "$D/log"   # the HMI (any user) writes hmi.log there, NAV Probe reads it
+    for f in "$D/log/hmi.log" "$D/log/hmi.log.1"; do   # a larger file of 0.2.1 or older (256 KB each) goes
+        [ -f "$f" ] && [ "$(wc -c < "$f")" -gt 69632 ] && rm -f "$f"
+    done
     mkdir -p /run/nav-buttongate && chmod 1777 /run/nav-buttongate   # the gate: Auto Drive Mode touches it, the HMI reads it
     echo $((n + 1)) > "$N"; sync
     other=$(other_preload)

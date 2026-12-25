@@ -2,7 +2,7 @@
   "id": "idrive_buttons",
   "title": "iDrive Buttons",
   "description": "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen.",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -56,12 +56,14 @@
       "title": "iDrive Buttons",
       "settings": ["enabled", "navCarplay", "mapCarplay", "comPress", "mediaPress", "carplaySecond", "navHold", "mapHold", "menu", "com", "media", "menuHold",
         "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold", "noPhone", "noPhoneWhen",
-        ["button", "BTN_RESET_KEYS", "Reset buttons"]],
+        ["button", "BTN_RESET_KEYS", "Reset buttons"], ["button", "BTN_LOG", "Log"]],
       "repoLink": true,
       "items": [
         ["text", "STATUS", ""]
       ]
-    }
+    },
+    {"name": "LOG", "kind": "menu", "title": "Log", "items": [["button", "BTN_LOG_REFRESH", "Newest lines"], ["button", "BTN_LOG_START", "Last start"], ["button", "BTN_LOG_SERVICE", "Service log"], ["button", "BTN_LOG_QR", "To your phone (QR codes)"], ["button", "LOG_0", ""], ["button", "LOG_1", ""], ["button", "LOG_2", ""], ["button", "LOG_3", ""], ["button", "LOG_4", ""], ["button", "LOG_5", ""], ["button", "LOG_6", ""], ["button", "LOG_7", ""], ["button", "LOG_8", ""], ["button", "LOG_9", ""], ["button", "LOG_10", ""], ["button", "LOG_11", ""], ["button", "LOG_12", ""], ["button", "LOG_13", ""], ["button", "LOG_14", ""], ["button", "LOG_15", ""], ["button", "LOG_16", ""], ["button", "LOG_17", ""], ["button", "LOG_18", ""], ["button", "LOG_19", ""], ["button", "LOG_20", ""], ["button", "LOG_21", ""], ["button", "LOG_22", ""], ["button", "LOG_23", ""], ["button", "LOG_24", ""], ["button", "LOG_25", ""], ["button", "LOG_26", ""], ["button", "LOG_27", ""], ["button", "LOG_28", ""], ["button", "LOG_29", ""], ["button", "LOG_30", ""], ["button", "LOG_31", ""], ["button", "LOG_32", ""], ["button", "LOG_33", ""], ["button", "LOG_34", ""], ["button", "LOG_35", ""], ["button", "LOG_36", ""], ["button", "LOG_37", ""], ["button", "LOG_38", ""], ["button", "LOG_39", ""]]},
+    {"name": "QR", "kind": "canvas", "title": "Log", "buttons": [["BTN_QR_NEXT", "Next page"], ["BTN_QR_PREV", "Previous page"], ["BTN_QR_SIZE", "Code size"]]}
   ],
   "settings": [
     {"key": "enabled", "label": "Enabled", "type": "bool", "default": true},
