@@ -381,7 +381,7 @@ test('the car is asked for a mode and nothing else, in the car\'s own request', 
     assert.ok(!/setInterval/.test(main + fs.readFileSync(path.join(APP, 'logic.js'), 'utf8') + fs.readFileSync(path.join(APP, 'carplay.js'), 'utf8')), 'no polling');
     // two calls: CarPlay's screen on a NAV / MAP press (navCarplay, mapCarplay), an HMI screen by its number (Apps on MENU held; CarPlay's, trace.js), nothing else
     assert.deepStrictEqual(main.match(/signals\.call\([^)]*\)/g), ["signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context }, 3000)",
-        "signals.call(cp.proxy, 'requestProjectedScreen', { url: '' }, 4000)"]);
+        "signals.call(cp.proxy, 'requestProjectedScreen', { url: url || '' }, 4000)"]);
 });
 
 test('the screen lines, in English and (with the language set) Russian', () => {
@@ -412,7 +412,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.4.2');
+    assert.strictEqual(spec.version, '0.4.3');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
@@ -489,13 +489,13 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     // carplay.js (request(key), longMs) and holds.js (Mobile devices) are ahead of iDrive Buttons, which waits for the owner (2026-12-25)
     [['trace.js', 'trace.js'], ['screens.js', 'screens.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'choice'); assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'carplay', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
+    ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'choice'); assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
     assert.strictEqual(by.noPhone.default, 'none'); assert.deepStrictEqual(by.noPhone.options.map((o) => o[0]), ['none', 'com', 'mobile']);
     assert.strictEqual(by.noPhoneWhen.default, 'both'); assert.deepStrictEqual(by.noPhoneWhen.options.map((o) => o[0]), ['both', 'hold']);
     assert.strictEqual(by.carplayDelay.default, 0);
-    ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
+    ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
     assert.strictEqual(by.carplaySecond.default, false);
-    ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
+    ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
     assert.deepStrictEqual(by.knobHold.options.map((o) => Number(o[0])), [300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500]);
     assert.strictEqual(by.knobHold.default, '700');
     assert.deepStrictEqual(by.knobHold.options.filter((o) => o[0] !== o[1]), [['700', '700 (recommended)']]);
@@ -755,7 +755,7 @@ testAsync('noPhone in the app: NAV, a key and a tilt open COM without an iPhone,
         Object.assign(cfg, { keys: true, noPhone: true, navCarplay: true, menuHold: '200', knobHold: '300', com: 'carplay', knobLeft: 'carplay' }, over);
         const signals = { set: async () => ({}), on: async (p, n, fn) => { r.on[n] = fn; },
             watch: async (i, n, x) => { Object.assign(r.h, x || {}); return { available: true, proxy: { iface: i, isAvailable: () => true, getValue: async (f) => (f === 'currentGraphicalContext' ? { visibleContext: r.front } : 'HOME') } }; },
-            call: async (p, m, a) => { r.calls.push(a.context ? a.context.visibleContext : 'carplay'); if (a.context) r.front = a.context.visibleContext; return a.context ? { errorCode: 'OK' } : { RequestProjectedScreenError: 'NO_ERROR' }; } };
+            call: async (p, m, a) => { r.calls.push(a.context ? a.context.visibleContext : a.url ? 'carplay ' + a.url : 'carplay'); if (a.context) r.front = a.context.visibleContext; return a.context ? { errorCode: 'OK' } : { RequestProjectedScreenError: 'NO_ERROR' }; } };
         global.__admoNp.background({ settings: { get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; }, onChange() {} }, signals, spec, dataDir: S, log: QUIET });
         await wait(40);
         r.key = async (n, ms) => { const v = (s) => { const o = {}; for (let i = 1; i < 8; i++) o['frontOperationButton' + i] = i === n ? s : IDLE; return o; }; r.h.statusPushButtonsState(v(SHORT)); await wait(ms); r.h.statusPushButtonsState(v(IDLE)); };
@@ -770,7 +770,7 @@ testAsync('noPhone in the app: NAV, a key and a tilt open COM without an iPhone,
         (async () => { const r = await known(15); await r.key(4, 260); await wait(3500); assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay'), 'an iPhone is there'); })(),
         (async () => { const r = await boot(); await r.key(6, 100); await wait(3400); assert.strictEqual(r.calls.pop(), 20003); assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay'), 'not known: CarPlay first'); })(),
         (async () => { const r = await boot(); await r.key(6, 100); await wait(300); r.on.onScreenChange({ screenOwner: 'PROJECTED' }); await wait(3200); assert.ok(r.calls.every((c) => c === 'carplay'), 'CarPlay came'); })(),
-        (async () => { const r = await boot({ noPhone: false, _phoneSeen: 3 }); r.h.entryButtonSetup(0); await r.key(6, 100); await wait(3400); assert.ok(r.calls.length && r.calls.indexOf(20003) < 0, 'off: as before'); })(),
+        (async () => { const r = await boot({ noPhone: false, _phoneSeen: 3 }); r.h.entryButtonSetup(0); await r.key(6, 100); await wait(3400); assert.deepStrictEqual(r.calls, [], 'off and no iPhone: CarPlay not asked (0.4.3), BMW keeps the key'); })(),
         (async () => { const r = await boot(); r.h.entryButtonSetup(0); r.h.entryButtonSetup(15); assert.strictEqual(r.cfg._phoneSeen, 3); })(),
     ]);
 });
@@ -790,7 +790,7 @@ testAsync('Mobile devices (20214) on a short press and without an iPhone; the ga
         Object.assign(cfg, { keys: true, menuHold: '200' }, over);
         const signals = { set: async () => ({}), on: async (p, x, fn) => { r.on[x] = fn; },
             watch: async (i, x, h) => { Object.assign(r.h, h || {}); return { available: true, proxy: { iface: i, isAvailable: () => true, getValue: async (f) => (f === 'currentGraphicalContext' ? { visibleContext: r.front } : 'HOME') } }; },
-            call: async (p, m, a) => { r.calls.push(a.context ? a.context.visibleContext : 'carplay'); if (a.context) r.front = a.context.visibleContext; return a.context ? { errorCode: 'OK' } : { RequestProjectedScreenError: 'NO_ERROR' }; } };
+            call: async (p, m, a) => { r.calls.push(a.context ? a.context.visibleContext : a.url ? 'carplay ' + a.url : 'carplay'); if (a.context) r.front = a.context.visibleContext; return a.context ? { errorCode: 'OK' } : { RequestProjectedScreenError: 'NO_ERROR' }; } };
         process.env.MGU_NBG_GATE = r.file;
         global.__admoMob.background({ settings: { get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; }, onChange() {} }, signals, spec, dataDir: S, log: QUIET });
         delete process.env.MGU_NBG_GATE;
@@ -865,6 +865,54 @@ testAsync('Mobile devices (20214) on a short press and without an iPhone; the ga
     r.h.entryButtonSetup(15); r.cfg.noPhoneWhen = 'hold'; await wait(250);
     assert.strictEqual(r.gate(), 'nav map+', 'with an iPhone: as always');
     r.cfg.keys = false;                // Mobile devices' focus is read every 2 s while it is chosen: off, the test can end
+    // 0.4.3: the iPhone gone right after CarPlay was asked for by a hold: no more requests, BMW's Home screen asked for
+    r = await boot({ menu: 'carplay', _phoneSeen: 3 }); r.h.entryButtonSetup(15); await wait(50);
+    r.key(1, 700); await wait(250);
+    assert.deepStrictEqual(r.calls, ['carplay'], 'MENU held: CarPlay');
+    r.h.entryButtonSetup(0); await wait(700);
+    assert.deepStrictEqual(r.calls, ['carplay'], 'gone: not asked again');
+    await wait(1200);
+    assert.deepStrictEqual(r.calls, ['carplay', 20000], 'then BMW\'s Home');
+    // the car says there is no iPhone: CarPlay is not asked for (nothing set for none); a hold later on is nothing
+    r.calls.length = 0; await r.key(1, 400); await wait(800);
+    assert.deepStrictEqual(r.calls, [], 'no iPhone: nothing asked');
+    // the same with a short hold, and with "No iPhone: open" set: that screen
+    r = await boot({ menu: 'carplay', _phoneSeen: 3 }); r.h.entryButtonSetup(15); await r.key(1, 300); await wait(200);
+    r.calls.length = 0; r.h.entryButtonSetup(0); await wait(1800);
+    assert.ok(r.calls.indexOf(20000) >= 0, 'within 10 s: Home');
+    r = await boot({ menu: 'carplay', noPhone: 'com', _phoneSeen: 3 }); r.h.entryButtonSetup(15); await r.key(1, 300); await wait(200);
+    r.calls.length = 0; r.h.entryButtonSetup(0); await wait(1800);
+    assert.deepStrictEqual(r.calls, [20003], 'No iPhone: open COM menu: that one instead of Home');
+    // 0.4.3: an app of CarPlay (NAV Probe 0.5.3 found the urls): on a press and on a hold, hidden like CarPlay
+    r = await boot({ navCarplay: 'cpmaps', mapCarplay: 'cpnow', menu: 'cpphone', mapHold: 'cpmusic' }); r.h.entryButtonSetup(15); await wait(250);
+    assert.strictEqual(r.gate(), 'nav map+');
+    await r.key(6, 100); await wait(300);
+    assert.strictEqual(r.calls[0], 'carplay maps:', 'NAV: CarPlay maps');
+    assert.ok(r.calls.every((c) => c === 'carplay maps:'), 'the repeats too: ' + r.calls);
+    await wait(2600); r.calls.length = 0; await r.key(7, 100); await wait(300);
+    assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay nowplaying:'), 'MAP: now playing: ' + r.calls);
+    await wait(2600); r.calls.length = 0; await r.key(7, 700); await wait(300);
+    assert.ok(r.calls.indexOf('carplay music:') >= 0, 'MAP held: CarPlay audio: ' + r.calls);
+    r.calls.length = 0; await r.key(1, 400); await wait(300);
+    assert.ok(r.calls.indexOf('carplay mobilephone:') >= 0, 'MENU held: CarPlay calls: ' + r.calls);
+    r.cfg.keys = false;
+    // no iPhone and nothing set for none: none of them is asked for
+    r = await boot({ navCarplay: 'cpmaps', menu: 'cpmusic', _phoneSeen: 3 }); r.h.entryButtonSetup(0); await wait(250);
+    assert.strictEqual(r.gate(), null);
+    await r.key(6, 100); await wait(300); await r.key(1, 400); await wait(300);
+    assert.deepStrictEqual(r.calls, [], 'no iPhone: no CarPlay app asked for');
+    r.cfg.keys = false;
+    // CarPlay's window (21238) in front with CarPlay saying NATIVE: black; 2 s later BMW's Home. With CarPlay on it: left alone
+    r = await boot({}); r.on.onScreenChange({ screenOwner: 'NATIVE' });
+    r.h.currentGraphicalContext({ visibleContext: 21238, focusIndex: 0, listIndex: 1 }); await wait(1500);
+    assert.deepStrictEqual(r.calls, [], 'not yet');
+    await wait(700); assert.deepStrictEqual(r.calls, [20000], 'empty CarPlay window: Home');
+    r.calls.length = 0; r.h.currentGraphicalContext({ visibleContext: 21238 }); await wait(500); r.h.currentGraphicalContext({ visibleContext: 20000 }); await wait(2000);
+    assert.deepStrictEqual(r.calls, [], 'left in time: nothing');
+    r.on.onScreenChange({ screenOwner: 'PROJECTED' }); r.h.currentGraphicalContext({ visibleContext: 21238 }); await wait(2300);
+    assert.deepStrictEqual(r.calls, [], 'CarPlay on the screen: nothing');
+    r = await boot({}); r.h.currentGraphicalContext({ visibleContext: 21238 }); await wait(2300);
+    assert.deepStrictEqual(r.calls, [], 'CarPlay\'s owner not known: nothing');
     // gate.js alone: a write when the words change, a touch otherwise; a failure logged once
     const { createGate } = require(path.join(APP, 'gate.js'));
     const ops = [], logs = [];
