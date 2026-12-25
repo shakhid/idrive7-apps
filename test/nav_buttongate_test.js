@@ -41,7 +41,7 @@ const reset = () => { fs.rmSync(LOG, { recursive: true, force: true }); fs.mkdir
 reset();
 assert.strictEqual(run(3).trim(), 'calls 9 bad 0');
 let l = log();
-assert(/^\d{13} start nav-buttongate 0\.2\.2 pid \d+ hook ok$/.test(l[0]), l[0]);
+assert(/^\d{13} start nav-buttongate 0\.2\.3 pid \d+ hook ok$/.test(l[0]), l[0]);
 assert(/^\d{13} new b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[1]), l[1]);
 assert(/^\d{13} ccu b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[2]), 'the buttons as they changed');
 assert(/^\d{13} new b508\.8002 t02 i0001 len 5: 05 00 10 00 00$/.test(l[3]), 'the knob: its first message only');
@@ -84,6 +84,13 @@ assert.deepStrictEqual(raw('0 00 00 00 00 00 00 00 07\n0 00 00 00 01 01 00 00 07
     ['00 00 00 00 00 00 00 07', '00 00 00 00 00 00 00 07', '00 00 00 01 00 00 00 07', '00 00 00 02 00 00 00 07', '00 00 00 00 00 00 00 07'], 'COM held 2 s: BMW\'s COM menu; MEDIA (+) stays hidden');
 gate('nav map');
 assert.deepStrictEqual(raw('0 00 00 00 00 00 00 00 07\n0 00 00 00 01 01 00 00 07\n'), ['00 00 00 00 00 00 00 07', '00 00 00 01 01 00 00 07'], 'not named: COM and MEDIA are the HMI\'s');
+
+// 0.2.3: the wheel's keys (0xb505): each change written once, never the menu key, the roller; nothing changed, also with the gate fresh
+reset();
+assert.deepStrictEqual(execFileSync(HMI, ['any'], { encoding: 'utf8', env: Object.assign({}, process.env, { LD_PRELOAD: SO }),
+    input: ['b505 8003 00', 'b505 8003 01', 'b505 8003 01', 'b505 8004 01', 'b505 8003 02', 'b505 8003 00', 'b505 8005 01', 'b505 8007 80', 'b505 8008 01'].map((x) => '0 ' + x).join('\n') + '\n' }).trim().split('\n'),
+['00', '01', '01', '01', '02', '00', '01', '80', '01'], 'all passed on as they are');
+assert.deepStrictEqual(log().filter((x) => / wheel /.test(x)).map((x) => x.replace(/^\d+ wheel /, '')), ['8003 1: 00', '8003 1: 01', '8004 1: 01', '8003 1: 02', '8003 1: 00'].map((x) => 'b505.' + x.slice(0, 4) + ' t02 i0001 len ' + x.slice(5)));
 fs.rmSync(GATEF, { force: true });
 
 // the line limit, and the size limit (256 KB, then a new file and one old one)
@@ -117,11 +124,11 @@ vers.forEach((v) => {
     if (m[1] === 'GLIBC') assert(n[0] === 2 && (n[1] || 0) <= 27, v + ': the unit has glibc 2.27');
     if (m[1] === 'GLIBCXX') assert((n[2] || 0) <= 24, v + ': the unit has GCC 7\'s libstdc++');
 });
-assert(/nav-buttongate 0\.2\.1: hides a short NAV\/MAP\/COM\/MEDIA press/.test(sh('strings', [bin])), 'the committed library is this version');
+assert(/nav-buttongate 0\.2\.3: hides a short NAV\/MAP\/COM\/MEDIA press/.test(sh('strings', [bin])), 'the committed library is this version');
 
 // the Store package: files, units, drop-in; the guard as mgu-inputgate's with our names
 const comp = JSON.parse(fs.readFileSync(path.join(DIR, 'component.json'), 'utf8'));
-assert.strictEqual(comp.version, '0.2.2');
+assert.strictEqual(comp.version, '0.2.3');
 assert.strictEqual(comp.title, 'iDrive Buttons Service');
 assert.deepStrictEqual(comp.restart, [], 'an install restarts nothing: it loads at the next start');
 sh('python3', [path.join(ROOT, 'release', 'pack_tool.py'), DIR, T]);
@@ -136,7 +143,7 @@ const tool = ext.components.find((c) => c.id === 'nav-buttongate');
 assert(tool && tool.kind === 'tool' && tool.title === comp.title, 'in the Store under its new name');
 assert.strictEqual(tool.description, comp.description, 'the owner (2026-12-25): short, in English only');
 assert(/^Needed for iDrive Buttons and Auto Drive Mode\./.test(comp.description));
-assert(!ext.components.some((c) => c.id === 'nav_probe') && ext.removed.indexOf('nav_probe') >= 0, 'NAV Probe left the Store again after the CarPlay url test (2026-12-25)');
+assert(ext.removed.indexOf('nav_probe') < 0 && ext.components.some((c) => c.id === 'nav_probe' && c.requires['nav-buttongate'] === '0.2.3'), 'NAV Probe back for the voice key test (0.5.4), with the service');
 
 fs.rmSync(T, { recursive: true, force: true });
 console.log('nav button gate: ok');

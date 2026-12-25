@@ -8,8 +8,6 @@ then is hidden from the HMI (01 becomes 00). Held 2 s, the HMI gets the press af
 hidden also when held (the app has its own action for the hold). The app's own copy of the event is never changed.
 The file old, missing or empty: everything as without the tool. 0.1.0 only wrote down (the log below is still kept).
 
-hort NAV or MAP press from the HMI) comes only after the owner has seen these lines.
-
 Modelled on `mgu-inputgate` (cauliflowermossgrape/idrive7-apps, `kit/renderd/inputgate`):
 
 - the same hook, `CommonAPI::SomeIP::Connection::handleProxyReceive`; the next definition is called with
@@ -25,6 +23,8 @@ The log (`/var/opt/nav-buttongate/log/hmi.log`): at most 5000 lines per HMI star
 service.method, message type, instance, length and the payload bytes in hex (as the car sent them). `new` is the first
 time each service/method pair passes the hook (bytes for FrontCCU only); `ccu` is a change of FrontCCU's buttons (not the
 repeats) or another FrontCCU message but the knob's (`0x8002`); `key` is a change where NAV or MAP was hidden.
+`wheel` (0.2.3, read only) is a change of one of the steering wheel's keys (SteeringWheelPushButton `0xb505`), but the menu
+key, the roller's steps and its press: to see what the HMI gets for the voice key.
 
 Build: `./build.sh` (g++ 7 and glibc 2.27 from Ubuntu 18.04, the head unit's glibc; downloads the packages into
 `/tmp/bionic` the first time). Test: `node test/nav_buttongate_test.js` (builds the library for this machine with a

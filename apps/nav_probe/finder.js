@@ -289,6 +289,26 @@ function openers(db) {
     return lines;
 }
 
+/**
+ * voice(db) -> lines for "can Siri be started, and what is the wheel's voice key" (0.5.4): the key's and the BMW
+ * assistant's fields with their ids and types, then every interface about speech, voice or CarPlay with its methods.
+ */
+const VOICE = [
+    ['de.bmw.infotainment.controlelements.SteeringWheelPushButton', 'fields', ['statusPTTButton1']],
+    ['de.bmw.infotainment.speech.dialog.Dialog', 'fields', ['dialogState', 'mode']],
+];
+const VOICE_NAMES = /(speech|voice|siri|ptt|pushtotalk|assistant|carplay)/i;
+function voice(db) {
+    const ifs = ifacesOf(db);
+    const lines = calls(db, VOICE);
+    Object.keys(ifs).sort().forEach((iface) => {
+        const u = ifs[iface] || {};
+        const ms = names(u.methods), hit = VOICE_NAMES.test(iface) ? ms : ms.filter((n) => VOICE_NAMES.test(n));
+        if (lines.length < 140 && (VOICE_NAMES.test(iface) || hit.length)) lines.push(...packed(short(iface) + ' M', hit.map((n) => signature(n, entryOf(u, 'methods', n)))));
+    });
+    return lines;
+}
+
 /** one live value as screen lines: 'HH:MM:SS.mmm name {json}' wrapped. */
 const eventLines = (time, name, value) => wrap(time + ' ' + name + ' ' + json(value === undefined ? null : value));
 
@@ -305,4 +325,4 @@ function services(subs) {
     return out.length ? out : ['(no services yet)'];
 }
 
-module.exports = { scan, detail, shape, findDef, refsOf, TARGETS, eventLines, services, WIDE, CORE, packed, calls, CALLS, buildArgs, defaultOf, json, openers, signature, wrap };
+module.exports = { scan, detail, shape, findDef, refsOf, TARGETS, eventLines, services, WIDE, CORE, packed, calls, CALLS, buildArgs, defaultOf, json, openers, signature, wrap, voice };
