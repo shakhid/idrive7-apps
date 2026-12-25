@@ -45,6 +45,7 @@ const qrlog = require('./kit/qrlog');
 const { createContexts } = require('./context');
 const { createButtons } = require('./buttons');
 const { createScreens } = require('./screens');
+const { createMedia } = require('./media');
 const hmilog = require('./hmilog');
 const { t, getLanguage } = require('./kit/i18n');
 const { scan, detail, shape, eventLines, services, calls, buildArgs, json, openers, wrap, voice } = require('./finder');
@@ -59,12 +60,13 @@ const LIVE = [
     { iface: 'de.bmw.infotainment.navigation.guiding.Guidance', inst: 'Main_Instance', fields: ['guidanceState', 'guidingProvider'] },
     { iface: 'de.bmw.infotainment.hmi.hmicontext.HMIContext', inst: 'HMI_CID', fields: ['currentActiveApplication', 'currentGraphicalContext'] },
     // 0.5.4: the wheel's voice key and BMW's assistant
-    { iface: 'de.bmw.infotainment.controlelements.SteeringWheelPushButton', inst: '1', fields: ['statusPTTButton1'] },
+    { iface: 'de.bmw.infotainment.controlelements.SteeringWheelPushButton', inst: '1', fields: ['statusPTTButton1', 'statusSearchSwitch1'] },
     { iface: 'de.bmw.infotainment.speech.dialog.Dialog', inst: 'HMISpeechHU', fields: ['dialogState'] },
 ];
 // the voice key test: what its page shows (the others stay in the QR events), and what its short QR text keeps
-const VOICE = { 'WHEEL.statusPTTButton1': 'Voice key', 'CP.projectedSpeechActive': 'Siri', 'VOICE.dialogState': 'BMW assistant' };
-const VOICE_LINES = /(^====|^----|^no |WHEEL\.|VOICE\.| CP\.)/;
+const VOICE = { 'WHEEL.statusPTTButton1': 'Voice key', 'WHEEL.statusSearchSwitch1': 'Track keys', 'CP.projectedSpeechActive': 'Siri', 'VOICE.dialogState': 'BMW assistant' };
+const VOICE_LINES = /(^====|^----|^no |WHEEL\.|VOICE\.| CP\.| TRACK )/;
+const SOURCES = 'de.bmw.infotainment.entertainment.mediasource.MediaSource', PLAYER = 'de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer';
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager', OPEN = 'requestProjectedScreen';
 // requestProjectedScreen's url, one after another per press of Open CarPlay ("" = CarPlay as it was left)
 const URLS = ['', 'maps:', 'music:', 'nowplaying:', 'mobilephone:'];
@@ -218,7 +220,7 @@ function background(bg) {
     };
     // the HMI's screens: read and asked for on the first interface that answers
     const proxies = {};
-    const proxyOf = (iface, inst) => proxies[iface] || (proxies[iface] = bg.signals.proxy(iface, inst).catch((e) => { delete proxies[iface]; throw e; }));
+    const proxyOf = (key, inst, iface) => proxies[key] || (proxies[key] = bg.signals.proxy(iface || key, inst).catch((e) => { delete proxies[key]; throw e; }));
     const field = (iface, inst) => proxyOf(iface, inst).then((p) => p.getValue('currentGraphicalContext', 1500));
     const request = (iface, inst) => (who, context) => proxyOf(iface, inst).then((p) => bg.signals.call(p, 'requestGraphicalContext', { initiator: who, context }, 3000));
     const targetFile = path.join(bg.dataDir || '.', 'nav_probe-apps.json');
@@ -255,10 +257,25 @@ function background(bg) {
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
         now: () => Date.now(), setTimeout, clearTimeout,
     });
+    // 0.5.5: next / previous track, on a button of the page only
+    const player = (inst) => proxyOf(PLAYER + '/' + inst, inst, PLAYER);
+    const media = createMedia({
+        setTimeout,
+        player: (inst) => player(inst).then((p) => ({ call: (m, a) => bg.signals.call(p, m, a, 3000), get: (f) => p.getValue(f, 1500) })),
+        log: (l) => {
+            push(wrap(stamp(new Date()) + ' ' + l));
+            said.push([stamp(new Date()), 'Track', l.replace(/^TRACK ITEM_/, '')]);
+        },
+        changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
+    });
+    const warm = () => { const i = media.instance(); if (i) player(i).catch((e) => log.warn('player: ' + (e && e.message || e))); };
+    const watchSources = () => bg.signals.watch(SOURCES, '1', {
+        sources: (v) => { media.onSources(v); warm(); }, activeSourceId: (v) => { media.onActive(v); warm(); },
+    }, log).then((sub) => { subs[SOURCES] = sub || null; warm(); });
     // connected ahead of the first press: a service answers only some time after its proxy is made
     const connect = () => [['hmicontext.HMIContext', 'HMI_CID'], ['hmicontext2.HMIContext2', '1'], ['hmicontrol.HMIControl', 'HMI_CID'], ['hmicontrol2.HMIControl2', '1'], [DIAG, 'Inst1']]
         .reduce((p, x) => p.then(() => proxyOf(x[0] === DIAG ? DIAG : HMI + x[0], x[1])).catch((e) => log.warn(x[0] + ': ' + (e && e.message || e))), Promise.resolve());
-    watching.then(readUseCases).then(connect).catch((e) => log.warn('use cases: ' + (e && e.message || e)));
+    watching.then(watchSources).catch((e) => log.warn('sources: ' + (e && e.message || e))).then(readUseCases).then(connect).catch((e) => log.warn('use cases: ' + (e && e.message || e)));
     // what the app's installed interface (someipInterfaces, made at install) says about the call and the event
     const installed = () => {
         try {
@@ -298,6 +315,7 @@ function background(bg) {
         events: () => events,
         // 0.5.4: the voice key, Siri and BMW's assistant: the changes for the page, and the short QR text
         said: () => said,
+        media,
         voiceEvents: () => {
             let keep = false;
             return events.filter((l) => (/^  /.test(l) ? keep : (keep = VOICE_LINES.test(l)))).slice(-120);
@@ -407,7 +425,7 @@ mgu.run({
         /* 0.5.4: the voice key test, large for a photo: the newest changes, the last one at the bottom */
         function drawVoice(cv, th) {
             const rows = bgx.said().slice(-7);
-            cv.text(t('Press and hold the voice key, then press QR codes'), 40, 112, 30, th.dim);
+            cv.text(t('Voice key, track keys on the wheel, then QR codes') + '   ' + t('Player') + ': ' + (bgx.media.instance() || '-'), 40, 112, 30, th.dim);
             rows.forEach((x, i) => cv.text(x[0] + '   ' + t(x[1]) + ': ' + x[2], 40, 166 + i * 48, 34, x[1] === 'Voice key' ? th.accent : th.text, { font: 'bold', literal: true }));
         }
 
@@ -428,6 +446,9 @@ mgu.run({
             dirty = false;
         }
         const go = () => { dirty = true; return render(); };
+        const track = (fn) => () => { voiceView = true; auto = false; go(); return fn().then(go); };
+        ui.onClick('BTN_TNEXT', track(bgx.media.next));
+        ui.onClick('BTN_TPREV', track(bgx.media.prev));
         ui.onClick('BTN_VOICE', () => { voiceView = true; auto = false; return go(); });
         ui.onClick('BTN_QR', () => { voiceView = false; openView = false; voiceQr = true; m = QR_EVENTS; n = 0; auto = true; flipAt = Date.now(); qrLoad(); return go(); });
         ui.onClick('BTN_REC', () => { voiceView = false; openView = false; bgx.screens.toggle(); m = SCREENS_VIEW; n = 0; auto = false; return go(); });
