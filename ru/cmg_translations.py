@@ -908,6 +908,49 @@ for _s in (2, 3, 4):
     for _h in range(0, _s + 1):
         NEW_2212['Cancel held %d / %d s' % (_h, _s)] = 'Кнопка отмены круиза удерживается %d / %d с' % (_h, _s)
 
+# --- оригинал d44cbdc (25.12.2026): Redline 2.2.9, Ambient config 2.8.34, Live Data 1.2.28, Engine Config 0.9.32 ---
+NEW_2512 = {
+    # Ambient config: строки M1 / M2 на вкладке режимов
+    "The driving mode's colour": 'Цвет режима движения',
+    # Redline: время и температура между стрелками, температура впуска на HUD
+    'PERFECT SHIFT': 'ИДЕАЛЬНО',  # полная фраза не помещалась на HUD
+    'Time and outside temperature': 'Время и наружная температура',
+    'the time and the outside temperature': 'время и наружная температура',
+    'Intake air temperature (from the engine unit)': 'Температура впускного воздуха (из блока двигателя)',
+    # Live Data: прямая связь с блоком двигателя
+    "Direct engine link (beta): quicker reads over the car's network": 'Прямая связь с двигателем (бета): быстрее чтение по сети автомобиля',
+    # Live Data: вкладка Log (запись значений в таблицу)
+    'Log': 'Запись',
+    'Start log': 'Начать запись',
+    'Stop log': 'Остановить запись',
+    'Values': 'Значения',
+    'Values to record': 'Что записывать',
+    'All gauges': 'Все приборы',
+    'Saved logs': 'Сохранённые записи',
+    'row|rows': 'строка|строки|строк',
+    'MB': 'МБ',
+    'Copying...': 'Копирование...',
+    'Copy to a USB stick': 'Скопировать на флешку',
+    'Tap again to delete it': 'Нажмите ещё раз, чтобы удалить',
+    'Delete this log': 'Удалить эту запись',
+    'knob: scroll  ·  press: open': 'контроллер: прокрутка  ·  нажатие: открыть',
+    'No values chosen: make a screen on the Gauges tab first': 'Значения не выбраны: сначала создайте экран на вкладке «Приборы»',
+    "Not started: the head unit's storage is nearly full": 'Не начато: память головного устройства почти заполнена',
+    'Not started: delete a saved log first': 'Не начато: сначала удалите одну из сохранённых записей',
+    'Not started: the file cannot be written': 'Не начато: не удаётся записать файл',
+    'Stopped: the clock was set back': 'Остановлено: часы переведены назад',
+    'Stopped: an hour is the longest': 'Остановлено: запись длится не больше часа',
+    'Stopped: the file is full': 'Остановлено: файл заполнен',
+    "Stopped: the head unit's storage is nearly full": 'Остановлено: память головного устройства почти заполнена',
+    'Stopped: the file cannot be written': 'Остановлено: не удаётся записать файл',
+    'Stopped: the app was left': 'Остановлено: вы вышли из приложения',
+    'Stopped: the app closed': 'Остановлено: приложение закрыто',
+    'The USB stick is full': 'Флешка заполнена',
+    'The USB stick cannot be written to': 'Не удаётся записать на флешку',
+    'No USB stick found': 'Флешка не найдена',
+    'Copied to the USB stick, folder LiveData': 'Скопировано на флешку, папка LiveData',
+}
+
 SPECIAL_ABBREVIATIONS = {}
 
 
@@ -958,7 +1001,7 @@ def fork_rows():
 
 def all_words():
     merged = fork_rows()
-    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC, NEW_2012, NEW_2112, NEW_2112B, NEW_2212):
+    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC, NEW_2012, NEW_2112, NEW_2112B, NEW_2212, NEW_2512):
         merged.update(table)
     return merged
 

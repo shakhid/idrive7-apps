@@ -7,7 +7,7 @@
       "description": "Полноэкранный тахометр с индикаторами переключения, передачей, оценкой переключений и защитой холодного двигателя от высоких оборотов; время переключений, тяга на каждой передаче и kickdown; HUD от @biscotit."
     }
   },
-  "version": "2.2.4",
+  "version": "2.2.9",
   "vendor": "custom",
   "autostart": true,
   "loggingId": "OA97",
@@ -32,7 +32,10 @@
     },
     "de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance": {
       "_optional": "the HUD's blind spot warnings",
-      "lateralCollisionAvoidanceQualifiers": "s"
+      "lateralCollisionAvoidanceQualifiers": "s",
+      "_broadcasts": [
+        "requestWarningSteeringWheelExteriorMirror"
+      ]
     },
     "de.bmw.infotainment.vehicle.CDS": {
       "statusEngineSpeed2": "rs",
@@ -1152,7 +1155,8 @@
           true
         ],
         "hudIndMiddle": [
-          "clock"
+          "clock",
+          "clocktemp"
         ]
       },
       "options": [
@@ -1459,6 +1463,10 @@
           "Time"
         ],
         [
+          "clocktemp",
+          "Time and outside temperature"
+        ],
+        [
           "frost",
           "Snowflake at 3 °C or colder"
         ],
@@ -1485,7 +1493,8 @@
           true
         ],
         "hudIndMiddle": [
-          "clock"
+          "clock",
+          "clocktemp"
         ]
       },
       "group": "HUD: indicators",
@@ -1997,6 +2006,22 @@
       "label": "Gearbox",
       "type": "bool",
       "default": true,
+      "when": {
+        "hud": [
+          "on",
+          "test"
+        ],
+        "hudAll": [
+          true
+        ]
+      },
+      "group": "HUD: readouts"
+    },
+    {
+      "key": "hudShowIat",
+      "label": "Intake air temperature (from the engine unit)",
+      "type": "bool",
+      "default": false,
       "when": {
         "hud": [
           "on",

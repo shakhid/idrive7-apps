@@ -13,6 +13,7 @@ Redline, Engine Config. Русский словарь и база кодов о�
 Версии русских сборок совпадают с версиями оригинала.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -160,6 +161,9 @@ def main():
     rl = SRC / 'apps' / 'redline'
     patch(rl / 'main.js', "[['close', 'Close'], ['normal', 'Normal'], ['wide', 'Wide']]", "[['close', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']]",
           'индикаторы: зазор «Narrow» вместо «Close»')
+    # в main.js Redline оригинал не подключает переводчик: без этой строки вкладка «Индикаторы» падала (наши 2.2.3 и 2.2.4)
+    patch(rl / 'main.js', "const Sheet = require('./kit/sheet');\n",
+          "const Sheet = require('./kit/sheet');\nconst { t: translate } = require('./kit/i18n');\n", 'подключение переводчика')
     # Redline: пример на вкладке «Индикаторы» склеивается из частей — переводим шаблоном и каждую часть отдельно
     patch(rl / 'main.js', "'A sample: the left turn signal and ' + mid", "translate('A sample: the left turn signal and {x}').replace('{x}', translate(mid))",
           'индикаторы: образец шаблоном')
@@ -169,6 +173,18 @@ def main():
           "cv.text(translate('Steering wheel: {x}').replace('{x}', translate(v.wheel.text)), 24, G.TOP + 24, 15, "
           "v.wheel.mode === 'learn' ? (t.warn || '#d29922') : t.dim, { font: 'label', literal: true });",
           'ярлык руля: «Steering wheel: {x}» шаблоном')
+    # Redline: на «Тахометре» под подпись 114 px, «Охлаждающая жидкость» ложится на соседнюю «IAT» — по-русски «ОЖ»
+    patch(rl / 'main.js', "['IAT', air, t.text, 270]].forEach(([name, c, col, x]) => {\n",
+          "['IAT', air, t.text, 270]].forEach(([name, c, col, x]) => {\n"
+          "                if (name === 'Coolant' && require('./kit/i18n').getLanguage() === 'ru') name = 'ОЖ';\n",
+          'тахометр: короткое «ОЖ»')
+    # Live Data: вкладка Log склеивает «2:05 min  ·  0.4 MB» и число строк — единицы и форма слова отдельно
+    ld = SRC / 'apps' / 'live_data' / 'main.js'
+    patch(ld, "lasted(l.ms) + ' min  ·  ') + (l.size / 1048576).toFixed(1) + ' MB'",
+          "lasted(l.ms) + ' ' + translate('min') + '  ·  ') + (l.size / 1048576).toFixed(1) + ' ' + translate('MB')", 'запись: минуты и МБ')
+    patch(ld, "lasted(Date.now() - c.at) + ' min  ·  ' + c.rows + ' ' + translate('rows')",
+          "lasted(Date.now() - c.at) + ' ' + translate('min') + '  ·  ' + c.rows + ' ' + plural(c.rows, 'row', 'rows')", 'запись: минуты и число строк')
+    patch(ld, "'Log' + (pg.group === 'log' ? pp(pg) : '')", "translate('Log') + (pg.group === 'log' ? pp(pg) : '')", 'запись: вкладка с номером страницы')
     rspec = json.loads(read(rl / 'app.json'))
     for item in rspec.get('settings', []):
         if item.get('key') == 'hudIndGap' and ['close', 'Close'] in item.get('options', []):
@@ -184,6 +200,10 @@ def main():
             spec['description'] = description
             spec['texts'] = texts
             write(path, json.dumps(spec, ensure_ascii=False, indent=2) + '\n')
+    for path in sorted((SRC / 'apps').glob('*/*.js')):  # шаблоны выше зовут translate(): он должен быть подключён
+        text = read(path)
+        if re.search(r'(?<![\w.])translate\(', text) and not re.search(r'\bt: translate\b|function translate\b|translate =', text):
+            problems.append('%s/%s: translate() не подключён' % (path.parent.name, path.name))
     notice = SRC / 'NOTICE.md'
     text = read(notice) if notice.exists() else NOTICE_HEAD
     if T.NOTICE_LINE not in text:
