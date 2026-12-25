@@ -28,6 +28,8 @@
  *   - Since 0.5.2: Open CarPlay sends a different url on each press, round and round (URLS: "", maps:, music:,
  *     nowplaying:, mobilephone:): which CarPlay app opens for which (for CarPlay maps / audio on a button); the screen
  *     shows the url sent. Record (Screens) and the events show what BMW's own "CarPlay maps" / "CarPlay audio" open.
+ *   - Since 0.5.3: Open CarPlay is the first button (the car shows only the first few) and opens its own page: every press
+ *     with its time, url and answer in large letters, and the next url, for one photo.
  *   - Interfaces, Details, Types: what the head unit's SOME/IP catalog (/etc/oap/someip/someip-interfaces.json) has
  *     about the buttons, CarPlay and the HMI's screens and applications (finder.js).
  *   - QR events, QR catalog: the same as QR codes (the kit's QR log: kit/runtime/qrlog.js) for phone photos or a
@@ -280,6 +282,7 @@ function background(bg) {
         result: () => result,
         installed,
         open,
+        nextUrl: () => URLS[urlAt],
         events: () => events,
         // the latest value of each field on top, then the changes, newest first
         live: () => {
@@ -317,7 +320,8 @@ mgu.run({
         // the QR texts: the events oldest first (the newest stay when they don't all fit), and the catalog's sections
         const qrText = (m) => (m === QR_EVENTS ? ['== Services'].concat(bgx.services(), ['== Events'], bgx.events().slice(-QR_NEWEST), hmilog.lines()).join('\n')
             : ['== Catalog', r.total + ' interfaces'].concat(r.shape || [], ['== Interfaces'], r.ifaces, ['== Details'], r.core, ['== Types'], r.types, ['== Methods'], methods(), ['== Apps search'], bgx.apps()).join('\n'));
-        let lastOpen = '';
+        let lastOpen = '', openView = false;
+        const opens = [];         // the Open CarPlay presses of this start, for the CarPlay page (0.5.3)
         let m = 0, n = 0, size = 1, qrList = null, qrCodes = {}, dirty = true, auto = false, flipAt = 0;
         const isQr = () => m === QR_EVENTS || m === QR_CATALOG;
         const qrLoad = () => {
@@ -374,6 +378,12 @@ mgu.run({
             });
         }
 
+        /* 0.5.3: the CarPlay url test, large for one photo: each press with its url and answer, then the next url */
+        function drawOpen(cv, th) {
+            cv.text(t('Open CarPlay') + ': ' + t('next') + ' "' + bgx.nextUrl() + '"', 40, 116, 34, th.accent, { font: 'bold', literal: true });
+            opens.slice(-6).forEach((x, i) => cv.text(x, 40, 176 + i * 56, 38, th.text, { font: 'bold', literal: true }));
+        }
+
         async function render() {
             const th = ctx.theme();
             const cv = ctx.canvas(W, H).clear(th.bg);
@@ -381,7 +391,8 @@ mgu.run({
             cv.text('NAV Probe ' + ctx.spec.version, 40, 52, 34, th.text, { font: 'bold', literal: true });
             cv.text(t(SECTIONS[m]) + '   ' + (n + 1) + '/' + pageCount() + (lastOpen ? '   ' + t('Open CarPlay') + ': ' + lastOpen : '') + (bgx.contexts.learning() ? '   ' + t('Open Apps and wait 5 seconds') : bgx.contexts.targetId() !== null ? '   Apps: ' + bgx.contexts.targetId() : '') + (bgx.buttons.testing() ? '   ' + t('Hold test') + ': ' + t('on') : '') + (bgx.holdTest() ? '   MENU: ' + t('on') : ''), 330, 52, 30, th.accent, { font: 'bold', literal: true });
             cv.fillRect(24, 68, W - 48, 2, th.tick);
-            if (isQr()) drawQr(cv, th);
+            if (openView && !isQr()) drawOpen(cv, th);
+            else if (isQr()) drawQr(cv, th);
             else if (m === SCREENS_VIEW) drawScreens(cv, th);
             else if (m === BUTTONS_VIEW) drawButtons(cv, th);
             else lines(m).slice(n * LINES, (n + 1) * LINES).forEach((l, i) => cv.text(l, 40, TOP + i * PITCH, 25, th.text, { literal: true }));
@@ -389,20 +400,24 @@ mgu.run({
             dirty = false;
         }
         const go = () => { dirty = true; return render(); };
-        ui.onClick('BTN_REC', () => { bgx.screens.toggle(); m = SCREENS_VIEW; n = 0; auto = false; return go(); });
-        ui.onClick('BTN_SHOW', () => { m = SCREENS_VIEW; n = 0; auto = false; go(); return bgx.screens.show().then(go); });
+        ui.onClick('BTN_REC', () => { openView = false; bgx.screens.toggle(); m = SCREENS_VIEW; n = 0; auto = false; return go(); });
+        ui.onClick('BTN_SHOW', () => { openView = false; m = SCREENS_VIEW; n = 0; auto = false; go(); return bgx.screens.show().then(go); });
         bgx.setOwn(() => ui.isVisible('MAIN'));
         // on the Screens page: the next row
         ui.onClick('BTN_NEXT', () => { if (m === SCREENS_VIEW) bgx.screens.next(); else n = (n + 1) % pageCount(); return go(); });
         ui.onClick('BTN_PREV', () => { n = (n + pageCount() - 1) % pageCount(); return go(); });
-        ui.onClick('BTN_OPEN', () => { lastOpen = '...'; go(); return bgx.open().then((x) => { lastOpen = x; if (m === QR_EVENTS) qrLoad(); return go(); }); });
+        ui.onClick('BTN_OPEN', () => {
+            lastOpen = '...'; openView = true; auto = false; go();
+            const at = new Date().toTimeString().slice(0, 8);
+            return bgx.open().then((x) => { lastOpen = x; opens.push(opens.length + 1 + '. ' + at + '  ' + x); if (m === QR_EVENTS) qrLoad(); return go(); });
+        });
         bgx.setOpenSelf(() => ui.open('MAIN'));
-        ui.onClick('BTN_KEYS', () => { bgx.buttons.toggle(); if (!bgx.screens.selected()) m = BUTTONS_VIEW; n = 0; auto = false; return go(); });
+        ui.onClick('BTN_KEYS', () => { openView = false; bgx.buttons.toggle(); if (!bgx.screens.selected()) m = BUTTONS_VIEW; n = 0; auto = false; return go(); });
         ui.onClick('BTN_FIND', () => { m = EVENTS_VIEW; n = 0; auto = false; return bgx.contexts.learn().then(go); });
         ui.onClick('BTN_APPS', () => bgx.contexts.show().then(go));
         ui.onClick('BTN_HOLD', () => { bgx.toggleHold(); return go(); });
         ui.onClick('BTN_MARK', () => { bgx.mark(); if (m === QR_EVENTS) qrLoad(); return go(); });
-        ui.onClick('BTN_MODE', () => { m = (m + 1) % SECTIONS.length; n = 0; auto = isQr(); flipAt = Date.now(); if (isQr()) qrLoad(); return go(); });
+        ui.onClick('BTN_MODE', () => { openView = false; m = (m + 1) % SECTIONS.length; n = 0; auto = isQr(); flipAt = Date.now(); if (isQr()) qrLoad(); return go(); });
         ui.onClick('BTN_SIZE', () => { size = (size + 1) % SIZES.length; if (isQr()) { n = 0; qrLoad(); } return go(); });
         ui.onClick('BTN_AUTO', () => {
             auto = !auto; flipAt = Date.now();
