@@ -8,10 +8,19 @@
  * (docs/MAINTAINING.md). On a fresh install a short press of NAV or MAP opens CarPlay; "Enabled" off: the keys are the car's.
  * Since 0.2.3 as Auto Drive Mode 0.4.5, with iDrive Buttons Service installed along (release/extra_components.json "requires").
  */
+const os = require('os');
+const path = require('path');
+// the one drawn page (qrpage.js) goes to the HMI as a picture: no connection to the GPU renderer, no timer waiting for it
+process.env.MGU_RENDERER = 'software';
 const mgu = require('./kit/mgu');
 const { createButtons, wireReset } = require('./buttons');
-const { statusLines } = require('./view');
+const { statusLines, tr } = require('./view');
+const applog = require('./applog');
+const svclog = require('./svclog');
+const { createQrPage } = require('./qrpage');
 
+const LOG_FILE = 'idrive_buttons.log';            // the kit's, by the app's id
+const SERVICE_QR = 100;                           // the service's newest lines in the QR codes
 const CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
 const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
@@ -37,7 +46,10 @@ function upgrade(settings) {
 }
 
 function background(bg) {
-    const { settings, signals, log } = bg;
+    const { settings, signals } = bg;
+    // at most 128 KB, as in Auto Drive Mode (applog.js, the same file)
+    const log = applog.createLog(bg.log, { file: path.join(bg.dataDir || '.', LOG_FILE) });
+    log.mark('start: reason ' + (bg.app && bg.app.startReason) + ', the head unit is up ' + Math.round(os.uptime()) + ' s');
     const on = () => settings.get('enabled') !== false;
     const isUp = (s) => { try { return !!(s.proxy.isAvailable ? s.proxy.isAvailable() : s.available); } catch (e) { return false; } };
     upgrade(settings);
@@ -83,5 +95,35 @@ mgu.run({
         if (typeof ui.onFocus === 'function') ui.onFocus((name, on) => { if (name === 'MAIN' && on) show(); });
         ctx.settings.onChange(() => show());
         wireReset(ui, () => { if (bgx) bgx.buttons.resetKeys('menu'); });
+        // the "Log" screen: read when it opens and on its buttons; the service's log there too (svclog.js)
+        const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
+        const fill = (lines) => Promise.all(Array.from({ length: applog.ROWS }, (x, i) => Promise.all([ui.text('LOG_' + i, lines[i] || ''), ui.visible('LOG_' + i, i < lines.length)])));
+        const showLog = (start) => fill(applog.rows(logFile, start));
+        const showService = () => {
+            const lines = svclog.lines(applog.ROWS).reverse();
+            return fill(lines.length ? lines : [tr('No service log: install the service and restart the car', 'Лога сервиса нет: поставьте сервис и перезапустите машину')]);
+        };
+        ui.onClick('BTN_LOG', () => showLog().then(() => ui.open('LOG')));
+        ui.onClick('BTN_LOG_REFRESH', () => showLog());
+        ui.onClick('BTN_LOG_START', () => showLog(true));
+        ui.onClick('BTN_LOG_SERVICE', () => showService());
+        // the log as QR codes for a phone's camera (qrpage.js, as in Auto Drive Mode)
+        const codes = createQrPage({
+            file: logFile, version: ctx.spec.version, name: 'idrive_buttons',
+            extra: () => { const l = svclog.lines(SERVICE_QR); return l.length ? ['== service log (UTC)'].concat(l) : []; },
+        });
+        const showCode = () => { const cv = ctx.canvas(codes.W, codes.H); codes.draw(cv, ctx.theme()); return ui.image('QR_GFX', cv); };
+        // a drawn screen that is not the app's first opens empty without this (Auto Drive Mode 0.3.7)
+        const rowsOf = (name) => {
+            const st = ui.comp(name);
+            if (!st || !st.updateResources) return Promise.resolve();
+            const p = Promise.resolve().then(() => st.updateResources()).catch((e) => ctx.log.warn('screen ' + name + ': ' + (e && e.message || JSON.stringify(e))));
+            return Promise.race([p, new Promise((res) => setTimeout(res, 1500))]);
+        };
+        ui.onClick('BTN_LOG_QR', () => { codes.open(); return rowsOf('QR').then(() => ui.open('QR')).then(showCode); });
+        ctx.loop('QR', 0.5, () => (codes.codes().length ? showCode() : null));
+        ui.onClick('BTN_QR_NEXT', () => { codes.turn(1); return showCode(); });
+        ui.onClick('BTN_QR_PREV', () => { codes.turn(-1); return showCode(); });
+        ui.onClick('BTN_QR_SIZE', () => { codes.nextSize(); return showCode(); });
     },
 });

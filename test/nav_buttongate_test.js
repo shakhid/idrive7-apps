@@ -41,7 +41,7 @@ const reset = () => { fs.rmSync(LOG, { recursive: true, force: true }); fs.mkdir
 reset();
 assert.strictEqual(run(3).trim(), 'calls 9 bad 0');
 let l = log();
-assert(/^\d{13} start nav-buttongate 0\.2\.1 pid \d+ hook ok$/.test(l[0]), l[0]);
+assert(/^\d{13} start nav-buttongate 0\.2\.2 pid \d+ hook ok$/.test(l[0]), l[0]);
 assert(/^\d{13} new b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[1]), l[1]);
 assert(/^\d{13} ccu b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[2]), 'the buttons as they changed');
 assert(/^\d{13} new b508\.8002 t02 i0001 len 5: 05 00 10 00 00$/.test(l[3]), 'the knob: its first message only');
@@ -92,8 +92,8 @@ seq(Array.from({ length: 6000 }, (x, i) => [0, 0, i % 2]));
 l = log();
 assert(/line limit reached/.test(fs.readFileSync(path.join(LOG, 'hmi.log'), 'utf8')));
 const old = fs.readFileSync(path.join(LOG, 'hmi.log.1'), 'utf8').split('\n').filter((x) => x);
-assert(fs.statSync(path.join(LOG, 'hmi.log.1')).size <= 256 * 1024 + 200, 'the old file is about 256 KB');
-assert.strictEqual(old.length + l.length, 5000);
+assert(fs.statSync(path.join(LOG, 'hmi.log.1')).size <= 64 * 1024 + 200, 'the old file is about 64 KB: 128 KB in all');
+assert(old.length && l.length && old.length + l.length < 5000, 'older lines are dropped');
 
 // no log folder: nothing written, the HMI goes on
 fs.rmSync(LOG, { recursive: true, force: true });
@@ -121,7 +121,7 @@ assert(/nav-buttongate 0\.2\.1: hides a short NAV\/MAP\/COM\/MEDIA press/.test(s
 
 // the Store package: files, units, drop-in; the guard as mgu-inputgate's with our names
 const comp = JSON.parse(fs.readFileSync(path.join(DIR, 'component.json'), 'utf8'));
-assert.strictEqual(comp.version, '0.2.1');
+assert.strictEqual(comp.version, '0.2.2');
 assert.strictEqual(comp.title, 'iDrive Buttons Service');
 assert.deepStrictEqual(comp.restart, [], 'an install restarts nothing: it loads at the next start');
 sh('python3', [path.join(ROOT, 'release', 'pack_tool.py'), DIR, T]);

@@ -45,7 +45,7 @@ namespace {
 const char *LOG_DIR = NBG_LOG_DIR;
 const char *LOG_FILE = NBG_LOG_DIR "/hmi.log";
 const char *LOG_OLD = NBG_LOG_DIR "/hmi.log.1";
-const long LOG_MAX = 256 * 1024;
+const long LOG_MAX = 64 * 1024;          // with the one old file 128 KB in all, as the apps' logs
 const int MAX_LINES = 5000;
 const int MAX_PAIRS = 400;
 const unsigned MAX_HEX = 48;               // payload bytes written per line
@@ -263,6 +263,6 @@ __attribute__((constructor)) static void init()
 {
     g_real = reinterpret_cast<handle_proxy_receive_t>(dlsym(RTLD_NEXT, SYM));
     char s[96];
-    snprintf(s, sizeof s, "start nav-buttongate 0.2.1 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
+    snprintf(s, sizeof s, "start nav-buttongate 0.2.2 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
     log_text(s);
 }
