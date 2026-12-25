@@ -2,10 +2,13 @@
 /*
  * recorder.js - "Начать запись лога" in the app: everything the service sees, every indicator event too (the normal
  * log keeps only changes), into /var/opt/vr-hud-turn/log/record.log, so a friend's car can show us its own rhythm.
- * A new recording starts the file afresh; it stops by "Остановить", at maxBytes or after maxMs. Wall-clock ISO time
- * + the line, as events.log. A failure to write never reaches the service.
+ * A new recording starts the file afresh; it stops by "Остановить", before it would pass maxBytes or after maxMs.
+ * Wall-clock ISO time + the line, as events.log. A failure to write never reaches the service.
  */
 const path = require('path');
+
+/* kept free for the line's time stamp and the last line, "recording stopped (...)" */
+const SPARE = 200;
 
 /* opts: { maxBytes, maxMs } */
 function createRecorder(file, fs, now, opts) {
@@ -42,8 +45,8 @@ function createRecorder(file, fs, now, opts) {
         write(line) {
             if (!on) return;
             if (now() - startedAt >= opts.maxMs) { api.stop('time limit'); return; }
+            if (bytes + Buffer.byteLength(line) + SPARE > opts.maxBytes) { api.stop('size limit'); return; }
             append(line);
-            if (bytes >= opts.maxBytes) api.stop('size limit');
         },
         /* { on, sec: seconds recording, bytes: the file's size } */
         status() {

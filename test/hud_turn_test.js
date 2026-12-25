@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.2, приложение vr_hud_turn 0.2.2):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.3, приложение vr_hud_turn 0.2.2):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
  * Между стрелками время, температура, снежинка и знак Auto Hold отдельной картинкой.
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
@@ -200,6 +200,32 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual((sh.match(/\{/g) || []).length, (sh.match(/\}/g) || []).length);
     });
 
+    await test('запись лога: не больше 0,5 МБ и 15 минут, прежняя запись цела до новой', () => {
+        const { createRecorder } = require(path.join(TOOL, 'recorder.js')), { RECORD_LIMITS } = require(path.join(TOOL, 'main.js'));
+        assert.deepStrictEqual(RECORD_LIMITS, { maxBytes: 524288, maxMs: 900000 });
+        const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'hud-rec-')), file = path.join(dir, 'record.log');
+        let t = 1e12;
+        const rec = createRecorder(file, fs, () => t, RECORD_LIMITS);
+        try {
+            fs.writeFileSync(file, 'x'.repeat(2 * 1024 * 1024));
+            rec.write('not recording');
+            assert.deepStrictEqual(rec.status(), { on: false, sec: 0, bytes: 2 * 1024 * 1024 });
+            rec.start(['header']);
+            assert.ok(fs.statSync(file).size < 200, 'a new recording starts afresh');
+            for (let i = 0; i < 4000 && rec.status().on; i++) rec.write('ж'.repeat(300));
+            const size = fs.statSync(file).size;
+            assert.ok(!rec.status().on && size <= 524288 && size > 520000, 'size ' + size);
+            assert.ok(/recording stopped \(size limit\)\n$/.test(fs.readFileSync(file, 'utf8')));
+            rec.start([]);
+            t += 899999;
+            rec.write('almost');
+            assert.ok(rec.status().on);
+            t += 1;
+            assert.ok(!rec.status().on);
+            assert.ok(/almost\n.*recording stopped \(time limit\)\n$/.test(fs.readFileSync(file, 'utf8')));
+        } finally { fs.unlinkSync(file); fs.rmdirSync(dir); }
+    });
+
     await test('пути и имена прежние (настройки и сервис не меняются)', () => {
         const src = fs.readFileSync(path.join(TOOL, 'main.js'), 'utf8');
         assert.ok(/'\/var\/opt\/vr-hud-turn\/config.json'/.test(src));
@@ -208,7 +234,7 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.3.2');
+        assert.strictEqual(comp.version, '0.3.3');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
