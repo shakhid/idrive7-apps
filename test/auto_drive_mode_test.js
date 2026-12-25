@@ -412,14 +412,14 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.4.1');
+    assert.strictEqual(spec.version, '0.4.2');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplaySecond', 'com', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'up']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplaySecond', 'com', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'noPhoneWhen', 'up']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -489,12 +489,13 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     // carplay.js (request(key), longMs) and holds.js (Mobile devices) are ahead of iDrive Buttons, which waits for the owner (2026-12-25)
     [['trace.js', 'trace.js'], ['screens.js', 'screens.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'choice'); assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'carplay', 'mobile'], k); });
+    ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'choice'); assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'carplay', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
     assert.strictEqual(by.noPhone.default, 'none'); assert.deepStrictEqual(by.noPhone.options.map((o) => o[0]), ['none', 'com', 'mobile']);
+    assert.strictEqual(by.noPhoneWhen.default, 'both'); assert.deepStrictEqual(by.noPhoneWhen.options.map((o) => o[0]), ['both', 'hold']);
     assert.strictEqual(by.carplayDelay.default, 0);
-    ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay', 'sport', 'tyres', 'trip', 'mobile'], k); });
+    ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
     assert.strictEqual(by.carplaySecond.default, false);
-    ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay', 'sport', 'tyres', 'trip', 'mobile'], k); });
+    ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
     assert.deepStrictEqual(by.knobHold.options.map((o) => Number(o[0])), [300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500]);
     assert.strictEqual(by.knobHold.default, '700');
     assert.deepStrictEqual(by.knobHold.options.filter((o) => o[0] !== o[1]), [['700', '700 (recommended)']]);
@@ -602,8 +603,8 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     assert.strictEqual(calls.length, 6, 'the screen is not known (no HMIContext here): not asked again');
     // BMW's own screens, each by its number
     const { SCREENS } = require(path.join(APP, 'holds.js'));
-    assert.deepStrictEqual(Object.keys(SCREENS).map((k) => [k, SCREENS[k].visibleContext]), [['apps', 20588], ['sport', 21093], ['tyres', 20398], ['trip', 20711], ['mobile', 20214]]);
-    for (const k of ['sport', 'tyres', 'trip', 'mobile']) {
+    assert.deepStrictEqual(Object.keys(SCREENS).map((k) => [k, SCREENS[k].visibleContext]), [['apps', 20588], ['sport', 21093], ['tyres', 20398], ['trip', 20711], ['mobile', 20214], ['com', 20003]]);
+    for (const k of ['sport', 'tyres', 'trip', 'mobile', 'com']) {
         calls.length = 0; cfg.media = k;
         handlers.statusPushButtonsState(press(5, 'TASTE_KURZ_GEDRUECKT')); await new Promise((res) => setTimeout(res, 260)); handlers.statusPushButtonsState(press(5, IDLE));
         assert.deepStrictEqual(calls.map((c) => c.slice(2)), [['requestGraphicalContext', { initiator: 'SPEECH', context: { visibleContext: SCREENS[k].visibleContext, focusIndex: 0, listIndex: 0 } }]], k);
@@ -835,6 +836,35 @@ testAsync('Mobile devices (20214) on a short press and without an iPhone; the ga
     r = await boot({ navCarplay: 'carplay' }); await wait(250);
     await r.key(6, 1200); await wait(2500);
     assert.deepStrictEqual(r.calls, [], 'not gated: 0.7 s as before');
+    // 0.4.2: every screen of the holds on a short press, hidden from the car; COM menu everywhere
+    for (const [k, id] of [['com', 20003], ['apps', 20588], ['trip', 20711]]) {
+        r = await boot({ navCarplay: k, mapCarplay: 'carplay', mapHold: 'com' }); await wait(250);
+        assert.strictEqual(r.gate(), 'nav', k + ': always the app\'s');
+        await r.key(6, 120); await wait(2600);
+        assert.deepStrictEqual(r.calls, [id], k);
+        r.calls.length = 0; r.h.entryButtonSetup(15); await r.key(7, 700); await wait(300);
+        assert.ok(r.calls.indexOf(20003) >= 0, 'MAP held: COM menu');
+        r.cfg.keys = false;            // Trip data's focus is read every 2 s while it is chosen: off, the test can end
+    }
+    // CarPlay on press and hold (word "nav+"): a hidden press of 1.2 s is still short
+    r = await boot({ navCarplay: 'carplay', navHold: 'carplay' }); r.h.entryButtonSetup(15); await wait(250);
+    assert.strictEqual(r.gate(), 'nav+');
+    await r.key(6, 1200); await wait(200);
+    assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay'), 'nav+: up to 2 s');
+    // "No iPhone: works on" Hold only: without an iPhone a short NAV press is BMW's (not hidden, nothing in CarPlay's place),
+    // a hold still opens the screen
+    r = await boot({ navCarplay: 'carplay', mapCarplay: 'carplay', mapHold: 'carplay', noPhone: 'mobile', noPhoneWhen: 'hold', _phoneSeen: 3 });
+    r.h.entryButtonSetup(0); await wait(250);
+    assert.strictEqual(r.gate(), null, 'hold only, no iPhone: the car keeps its keys');
+    await r.key(6, 100); await wait(3500);
+    assert.ok(r.calls.indexOf(20214) < 0, 'hold only: no Mobile devices for a press: ' + r.calls);
+    r.calls.length = 0; r.cfg.menu = 'carplay'; await r.key(1, 300); await wait(300);
+    assert.ok(r.calls.indexOf(20214) >= 0, 'hold only: a hold opens Mobile devices: ' + r.calls);
+    r.cfg.noPhoneWhen = 'both'; await wait(250);
+    assert.strictEqual(r.gate(), 'nav map+', 'press and hold: hidden again');
+    r.h.entryButtonSetup(15); r.cfg.noPhoneWhen = 'hold'; await wait(250);
+    assert.strictEqual(r.gate(), 'nav map+', 'with an iPhone: as always');
+    r.cfg.keys = false;                // Mobile devices' focus is read every 2 s while it is chosen: off, the test can end
     // gate.js alone: a write when the words change, a touch otherwise; a failure logged once
     const { createGate } = require(path.join(APP, 'gate.js'));
     const ops = [], logs = [];
@@ -1103,7 +1133,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     const onDisk = () => JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
     const moved = { navCarplay: 'carplay', mapCarplay: 'carplay' };             // the checkboxes of 0.4.0 as choices
     assert.deepStrictEqual(onDisk(), Object.assign({}, mine, moved, { keys: true, _keysV: 1 }), 'every value as it was');
-    assert.strictEqual(Object.keys(r.vis).length, 16);
+    assert.strictEqual(Object.keys(r.vis).length, 17);
     assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === true));
     await holdMenu(r);
     assert.deepStrictEqual(r.calls, ['requestGraphicalContext']);
@@ -1132,7 +1162,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     for (const v of [Object.assign({ _reset_knobHold: 1 }, defaults, { up: 40 }), null]) {
         const n = await boot(saved(v));
         assert.strictEqual(n.settings.get('keys'), false);
-        assert.ok(Object.keys(n.vis).length === 16 && Object.keys(n.vis).every((k) => n.vis[k] === false));
+        assert.ok(Object.keys(n.vis).length === 17 && Object.keys(n.vis).every((k) => n.vis[k] === false));
     }
 });
 
@@ -1181,6 +1211,7 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     const writes = [], onVis = []; let menuOpen = false;
     { const put = ui.text; ui.text = (n, x) => { if (n === 'STATUS' || n === 'LAST') writes.push(n); return put(n, x); }; }
     ui.isVisible = (n) => n === 'MAIN' && menuOpen; ui.onVisible = (fn) => onVis.push(fn);
+    let focus = true; const onFoc = []; ui.hasFocus = () => focus; ui.onFocus = (fn) => onFoc.push(fn);
     const cv = { clear() { drawn.length = 0; }, fillRect() {}, text: (s) => drawn.push(s) };
     await app.start({ settings, background: bg, ui, dataDir: S, spec, canvas: () => cv, theme: () => ({}), loop: (n, fps, fn) => { loops[n] = fn; } });
     // the status goes to the HMI only while the menu is on the screen (the start's one write aside), a changed line only
@@ -1191,6 +1222,13 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     assert.deepStrictEqual(writes.splice(0), ['STATUS', 'LAST']);
     for (let i = 1; i < 60; i++) h.statusCarSpeed2({ speedVehicleCentreOfGravity: 64 * (i % 14) });
     await wait(5); assert.ok(writes.length > 0 && writes.length <= 4, 'one write at a time, the newest last: ' + writes.length);
+    // a drop-down open (the menu lost its focus): nothing goes to the HMI; written when the focus is back
+    await wait(5); writes.length = 0;
+    focus = false; onFoc.forEach((fn) => fn('MAIN', false));
+    for (let i = 1; i < 30; i++) h.statusCarSpeed2({ speedVehicleCentreOfGravity: 64 * (i % 14) });
+    await wait(5); assert.strictEqual(writes.length, 0, 'a drop-down open: nothing goes to the HMI');
+    focus = true; onFoc.forEach((fn) => fn('MAIN', true)); await wait(5);
+    assert.ok(writes.length > 0, 'the focus back: the lines are written');
     menuOpen = false;
     const names = spec.screens[1].items.map((x) => x[1]);
     assert.deepStrictEqual(names, ['BTN_LOG_REFRESH', 'BTN_LOG_START', 'BTN_LOG_QR'].concat(Array.from({ length: applog.ROWS }, (x, i) => 'LOG_' + i)));

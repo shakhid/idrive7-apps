@@ -1,7 +1,7 @@
 'use strict';
 /*
  * holds.js - a key or the knob of the controller held does what its setting says: 'apps' (the car's Apps screen),
- * 'carplay', a screen of BMW's ('sport', 'tyres', 'trip', 'mobile'), or 'none' (default). Without car or kit code (tests run it on a fake clock).
+ * 'carplay', a screen of BMW's ('sport', 'tyres', 'trip', 'mobile', 'com'), or 'none' (default). Without car or kit code (tests run it on a fake clock).
  *
  * Keys (FrontCCU.statusPushButtonsState, found with NAV Probe on the owner's BMW G30): MENU = 1, COM = 4, MEDIA = 5, NAV = 6, MAP = 7.
  * The car opens its own screen on the press itself and does nothing more for a hold, so the action comes on top of that
@@ -27,6 +27,7 @@ const SCREENS = {
     tyres: { visibleContext: 20398 },
     trip: { visibleContext: 20711 },
     mobile: { visibleContext: 20214 },      // Mobile devices (MY_CAR), found with NAV Probe 0.5.1 on 2026-12-25
+    com: { visibleContext: 20003, focusIndex: 0, listIndex: 0 },     // COM menu (as nophone.js opens it)
 };
 const APPS = SCREENS.apps;
 
