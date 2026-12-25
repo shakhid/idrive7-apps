@@ -81,7 +81,8 @@ assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join(
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.5.2');
+assert.strictEqual(spec.version, '0.5.3');
+assert.strictEqual(spec.screens[0].buttons[0][0], 'BTN_OPEN', 'Open CarPlay first: the car shows only the first buttons (0.5.3)');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], 'rs', k + '.' + f)));
@@ -91,7 +92,7 @@ assert.deepStrictEqual([].concat(...ms).sort(), ['CarPlayManager.requestProjecte
 const mainSrc = fs.readFileSync(path.join(APP_SRC, 'main.js'), 'utf8');
 assert.deepStrictEqual((mainSrc.match(/signals\.call\(\w+(\.\w+)?, ('\w+'|\w+)/g) || []).map((x) => x.split(', ')[1]).sort(), ["'StatusGraphicalContext'", "'requestGraphicalContext'", 'OPEN'], 'the calls in the code');
 assert(!/executeFunction/.test(mainSrc) && !/Steuern/.test(mainSrc));
-assert(spec.screens[0].buttons.slice(0, 4).map((b) => b[0]).join() === 'BTN_REC,BTN_NEXT,BTN_SHOW,BTN_KEYS', 'the ones needed first: the car shows four');
+assert(spec.screens[0].buttons.slice(0, 5).map((b) => b[0]).join() === 'BTN_OPEN,BTN_REC,BTN_NEXT,BTN_SHOW,BTN_MODE', 'the ones needed first: the car shows four or five (0.5.3: Open CarPlay first, Switch for the QR codes)');
 assert(!/signals\.set\(/.test(mainSrc), 'nothing set');
 assert(spec.description.indexOf('•') < 0, 'no bullet in the Store text');
 const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["nav_probe"]))'], { cwd: ROOT, encoding: 'utf8' }));
@@ -181,7 +182,7 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.5\.2 /.test(bg.events()[0]));
+    assert(/^==== start 0\.5\.3 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
@@ -325,6 +326,12 @@ async function screensTest() {
     reply = 'OK'; p = s2.show(); await run(2000); assert.strictEqual(await p, 'stayed');
     own = false; screen = null; p = s2.show(); await run(2000); assert.strictEqual(await p, 'unknown');
     s2.toggle(); await run(2000); assert.strictEqual(log.filter((l) => /read: down/.test(l)).length, 1, 'logged once');
+    // CarPlay's window by its number is black (0.5.3): recorded, never asked for
+    await visit(21238, 5000, 'HOME'); own = true; screen = 55; await run(4000);     // (the recording is on)
+    for (let i = 0; i < 20 && s2.selected() && s2.selected().context.visibleContext !== 21238; i++) s2.next();
+    assert.strictEqual(s2.selected().context.visibleContext, 21238, 'recorded: ' + JSON.stringify(saved.rows.map((x) => x.context.visibleContext)));
+    asked.length = 0; assert.strictEqual(await s2.show(), 'not asked'); assert.deepStrictEqual(asked, [], '21238 never asked for');
+    s2.toggle();                       // (Open screen ended the recording: on again)
     for (let i = 0; i < KEEP + 2; i++) await visit(1000 + i, 4500);
     assert.strictEqual(saved.rows.length, KEEP);
     await run(11 * 60000); assert(!s2.recording() && !timers.length, 'stops by itself');

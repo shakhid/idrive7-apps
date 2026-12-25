@@ -2,7 +2,7 @@
   "id": "nav_probe",
   "title": "NAV Probe",
   "description": "A test program for the developer: finds out whether a program from Apps (for example Redline) or a screen of the car can be opened by its number. It only asks the car to show a screen; nothing else is sent. - Press Record, open each program or screen for 5 seconds, come back and press Record again. - Next chooses a row, Open screen opens it. - Hold test: COM, MEDIA or the joystick held opens the chosen row. - Take a photo of the page. Switch shows QR codes with the log. - With the NAV button gate tool (installed with it): the QR events end with what the car's screen program itself receives for NAV and MAP; nothing is changed. - Open CarPlay: each press asks CarPlay for the next of these, round and round: as it was left, maps:, music:, nowplaying:, mobilephone: (shown at the top). For opening CarPlay's maps or audio from a button.",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "autostart": true,
   "requires": {
     "nav-buttongate": "0.1.0"
@@ -93,6 +93,10 @@
       "title": "NAV Probe",
       "buttons": [
         [
+          "BTN_OPEN",
+          "Open CarPlay"
+        ],
+        [
           "BTN_REC",
           "Record"
         ],
@@ -105,12 +109,12 @@
           "Open screen"
         ],
         [
-          "BTN_KEYS",
-          "Hold test"
-        ],
-        [
           "BTN_MODE",
           "Switch"
+        ],
+        [
+          "BTN_KEYS",
+          "Hold test"
         ],
         [
           "BTN_AUTO",
@@ -139,10 +143,6 @@
         [
           "BTN_MARK",
           "Mark"
-        ],
-        [
-          "BTN_OPEN",
-          "Open CarPlay"
         ]
       ]
     }

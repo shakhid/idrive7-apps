@@ -167,6 +167,7 @@ NAV_PROBE = {
     'Buttons': 'Кнопки',
     'Previous page': 'Предыдущая страница',
     'Open CarPlay': 'Открыть CarPlay',
+    'next': 'дальше',
     'Methods': 'Методы',
     'Mark': 'Отметка',
     'Switch': 'Переключить',
