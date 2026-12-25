@@ -85,23 +85,24 @@ assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join(
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.5.4');
+assert.strictEqual(spec.version, '0.5.5');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], 'rs', k + '.' + f)));
 // requests: show a screen (CarPlay, an HMI context) and the diagnosis status job, nothing else; never executeFunction
 const ms = Object.keys(spec.signals).map((k) => (spec.signals[k]._methods || []).map((x) => k.split('.').pop() + '.' + x));
-assert.deepStrictEqual([].concat(...ms).sort(), ['CarPlayManager.requestProjectedScreen', 'DiagHMI.StatusGraphicalContext', 'HMIControl.requestGraphicalContext', 'HMIControl2.requestGraphicalContext']);
+assert.deepStrictEqual([].concat(...ms).sort(), ['CarPlayManager.requestProjectedScreen', 'DiagHMI.StatusGraphicalContext', 'HMIControl.requestGraphicalContext', 'HMIControl2.requestGraphicalContext', 'MediaPlayer.sendButtonEvent']);
 const mainSrc = fs.readFileSync(path.join(APP_SRC, 'main.js'), 'utf8');
-assert.deepStrictEqual((mainSrc.match(/signals\.call\(\w+(\.\w+)?, ('\w+'|\w+)/g) || []).map((x) => x.split(', ')[1]).sort(), ["'StatusGraphicalContext'", "'requestGraphicalContext'", 'OPEN'], 'the calls in the code');
+assert.deepStrictEqual((mainSrc.match(/signals\.call\(\w+(\.\w+)?, ('\w+'|\w+)/g) || []).map((x) => x.split(', ')[1]).sort(), ["'StatusGraphicalContext'", "'requestGraphicalContext'", 'OPEN', 'm'], 'the calls in the code');
+assert.deepStrictEqual(Array.from(new Set(fs.readFileSync(path.join(APP_SRC, 'media.js'), 'utf8').match(/p\.call\('\w+'/g))), ["p.call('sendButtonEvent'"]);
 assert(!/executeFunction/.test(mainSrc) && !/Steuern/.test(mainSrc));
-assert(spec.screens[0].buttons.slice(0, 5).map((b) => b[0]).join() === 'BTN_QR,BTN_VOICE,BTN_MARK,BTN_MODE,BTN_OPEN', 'the ones needed first: the car shows four or five (0.5.4: the voice key test)');
+assert(spec.screens[0].buttons.slice(0, 5).map((b) => b[0]).join() === 'BTN_QR,BTN_TNEXT,BTN_TPREV,BTN_MARK,BTN_MODE', 'the ones needed first: the car shows four or five (0.5.5: the track test)');
 assert(!/signals\.set\(/.test(mainSrc), 'nothing set');
 assert(spec.description.indexOf('•') < 0, 'no bullet in the Store text');
 const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["nav_probe"]))'], { cwd: ROOT, encoding: 'utf8' }));
 const english = [spec.title, spec.description].concat(spec.screens[0].buttons.map((b) => b[1]),
     ['Screens', 'Buttons', 'Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'QR events', 'QR catalog', 'Apps search', 'Open Apps and wait 5 seconds', 'Page', 'Size', 'Auto', 'on', 'off', 'large', 'medium', 'small',
-        'Easiest: press Auto and film the screen', 'for one round (every page, 3 s each).', 'Or photograph every page.', 'Size: large is the easiest to scan,', 'small holds the most text per code.', 'Voice key', 'Siri', 'BMW assistant', 'Press and hold the voice key, then press QR codes']);
+        'Easiest: press Auto and film the screen', 'for one round (every page, 3 s each).', 'Or photograph every page.', 'Size: large is the easiest to scan,', 'small holds the most text per code.', 'Voice key', 'Siri', 'BMW assistant', 'Voice key, track keys on the wheel, then QR codes', 'Track keys', 'Track', 'Player']);
 english.forEach((e) => assert.ok(words[e], 'ru: ' + e));
 const atlas = JSON.parse(fs.readFileSync(path.join(KIT_ROOT, 'localization', 'fonts', 'cyrillic-ru.json'), 'utf8'));
 const glyphs = new Set();
@@ -138,6 +139,30 @@ async function contextTest() {
     assert(!none.learning());
 }
 
+/* ---------- media.js: next / previous track (0.5.5) ---------- */
+async function mediaTest() {
+    const { createMedia } = require(path.join(APP_SRC, 'media'));
+    const calls = [], log = [];
+    let song = 1, fail = false, skips = true;
+    const m = createMedia({ setTimeout: (fn) => setImmediate(fn), log: (l) => log.push(l), player: async (inst) => ({
+        call: async (name, a) => { calls.push([inst, name, a.button, a.action].join(' ')); if (fail && a.action === 'PRESS') throw new Error('timeout'); if (skips && a.action === 'RELEASE') song++; return { SendButtonEventError: 'OK' }; },
+        get: async () => ({ title: 'Secret ' + song }) }) });
+    assert.strictEqual(m.instance(), 'CarPlayMedia', 'until the car names one');
+    assert.strictEqual(await m.next(), 'ITEM_NEXT CarPlayMedia: song changed');
+    assert.deepStrictEqual(calls.splice(0), ['CarPlayMedia sendButtonEvent ITEM_NEXT PRESS', 'CarPlayMedia sendButtonEvent ITEM_NEXT RELEASE']);
+    m.onSources([{ sourceId: 'bt', instanceId: 'ExternalDeviceBtA\0', displayText: 'Phone of X' }, { sourceId: 'fm', instanceId: '' }]);
+    m.onActive({ activeSourceId: 'bt' }); skips = false;
+    assert.strictEqual(await m.prev(), 'ITEM_PREV ExternalDeviceBtA: sent, the same song');
+    calls.length = 0; fail = true;
+    assert.strictEqual(await m.next(), 'ITEM_NEXT ExternalDeviceBtA: error timeout');
+    assert.strictEqual(calls.length, 2, 'released after an error too');
+    calls.length = 0; m.onActive('fm');
+    assert(/not sent/.test(await m.next()) && !calls.length, 'the radio: nothing sent');
+    fail = false; m.onActive('bt'); const two = [m.next(), m.next()]; await Promise.all(two);
+    assert.strictEqual(calls.length, 2, 'a second press while one runs: once');
+    assert(!/Secret|Phone of X/.test(log.join()), 'no song or phone name in the log');
+}
+
 /* ---------- main.js with a stand-in kit and car ---------- */
 async function mainTest() {
     const S = fs.mkdtempSync(path.join(os.tmpdir(), 'nav_probe_'));
@@ -170,7 +195,7 @@ async function mainTest() {
     assert.deepStrictEqual(watched, [CCU + '/1', CP + '/CarPlayManagerInst1',
         'de.bmw.infotainment.sdi.aap.androidautoprojectedmanager.AndroidAutoProjectedManager/AndroidAutoProjectedManagerInst1',
         'de.bmw.infotainment.navigation.guiding.Guidance/Main_Instance', 'de.bmw.infotainment.hmi.hmicontext.HMIContext/HMI_CID',
-        'de.bmw.infotainment.controlelements.SteeringWheelPushButton/1', 'de.bmw.infotainment.speech.dialog.Dialog/HMISpeechHU']);
+        'de.bmw.infotainment.controlelements.SteeringWheelPushButton/1', 'de.bmw.infotainment.speech.dialog.Dialog/HMISpeechHU', 'de.bmw.infotainment.entertainment.mediasource.MediaSource/1']);
     assert.deepStrictEqual(Object.keys(events), ['CarPlayManager.onScreenChange']);
     events['CarPlayManager.onScreenChange']({ owner: 'CONNECTED' });
     handlers['HMIContext.currentActiveApplication']('NAVIGATION');
@@ -186,7 +211,7 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.5\.4 /.test(bg.events()[0]));
+    assert(/^==== start 0\.5\.5 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
@@ -221,7 +246,10 @@ async function mainTest() {
     assert(/WHEEL\.statusPTTButton1/.test(ve) && /VOICE\.dialogState "ACTIVE"/.test(ve) && /CP\.entryButtonSetup 3/.test(ve) && !/BTN\.|HMI\./.test(ve), ve);
     await loops.MAIN();
     await clicks.BTN_QR(); await clicks.BTN_VOICE();
-    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_HOLD', 'BTN_KEYS', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PREV', 'BTN_QR', 'BTN_REC', 'BTN_SHOW', 'BTN_SIZE', 'BTN_VOICE']);
+    await clicks.BTN_TNEXT();
+    assert.deepStrictEqual(sent.splice(0).map((x) => [x[0].split('.').pop(), x[1], x[2]]), [['MediaPlayer', 'sendButtonEvent', { button: 'ITEM_NEXT', action: 'PRESS' }], ['MediaPlayer', 'sendButtonEvent', { button: 'ITEM_NEXT', action: 'RELEASE' }]]);
+    assert(/TRACK ITEM_NEXT CarPlayMedia: sent/.test(bg.voiceEvents().join('\n')) && bg.said().some((x) => x[1] === 'Track'));
+    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_HOLD', 'BTN_KEYS', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PREV', 'BTN_QR', 'BTN_REC', 'BTN_SHOW', 'BTN_SIZE', 'BTN_TNEXT', 'BTN_TPREV', 'BTN_VOICE']);
     assert.strictEqual(sent.length, 0, 'nothing sent before the button');
     await clicks.BTN_OPEN();
     assert.deepStrictEqual(sent, [[CP, 'requestProjectedScreen', { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0, url: '' }]], 'one request, the catalog\'s arguments');
@@ -291,7 +319,7 @@ async function mainTest() {
     const zlib = require('zlib');
     const dict = fs.readFileSync(path.join(S, 'kit', 'qrlog-dict-1.txt'));
     const back = (buf) => { const nl = buf.indexOf(10); return zlib.inflateRawSync(buf.slice(nl + 1), { dictionary: dict }).toString('utf8'); };
-    assert(/CP\.projectedGuidanceActive true/.test(back(qrlog.pages(bg.events().join('\n'), 'medium', 'nav_probe 0.1.0 events')[0])));
+    assert(/CP\.projectedGuidanceActive true/.test(qrlog.pages(bg.events().join('\n'), 'medium', 'nav_probe 0.1.0 events').map(back).join('')));
     assert.strictEqual(writes, 0, 'nothing set');
     assert.strictEqual(sent.length, 1, 'only the one press sent anything');
     delete process.env.MGU_SOMEIP_CATALOG;
@@ -418,4 +446,4 @@ function hmilogTest() {
     assert.deepStrictEqual(spec.requires, { 'nav-buttongate': '0.2.3' }, 'the Store installs the tool with the app');
 }
 
-Promise.resolve(hmilogTest()).then(buttonsTest).then(screensTest).then(contextTest).then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });
+Promise.resolve(hmilogTest()).then(buttonsTest).then(screensTest).then(contextTest).then(mediaTest).then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });

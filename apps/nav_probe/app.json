@@ -1,8 +1,8 @@
 {
   "id": "nav_probe",
   "title": "NAV Probe",
-  "description": "A test program for the developer: writes down what the car reports for the steering wheel's voice key, Siri and BMW's assistant. Nothing is changed. - Press and hold the voice key, with and without CarPlay, then open NAV Probe: the page shows the last changes. - QR codes shows them as codes: film the screen for one round. - iDrive Buttons Service (installed with it) adds what the car's screen program itself receives. - Switch leads to the other pages of the earlier tests.",
-  "version": "0.5.4",
+  "description": "A test program for the developer: writes down what the car reports for the steering wheel's voice key and track keys, Siri and BMW's assistant. - Press the keys, with and without CarPlay, then open NAV Probe: the page shows the last changes. - Next track and Previous track ask the player that is on (CarPlay, Bluetooth, USB) for the next or the previous song: the only thing sent to the car. - QR codes shows the log as codes: film the screen for one round. - iDrive Buttons Service (installed with it) adds what the car's screen program itself receives. - Switch leads to the other pages of the earlier tests.",
+  "version": "0.5.5",
   "autostart": true,
   "requires": {
     "nav-buttongate": "0.2.3"
@@ -87,14 +87,29 @@
       ]
     },
     "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {
-      "_optional": "the steering wheel's voice key: pressed or held (read only)",
+      "_optional": "the steering wheel's voice key and track keys: pressed or held (read only)",
       "_instances": "1",
-      "statusPTTButton1": "rs"
+      "statusPTTButton1": "rs",
+      "statusSearchSwitch1": "rs"
     },
     "de.bmw.infotainment.speech.dialog.Dialog": {
       "_optional": "whether BMW's voice assistant is open (its state only, read only)",
       "_instances": "HMISpeechHU",
       "dialogState": "rs"
+    },
+    "de.bmw.infotainment.entertainment.mediasource.MediaSource": {
+      "_optional": "which player is on: CarPlay, Bluetooth, USB (read only)",
+      "_instances": "1",
+      "activeSourceId": "rs",
+      "sources": "rs"
+    },
+    "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {
+      "_optional": "the next or the previous track (sendButtonEvent, on a press of the page only), and whether the song changed (read)",
+      "_instances": "*",
+      "currentItemMetadata": "rs",
+      "_methods": [
+        "sendButtonEvent"
+      ]
     }
   },
   "screens": [
@@ -108,8 +123,12 @@
           "QR codes"
         ],
         [
-          "BTN_VOICE",
-          "Voice key"
+          "BTN_TNEXT",
+          "Next track"
+        ],
+        [
+          "BTN_TPREV",
+          "Previous track"
         ],
         [
           "BTN_MARK",
@@ -162,6 +181,10 @@
         [
           "BTN_SIZE",
           "Size"
+        ],
+        [
+          "BTN_VOICE",
+          "Voice key"
         ]
       ]
     }
