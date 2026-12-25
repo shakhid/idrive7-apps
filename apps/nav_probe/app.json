@@ -1,11 +1,11 @@
 {
   "id": "nav_probe",
   "title": "NAV Probe",
-  "description": "A test program for the developer: finds out whether a program from Apps (for example Redline) or a screen of the car can be opened by its number. It only asks the car to show a screen; nothing else is sent. - Press Record, open each program or screen for 5 seconds, come back and press Record again. - Next chooses a row, Open screen opens it. - Hold test: COM, MEDIA or the joystick held opens the chosen row. - Take a photo of the page. Switch shows QR codes with the log. - With the NAV button gate tool (installed with it): the QR events end with what the car's screen program itself receives for NAV and MAP; nothing is changed. - Open CarPlay: each press asks CarPlay for the next of these, round and round: as it was left, maps:, music:, nowplaying:, mobilephone: (shown at the top). For opening CarPlay's maps or audio from a button.",
-  "version": "0.5.3",
+  "description": "A test program for the developer: writes down what the car reports for the steering wheel's voice key, Siri and BMW's assistant. Nothing is changed. - Press and hold the voice key, with and without CarPlay, then open NAV Probe: the page shows the last changes. - QR codes shows them as codes: film the screen for one round. - iDrive Buttons Service (installed with it) adds what the car's screen program itself receives. - Switch leads to the other pages of the earlier tests.",
+  "version": "0.5.4",
   "autostart": true,
   "requires": {
-    "nav-buttongate": "0.1.0"
+    "nav-buttongate": "0.2.3"
   },
   "license": "MIT",
   "vendor": "custom",
@@ -39,7 +39,8 @@
       ],
       "_broadcasts": [
         "onScreenChange"
-      ]
+      ],
+      "entryButtonSetup": "rs"
     },
     "de.bmw.infotainment.sdi.aap.androidautoprojectedmanager.AndroidAutoProjectedManager": {
       "_optional": "whether Android Auto is guiding (read only)",
@@ -84,6 +85,16 @@
       "_methods": [
         "StatusGraphicalContext"
       ]
+    },
+    "de.bmw.infotainment.controlelements.SteeringWheelPushButton": {
+      "_optional": "the steering wheel's voice key: pressed or held (read only)",
+      "_instances": "1",
+      "statusPTTButton1": "rs"
+    },
+    "de.bmw.infotainment.speech.dialog.Dialog": {
+      "_optional": "whether BMW's voice assistant is open (its state only, read only)",
+      "_instances": "HMISpeechHU",
+      "dialogState": "rs"
     }
   },
   "screens": [
@@ -92,6 +103,22 @@
       "kind": "canvas",
       "title": "NAV Probe",
       "buttons": [
+        [
+          "BTN_QR",
+          "QR codes"
+        ],
+        [
+          "BTN_VOICE",
+          "Voice key"
+        ],
+        [
+          "BTN_MARK",
+          "Mark"
+        ],
+        [
+          "BTN_MODE",
+          "Switch"
+        ],
         [
           "BTN_OPEN",
           "Open CarPlay"
@@ -107,10 +134,6 @@
         [
           "BTN_SHOW",
           "Open screen"
-        ],
-        [
-          "BTN_MODE",
-          "Switch"
         ],
         [
           "BTN_KEYS",
@@ -139,10 +162,6 @@
         [
           "BTN_SIZE",
           "Size"
-        ],
-        [
-          "BTN_MARK",
-          "Mark"
         ]
       ]
     }

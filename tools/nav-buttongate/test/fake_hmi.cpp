@@ -48,7 +48,7 @@ struct Msg : message {
 };
 // "seq": lines "<wait ms> <hex bytes>" on stdin, each sent as FrontCCU's buttons (b508.8001); prints the bytes the
 // real function got
-static int seq()
+static int seq(bool any)
 {
     CommonAPI::SomeIP::Connection c;
     char line[256];
@@ -58,6 +58,7 @@ static int seq()
         if (ms > 0) usleep(useconds_t(ms) * 1000);
         auto msg = std::make_shared<Msg>();
         msg->s = 0xb508; msg->m = 0x8001; msg->p = std::make_shared<Pl>();
+        if (any) { msg->s = service_t(strtol(p, &p, 16)); msg->m = method_t(strtol(p, &p, 16)); }
         for (;;) { char *e; long b = strtol(p, &e, 16); if (e == p) break; msg->p->d.push_back(byte_t(b)); p = e; }
         std::shared_ptr<message> mm = msg;
         c.handleProxyReceive(mm);
@@ -70,7 +71,8 @@ static int seq()
 
 int main(int argc, char **argv)
 {
-    if (argc > 1 && !strcmp(argv[1], "seq")) return seq();
+    if (argc > 1 && !strcmp(argv[1], "seq")) return seq(false);
+    if (argc > 1 && !strcmp(argv[1], "any")) return seq(true);   // "<wait ms> <service> <method> <hex bytes>"
     CommonAPI::SomeIP::Connection c;
     int n = argc > 1 ? atoi(argv[1]) : 3;
     int bad = 0;

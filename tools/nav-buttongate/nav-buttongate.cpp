@@ -22,6 +22,8 @@
 // Written down, to /var/opt/nav-buttongate/log/hmi.log (NAV Probe shows it in its QR events): the starts, the first
 // time each service/method pair passes the hook, each change of FrontCCU's buttons (repeats are not written) and
 // what was done with NAV and MAP. At most MAX_LINES lines per HMI start, LOG_MAX bytes per file (then .1).
+// 0.2.3 (log only, for the voice key): the steering wheel's keys (SteeringWheelPushButton, service 0xb505) as they
+// change: "wheel" lines; not the menu key, the roller's steps and its press (0x8005, 0x8007, 0x8008). Never changed.
 // Errors are swallowed: nothing here may break the HMI.
 #include <vsomeip/vsomeip.hpp>   // compat (v2) API, as used by CommonAPI-SomeIP 3.1.12
 
@@ -50,6 +52,10 @@ const int MAX_LINES = 5000;
 const int MAX_PAIRS = 400;
 const unsigned MAX_HEX = 48;               // payload bytes written per line
 const uint16_t SVC_CCU = 0xb508, EVT_BUTTONS = 0x8001, EVT_ROTARY = 0x8002;
+const uint16_t SVC_WHEEL = 0xb505, EVT_MENU = 0x8005, EVT_STEPS = 0x8007, EVT_ROLLER = 0x8008;
+struct Wheel { uint16_t m; uint8_t n, d[8]; };
+Wheel g_wheel[16];                         // each of the wheel's events as last written down
+int g_nwheel;
 #ifndef NBG_GATE                           // (the test builds it with its own file)
 #define NBG_GATE "/run/nav-buttongate/gate"
 #endif
@@ -218,11 +224,37 @@ bool gate_keys(uint8_t *d, uint32_t n, char *note, size_t cap)
     return changed;
 }
 
+// the wheel's keys: read only, a line per change; true = a new value
+bool wheel_changed(uint16_t m, const uint8_t *d, uint32_t n)
+{
+    Wheel w; memset(&w, 0, sizeof w);
+    w.m = m; w.n = uint8_t(n > sizeof w.d ? sizeof w.d : n);
+    if (d) memcpy(w.d, d, w.n);
+    bool fresh = false;
+    pthread_mutex_lock(&g_mu);
+    int i = 0;
+    while (i < g_nwheel && g_wheel[i].m != m) i++;
+    if (i < 16 && (i == g_nwheel || g_wheel[i].n != w.n || memcmp(g_wheel[i].d, w.d, sizeof w.d) != 0)) {
+        if (i == g_nwheel) g_nwheel++;
+        g_wheel[i] = w; fresh = true;
+    }
+    pthread_mutex_unlock(&g_mu);
+    return fresh;
+}
+
+void look_wheel(const std::shared_ptr<vsomeip::message> &msg, uint16_t m)
+{
+    if (m == EVT_MENU || m == EVT_STEPS || m == EVT_ROLLER) return;
+    std::shared_ptr<const vsomeip::payload> pl = msg->get_payload();
+    if (pl && wheel_changed(m, pl->get_data(), pl->get_length())) log_msg("wheel", msg, true);
+}
+
 void look(const std::shared_ptr<vsomeip::message> &msg)
 {
     if (!msg) return;
     uint16_t svc = msg->get_service(), m = msg->get_method();
     if (first_seen(svc, m)) log_msg("new", msg, svc == SVC_CCU);
+    if (svc == SVC_WHEEL) { look_wheel(msg, m); return; }
     if (svc != SVC_CCU || m == EVT_ROTARY) return;
     if (m != EVT_BUTTONS || msg->get_message_type() != vsomeip::message_type_e::MT_NOTIFICATION) {
         log_msg("ccu", msg, true);
@@ -249,7 +281,7 @@ void look(const std::shared_ptr<vsomeip::message> &msg)
 
 // For a look in /proc/<HMI>/maps: what this library is.
 extern "C" __attribute__((visibility("default"), used))
-const char nav_buttongate_mode[] = "nav-buttongate 0.2.1: hides a short NAV/MAP/COM/MEDIA press while the gate is fresh";
+const char nav_buttongate_mode[] = "nav-buttongate 0.2.3: hides a short NAV/MAP/COM/MEDIA press while the gate is fresh";
 
 extern "C" void _ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10shared_ptrIN7vsomeip7messageEE(
     void *self, const std::shared_ptr<vsomeip::message> &msg)
@@ -263,6 +295,6 @@ __attribute__((constructor)) static void init()
 {
     g_real = reinterpret_cast<handle_proxy_receive_t>(dlsym(RTLD_NEXT, SYM));
     char s[96];
-    snprintf(s, sizeof s, "start nav-buttongate 0.2.2 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
+    snprintf(s, sizeof s, "start nav-buttongate 0.2.3 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
     log_text(s);
 }

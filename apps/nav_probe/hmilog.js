@@ -6,6 +6,7 @@
  * A line of the file: "<epoch ms> start ..." or "<epoch ms> new|ccu <service>.<method> t<type> i<instance> len <n>[: hex]".
  * "new" is the first time a service/method pair passed the hook; only FrontCCU's (b508) are kept here, the others
  * are counted. "ccu" is every FrontCCU message but the knob's.
+ * "wheel" (service 0.2.3): a key of the steering wheel changed (b505). lines({ wheel: true }): only those and the starts.
  */
 const fs = require('fs');
 
@@ -29,7 +30,8 @@ function lines(opts) {
         const m = /^(\d{10,})\s+(.*)$/.exec(l);
         if (!m) { if (l.trim()) keep.push(l.slice(0, 200)); return; }
         const rest = m[2];
-        if (/^new /.test(rest) && !/^new b508\./.test(rest)) { others++; return; }
+        if (/^new /.test(rest) && !/^new b50[58]\./.test(rest)) { others++; return; }
+        if (o.wheel && !/^(start|wheel|new b505\.)/.test(rest)) return;
         keep.push(stamp(new Date(Number(m[1]))) + ' ' + rest);
     });
     const starts = keep.filter((l) => / start /.test(l)).length;

@@ -77,12 +77,15 @@ assert(/# CarPlayManager\.onScreenChange \(events\)/.test(ca) && /requestNativeS
 assert.deepStrictEqual(buildArgs(db, CP, 'requestProjectedScreen'), { ok: true, value: { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0, url: '' } });
 assert.deepStrictEqual(buildArgs(db, CP, 'requestUI'), { ok: true, value: {} });
 assert(!buildArgs(db, CP, 'nope').ok && !buildArgs(null, CP, 'requestUI').ok);
+// 0.5.4: the voice key's field, and every interface that may start Siri
+const { voice } = require(path.join(APP_SRC, 'finder'));
+const vo = voice({ interfaces: { 'de.bmw.infotainment.controlelements.SteeringWheelPushButton': { fields: { statusPTTButton1: { notifier: { id: 32771 } } } }, 'de.bmw.x.speech.Y': { methods: [{ name: 'start', in: [{ name: 'a', dataRef: 'Bool' }] }] }, 'de.bmw.x.Z': { methods: { requestSiri: {}, other: {} } } } }).join('\n');
+assert(/statusPTTButton1 \(fields\) .*32771/.test(vo) && /x\.speech\.Y M start\(a:Bool\)/.test(vo) && /x\.Z M requestSiri\(\)/.test(vo) && !/other/.test(vo) && voice(null).length, vo);
 assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join().includes('B: available'));
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.5.3');
-assert.strictEqual(spec.screens[0].buttons[0][0], 'BTN_OPEN', 'Open CarPlay first: the car shows only the first buttons (0.5.3)');
+assert.strictEqual(spec.version, '0.5.4');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], 'rs', k + '.' + f)));
@@ -92,13 +95,13 @@ assert.deepStrictEqual([].concat(...ms).sort(), ['CarPlayManager.requestProjecte
 const mainSrc = fs.readFileSync(path.join(APP_SRC, 'main.js'), 'utf8');
 assert.deepStrictEqual((mainSrc.match(/signals\.call\(\w+(\.\w+)?, ('\w+'|\w+)/g) || []).map((x) => x.split(', ')[1]).sort(), ["'StatusGraphicalContext'", "'requestGraphicalContext'", 'OPEN'], 'the calls in the code');
 assert(!/executeFunction/.test(mainSrc) && !/Steuern/.test(mainSrc));
-assert(spec.screens[0].buttons.slice(0, 5).map((b) => b[0]).join() === 'BTN_OPEN,BTN_REC,BTN_NEXT,BTN_SHOW,BTN_MODE', 'the ones needed first: the car shows four or five (0.5.3: Open CarPlay first, Switch for the QR codes)');
+assert(spec.screens[0].buttons.slice(0, 5).map((b) => b[0]).join() === 'BTN_QR,BTN_VOICE,BTN_MARK,BTN_MODE,BTN_OPEN', 'the ones needed first: the car shows four or five (0.5.4: the voice key test)');
 assert(!/signals\.set\(/.test(mainSrc), 'nothing set');
 assert(spec.description.indexOf('•') < 0, 'no bullet in the Store text');
 const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["nav_probe"]))'], { cwd: ROOT, encoding: 'utf8' }));
 const english = [spec.title, spec.description].concat(spec.screens[0].buttons.map((b) => b[1]),
     ['Screens', 'Buttons', 'Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'QR events', 'QR catalog', 'Apps search', 'Open Apps and wait 5 seconds', 'Page', 'Size', 'Auto', 'on', 'off', 'large', 'medium', 'small',
-        'Easiest: press Auto and film the screen', 'for one round (every page, 3 s each).', 'Or photograph every page.', 'Size: large is the easiest to scan,', 'small holds the most text per code.']);
+        'Easiest: press Auto and film the screen', 'for one round (every page, 3 s each).', 'Or photograph every page.', 'Size: large is the easiest to scan,', 'small holds the most text per code.', 'Voice key', 'Siri', 'BMW assistant', 'Press and hold the voice key, then press QR codes']);
 english.forEach((e) => assert.ok(words[e], 'ru: ' + e));
 const atlas = JSON.parse(fs.readFileSync(path.join(KIT_ROOT, 'localization', 'fonts', 'cyrillic-ru.json'), 'utf8'));
 const glyphs = new Set();
@@ -166,7 +169,8 @@ async function mainTest() {
     await new Promise((res) => setTimeout(res, 20));
     assert.deepStrictEqual(watched, [CCU + '/1', CP + '/CarPlayManagerInst1',
         'de.bmw.infotainment.sdi.aap.androidautoprojectedmanager.AndroidAutoProjectedManager/AndroidAutoProjectedManagerInst1',
-        'de.bmw.infotainment.navigation.guiding.Guidance/Main_Instance', 'de.bmw.infotainment.hmi.hmicontext.HMIContext/HMI_CID']);
+        'de.bmw.infotainment.navigation.guiding.Guidance/Main_Instance', 'de.bmw.infotainment.hmi.hmicontext.HMIContext/HMI_CID',
+        'de.bmw.infotainment.controlelements.SteeringWheelPushButton/1', 'de.bmw.infotainment.speech.dialog.Dialog/HMISpeechHU']);
     assert.deepStrictEqual(Object.keys(events), ['CarPlayManager.onScreenChange']);
     events['CarPlayManager.onScreenChange']({ owner: 'CONNECTED' });
     handlers['HMIContext.currentActiveApplication']('NAVIGATION');
@@ -182,7 +186,7 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.5\.3 /.test(bg.events()[0]));
+    assert(/^==== start 0\.5\.4 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
@@ -206,7 +210,18 @@ async function mainTest() {
     await app.start(ctx);
     await new Promise((res) => setTimeout(res, 10));
     assert.ok(shown.MAIN_GFX, 'the page is drawn');
-    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_HOLD', 'BTN_KEYS', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PREV', 'BTN_REC', 'BTN_SHOW', 'BTN_SIZE']);
+    // 0.5.4: the voice key, Siri and BMW's assistant on the first page, and in the short QR text
+    handlers['SteeringWheelPushButton.statusPTTButton1']({ operationPushButtonPTTSteeringWheel: 'TASTER_GEDRUECKT' });
+    handlers['SteeringWheelPushButton.statusPTTButton1']({ operationPushButtonPTTSteeringWheel: 'TASTER_GEDRUECKT' });      // the same again: once
+    handlers['CarPlayManager.projectedSpeechActive'](true);
+    handlers['CarPlayManager.entryButtonSetup'](BigInt(3));
+    handlers['Dialog.dialogState']('ACTIVE');
+    assert.deepStrictEqual(bg2.said().map((x) => x.slice(1)), [['Voice key', 'TASTER_GEDRUECKT'], ['Siri', 'true'], ['BMW assistant', 'ACTIVE']]);
+    const ve = bg2.voiceEvents().join('\n');
+    assert(/WHEEL\.statusPTTButton1/.test(ve) && /VOICE\.dialogState "ACTIVE"/.test(ve) && /CP\.entryButtonSetup 3/.test(ve) && !/BTN\.|HMI\./.test(ve), ve);
+    await loops.MAIN();
+    await clicks.BTN_QR(); await clicks.BTN_VOICE();
+    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_HOLD', 'BTN_KEYS', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PREV', 'BTN_QR', 'BTN_REC', 'BTN_SHOW', 'BTN_SIZE', 'BTN_VOICE']);
     assert.strictEqual(sent.length, 0, 'nothing sent before the button');
     await clicks.BTN_OPEN();
     assert.deepStrictEqual(sent, [[CP, 'requestProjectedScreen', { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0, url: '' }]], 'one request, the catalog\'s arguments');
@@ -396,8 +411,11 @@ function hmilogTest() {
     assert.strictEqual(hmilog.lines({ read: () => text, newest: 1 }).length, 2, 'only the newest');
     const missing = hmilog.lines({ read: () => { const e = new Error('x'); e.code = 'ENOENT'; throw e; } });
     assert(/not installed/.test(missing[0]), missing[0]);
+    // 0.5.4: the wheel's lines only, with the starts
+    const wt = [t0 + ' start nav-buttongate 0.2.3 pid 7 hook ok', t0 + ' new b505.8003 t02 i0001 len 1', t0 + ' new b508.8001 t02 i0001 len 1: 00', t0 + ' wheel b505.8003 t02 i0001 len 1: 01', t0 + ' ccu b508.8001 t02 i0001 len 1: 01'].join('\n');
+    assert.deepStrictEqual(hmilog.lines({ read: () => wt, wheel: true }).map((x) => x.replace(/^\S+ /, '')), ['HMI log (1 starts, 0 other services seen)', 'start nav-buttongate 0.2.3 pid 7 hook ok', 'new b505.8003 t02 i0001 len 1', 'wheel b505.8003 t02 i0001 len 1: 01']);
     assert.strictEqual(hmilog.FILE, '/var/opt/nav-buttongate/log/hmi.log');
-    assert.deepStrictEqual(spec.requires, { 'nav-buttongate': '0.1.0' }, 'the Store installs the tool with the app');
+    assert.deepStrictEqual(spec.requires, { 'nav-buttongate': '0.2.3' }, 'the Store installs the tool with the app');
 }
 
 Promise.resolve(hmilogTest()).then(buttonsTest).then(screensTest).then(contextTest).then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });
