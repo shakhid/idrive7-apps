@@ -25,6 +25,9 @@
  *     BMW's) and asks for the chosen one again (screens.js); the hold test opens it too. For choosing what a hold opens.
  *   - Since 0.5.1: the QR events end with the HMI log of the NAV button gate (tool nav-buttongate, hmilog.js): what the
  *     HMI itself receives for the buttons, written down inside it. Step 1 of hiding NAV/MAP from BMW's map: only read.
+ *   - Since 0.5.2: Open CarPlay sends a different url on each press, round and round (URLS: "", maps:, music:,
+ *     nowplaying:, mobilephone:): which CarPlay app opens for which (for CarPlay maps / audio on a button); the screen
+ *     shows the url sent. Record (Screens) and the events show what BMW's own "CarPlay maps" / "CarPlay audio" open.
  *   - Interfaces, Details, Types: what the head unit's SOME/IP catalog (/etc/oap/someip/someip-interfaces.json) has
  *     about the buttons, CarPlay and the HMI's screens and applications (finder.js).
  *   - QR events, QR catalog: the same as QR codes (the kit's QR log: kit/runtime/qrlog.js) for phone photos or a
@@ -55,6 +58,8 @@ const LIVE = [
     { iface: 'de.bmw.infotainment.hmi.hmicontext.HMIContext', inst: 'HMI_CID', fields: ['currentActiveApplication', 'currentGraphicalContext'] },
 ];
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager', OPEN = 'requestProjectedScreen';
+// requestProjectedScreen's url, one after another per press of Open CarPlay ("" = CarPlay as it was left)
+const URLS = ['', 'maps:', 'music:', 'nowplaying:', 'mobilephone:'];
 const SHORT = { FrontCCU: 'BTN', CarPlayManager: 'CP', AndroidAutoProjectedManager: 'AA', Guidance: 'NAV', HMIContext: 'HMI' };
 const UCR = 'de.bmw.infotainment.hmi.usecasemanagement.UseCaseRegistry';
 const MENU_KEY = 'frontOperationButton1', HOLD_MS = 700;
@@ -252,7 +257,7 @@ function background(bg) {
             }), eventLines('installed', 'keys', Object.keys(cfg)));
         } catch (e) { return ['installed: ' + String(e && e.message || e).slice(0, 80)]; }
     };
-    let opening = false;
+    let opening = false, urlAt = 0;
     /** Open CarPlay: CarPlayManager.requestProjectedScreen, once, with the catalog's arguments at their defaults; logged with the answer. */
     const open = () => {
         if (opening) return Promise.resolve('busy');
@@ -260,11 +265,15 @@ function background(bg) {
         if (!sub || !sub.proxy || typeof bg.signals.call !== 'function') { push(['OPEN not sent: no CarPlayManager connection']); return Promise.resolve('no connection'); }
         const b = buildArgs(result.db, CP, OPEN);
         const args = b.ok ? b.value : {};
+        const url = URLS[urlAt];
+        urlAt = (urlAt + 1) % URLS.length;
+        args.url = url;
+        const said = '"' + url + '" ';
         opening = true;
         push(eventLines(stamp(new Date()), 'OPEN ' + OPEN + ' sent' + (b.ok ? '' : ' (' + b.why + ', no arguments)'), args));
         return bg.signals.call(sub.proxy, OPEN, args, 4000)
-            .then((reply) => { push(eventLines(stamp(new Date()), 'OPEN answer', reply === undefined ? 'ok (no reply value)' : reply)); return 'sent'; },
-                (e) => { push(['OPEN error ' + stamp(new Date()) + ': ' + String(e && e.message || e).slice(0, 160)]); return 'error'; })
+            .then((reply) => { push(eventLines(stamp(new Date()), 'OPEN answer', reply === undefined ? 'ok (no reply value)' : reply)); return said + 'sent'; },
+                (e) => { push(['OPEN error ' + stamp(new Date()) + ': ' + String(e && e.message || e).slice(0, 160)]); return said + 'error'; })
             .then((x) => { opening = false; return x; });
     };
     return {
