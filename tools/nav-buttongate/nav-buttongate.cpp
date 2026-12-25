@@ -1,20 +1,27 @@
-// nav-buttongate.so - step 1: only WRITES DOWN what the HMI receives for the iDrive buttons. It changes nothing.
+// nav-buttongate.so ("iDrive Buttons Service") - lets an app (Auto Drive Mode) have a short press of NAV or MAP to itself,
+// so that BMW's map does not come up first (and flash) before the app opens CarPlay or another screen.
 //
 // Loaded into the HMI (HmiMain3D) with LD_PRELOAD, the same way as mgu-inputgate.so from cauliflowermossgrape's
 // kit (kit/renderd/inputgate): systemd drop-in + boot guard (guard.sh) that leaves the library out after two
-// starts in a row where the HMI did not come up healthy with it.
+// starts in a row where the HMI did not come up healthy with it. The same hook: CommonAPI-SomeIP's
+// Connection::handleProxyReceive (every notification for the HMI's proxies passes there); the next definition is
+// called with dlsym(RTLD_NEXT), so both libraries work together.
 //
-// The hook is the same one mgu-inputgate uses: CommonAPI-SomeIP's Connection::handleProxyReceive, every
-// notification for the HMI's proxies passes there. This library only looks at the message and passes it on
-// untouched (the message object is never written to). Both libraries can be loaded together: each one calls
-// the next definition (dlsym RTLD_NEXT).
+// The buttons (0.1.0's log, BMW G30): FrontCCU (service 0xb508) event 0x8001, one byte per button, byte i =
+// frontOperationButton(i+1): 00 not pressed, 01 pressed, 02 held (after 2 s), 07 not filled (button 8). NAV is byte 5,
+// MAP byte 6. The HMI opens its map on 01. Apps get their own copy of the event, over their own connection: only the
+// HMI's copy is changed here.
 //
-// What is written, to /var/opt/nav-buttongate/log/hmi.log (NAV Probe shows it in its QR events):
-//   - every message of service 0xb508 (FrontCCU) except the knob's event 0x8002 (it comes very often):
-//     the buttons are expected in event 0x8001; payload bytes in hex, so step 2 knows what to change;
-//   - the first time each service/method pair passes the hook (up to 400 pairs): to see whether the buttons
-//     reach the HMI through this hook at all, and under which id.
-// At most MAX_LINES lines per HMI start and LOG_MAX bytes per file (then .1), so it can never fill the disk.
+// The gate: /run/nav-buttongate/gate (tmpfs, made by guard.sh), touched every ~200 ms by the app while it wants the
+// keys; its words "nav", "map" name them. Fresh (younger than GATE_MS) when a key goes down: that press is hidden from
+// the HMI (01 -> 00). Held until the car says 02 (2 s): then the HMI gets the press (01) after all, so a long press
+// still opens BMW's map; from then on it gets the real bytes. "nav+" / "map+": hidden also when held (the app has its
+// own action for the hold). Let go before: the HMI saw nothing, the app acts on the
+// release. The app gone, hung or the file old: the gate is open, everything as without this library.
+//
+// Written down, to /var/opt/nav-buttongate/log/hmi.log (NAV Probe shows it in its QR events): the starts, the first
+// time each service/method pair passes the hook, each change of FrontCCU's buttons (repeats are not written) and
+// what was done with NAV and MAP. At most MAX_LINES lines per HMI start, LOG_MAX bytes per file (then .1).
 // Errors are swallowed: nothing here may break the HMI.
 #include <vsomeip/vsomeip.hpp>   // compat (v2) API, as used by CommonAPI-SomeIP 3.1.12
 
@@ -42,7 +49,17 @@ const long LOG_MAX = 256 * 1024;
 const int MAX_LINES = 5000;
 const int MAX_PAIRS = 400;
 const unsigned MAX_HEX = 48;               // payload bytes written per line
-const uint16_t SVC_CCU = 0xb508, EVT_ROTARY = 0x8002;
+const uint16_t SVC_CCU = 0xb508, EVT_BUTTONS = 0x8001, EVT_ROTARY = 0x8002;
+#ifndef NBG_GATE                           // (the test builds it with its own file)
+#define NBG_GATE "/run/nav-buttongate/gate"
+#endif
+const char *GATE_FILE = NBG_GATE;
+const long GATE_MS = 600;                  // the gate file older than this: open (the HMI gets every key)
+const uint8_t B_NONE = 0x00, B_SHORT = 0x01, B_LONG = 0x02;
+struct Key { const char *word, *all; unsigned idx; bool hidden, held_too; uint8_t was; };
+Key g_keys[] = { { "nav", "nav+", 5, false, false, B_NONE }, { "map", "map+", 6, false, false, B_NONE } };
+uint8_t g_last[16];                        // FrontCCU's buttons as last written down
+uint32_t g_lastn;
 const char *SYM = "_ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10shared_ptrIN7vsomeip7messageEE";
 
 typedef void (*handle_proxy_receive_t)(void *self, const std::shared_ptr<vsomeip::message> &);
@@ -54,6 +71,12 @@ bool g_failed;
 int g_lines;
 uint32_t g_pairs[MAX_PAIRS];
 int g_npairs;
+
+long mono_ms()
+{
+    timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000L + t.tv_nsec / 1000000L;
+}
 
 // the wall clock in ms, so NAV Probe can put the lines next to its own events
 long now_ms()
@@ -141,20 +164,90 @@ bool first_seen(uint16_t svc, uint16_t m)
     return fresh;
 }
 
+// the gate's words, if the file is fresh; looked at most every 50 ms
+bool gate_has(const char *word)
+{
+    static long checked = -1000;
+    static char words[64];
+    long now = mono_ms();
+    if (now - checked >= 50) {
+        checked = now;
+        words[0] = 0;
+        struct stat st;
+        if (stat(GATE_FILE, &st) == 0) {
+            timespec rt; clock_gettime(CLOCK_REALTIME, &rt);
+            long age = (rt.tv_sec - st.st_mtim.tv_sec) * 1000L + (rt.tv_nsec - st.st_mtim.tv_nsec) / 1000000L;
+            if (age >= 0 && age < GATE_MS) {          // a clock jump backwards opens it (safe side)
+                int fd = open(GATE_FILE, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+                if (fd >= 0) {
+                    ssize_t n = read(fd, words, sizeof words - 1);
+                    close(fd);
+                    words[n > 0 ? n : 0] = 0;
+                }
+            }
+        }
+    }
+    return strstr(words, word) != 0;
+}
+
+// under g_mu: NAV and MAP for the HMI; true if a byte was changed
+bool gate_keys(uint8_t *d, uint32_t n, char *note, size_t cap)
+{
+    bool changed = false;
+    note[0] = 0;
+    for (Key &k : g_keys) {
+        if (k.idx >= n) continue;
+        uint8_t v = d[k.idx];
+        bool was = k.was == B_SHORT || k.was == B_LONG;
+        if (v == B_SHORT && !was && gate_has(k.word)) {                 // goes down: the app has it
+            k.hidden = true;
+            k.held_too = gate_has(k.all);
+            snprintf(note + strlen(note), cap - strlen(note), " %s hidden%s", k.word, k.held_too ? ", held too" : "");
+        }
+        if (k.hidden) {
+            if (v == B_SHORT || (v == B_LONG && k.held_too)) { d[k.idx] = B_NONE; changed = true; }
+            else if (v == B_LONG) {                                     // held 2 s: the HMI's after all
+                k.hidden = false; d[k.idx] = B_SHORT; changed = true;
+                snprintf(note + strlen(note), cap - strlen(note), " %s held: to BMW", k.word);
+            } else k.hidden = false;                                    // let go (or not filled)
+        }
+        k.was = v;
+    }
+    return changed;
+}
+
 void look(const std::shared_ptr<vsomeip::message> &msg)
 {
     if (!msg) return;
     uint16_t svc = msg->get_service(), m = msg->get_method();
-    bool ccu = svc == SVC_CCU && m != EVT_ROTARY;
     if (first_seen(svc, m)) log_msg("new", msg, svc == SVC_CCU);
-    else if (ccu) log_msg("ccu", msg, true);
+    if (svc != SVC_CCU || m == EVT_ROTARY) return;
+    if (m != EVT_BUTTONS || msg->get_message_type() != vsomeip::message_type_e::MT_NOTIFICATION) {
+        log_msg("ccu", msg, true);
+        return;
+    }
+    std::shared_ptr<vsomeip::payload> pl = msg->get_payload();
+    if (!pl) return;
+    uint32_t n = pl->get_length();
+    uint8_t d[16];
+    if (n < 7 || n > sizeof d) { log_msg("ccu", msg, true); return; }
+    memcpy(d, static_cast<const vsomeip::payload &>(*pl).get_data(), n);
+    char note[64];
+    pthread_mutex_lock(&g_mu);
+    bool fresh = n != g_lastn || memcmp(d, g_last, n) != 0;
+    if (fresh) { memcpy(g_last, d, n); g_lastn = n; }
+    bool changed = gate_keys(d, n, note, sizeof note);
+    pthread_mutex_unlock(&g_mu);
+    if (fresh) log_msg(changed ? "key" : "ccu", msg, true);          // the real bytes, before the change
+    if (changed) pl->set_data(d, n);
+    if (note[0]) log_text(note + 1);
 }
 
 }  // namespace
 
-// For a look in /proc/<HMI>/maps: what this library is and that it only writes down.
+// For a look in /proc/<HMI>/maps: what this library is.
 extern "C" __attribute__((visibility("default"), used))
-const char nav_buttongate_mode[] = "nav-buttongate 0.1.0: log only";
+const char nav_buttongate_mode[] = "nav-buttongate 0.2.0: hides a short NAV/MAP press while the gate is fresh";
 
 extern "C" void _ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10shared_ptrIN7vsomeip7messageEE(
     void *self, const std::shared_ptr<vsomeip::message> &msg)
@@ -168,6 +261,6 @@ __attribute__((constructor)) static void init()
 {
     g_real = reinterpret_cast<handle_proxy_receive_t>(dlsym(RTLD_NEXT, SYM));
     char s[96];
-    snprintf(s, sizeof s, "start nav-buttongate 0.1.0 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
+    snprintf(s, sizeof s, "start nav-buttongate 0.2.0 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
     log_text(s);
 }

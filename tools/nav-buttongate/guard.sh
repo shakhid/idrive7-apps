@@ -1,5 +1,5 @@
 #!/bin/sh
-# NAV button gate (nav-buttongate): boot guard for nav-buttongate.so in the HMI. A copy of mgu-inputgate's guard
+# iDrive Buttons Service (nav-buttongate): boot guard for nav-buttongate.so in the HMI. A copy of mgu-inputgate's guard
 # (cauliflowermossgrape/idrive7-apps kit/renderd/inputgate/tool/guard.sh) with our names, and the log folder.
 # The HMI: Hmi8 (hmi8.service) on iDrive 8, HmiMain3D (hmi.service) on iDrive 7.
 if [ ! -e /usr/bin/HmiMain3D ] && [ -e /usr/bin/Hmi8 ]; then UNIT=hmi8.service; PROC=Hmi8; else UNIT=hmi.service; PROC=HmiMain3D; fi
@@ -36,6 +36,7 @@ boot)
         exit 0
     fi
     mkdir -p "$D/log" && chmod 1777 "$D/log"   # the HMI (any user) writes hmi.log there, NAV Probe reads it
+    mkdir -p /run/nav-buttongate && chmod 1777 /run/nav-buttongate   # the gate: Auto Drive Mode touches it, the HMI reads it
     echo $((n + 1)) > "$N"; sync
     other=$(other_preload)
     echo "LD_PRELOAD=${other:+$other }$SO" > "$RUN"

@@ -1,23 +1,41 @@
 {
   "id": "nav-buttongate",
   "kind": "tool",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
-  "title": "NAV button gate",
-  "description": "For NAV Probe, a test for the developer. Step 1: only writes down what the car's screen program (HMI) receives when NAV and MAP are pressed; it changes nothing. Loads into the HMI at the next start of the car, like the Controller gate; after two starts in a row where the HMI did not come up healthy with it, it is left out by itself.",
-  "mguHmi": ["ID7"],
+  "title": "iDrive Buttons Service",
+  "description": "For Auto Drive Mode: a short press of NAV or MAP set to CarPlay or Mobile devices does not reach the car's own screen program (HMI), so BMW's map does not flash before CarPlay opens. Held 2 s, the key is BMW's as always. Only while Auto Drive Mode asks for it; without it everything is as before. Loads into the HMI at the next start of the car, like the Controller gate. After two starts in a row where the HMI did not come up healthy with it, it is left out by itself.",
+  "mguHmi": [
+    "ID7"
+  ],
   "uninstallable": true,
   "files": [
-    { "path": "nav-buttongate.so", "mode": "0755" },
-    { "path": "guard.sh", "mode": "0755" },
-    { "path": "README.md", "mode": "0644" }
+    {
+      "path": "nav-buttongate.so",
+      "mode": "0755"
+    },
+    {
+      "path": "guard.sh",
+      "mode": "0755"
+    },
+    {
+      "path": "README.md",
+      "mode": "0644"
+    }
   ],
   "units": [
-    { "name": "nav-buttongate-guard.service" },
-    { "name": "nav-buttongate-check.service" }
+    {
+      "name": "nav-buttongate-guard.service"
+    },
+    {
+      "name": "nav-buttongate-check.service"
+    }
   ],
   "dropins": [
-    { "unit": "hmi.service", "name": "zz-nav-buttongate.conf" }
+    {
+      "unit": "hmi.service",
+      "name": "zz-nav-buttongate.conf"
+    }
   ],
   "enable": [],
   "recmgr": [],

@@ -1,4 +1,4 @@
-# NAV button gate (nav-buttongate): decides at boot whether the HMI (hmi.service) loads nav-buttongate.so.
+# iDrive Buttons Service (nav-buttongate): decides at boot whether the HMI (hmi.service) loads nav-buttongate.so.
 # After mgu-inputgate's guard, so that the controller gate (if installed) is in /run/mgu-inputgate.env and both load.
 [Unit]
 Description=nav-buttongate boot guard

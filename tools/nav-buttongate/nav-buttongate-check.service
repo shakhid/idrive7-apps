@@ -1,4 +1,4 @@
-# NAV button gate (nav-buttongate): the HMI came up healthy with nav-buttongate.so: reset the guard
+# iDrive Buttons Service (nav-buttongate): the HMI came up healthy with nav-buttongate.so: reset the guard
 [Unit]
 Description=nav-buttongate check
 After=hmi.service hmi8.service

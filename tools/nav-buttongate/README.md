@@ -1,11 +1,14 @@
-# NAV button gate (nav-buttongate)
+# iDrive Buttons Service (nav-buttongate)
 
-A tool for NAV Probe: the first step towards opening CarPlay with NAV and MAP without BMW's map flashing first.
+A tool for Auto Drive Mode: NAV and MAP open CarPlay (or Mobile devices) without BMW's map flashing first.**0.2.0 hides a short press of NAV or MAP from the HMI** while Auto Drive Mode asks for it. `nav-buttongate.so` is
+loaded into the HMI (HmiMain3D) with LD_PRELOAD and sees the buttons' event (FrontCCU `0xb508`, event `0x8001`: one byte
+per button, NAV byte 5, MAP byte 6; 00 up, 01 down, 02 held 2 s). While `/run/nav-buttongate/gate` is fresh (younger
+than 0.6 s; Auto Drive Mode's `gate.js` touches it every 200 ms) and names the key (`nav`, `map`), a press that starts
+then is hidden from the HMI (01 becomes 00). Held 2 s, the HMI gets the press after all (BMW's map). `nav+` / `map+`:
+hidden also when held (the app has its own action for the hold). The app's own copy of the event is never changed.
+The file old, missing or empty: everything as without the tool. 0.1.0 only wrote down (the log below is still kept).
 
-**0.1.0 only writes down, it changes nothing.** `nav-buttongate.so` is loaded into the HMI (HmiMain3D) with
-LD_PRELOAD and looks at every message of the iDrive controller's buttons (FrontCCU, service `0xb508`) that reaches
-the HMI. It writes them to `/var/opt/nav-buttongate/log/hmi.log`; NAV Probe 0.5.1 adds the newest lines to its QR
-events. Step 2 (hiding a short NAV or MAP press from the HMI) comes only after the owner has seen these lines.
+hort NAV or MAP press from the HMI) comes only after the owner has seen these lines.
 
 Modelled on `mgu-inputgate` (cauliflowermossgrape/idrive7-apps, `kit/renderd/inputgate`):
 
@@ -17,10 +20,11 @@ Modelled on `mgu-inputgate` (cauliflowermossgrape/idrive7-apps, `kit/renderd/inp
   mgu-inputgate's, so the LD_PRELOAD the HMI gets holds both libraries;
 - nothing is restarted on install: it loads at the next start of the car.
 
-The log: at most 5000 lines per HMI start, 256 KB per file (then `hmi.log.1`). A line is the wall clock in ms, then
-`start ...`, or `new`/`ccu`, service.method, message type, instance, length and the payload bytes in hex. `new` is
-the first time each service/method pair passes the hook (bytes for FrontCCU only); `ccu` is every FrontCCU message
-but the knob's (`0x8002`).
+The log (`/var/opt/nav-buttongate/log/hmi.log`): at most 5000 lines per HMI start, 256 KB per file (then
+`hmi.log.1`). A line is the wall clock in ms, then `start ...`, `nav hidden`, `map held: to BMW`, or `new`/`ccu`/`key`,
+service.method, message type, instance, length and the payload bytes in hex (as the car sent them). `new` is the first
+time each service/method pair passes the hook (bytes for FrontCCU only); `ccu` is a change of FrontCCU's buttons (not the
+repeats) or another FrontCCU message but the knob's (`0x8002`); `key` is a change where NAV or MAP was hidden.
 
 Build: `./build.sh` (g++ 7 and glibc 2.27 from Ubuntu 18.04, the head unit's glibc; downloads the packages into
 `/tmp/bionic` the first time). Test: `node test/nav_buttongate_test.js` (builds the library for this machine with a

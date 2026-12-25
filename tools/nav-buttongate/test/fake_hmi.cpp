@@ -1,6 +1,8 @@
 // The test's HMI: sends messages through handleProxyReceive as CommonAPI would (through the PLT).
 #include <vsomeip/vsomeip.hpp>
 #include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include <string.h>
 #include <vector>
 #include <memory>
@@ -44,8 +46,31 @@ struct Msg : message {
     std::shared_ptr<payload> get_payload() const { return p; } void set_payload(std::shared_ptr<payload>) {}
     bool serialize(serializer *) const { return true; } bool deserialize(deserializer *) { return true; }
 };
+// "seq": lines "<wait ms> <hex bytes>" on stdin, each sent as FrontCCU's buttons (b508.8001); prints the bytes the
+// real function got
+static int seq()
+{
+    CommonAPI::SomeIP::Connection c;
+    char line[256];
+    while (fgets(line, sizeof line, stdin)) {
+        char *p = line;
+        long ms = strtol(p, &p, 10);
+        if (ms > 0) usleep(useconds_t(ms) * 1000);
+        auto msg = std::make_shared<Msg>();
+        msg->s = 0xb508; msg->m = 0x8001; msg->p = std::make_shared<Pl>();
+        for (;;) { char *e; long b = strtol(p, &e, 16); if (e == p) break; msg->p->d.push_back(byte_t(b)); p = e; }
+        std::shared_ptr<message> mm = msg;
+        c.handleProxyReceive(mm);
+        for (size_t i = 0; i < msg->p->d.size(); i++) printf(i ? " %02x" : "%02x", msg->p->d[i]);
+        printf("\n");
+        fflush(stdout);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !strcmp(argv[1], "seq")) return seq();
     CommonAPI::SomeIP::Connection c;
     int n = argc > 1 ? atoi(argv[1]) : 3;
     int bad = 0;
