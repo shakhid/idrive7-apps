@@ -412,14 +412,14 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.4.3');
+    assert.strictEqual(spec.version, '0.4.4');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplayDelay', 'carplaySecond', 'com', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'noPhoneWhen', 'up']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplaySecond', 'com', 'comPress', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'mediaPress', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'noPhoneWhen', 'up']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -438,18 +438,21 @@ test('the menu: the drive mode section, then after an empty row the switch of th
     assert.deepStrictEqual(list[at - 1], ['text', 'GAP_KEYS', '']);
     assert.strictEqual(list[at - 2], 'atStart');
     const rows = fs.readFileSync(path.join(APP, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
-    assert.deepStrictEqual(list.slice(at + 1, -1), rows, 'all below the switch are hidden with it');
+    assert.deepStrictEqual(list.slice(at + 1, -2), rows, 'all below the switch are hidden with it');
+    assert.deepStrictEqual(list[list.length - 2], ['button', 'BTN_RESET_KEYS', 'Reset buttons'], '0.4.4: the reset, last of the buttons (hidden with them too)');
+    assert.ok(/ui\.visible\('BTN_RESET_KEYS', ctx\.settings\.get\('keys'\) === true\)/.test(fs.readFileSync(path.join(APP, 'main.js'), 'utf8')));
     assert.deepStrictEqual(list[list.length - 1], ['button', 'BTN_LOG', 'Log']);
     assert.strictEqual(spec.settings.find((s) => s.key === 'keys').default, false);
     const words = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
     heads.forEach((h) => assert.ok(words.indexOf("'" + h[2] + "': '") >= 0, h[2]));
 });
 
-test('release: the component is registered with its version and a Russian description', () => {
+test('release: the component is registered with its version and its short English description', () => {
     const rel = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8'));
     const c = rel.components.find((x) => x.id === 'auto_drive_mode');
     assert.ok(c, 'in extra_components.json');
-    assert.ok(/English: .*Русский: /.test(c.description));
+    assert.strictEqual(c.description, spec.description, 'the owner (2026-12-25): a short description, in English only');
+    assert.ok(c.description.length < 140);
     const words = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
     assert.ok(words.indexOf(spec.description) >= 0, 'the description has its Russian line');
     spec.settings.forEach((s) => assert.ok(words.indexOf("'" + s.label + "'") >= 0, 'ru: ' + s.label));
@@ -492,7 +495,13 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'choice'); assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
     assert.strictEqual(by.noPhone.default, 'none'); assert.deepStrictEqual(by.noPhone.options.map((o) => o[0]), ['none', 'com', 'mobile']);
     assert.strictEqual(by.noPhoneWhen.default, 'both'); assert.deepStrictEqual(by.noPhoneWhen.options.map((o) => o[0]), ['both', 'hold']);
-    assert.strictEqual(by.carplayDelay.default, 0);
+    assert.ok(!by.carplayDelay, 'no delay row since 0.4.4: always at once');
+    assert.strictEqual(by.comPress.default, 'bmw'); assert.strictEqual(by.comPress.label, 'Pressing COM');
+    assert.deepStrictEqual(by.comPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile'], 'COM: its own menu is "bmw"');
+    assert.deepStrictEqual(by.comPress.options[0], ['bmw', 'COM menu']);
+    assert.strictEqual(by.mediaPress.default, 'bmw'); assert.strictEqual(by.mediaPress.label, 'Pressing MEDIA');
+    assert.deepStrictEqual(by.mediaPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com']);
+    assert.deepStrictEqual(by.mediaPress.options[0], ['bmw', 'MEDIA menu']);
     ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
     assert.strictEqual(by.carplaySecond.default, false);
     ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
@@ -551,20 +560,17 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     handlers.statusPushButtonsState(press(6, IDLE));
     await new Promise((res) => setTimeout(res, 1700));
     assert.deepStrictEqual(calls, [], 'MAP on, NAV still BMW\'s own');
-    cfg.carplayDelay = 300;
+    cfg.carplayDelay = 300;                       // saved by 0.4.3 or older: not used any more (0.4.4)
     handlers.statusPushButtonsState(press(7, 'TASTE_KURZ_GEDRUECKT'));
     await new Promise((res) => setTimeout(res, 400));
     assert.deepStrictEqual(calls, [], 'not while the key is down');
     handlers.statusPushButtonsState(press(7, IDLE));
-    await new Promise((res) => setTimeout(res, 100));
-    assert.deepStrictEqual(calls, [], 'not before the delay (its own setting)');
-    await new Promise((res) => setTimeout(res, 300));
+    await new Promise((res) => setTimeout(res, 60));
     assert.deepStrictEqual(calls, [['de.bmw.infotainment.a4a.carplay.CarPlayManager', 'CarPlayManagerInst1', 'requestProjectedScreen', { url: '' }]]);
     on.onScreenChange({ screenOwner: 'PROJECTED' });
     await new Promise((res) => setTimeout(res, 1600));
     on.onScreenChange({ screenOwner: 'NATIVE' });
     calls.splice(1);                              // the two to be sure: tested with carplay.js itself
-    cfg.carplayDelay = 0;
     handlers.statusPushButtonsState(press(7, 'TASTE_KURZ_GEDRUECKT'));
     await new Promise((res) => setTimeout(res, 800));
     handlers.statusPushButtonsState(press(7, IDLE));
@@ -660,7 +666,7 @@ testAsync('holds.js: each key and tilt by its own action, once, while down; the 
     assert.strictEqual(r.shows.length, 1, 'MEDIA set to nothing, and a key without a setting');
     r.key(4, SHORT); await r.wait(400); assert.deepStrictEqual(r.shows[1][1], 'carplay'); r.seen = false; await r.wait(CHECK_MS); r.key(0); await r.wait(5000);
     assert.deepStrictEqual(r.shows.map((x) => x[1]), ['apps', 'carplay', 'carplay'], 'CarPlay lost to the car\'s screen: once more, no more');
-    assert.strictEqual(r.tilts, 0);
+    assert.strictEqual(r.tilts, 1, 'COM held: its press (0.4.4) is over');
     // the knob
     r = rigH(base);
     for (let i = 0; i < 30; i++) r.knob(null, i);
@@ -883,6 +889,40 @@ testAsync('Mobile devices (20214) on a short press and without an iPhone; the ga
     r = await boot({ menu: 'carplay', noPhone: 'com', _phoneSeen: 3 }); r.h.entryButtonSetup(15); await r.key(1, 300); await wait(200);
     r.calls.length = 0; r.h.entryButtonSetup(0); await wait(1800);
     assert.deepStrictEqual(r.calls, [20003], 'No iPhone: open COM menu: that one instead of Home');
+    // 0.4.4: a short press of COM / MEDIA by its own setting, hidden from the car like NAV / MAP; BMW's menu by default
+    r = await boot({});
+    r.h.entryButtonSetup(15); await wait(250);
+    assert.strictEqual(r.gate(), null, 'nothing set: the car keeps COM and MEDIA');
+    await r.key(4, 100); await r.key(5, 100); await wait(300);
+    assert.deepStrictEqual(r.calls, [], 'BMW\'s own menus');
+    r.cfg.keys = false;
+    r = await boot({ comPress: 'cpphone', mediaPress: 'cpnow', media: 'apps' });
+    r.h.entryButtonSetup(15); await wait(250);
+    assert.strictEqual(r.gate(), 'com media+', 'MEDIA has a hold of its own: "+"');
+    await r.key(4, 100); await wait(300);
+    assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay mobilephone:'), 'COM: CarPlay calls on the release: ' + r.calls);
+    await wait(2600); r.calls.length = 0; await r.key(5, 100); await wait(300);
+    assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay nowplaying:'), 'MEDIA: now playing: ' + r.calls);
+    await wait(2600); r.calls.length = 0; await r.key(5, 400); await wait(300);
+    assert.deepStrictEqual(r.calls, [20588], 'MEDIA held: Apps only, no press on the release');
+    await wait(2600); r.calls.length = 0; await r.key(4, 1200); await wait(300);
+    assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay mobilephone:'), 'hidden from the car: up to 2 s it is still the press: ' + r.calls);
+    r.cfg.keys = false;
+    // a screen of the car: always the app's, also without an iPhone; the second press setting is for NAV / MAP only
+    r = await boot({ comPress: 'apps', mediaPress: 'mobile', carplaySecond: true });
+    await wait(250);
+    assert.strictEqual(r.gate(), 'com media');
+    await r.key(4, 100); await wait(300);
+    assert.deepStrictEqual(r.calls, [20588]);
+    await wait(2600); r.calls.length = 0; await r.key(5, 100); await wait(300);
+    assert.deepStrictEqual(r.calls, [20214]);
+    r.cfg.keys = false;
+    // CarPlay on COM without an iPhone: nothing asked, not hidden (nothing set for none)
+    r = await boot({ comPress: 'carplay', _phoneSeen: 3 }); r.h.entryButtonSetup(0); await wait(250);
+    assert.strictEqual(r.gate(), null);
+    await r.key(4, 100); await wait(300);
+    assert.deepStrictEqual(r.calls, []);
+    r.cfg.keys = false;
     // 0.4.3: an app of CarPlay (NAV Probe 0.5.3 found the urls): on a press and on a hold, hidden like CarPlay
     r = await boot({ navCarplay: 'cpmaps', mapCarplay: 'cpnow', menu: 'cpphone', mapHold: 'cpmusic' }); r.h.entryButtonSetup(15); await wait(250);
     assert.strictEqual(r.gate(), 'nav map+');
@@ -1181,7 +1221,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     const onDisk = () => JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
     const moved = { navCarplay: 'carplay', mapCarplay: 'carplay' };             // the checkboxes of 0.4.0 as choices
     assert.deepStrictEqual(onDisk(), Object.assign({}, mine, moved, { keys: true, _keysV: 1 }), 'every value as it was');
-    assert.strictEqual(Object.keys(r.vis).length, 17);
+    assert.strictEqual(Object.keys(r.vis).length, 19, 'the rows of the buttons and the reset');
     assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === true));
     await holdMenu(r);
     assert.deepStrictEqual(r.calls, ['requestGraphicalContext']);
@@ -1202,7 +1242,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
 
     // each button setting alone is enough
     const list = spec.screens[0].settings;
-    for (const k of list.slice(list.indexOf('keys') + 1, -1)) {
+    for (const k of list.slice(list.indexOf('keys') + 1, -2)) {
         const s = spec.settings.find((x) => x.key === k), other = s.type === 'bool' ? true : (s.options ? s.options.map((x) => x[0]) : s.steps).find((x) => x !== s.default);
         assert.strictEqual((await boot(saved(Object.assign({ _reset_knobHold: 1 }, defaults, { [k]: other })))).settings.get('keys'), true, k);
     }
@@ -1210,9 +1250,80 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     for (const v of [Object.assign({ _reset_knobHold: 1 }, defaults, { up: 40 }), null]) {
         const n = await boot(saved(v));
         assert.strictEqual(n.settings.get('keys'), false);
-        assert.ok(Object.keys(n.vis).length === 17 && Object.keys(n.vis).every((k) => n.vis[k] === false));
+        assert.ok(Object.keys(n.vis).length === 19 && Object.keys(n.vis).every((k) => n.vis[k] === false));
     }
 });
+
+test('keyreset.js: MENU held 25 s resets once; let go earlier nothing; repeats, the car\'s "held" and other keys change nothing', () => {
+    const { createKeyReset, HOLD_MS } = require(path.join(APP, 'keyreset.js'));
+    assert.strictEqual(HOLD_MS, 25000, 'the owner\'s 25 s');
+    let t = 0, timers = [], n = 0;
+    const k = createKeyReset({ setTimeout: (fn, ms) => { const x = { fn, at: t + ms }; timers.push(x); return x; }, clearTimeout: (x) => { timers = timers.filter((y) => y !== x); }, reset: () => n++ });
+    const run = (ms) => { const end = t + ms; for (;;) { const x = timers.filter((y) => y.at <= end).sort((a, b) => a.at - b.at)[0]; if (!x) break; timers = timers.filter((y) => y !== x); t = x.at; x.fn(); } t = end; };
+    const m = (s) => k.onButtons({ frontOperationButton1: s, frontOperationButton4: 'KEINE_BETAETIGUNG' });
+    k.onButtons(null); k.onButtons({ frontOperationButton6: 'TASTE_KURZ_GEDRUECKT' }); run(30000);
+    assert.strictEqual(n, 0, 'another key held: nothing');
+    m('TASTE_KURZ_GEDRUECKT'); run(24900); m('KEINE_BETAETIGUNG'); run(5000);
+    assert.strictEqual(n, 0, '24.9 s: nothing');
+    m('TASTE_KURZ_GEDRUECKT'); run(2000); m('TASTE_LANG_GEDRUECKT'); for (let i = 0; i < 50; i++) { run(400); m('TASTE_LANG_GEDRUECKT'); k.onButtons({ frontOperationButton5: 'KEINE_BETAETIGUNG' }); }
+    run(3100); assert.strictEqual(n, 1, '25 s after it went down, whatever the car repeated');
+    run(60000); assert.strictEqual(n, 1, 'once for a hold');
+    m('KEINE_BETAETIGUNG'); m('TASTE_KURZ_GEDRUECKT'); run(25000); assert.strictEqual(n, 2, 'the next hold again');
+});
+
+testAsync('0.4.4: "Reset buttons" asks first, then puts the button settings back (drive mode kept); MENU held 25 s does it without asking, MENU\'s own hold on the way', async () => {
+    const os = require('os');
+    const S = fs.mkdtempSync(path.join(os.tmpdir(), 'admo_rst_'));
+    for (const f of fs.readdirSync(APP)) if (/\.js$/.test(f)) fs.copyFileSync(path.join(APP, f), path.join(S, f));
+    fs.mkdirSync(path.join(S, 'kit'));
+    fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__admoRst = a; } };\n');
+    KIT_QR(S);
+    require(path.join(S, 'main'));
+    const app = global.__admoRst;
+    const kit = fs.readFileSync(path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'runtime', 'mgu.js'), 'utf8').replace(/\r\n/g, '\n');
+    const cls = kit.match(/class Settings[\s\S]*?\n}\n/)[0];
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'admo_rset_'));
+    const mine = { low: 'PHEV_HYBRID_ECO', up: 45, down: 17, delay: 0.5, keys: true, _keysV: 1, navCarplay: 'cpmaps', mapCarplay: 'apps', comPress: 'cpphone', mediaPress: 'mobile',
+        navHold: 'carplay', menu: 'apps', com: 'tyres', media: 'sport', menuHold: '200', knobUp: 'trip', knobHold: '900', noPhone: 'com', noPhoneWhen: 'hold', carplaySecond: true };
+    fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(mine));
+    const settings = new (new Function('fs', 'path', 'DATA_DIR', 'log', cls + '\nreturn Settings;')(fs, path, dir, { warn() {}, error() {} }))(spec.settings);
+    const h = {}, calls = [], clicks = {}, texts = [];
+    const signals = { watch: async (i, n, x) => { Object.assign(h, x || {}); return { available: true, proxy: { iface: i, getValue: async () => ({ visibleContext: 20000 }) } }; }, on: async () => {},
+        call: async (p, m, a) => { calls.push(a && a.context ? a.context.visibleContext : m); return { errorCode: 'OK' }; }, set: async () => ({}) };
+    const bg = await app.background({ settings, signals, spec, dataDir: dir, log: QUIET });
+    await app.start({ loop() {}, settings, background: bg, dataDir: dir, spec, ui: { text: async (n, t) => { if (n === 'BTN_RESET_KEYS') texts.push(t); }, onClick(n, fn) { clicks[n] = fn; }, onVisible() {}, isVisible: () => false, visible: async () => {} } });
+    await wait(50);
+    const keyRows = fs.readFileSync(path.join(APP, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
+    const def = {}; spec.settings.forEach((s) => { def[s.key] = s.default; });
+    const drive = ['low', 'up', 'down', 'delay'];
+    // the menu's row: the first press only asks; nothing changes when the second does not come in 5 s
+    await clicks.BTN_RESET_KEYS();
+    assert.deepStrictEqual(texts, ['Press again to reset']);
+    assert.strictEqual(settings.get('navCarplay'), 'cpmaps', 'not yet');
+    await wait(5200);
+    assert.deepStrictEqual(texts, ['Press again to reset', 'Reset buttons'], 'back after 5 s');
+    await clicks.BTN_RESET_KEYS(); await wait(300); await clicks.BTN_RESET_KEYS();
+    assert.strictEqual(texts[texts.length - 1], 'Buttons reset');
+    keyRows.forEach((k) => assert.strictEqual(settings.get(k), def[k], k + ' back to its default'));
+    drive.forEach((k) => assert.strictEqual(settings.get(k), mine[k], k + ' kept'));
+    assert.strictEqual(settings.get('keys'), true, 'the switch stays on');
+    const disk = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
+    assert.strictEqual(disk.comPress, 'bmw', 'saved');
+    // MENU held 25 s: MENU's own hold (Apps at 0.2 s) does not stop the count
+    Object.assign(settings.values, { menu: 'apps', menuHold: '200', navCarplay: 'carplay', mediaPress: 'apps' });
+    const b = (x) => h.statusPushButtonsState({ frontOperationButton1: x });
+    b('KEINE_BETAETIGUNG'); b('TASTE_KURZ_GEDRUECKT'); await wait(2100); b('TASTE_LANG_GEDRUECKT');
+    assert.deepStrictEqual(calls.filter((c) => c === 20588), [20588], 'Apps at 0.2 s');
+    await wait(10000); b('TASTE_LANG_GEDRUECKT');
+    assert.strictEqual(settings.get('navCarplay'), 'carplay', '12 s: not yet');
+    await wait(13100);
+    assert.strictEqual(settings.get('navCarplay'), 'bmw'); assert.strictEqual(settings.get('mediaPress'), 'bmw'); assert.strictEqual(settings.get('menu'), 'none');
+    drive.forEach((k) => assert.strictEqual(settings.get(k), mine[k], k + ' kept'));
+    b('KEINE_BETAETIGUNG');
+    settings.set('keys', false);
+});
+
 
 testAsync('the log: each step of the start with its time, a missing or failing signal named, and the Log screen', async () => {
     const os = require('os'), applog = require(path.join(APP, 'applog.js'));

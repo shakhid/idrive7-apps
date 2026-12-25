@@ -16,6 +16,7 @@
 const KEYS = { frontOperationButton1: 'menu', frontOperationButton4: 'com', frontOperationButton5: 'media', frontOperationButton6: 'nav', frontOperationButton7: 'map' };
 const TILTS = { NORD: 'up', OST: 'right', SUED: 'down', WEST: 'left' };
 const MAPS = ['nav', 'map'];
+const PRESSES = ['nav', 'map', 'com', 'media'];       // a short press of these can be the app's (carplay.js): a hold ends it
 const DOWN = ['TASTE_KURZ_GEDRUECKT', 'TASTE_LANG_GEDRUECKT'];
 const HOLD_MS = 400, TILT_MS = 700, CHECK_MS = 500;
 // the HMI's numbers of its screens, found with NAV Probe on a BMW G30. Only the car's own: a Store program's number moves
@@ -37,7 +38,7 @@ const isCarplay = (a) => Object.prototype.hasOwnProperty.call(CARPLAY, a);
 
 /**
  * o: { action(key) -> 'none' | 'carplay' | a name of SCREENS, holdMs(tilt) -> ms, setTimeout, clearTimeout,
- *      show(action), shown(action) -> true / false / null (not known), or a Promise of it; taken() before the action of a tilt, NAV or MAP }
+ *      show(action), shown(action) -> true / false / null (not known), or a Promise of it; taken() before the action of a tilt, NAV, MAP, COM or MEDIA }
  */
 function createHolds(o) {
     const was = {};
@@ -65,7 +66,7 @@ function createHolds(o) {
             timer = null;
             if (held !== h) return;
             h.fired = true;
-            if ((isTilt || MAPS.indexOf(key) >= 0) && o.taken) o.taken();
+            if ((isTilt || PRESSES.indexOf(key) >= 0) && o.taken) o.taken();
             show(h.action);
             if (!isTilt && (isCarplay(h.action) || MAPS.indexOf(key) >= 0)) look(h.action);
         }, Number(o.holdMs(isTilt)) || (isTilt ? TILT_MS : HOLD_MS));

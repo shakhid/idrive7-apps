@@ -41,7 +41,7 @@ const reset = () => { fs.rmSync(LOG, { recursive: true, force: true }); fs.mkdir
 reset();
 assert.strictEqual(run(3).trim(), 'calls 9 bad 0');
 let l = log();
-assert(/^\d{13} start nav-buttongate 0\.2\.0 pid \d+ hook ok$/.test(l[0]), l[0]);
+assert(/^\d{13} start nav-buttongate 0\.2\.1 pid \d+ hook ok$/.test(l[0]), l[0]);
 assert(/^\d{13} new b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[1]), l[1]);
 assert(/^\d{13} ccu b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[2]), 'the buttons as they changed');
 assert(/^\d{13} new b508\.8002 t02 i0001 len 5: 05 00 10 00 00$/.test(l[3]), 'the knob: its first message only');
@@ -74,6 +74,16 @@ assert.deepStrictEqual(seq([[0, 0, 0], [0, 1, 0], [700, 1, 0], [0, 0, 0], [0, 1,
 gate('nav map');
 assert.deepStrictEqual(execFileSync(HMI, ['seq'], { encoding: 'utf8', env: Object.assign({}, process.env, { LD_PRELOAD: SO }), input: '0 01 00 00 01 01 00 00 07\n0 00 01\n' }).trim().split('\n'),
     ['01 00 00 01 01 00 00 07', '00 01']);
+// 0.2.1: COM (byte 3) and MEDIA (byte 4) the same way, each by its own word; MENU (byte 0) never
+const raw = (input) => execFileSync(HMI, ['seq'], { encoding: 'utf8', env: Object.assign({}, process.env, { LD_PRELOAD: SO }), input }).trim().split('\n');
+gate('com media+');
+assert.deepStrictEqual(raw('0 00 00 00 00 00 00 00 07\n0 01 00 00 01 01 00 00 07\n100 01 00 00 01 01 00 00 07\n0 00 00 00 00 00 00 00 07\n'),
+    ['00 00 00 00 00 00 00 07', '01 00 00 00 00 00 00 07', '01 00 00 00 00 00 00 07', '00 00 00 00 00 00 00 07'], 'COM and MEDIA hidden, MENU not');
+assert(log().some((x) => / com hidden media hidden, held too$/.test(x)), "one line for both");
+assert.deepStrictEqual(raw('0 00 00 00 00 00 00 00 07\n0 00 00 00 01 01 00 00 07\n0 00 00 00 02 02 00 00 07\n0 00 00 00 02 02 00 00 07\n0 00 00 00 00 00 00 00 07\n'),
+    ['00 00 00 00 00 00 00 07', '00 00 00 00 00 00 00 07', '00 00 00 01 00 00 00 07', '00 00 00 02 00 00 00 07', '00 00 00 00 00 00 00 07'], 'COM held 2 s: BMW\'s COM menu; MEDIA (+) stays hidden');
+gate('nav map');
+assert.deepStrictEqual(raw('0 00 00 00 00 00 00 00 07\n0 00 00 00 01 01 00 00 07\n'), ['00 00 00 00 00 00 00 07', '00 00 00 01 01 00 00 07'], 'not named: COM and MEDIA are the HMI\'s');
 fs.rmSync(GATEF, { force: true });
 
 // the line limit, and the size limit (256 KB, then a new file and one old one)
@@ -107,11 +117,11 @@ vers.forEach((v) => {
     if (m[1] === 'GLIBC') assert(n[0] === 2 && (n[1] || 0) <= 27, v + ': the unit has glibc 2.27');
     if (m[1] === 'GLIBCXX') assert((n[2] || 0) <= 24, v + ': the unit has GCC 7\'s libstdc++');
 });
-assert(/nav-buttongate 0\.2\.0: hides a short NAV\/MAP press/.test(sh('strings', [bin])), 'the committed library is this version');
+assert(/nav-buttongate 0\.2\.1: hides a short NAV\/MAP\/COM\/MEDIA press/.test(sh('strings', [bin])), 'the committed library is this version');
 
 // the Store package: files, units, drop-in; the guard as mgu-inputgate's with our names
 const comp = JSON.parse(fs.readFileSync(path.join(DIR, 'component.json'), 'utf8'));
-assert.strictEqual(comp.version, '0.2.0');
+assert.strictEqual(comp.version, '0.2.1');
 assert.strictEqual(comp.title, 'iDrive Buttons Service');
 assert.deepStrictEqual(comp.restart, [], 'an install restarts nothing: it loads at the next start');
 sh('python3', [path.join(ROOT, 'release', 'pack_tool.py'), DIR, T]);
@@ -124,6 +134,8 @@ assert('zz-nav-buttongate.conf' > 'zz-mgu-inputgate.conf', 'our drop-in is read 
 const ext = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8'));
 const tool = ext.components.find((c) => c.id === 'nav-buttongate');
 assert(tool && tool.kind === 'tool' && tool.title === comp.title, 'in the Store under its new name');
+assert.strictEqual(tool.description, comp.description, 'the owner (2026-12-25): short, in English only');
+assert(/^Needed for iDrive Buttons and Auto Drive Mode\./.test(comp.description));
 assert(!ext.components.some((c) => c.id === 'nav_probe') && ext.removed.indexOf('nav_probe') >= 0, 'NAV Probe left the Store again after the CarPlay url test (2026-12-25)');
 
 fs.rmSync(T, { recursive: true, force: true });
