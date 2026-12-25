@@ -1,7 +1,8 @@
 'use strict';
 /*
- * nophone.js - "No iPhone: open COM menu" (setting noPhone, off by default): where a key or a hold opens CarPlay and no
- * iPhone is connected, the car's COM screen opens instead, as that is where one is connected. No car or kit code: the tests
+ * nophone.js - "No iPhone: open" (setting noPhone: Nothing by default, COM menu or Mobile devices): where a key or a hold
+ * opens CarPlay and no iPhone is connected, that screen of the car opens instead, as that is where one is connected
+ * (target(), COM when not given). No car or kit code: the tests
  * run it on a fake clock.
  *
  * Is an iPhone there? CarPlayManager.entryButtonSetup: 0 without a phone, another number (15) with one. That was seen in
@@ -25,13 +26,14 @@ function numberOf(v) {
 }
 
 /**
- * o: { on() -> the setting, up() -> is CarPlayManager there, seen() / see(bits) kept between starts, projected() -> CarPlay
+ * o: { on() -> the setting is on, target() -> the screen to open (COM if not given), up() -> is CarPlayManager there, seen() / see(bits) kept between starts, projected() -> CarPlay
  *      has the screen, read() -> Promise<{ context, app }> the screen in front, show(context) -> Promise,
  *      taken() before COM opens: nothing else may bring CarPlay back, setTimeout, log(line) }
  */
 function createNoPhone(o) {
     let setup = null, turn = 0, busy = false, knob = null;
     const was = {};
+    const target = () => (o.target ? o.target() : COM);
     const idOf = (r) => (r && r.context && r.context.visibleContext !== undefined ? Number(r.context.visibleContext) : null);
     const look = () => Promise.resolve().then(() => o.read()).catch(() => null);
     /** true / false, or null: not known */
@@ -39,11 +41,12 @@ function createNoPhone(o) {
     const stop = () => { turn++; busy = false; };
 
     function openCom(why) {
-        o.log('no iPhone (' + why + '): COM asked');
-        return Promise.resolve().then(() => o.show(COM)).then((r) => {
+        const t = target();
+        o.log('no iPhone (' + why + '): ' + (t.visibleContext === COM.visibleContext ? 'COM' : t.visibleContext) + ' asked');
+        return Promise.resolve().then(() => o.show(t)).then((r) => {
             const c = r ? r.errorCode : undefined;
             if (c !== undefined && ['OK', 'E_OK', 0].indexOf(c) < 0) throw new Error(c);
-        }).catch((e) => o.log('COM failed: ' + (e && e.message || e)));
+        }).catch((e) => o.log('no iPhone screen failed: ' + (e && e.message || e)));
     }
     function comNow() {
         stop();
@@ -51,7 +54,7 @@ function createNoPhone(o) {
         o.taken();
         CHECKS.forEach((ms) => o.setTimeout(() => {
             if (mine !== turn) return;
-            look().then((r) => { if (mine === turn && idOf(r) !== null && idOf(r) !== COM.visibleContext) openCom('again'); });
+            look().then((r) => { if (mine === turn && idOf(r) !== null && idOf(r) !== target().visibleContext) openCom('again'); });
         }, ms));
         return openCom('the car says so');
     }
@@ -68,7 +71,7 @@ function createNoPhone(o) {
                 stop();
                 const id = idOf(r);
                 if (!o.on() || o.projected() || phone() === true || /carplay/i.test(String(r && r.app))) return;
-                if (id === COM.visibleContext || (before !== null && id !== null && id !== before)) return;
+                if (id === target().visibleContext || (before !== null && id !== null && id !== before)) return;
                 o.taken();
                 openCom('CarPlay did not come');
             });
@@ -76,6 +79,8 @@ function createNoPhone(o) {
     }
     return {
         phone,
+        /** the car's iPhone number as it came (entryButtonSetup), or null: believed or not */
+        signal: () => setup,
         /** CarPlay is wanted; ask() asks the car for it */
         carplay(ask) {
             if (!o.on()) return ask();
@@ -87,7 +92,7 @@ function createNoPhone(o) {
         /** is what carplay() opened in front? true / false / null; asked(): the answer when it is CarPlay */
         shown(asked) {
             if (!o.on() || phone() !== false || o.projected()) return asked();
-            return look().then((r) => (idOf(r) === null ? null : idOf(r) === COM.visibleContext));
+            return look().then((r) => (idOf(r) === null ? null : idOf(r) === target().visibleContext));
         },
         /** CarPlayManager.entryButtonSetup */
         onSetup(v) {

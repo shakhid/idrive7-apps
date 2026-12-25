@@ -11,15 +11,19 @@
  * the time of each step of the start; the "Log" screen shows the newest lines (applog.js) and
  * gives the log to a phone as QR codes (qrpage.js).
  *
- * "NAV opens CarPlay" / "MAP opens CarPlay" (settings navCarplay, mapCarplay, each off by default = BMW's own): the same
- * as the iDrive Buttons app (carplay.js, a copy of apps/idrive_buttons/logic.js). A short press of a key switched on asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
- * url "") when it is let go, after the carplayDelay setting (0 by default); a key held 0.7 s or longer is left to BMW.
+ * "Pressing NAV" / "Pressing MAP" (settings navCarplay, mapCarplay: 'bmw' by default = BMW's own, 'carplay', 'mobile'; up to
+ * 0.4.0 checkboxes for CarPlay): as the iDrive Buttons app (carplay.js, its apps/idrive_buttons/logic.js with request(key) and
+ * get('longMs', key)). A short press of a key set so asks CarPlay for its screen (CarPlayManager.requestProjectedScreen,
+ * url "") or opens Mobile devices when it is let go, after the carplayDelay setting (0 by default); a key held 0.7 s or
+ * longer is left to BMW. With iDrive Buttons Service installed (gate.js) the car does not see such a short press at all, so
+ * BMW's map does not come first; held 2 s it does, and then the key is BMW's (a press of up to 2 s is the app's).
  * navHold / mapHold: what a hold of the key does. 'bmw' (default): as above; 'apps': the Apps screen (holds.js); 'carplay':
  * CarPlay, for a key that opens CarPlay anyway on the press itself.
  * "Second press of NAV/MAP opens BMW map" (carplaySecond, off by default): pressed with CarPlay on the screen, the key is BMW's.
  * MENU, COM, MEDIA, NAV or MAP held menuHold ms, or the knob tilted knobHold ms, opens Apps, CarPlay or one of BMW's screens (screens.js), each by its own setting
  * (menu, com, media, knobUp, knobDown, knobLeft, knobRight; "Nothing" by default): holds.js.
- * "No iPhone: open COM menu" (noPhone, off by default): where any of these opens CarPlay and no iPhone is connected, the car's COM screen opens (nophone.js).
+ * "No iPhone: open" (noPhone: 'none' by default, 'com', 'mobile'; up to 0.4.0 a checkbox for COM): where any of these opens
+ * CarPlay and no iPhone is connected, the car's COM screen or Mobile devices opens (nophone.js).
  * All of that only with "iDrive button assignment" ticked (keys, off by default): off, the keys and the knob are ignored and
  * their settings are not in the menu (KEY_ROWS).
  */
@@ -36,7 +40,8 @@ const carplay = require('./carplay');
 const { createHolds, SCREENS } = require('./holds');
 const { createScreens } = require('./screens');
 const { createTrace } = require('./trace');
-const { createNoPhone } = require('./nophone');
+const { createNoPhone, COM } = require('./nophone');
+const { createGate } = require('./gate');
 const applog = require('./applog');
 const { createWake } = require('./wake');
 const { createQrPage } = require('./qrpage');
@@ -101,7 +106,12 @@ function background(bg) {
         if (chosen) settings.set('keys', true);
         settings.set('_keysV', 1);
     }
+    // up to 0.4.0 "NAV opens CarPlay", "MAP opens CarPlay" and "No iPhone: open COM menu" were checkboxes
+    ['navCarplay', 'mapCarplay'].forEach((k) => { if (typeof settings.get(k) === 'boolean') settings.set(k, settings.get(k) ? 'carplay' : 'bmw'); });
+    if (typeof settings.get('noPhone') === 'boolean') settings.set('noPhone', settings.get('noPhone') ? 'com' : 'none');
     const keysOn = () => settings.get('keys') === true;
+    // what a short press of NAV / MAP does: 'bmw', 'carplay' or 'mobile'
+    const pressOf = (key) => { const v = settings.get(key + 'Carplay'); return v === 'carplay' || v === 'mobile' ? v : v === true ? 'carplay' : 'bmw'; };
     // a hold to tell apart from a short press? Not when both open CarPlay
     const holdCounts = (key) => settings.get(key + 'Hold') !== 'carplay';
     // what followed the last NAV / MAP presses, kept in memory only, and one more try for CarPlay's screen (trace.js)
@@ -110,40 +120,50 @@ function background(bg) {
         now: () => Date.now(), setTimeout,
         read: () => Promise.all([field('currentGraphicalContext'), field('currentActiveApplication').catch(() => null)]).then(([context, app]) => ({ context, app })),
         show: showScreen,
-        keep: (key) => settings.get(key === 'NAV' ? 'navCarplay' : 'mapCarplay') === true && settings.get('carplaySecond') !== true,
+        keep: (key) => pressOf(key.toLowerCase()) === 'carplay' && settings.get('carplaySecond') !== true,
         hold: (key) => holdCounts(key.toLowerCase()),
     });
     let owner = null;                                  // CarPlayManager's screen owner: PROJECTED = CarPlay
     // without an iPhone: the COM screen in CarPlay's place (nophone.js); every request for CarPlay goes through it
     const noPhone = createNoPhone({
-        on: () => settings.get('noPhone') === true,
+        on: () => settings.get('noPhone') === 'com' || settings.get('noPhone') === 'mobile',
+        target: () => (settings.get('noPhone') === 'mobile' ? SCREENS.mobile : COM),
         up: () => isUp(cp || {}),
         seen: () => settings.get('_phoneSeen'), see: (bits) => settings.set('_phoneSeen', bits),
         projected: () => owner === 'PROJECTED',
         read: () => Promise.all([field('currentGraphicalContext'), field('currentActiveApplication').catch(() => null)]).then(([context, app]) => ({ context, app })),
-        show: showScreen,
+        show: (c) => (c === SCREENS.mobile ? screens.show('mobile') : showScreen(c)),
         taken: () => { trace.taken(); keys.taken(); },
         setTimeout, log: (line) => log.info(line),
     });
     const wantCarplay = () => noPhone.carplay(askCarplay);
     // NAV / MAP -> CarPlay: each key by its own setting (navCarplay, mapCarplay; off = BMW's own), its own delay (carplayDelay)
+    // Mobile devices on a short press: once for a press (carplay.js asks again in case the car's map came over CarPlay)
+    let mobileAt = -Infinity;
+    const showMobile = () => {
+        if (Date.now() - mobileAt < 2500) return Promise.resolve({});
+        mobileAt = Date.now();
+        return screens.show('mobile');
+    };
     const keys = carplay.createController({
-        get: (k, key) => (k === 'nav' ? settings.get('navCarplay') === true : k === 'map' ? settings.get('mapCarplay') === true
-            : k === 'hold' ? holdCounts(key) : k === 'second' ? settings.get('carplaySecond') === true : k === 'delay' ? Number(settings.get('carplayDelay')) || 0 : true),
+        get: (k, key) => (k === 'nav' || k === 'map' ? pressOf(k) !== 'bmw'
+            : k === 'hold' ? holdCounts(key) : k === 'second' ? settings.get('carplaySecond') === true : k === 'delay' ? Number(settings.get('carplayDelay')) || 0
+                : k === 'longMs' ? (gate.words().split(' ').indexOf(key) >= 0 ? 2000 : undefined) : true),
         now: () => Date.now(), setTimeout, clearTimeout,
-        request: () => trace.asked(wantCarplay()),
+        request: (key) => (pressOf(key) === 'mobile' ? showMobile() : trace.asked(wantCarplay())),
         log: (line) => log.info(line),
     });
     // the keys and the knob held (holds.js), apart from "Enabled" like NAV / MAP
     const holdAction = (key) => (key !== 'nav' && key !== 'map' ? settings.get(HOLDS[key])
-        : settings.get(key + 'Hold') === 'carplay' && settings.get(key + 'Carplay') === true ? 'none' : settings.get(key + 'Hold'));
+        : settings.get(key + 'Hold') === 'carplay' && pressOf(key) === 'carplay' ? 'none' : settings.get(key + 'Hold'));
     // the car's screens and where the knob stands on them (screens.js): the numbers read from the car are the one thing kept in a file
     const screensFile = path.join(bg.dataDir || '.', 'auto_drive_mode-screens.json');
     let saved = null;
     try { saved = JSON.parse(fs.readFileSync(screensFile, 'utf8')); } catch (e) { /* nothing read yet */ }
     const screens = createScreens({
         screens: SCREENS, saved, setTimeout,
-        wanted: () => (keysOn() ? ['nav', 'map'].concat(Object.keys(HOLDS)).map(holdAction) : []),
+        wanted: () => (keysOn() ? ['nav', 'map'].concat(Object.keys(HOLDS)).map(holdAction).concat(['nav', 'map'].map(pressOf),
+            settings.get('noPhone') === 'mobile' ? ['mobile'] : []) : []),
         read: () => field('currentGraphicalContext'),
         ask: showScreen,
         save: (all) => { try { fs.writeFileSync(screensFile, JSON.stringify(all)); } catch (e) { /* read-only: read again after the next start */ } },
@@ -165,6 +185,23 @@ function background(bg) {
             : noPhone.shown(() => (owner === null ? null : owner === 'PROJECTED'))),
         // the hold takes the screen: whatever still brings CarPlay back after a NAV / MAP press ends
         taken: () => { trace.taken(); keys.taken(); },
+    });
+    // NAV / MAP hidden from the car's HMI (iDrive Buttons Service): a key set to Mobile devices always, one set to CarPlay
+    // while CarPlay can come (an iPhone, or a screen of the car for none) and not as "Second press" would leave it to BMW
+    const gateWords = () => (!keysOn() ? [] : ['nav', 'map'].filter((k) => {
+        const p = pressOf(k);
+        if (p === 'mobile') return true;
+        if (p !== 'carplay') return false;
+        if (settings.get('carplaySecond') === true && owner === 'PROJECTED') return false;
+        const n = noPhone.signal();            // an iPhone there (as the car says; not yet believed is good enough here)
+        return (n !== null && n !== 0) || (n === 0 && (settings.get('noPhone') === 'com' || settings.get('noPhone') === 'mobile'));
+    }).map((k) => (settings.get(k + 'Hold') === 'bmw' || settings.get(k + 'Hold') === undefined ? k : k + '+')));
+    const gate = createGate({
+        file: process.env.MGU_NBG_GATE,                // (the tests' own file)
+        words: gateWords,
+        write: (f, text) => fs.writeFileSync(f, text),
+        touch: (f) => { const t = new Date(); fs.utimesSync(f, t, t); },
+        setTimeout, log: (line) => log.info(line),
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
     // the first value of each signal, with its time since the app started: what a late start waits for
@@ -196,7 +233,7 @@ function background(bg) {
             cp = connected('carplay', s);
             return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', (v) => { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); keys.onScreen(v); }), log) : null;
         })
-        .then(() => log.mark('all connected'))
+        .then(() => { log.mark('all connected'); gate.start(); })
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
     return { ctrl, keys, trace, setListener: (fn) => { listener = fn; } };
 }

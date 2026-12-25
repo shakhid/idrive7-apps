@@ -16,6 +16,7 @@
  * If the car takes the screen (NATIVE) within RETRY_MS after a request, or after a press that found CarPlay kept,
  * CarPlay is asked once more. One request can be lost: on the owner's G30 a press made in CarPlay left BMW's map on the
  * screen (0.2.8, 0.2.9), so CarPlay is asked again at BLIND_MS, whatever the car reported. Without CarPlay connected the car refuses and nothing else happens.
+ * request(key) asks for the key's screen. get('longMs', key): how long a press may be (LONG_MS when not a number).
  * Setting `second` (off by default): a press made while CarPlay is on the screen is left to the car, which opens its own
  * map; the next one opens CarPlay again. What was on the screen is judged when the key goes down: see shown().
  */
@@ -43,6 +44,8 @@ function createController(o) {
     const changed = () => { if (o.changed) { try { o.changed(); } catch (e) { /* the screen is gone */ } } };
     const on = (k) => o.get(k) !== false;
     const pressed = (s) => s === SHORT || s === LONG;
+    // a key the car does not see pressed (iDrive Buttons Service hides it) can be held longer: get('longMs', key)
+    const longMs = (key) => { const ms = o.get('longMs', key); return typeof ms === 'number' && ms > 0 ? ms : LONG_MS; };
 
     /** `second`: is CarPlay on the screen, or on its way, for the driver who presses now? */
     function shown() {
@@ -62,7 +65,7 @@ function createController(o) {
         const g = gen;
         st.asks++;
         wantAt = now(); leftAt = -Infinity;
-        Promise.resolve().then(() => o.request()).then((reply) => {
+        Promise.resolve().then(() => o.request(key)).then((reply) => {
             const err = reply && reply.RequestProjectedScreenError;
             const ok = !err || err === 'NO_ERROR' || err === 0;
             st.last = { key, at: now(), result: ok ? 'ok' : 'refused' };
@@ -148,7 +151,7 @@ function createController(o) {
                 if (down || !wasDown || downAt[b] === undefined) return;     // only a release counts
                 const pressAt = downAt[b];
                 delete downAt[b];
-                if (long[b] || now() - pressAt >= LONG_MS) { leave(pressAt); return; }          // a long press: BMW's navigation
+                if (long[b] || now() - pressAt >= longMs(key)) { leave(pressAt); return; }      // a long press: BMW's navigation
                 if (!on('enabled') || !on(key)) return;
                 if (timer) clearT(timer);
                 timer = setT(() => ask(key, pressAt), Math.max(0, Number(o.get('delay')) || 0));
