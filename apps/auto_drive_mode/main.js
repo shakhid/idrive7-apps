@@ -59,6 +59,7 @@ const KEY_ROWS = ['navCarplay', 'mapCarplay', 'carplayDelay', 'carplaySecond', '
     'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'noPhone', 'noPhoneWhen'];
 const HOME = { visibleContext: 20000, focusIndex: 0, listIndex: 0 };    // the HMI's Home screen (BMW G30)
 const GONE_MS = 10000, BACK_MS = 1500;
+const EMPTY_CP = 21238, EMPTY_MS = 2000;          // the HMI's CarPlay window, and how long it may be in front without CarPlay
 const HOLDS = { menu: 'menu', com: 'com', media: 'media', up: 'knobUp', down: 'knobDown', left: 'knobLeft', right: 'knobRight' };
 
 function background(bg) {
@@ -223,12 +224,23 @@ function background(bg) {
         carplayAt = -Infinity;
         trace.taken(); keys.taken(); holds.stop();
         log.info('iPhone gone right after CarPlay was asked: no more requests');
-        setTimeout(() => {
-            const to = settings.get('noPhone') === 'mobile' ? SCREENS.mobile : settings.get('noPhone') === 'com' ? COM : HOME;
-            log.info('iPhone gone: ' + to.visibleContext + ' asked');
-            Promise.resolve().then(() => (to === SCREENS.mobile ? screens.show('mobile') : showScreen(to)))
-                .catch((e) => log.warn('iPhone gone: screen failed: ' + (e && e.message || e)));
-        }, BACK_MS);
+        setTimeout(() => back('iPhone gone'), BACK_MS);
+    };
+    // CarPlay's window (EMPTY_CP) in front without CarPlay owning the screen is black (seen 2026-12-25: asked for by its
+    // number, and as the iPhone went away; MENU brought the picture back). EMPTY_MS later still so, with CarPlay saying
+    // NATIVE (not just unknown): the car's own screen
+    let frontAt = null;
+    const back = (why) => {
+        const to = settings.get('noPhone') === 'mobile' ? SCREENS.mobile : settings.get('noPhone') === 'com' ? COM : HOME;
+        log.info(why + ': ' + to.visibleContext + ' asked');
+        return Promise.resolve().then(() => (to === SCREENS.mobile ? screens.show('mobile') : showScreen(to)))
+            .catch((e) => log.warn(why + ': screen failed: ' + (e && e.message || e)));
+    };
+    const onFront = (v) => {
+        const id = v && typeof v === 'object' ? Number(v.visibleContext) : null;
+        if (id !== EMPTY_CP) { frontAt = null; return; }
+        const mine = frontAt = {};
+        setTimeout(() => { if (frontAt === mine && owner === 'NATIVE') { frontAt = null; back('CarPlay\'s window empty'); } }, EMPTY_MS);
     };
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
     // the first value of each signal, with its time since the app started: what a late start waits for
@@ -252,7 +264,7 @@ function background(bg) {
         .then((s) => { ccu = connected('buttons', s); })
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
         .then((s) => { hmi = connected('screen control', s); })
-        .then(() => signals.watch(HMC, 'HMI_CID', {}, log))
+        .then(() => signals.watch(HMC, 'HMI_CID', { currentGraphicalContext: safe('screen in front', onFront) }, log))
         .then((s) => { hmc = connected('current screen', s); screens.watch(); })
         // CarPlay last: nothing else waits for it (it may answer late, or not at all without a phone)
         .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', (v) => { const was = noPhone.signal(); noPhone.onSetup(v); if (was !== null && was !== 0 && noPhone.signal() === 0) iPhoneGone(); }) }, log))

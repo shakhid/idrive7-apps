@@ -883,6 +883,17 @@ testAsync('Mobile devices (20214) on a short press and without an iPhone; the ga
     r = await boot({ menu: 'carplay', noPhone: 'com', _phoneSeen: 3 }); r.h.entryButtonSetup(15); await r.key(1, 300); await wait(200);
     r.calls.length = 0; r.h.entryButtonSetup(0); await wait(1800);
     assert.deepStrictEqual(r.calls, [20003], 'No iPhone: open COM menu: that one instead of Home');
+    // CarPlay's window (21238) in front with CarPlay saying NATIVE: black; 2 s later BMW's Home. With CarPlay on it: left alone
+    r = await boot({}); r.on.onScreenChange({ screenOwner: 'NATIVE' });
+    r.h.currentGraphicalContext({ visibleContext: 21238, focusIndex: 0, listIndex: 1 }); await wait(1500);
+    assert.deepStrictEqual(r.calls, [], 'not yet');
+    await wait(700); assert.deepStrictEqual(r.calls, [20000], 'empty CarPlay window: Home');
+    r.calls.length = 0; r.h.currentGraphicalContext({ visibleContext: 21238 }); await wait(500); r.h.currentGraphicalContext({ visibleContext: 20000 }); await wait(2000);
+    assert.deepStrictEqual(r.calls, [], 'left in time: nothing');
+    r.on.onScreenChange({ screenOwner: 'PROJECTED' }); r.h.currentGraphicalContext({ visibleContext: 21238 }); await wait(2300);
+    assert.deepStrictEqual(r.calls, [], 'CarPlay on the screen: nothing');
+    r = await boot({}); r.h.currentGraphicalContext({ visibleContext: 21238 }); await wait(2300);
+    assert.deepStrictEqual(r.calls, [], 'CarPlay\'s owner not known: nothing');
     // gate.js alone: a write when the words change, a touch otherwise; a failure logged once
     const { createGate } = require(path.join(APP, 'gate.js'));
     const ops = [], logs = [];
