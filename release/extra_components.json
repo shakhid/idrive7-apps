@@ -308,7 +308,7 @@
       "kind": "tool",
       "path": "tools/nav-buttongate",
       "title": "iDrive Buttons Service",
-      "description": "English: For Auto Drive Mode: a short press of NAV or MAP set to CarPlay or Mobile devices does not reach the car's own screen program (HMI), so BMW's map does not flash before CarPlay opens. - Held 2 s, the key is BMW's as always. - Only while Auto Drive Mode asks for it; without it everything is as before. - Loads into the HMI at the next start of the car, like the Controller gate. After two starts in a row where the HMI did not come up healthy with it, it is left out by itself. Русский: Для Auto Drive Mode: короткое нажатие NAV или MAP, назначенное на CarPlay или «Моб. устройства», не доходит до программы экрана машины (HMI), поэтому карта BMW не мелькает перед CarPlay. - Удержание 2 с, как всегда, открывает карту BMW. - Работает, только пока это просит Auto Drive Mode; без неё всё как раньше. - Загружается в HMI при следующем запуске машины, как Controller gate. Если HMI два запуска подряд не поднялась нормально с ней, она отключается сама."
+      "description": "English: For Auto Drive Mode. 0.2.1 hides no key: the hiding of 0.2.0 is switched off for now; the library only writes down the buttons in the HMI. - Loads into the HMI at the next start of the car, like the Controller gate. After two starts in a row where the HMI did not come up healthy with it, it is left out by itself. Русский: Для Auto Drive Mode. 0.2.1 не скрывает нажатия: скрытие из 0.2.0 пока выключено, библиотека только записывает кнопки в HMI. - Загружается в HMI при следующем запуске машины, как Controller gate. Если HMI два запуска подряд не поднялась нормально с ней, она отключается сама."
     }
   ],
   "removed": [

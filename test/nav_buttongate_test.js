@@ -26,7 +26,10 @@ sh('g++', ['-std=c++14', '-shared', '-fPIC', '-I' + INC, '-o', path.join(T, 'lib
 sh('g++', ['-std=c++14', '-I' + INC, '-o', path.join(T, 'hmi'), path.join(DIR, 'test', 'fake_hmi.cpp'), '-L' + T, '-lfakecapi', '-Wl,-rpath,' + T]);
 sh('g++', ['-std=c++14', '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', '-I' + INC, '-DNBG_LOG_DIR="' + LOG + '"', '-DNBG_GATE="' + GATEF + '"',
     '-o', path.join(T, 'nbg.so'), path.join(DIR, 'nav-buttongate.cpp'), '-ldl']);
-const SO = path.join(T, 'nbg.so'), HMI = path.join(T, 'hmi');
+// 0.2.1 hides nothing; the hiding (0.2.0) is still built and tested with -DNBG_HIDE
+sh('g++', ['-std=c++14', '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', '-I' + INC, '-DNBG_LOG_DIR="' + LOG + '"', '-DNBG_GATE="' + GATEF + '"', '-DNBG_HIDE',
+    '-o', path.join(T, 'nbgh.so'), path.join(DIR, 'nav-buttongate.cpp'), '-ldl']);
+const SO = path.join(T, 'nbg.so'), SOH = path.join(T, 'nbgh.so'), HMI = path.join(T, 'hmi');
 const run = (n, preload) => sh(HMI, [String(n)], { LD_PRELOAD: preload || SO });
 // FrontCCU's button bytes in, what the HMI got out (one line each); lines: [wait ms, NAV, MAP] or [wait, 'hex...']
 const seq = (lines, preload) => execFileSync(HMI, ['seq'], { encoding: 'utf8', env: Object.assign({}, process.env, { LD_PRELOAD: preload || SO }),
@@ -41,7 +44,7 @@ const reset = () => { fs.rmSync(LOG, { recursive: true, force: true }); fs.mkdir
 reset();
 assert.strictEqual(run(3).trim(), 'calls 9 bad 0');
 let l = log();
-assert(/^\d{13} start nav-buttongate 0\.2\.0 pid \d+ hook ok$/.test(l[0]), l[0]);
+assert(/^\d{13} start nav-buttongate 0\.2\.1 pid \d+ hook ok$/.test(l[0]), l[0]);
 assert(/^\d{13} new b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[1]), l[1]);
 assert(/^\d{13} ccu b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[2]), 'the buttons as they changed');
 assert(/^\d{13} new b508\.8002 t02 i0001 len 5: 05 00 10 00 00$/.test(l[3]), 'the knob: its first message only');
@@ -59,20 +62,26 @@ gate('nav map', 2000);
 assert.deepStrictEqual(seq(press), [[0, 0], [1, 0], [1, 0], [0, 0]], 'an old one');
 gate('map');
 assert.deepStrictEqual(seq(press), [[0, 0], [1, 0], [1, 0], [0, 0]], 'MAP only');
+// 0.2.1: a fresh gate with every word changes nothing, nothing hidden is written
+gate('nav+ map+');
+assert.deepStrictEqual(seq([[0, 0, 0], [0, 1, 0], [100, 2, 0], [50, 0, 0], [0, 0, 1], [0, 0, 0]]), [[0, 0], [1, 0], [2, 0], [0, 0], [0, 1], [0, 0]], '0.2.1 hides nothing');
+assert(!log().some((x) => / hidden| held:|^\d+ key /.test(x)), '0.2.1: no hiding written');
+// with -DNBG_HIDE (0.2.0's hiding)
+const seqo = seq; const seqh = (lines) => seqo(lines, SOH);
 // fresh with the key: a short press hidden, the car's repeats too; the next key the same; held 2 s: the HMI gets a press
 gate('nav map');
-assert.deepStrictEqual(seq([[0, 0, 0], [0, 1, 0], [100, 1, 0], [50, 0, 0], [0, 0, 1], [0, 0, 0]]), [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], 'hidden');
+assert.deepStrictEqual(seqh([[0, 0, 0], [0, 1, 0], [100, 1, 0], [50, 0, 0], [0, 0, 1], [0, 0, 0]]), [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]], 'hidden');
 assert(log().some((x) => / nav hidden$/.test(x)) && log().some((x) => / map hidden$/.test(x)));
-assert.deepStrictEqual(seq([[0, 0, 0], [0, 0, 1], [0, 0, 2], [0, 0, 2], [0, 0, 0]]), [[0, 0], [0, 0], [0, 1], [0, 2], [0, 0]], 'held: BMW');
+assert.deepStrictEqual(seqh([[0, 0, 0], [0, 0, 1], [0, 0, 2], [0, 0, 2], [0, 0, 0]]), [[0, 0], [0, 0], [0, 1], [0, 2], [0, 0]], 'held: BMW');
 assert(log().some((x) => / map held: to BMW$/.test(x)));
 gate('nav map+');
-assert.deepStrictEqual(seq([[0, 0, 0], [0, 0, 1], [0, 0, 2], [0, 0, 0], [0, 1, 0], [0, 2, 0], [0, 0, 0]]), [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [1, 0], [0, 0]], 'map+: held too');
+assert.deepStrictEqual(seqh([[0, 0, 0], [0, 0, 1], [0, 0, 2], [0, 0, 0], [0, 1, 0], [0, 2, 0], [0, 0, 0]]), [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [1, 0], [0, 0]], 'map+: held too');
 assert(log().some((x) => / map hidden, held too$/.test(x)));
 // the gate goes old while a key is down: hidden until it is let go; the next press: the HMI's
-assert.deepStrictEqual(seq([[0, 0, 0], [0, 1, 0], [700, 1, 0], [0, 0, 0], [0, 1, 0]]), [[0, 0], [0, 0], [0, 0], [0, 0], [1, 0]]);
+assert.deepStrictEqual(seqh([[0, 0, 0], [0, 1, 0], [700, 1, 0], [0, 0, 0], [0, 1, 0]]), [[0, 0], [0, 0], [0, 0], [0, 0], [1, 0]]);
 // the other buttons and other lengths: as they are
 gate('nav map');
-assert.deepStrictEqual(execFileSync(HMI, ['seq'], { encoding: 'utf8', env: Object.assign({}, process.env, { LD_PRELOAD: SO }), input: '0 01 00 00 01 01 00 00 07\n0 00 01\n' }).trim().split('\n'),
+assert.deepStrictEqual(execFileSync(HMI, ['seq'], { encoding: 'utf8', env: Object.assign({}, process.env, { LD_PRELOAD: SOH }), input: '0 01 00 00 01 01 00 00 07\n0 00 01\n' }).trim().split('\n'),
     ['01 00 00 01 01 00 00 07', '00 01']);
 fs.rmSync(GATEF, { force: true });
 
@@ -107,11 +116,11 @@ vers.forEach((v) => {
     if (m[1] === 'GLIBC') assert(n[0] === 2 && (n[1] || 0) <= 27, v + ': the unit has glibc 2.27');
     if (m[1] === 'GLIBCXX') assert((n[2] || 0) <= 24, v + ': the unit has GCC 7\'s libstdc++');
 });
-assert(/nav-buttongate 0\.2\.0: hides a short NAV\/MAP press/.test(sh('strings', [bin])), 'the committed library is this version');
+assert(/nav-buttongate 0\.2\.1: only writes down, hides no key/.test(sh('strings', [bin])), 'the committed library is this version');
 
 // the Store package: files, units, drop-in; the guard as mgu-inputgate's with our names
 const comp = JSON.parse(fs.readFileSync(path.join(DIR, 'component.json'), 'utf8'));
-assert.strictEqual(comp.version, '0.2.0');
+assert.strictEqual(comp.version, '0.2.1');
 assert.strictEqual(comp.title, 'iDrive Buttons Service');
 assert.deepStrictEqual(comp.restart, [], 'an install restarts nothing: it loads at the next start');
 sh('python3', [path.join(ROOT, 'release', 'pack_tool.py'), DIR, T]);

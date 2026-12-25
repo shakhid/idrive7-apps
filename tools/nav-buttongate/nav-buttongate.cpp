@@ -53,11 +53,11 @@ const uint16_t SVC_CCU = 0xb508, EVT_BUTTONS = 0x8001, EVT_ROTARY = 0x8002;
 #ifndef NBG_GATE                           // (the test builds it with its own file)
 #define NBG_GATE "/run/nav-buttongate/gate"
 #endif
-const char *GATE_FILE = NBG_GATE;
+__attribute__((unused)) const char *GATE_FILE = NBG_GATE;
 const long GATE_MS = 600;                  // the gate file older than this: open (the HMI gets every key)
 const uint8_t B_NONE = 0x00, B_SHORT = 0x01, B_LONG = 0x02;
 struct Key { const char *word, *all; unsigned idx; bool hidden, held_too; uint8_t was; };
-Key g_keys[] = { { "nav", "nav+", 5, false, false, B_NONE }, { "map", "map+", 6, false, false, B_NONE } };
+__attribute__((unused)) Key g_keys[] = { { "nav", "nav+", 5, false, false, B_NONE }, { "map", "map+", 6, false, false, B_NONE } };
 uint8_t g_last[16];                        // FrontCCU's buttons as last written down
 uint32_t g_lastn;
 const char *SYM = "_ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10shared_ptrIN7vsomeip7messageEE";
@@ -72,7 +72,7 @@ int g_lines;
 uint32_t g_pairs[MAX_PAIRS];
 int g_npairs;
 
-long mono_ms()
+__attribute__((unused)) long mono_ms()
 {
     timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
     return t.tv_sec * 1000L + t.tv_nsec / 1000000L;
@@ -164,6 +164,7 @@ bool first_seen(uint16_t svc, uint16_t m)
     return fresh;
 }
 
+#ifdef NBG_HIDE   // 0.2.1: off (the owner saw a black screen with 0.2.0); build with -DNBG_HIDE to bring it back
 // the gate's words, if the file is fresh; looked at most every 50 ms
 bool gate_has(const char *word)
 {
@@ -215,6 +216,7 @@ bool gate_keys(uint8_t *d, uint32_t n, char *note, size_t cap)
     }
     return changed;
 }
+#endif
 
 void look(const std::shared_ptr<vsomeip::message> &msg)
 {
@@ -236,7 +238,11 @@ void look(const std::shared_ptr<vsomeip::message> &msg)
     pthread_mutex_lock(&g_mu);
     bool fresh = n != g_lastn || memcmp(d, g_last, n) != 0;
     if (fresh) { memcpy(g_last, d, n); g_lastn = n; }
+#ifdef NBG_HIDE
     bool changed = gate_keys(d, n, note, sizeof note);
+#else
+    bool changed = false; note[0] = 0;
+#endif
     pthread_mutex_unlock(&g_mu);
     if (fresh) log_msg(changed ? "key" : "ccu", msg, true);          // the real bytes, before the change
     if (changed) pl->set_data(d, n);
@@ -247,7 +253,7 @@ void look(const std::shared_ptr<vsomeip::message> &msg)
 
 // For a look in /proc/<HMI>/maps: what this library is.
 extern "C" __attribute__((visibility("default"), used))
-const char nav_buttongate_mode[] = "nav-buttongate 0.2.0: hides a short NAV/MAP press while the gate is fresh";
+const char nav_buttongate_mode[] = "nav-buttongate 0.2.1: only writes down, hides no key";
 
 extern "C" void _ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10shared_ptrIN7vsomeip7messageEE(
     void *self, const std::shared_ptr<vsomeip::message> &msg)
@@ -261,6 +267,6 @@ __attribute__((constructor)) static void init()
 {
     g_real = reinterpret_cast<handle_proxy_receive_t>(dlsym(RTLD_NEXT, SYM));
     char s[96];
-    snprintf(s, sizeof s, "start nav-buttongate 0.2.0 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
+    snprintf(s, sizeof s, "start nav-buttongate 0.2.1 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
     log_text(s);
 }
