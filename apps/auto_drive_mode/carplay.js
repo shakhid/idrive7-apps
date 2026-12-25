@@ -1,7 +1,7 @@
 'use strict';
 /*
- * iDrive Buttons' decisions, without car or kit code (tests run it on a fake clock). The same file is
- * apps/idrive_buttons/logic.js and apps/auto_drive_mode/carplay.js; a test keeps them equal.
+ * What a short press of NAV, MAP, COM or MEDIA does, without car or kit code (tests run it on a fake clock). The same file is
+ * apps/idrive_buttons/carplay.js and apps/auto_drive_mode/carplay.js; a test keeps them equal.
  *
  * The controller's NAV and MAP keys (FrontCCU.statusPushButtonsState: frontOperationButton6 = NAV, 7 = MAP, found with
  * NAV Probe on a G30) open BMW's own navigation unless CarPlay is guiding. The car reports TASTE_KURZ_GEDRUECKT while

@@ -1,8 +1,8 @@
 {
   "id": "idrive_buttons",
   "title": "iDrive Buttons",
-  "description": "What it does: the NAV and MAP buttons on the iDrive controller open CarPlay instead of BMW navigation, even when no route is running in CarPlay. Normally the car does this only while Waze, Google Maps or Apple Maps is guiding you. How: press NAV or MAP briefly, and when you let go the app switches the screen to CarPlay. The BMW map may flash for a moment first. CarPlay opens on the screen it was on last, so if you were in Waze, you get Waze. - Works in the background, starts with the car, no need to open it. - Settings: on / off, NAV and MAP separately, and a delay (none by default). - Holding NAV or MAP keeps the BMW map, or opens Apps, CarPlay, Sport Displays, Tyres or Trip data (with CarPlay for both, it opens at once on the press). - Optional, off by default: a second press, with CarPlay on the screen, opens BMW navigation. - Optional, off by default: holding MENU, COM or MEDIA (0.2 to 1 s, 0.4 s by default), or the joystick up, down, left or right (0.3 to 1.5 s, 0.7 s by default), opens one of the car's screens (Apps, Sport Displays, Tyres, Trip data) or CarPlay, chosen for each one. The car's own screen for the button shows first for a moment. Tested on one BMW G30.",
-  "version": "0.2.2",
+  "description": "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen.",
+  "version": "0.2.3",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -25,10 +25,15 @@
       "statusRotaryEncoderState": "rs"
     },
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
-      "_optional": "who has the screen (read), and the request for CarPlay's screen on a NAV or MAP press or a hold",
+      "_optional": "who has the screen and whether an iPhone is connected (read), and the request for CarPlay's screen on a NAV or MAP press or a hold",
       "_instances": "CarPlayManagerInst1",
-      "_methods": ["requestProjectedScreen"],
-      "_broadcasts": ["onScreenChange"]
+      "_methods": [
+        "requestProjectedScreen"
+      ],
+      "_broadcasts": [
+        "onScreenChange"
+      ],
+      "entryButtonSetup": "rs"
     },
     "de.bmw.infotainment.hmi.hmicontext.HMIContext": {
       "_optional": "the screen in front after a NAV or MAP press or a hold (read only)",
@@ -37,9 +42,11 @@
       "currentGraphicalContext": "rs"
     },
     "de.bmw.infotainment.hmi.hmicontrol.HMIControl": {
-      "_optional": "opening one of the car's screens (Apps, Sport Displays, Tyres, Trip data) when a key or the knob is held, and CarPlay's screen when it did not come back after a NAV or MAP press",
+      "_optional": "opening the car's Apps screen when a key or the knob is held, its COM screen when no iPhone is connected, and CarPlay's screen when it did not come back after a NAV or MAP press",
       "_instances": "HMI_CID",
-      "_methods": ["requestGraphicalContext"]
+      "_methods": [
+        "requestGraphicalContext"
+      ]
     }
   },
   "screens": [
@@ -47,8 +54,9 @@
       "name": "MAIN",
       "kind": "menu",
       "title": "iDrive Buttons",
-      "settings": ["enabled", "nav", "map", "delay", "second", "navHold", "mapHold", "menu", "com", "media", "menuHold",
-        "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold"],
+      "settings": ["enabled", "navCarplay", "mapCarplay", "comPress", "mediaPress", "carplaySecond", "navHold", "mapHold", "menu", "com", "media", "menuHold",
+        "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold", "noPhone", "noPhoneWhen",
+        ["button", "BTN_RESET_KEYS", "Reset buttons"]],
       "repoLink": true,
       "items": [
         ["text", "STATUS", ""]
@@ -57,20 +65,23 @@
   ],
   "settings": [
     {"key": "enabled", "label": "Enabled", "type": "bool", "default": true},
-    {"key": "nav", "label": "NAV opens CarPlay", "type": "bool", "default": true},
-    {"key": "map", "label": "MAP opens CarPlay", "type": "bool", "default": true},
-    {"key": "delay", "label": "NAV/MAP: delay, ms", "type": "number", "default": 0, "steps": [0, 100, 200, 300, 500, 700, 1000]},
-    {"key": "second", "label": "Second press of NAV/MAP opens BMW map", "type": "bool", "default": false},
-    {"key": "navHold", "label": "Holding NAV", "type": "choice", "default": "bmw", "options": [["bmw", "BMW map"], ["apps", "Apps"], ["carplay", "CarPlay"], ["sport", "Sport Displays"], ["tyres", "Tyres"], ["trip", "Trip data"]]},
-    {"key": "mapHold", "label": "Holding MAP", "type": "choice", "default": "bmw", "options": [["bmw", "BMW map"], ["apps", "Apps"], ["carplay", "CarPlay"], ["sport", "Sport Displays"], ["tyres", "Tyres"], ["trip", "Trip data"]]},
-    {"key": "menu", "label": "Holding MENU", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["sport", "Sport Displays"], ["tyres", "Tyres"], ["trip", "Trip data"]]},
-    {"key": "com", "label": "Holding COM", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["sport", "Sport Displays"], ["tyres", "Tyres"], ["trip", "Trip data"]]},
-    {"key": "media", "label": "Holding MEDIA", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["sport", "Sport Displays"], ["tyres", "Tyres"], ["trip", "Trip data"]]},
+    {"key": "navCarplay", "label": "Pressing NAV", "type": "choice", "default": "carplay", "options": [["bmw", "BMW map (default)"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["apps", "Apps"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
+    {"key": "mapCarplay", "label": "Pressing MAP", "type": "choice", "default": "carplay", "options": [["bmw", "BMW map (default)"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["apps", "Apps"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
+    {"key": "comPress", "label": "Pressing COM", "type": "choice", "default": "bmw", "options": [["bmw", "COM menu (default)"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["apps", "Apps"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"]]},
+    {"key": "mediaPress", "label": "Pressing MEDIA", "type": "choice", "default": "bmw", "options": [["bmw", "MEDIA menu (default)"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["apps", "Apps"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
+    {"key": "carplaySecond", "label": "Second press of NAV/MAP opens BMW map", "type": "bool", "default": false},
+    {"key": "navHold", "label": "Holding NAV", "type": "choice", "default": "bmw", "options": [["bmw", "BMW map"], ["apps", "Apps"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
+    {"key": "mapHold", "label": "Holding MAP", "type": "choice", "default": "bmw", "options": [["bmw", "BMW map"], ["apps", "Apps"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
+    {"key": "menu", "label": "Holding MENU", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
+    {"key": "com", "label": "Holding COM", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
+    {"key": "media", "label": "Holding MEDIA", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
     {"key": "menuHold", "label": "Button hold time, ms", "type": "choice", "default": "400", "options": [["200", "200"], ["300", "300"], ["400", "400 (recommended)"], ["500", "500"], ["600", "600"], ["700", "700"], ["800", "800"], ["900", "900"], ["1000", "1000"]]},
-    {"key": "knobUp", "label": "Holding joystick up", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["sport", "Sport Displays"], ["tyres", "Tyres"], ["trip", "Trip data"]]},
-    {"key": "knobDown", "label": "Holding joystick down", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["sport", "Sport Displays"], ["tyres", "Tyres"], ["trip", "Trip data"]]},
-    {"key": "knobLeft", "label": "Holding joystick left", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["sport", "Sport Displays"], ["tyres", "Tyres"], ["trip", "Trip data"]]},
-    {"key": "knobRight", "label": "Holding joystick right", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["sport", "Sport Displays"], ["tyres", "Tyres"], ["trip", "Trip data"]]},
-    {"key": "knobHold", "label": "Joystick hold time, ms", "type": "choice", "default": "700", "options": [["300", "300"], ["400", "400"], ["500", "500"], ["600", "600"], ["700", "700 (recommended)"], ["800", "800"], ["900", "900"], ["1000", "1000"], ["1200", "1200"], ["1500", "1500"]]}
+    {"key": "knobUp", "label": "Holding joystick up", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
+    {"key": "knobDown", "label": "Holding joystick down", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
+    {"key": "knobLeft", "label": "Holding joystick left", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
+    {"key": "knobRight", "label": "Holding joystick right", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"]]},
+    {"key": "knobHold", "label": "Joystick hold time, ms", "type": "choice", "default": "700", "options": [["300", "300"], ["400", "400"], ["500", "500"], ["600", "600"], ["700", "700 (recommended)"], ["800", "800"], ["900", "900"], ["1000", "1000"], ["1200", "1200"], ["1500", "1500"]]},
+    {"key": "noPhone", "label": "No iPhone: open", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["com", "COM menu"], ["mobile", "Mobile devices"]]},
+    {"key": "noPhoneWhen", "label": "No iPhone: works on", "type": "choice", "default": "both", "options": [["both", "Press and hold"], ["hold", "Hold only"]]}
   ]
 }

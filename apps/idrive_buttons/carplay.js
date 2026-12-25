@@ -1,7 +1,7 @@
 'use strict';
 /*
- * iDrive Buttons' decisions, without car or kit code (tests run it on a fake clock). The same file is
- * apps/idrive_buttons/logic.js and apps/auto_drive_mode/carplay.js; a test keeps them equal.
+ * What a short press of NAV, MAP, COM or MEDIA does, without car or kit code (tests run it on a fake clock). The same file is
+ * apps/idrive_buttons/carplay.js and apps/auto_drive_mode/carplay.js; a test keeps them equal.
  *
  * The controller's NAV and MAP keys (FrontCCU.statusPushButtonsState: frontOperationButton6 = NAV, 7 = MAP, found with
  * NAV Probe on a G30) open BMW's own navigation unless CarPlay is guiding. The car reports TASTE_KURZ_GEDRUECKT while
@@ -16,10 +16,12 @@
  * If the car takes the screen (NATIVE) within RETRY_MS after a request, or after a press that found CarPlay kept,
  * CarPlay is asked once more. One request can be lost: on the owner's G30 a press made in CarPlay left BMW's map on the
  * screen (0.2.8, 0.2.9), so CarPlay is asked again at BLIND_MS, whatever the car reported. Without CarPlay connected the car refuses and nothing else happens.
+ * request(key) asks for the key's screen. get('longMs', key): how long a press may be (LONG_MS when not a number).
  * Setting `second` (off by default): a press made while CarPlay is on the screen is left to the car, which opens its own
  * map; the next one opens CarPlay again. What was on the screen is judged when the key goes down: see shown().
  */
-const KEYS = { frontOperationButton6: 'nav', frontOperationButton7: 'map' };
+// 0.4.4 (Auto Drive Mode): COM and MEDIA too, each by its own setting (get('com'), get('media')); off = BMW's own as before
+const KEYS = { frontOperationButton4: 'com', frontOperationButton5: 'media', frontOperationButton6: 'nav', frontOperationButton7: 'map' };
 const SHORT = 'TASTE_KURZ_GEDRUECKT';
 const LONG = 'TASTE_LANG_GEDRUECKT';
 const LONG_MS = 700;          // held longer: a long press, left to the car
@@ -43,6 +45,8 @@ function createController(o) {
     const changed = () => { if (o.changed) { try { o.changed(); } catch (e) { /* the screen is gone */ } } };
     const on = (k) => o.get(k) !== false;
     const pressed = (s) => s === SHORT || s === LONG;
+    // a key the car does not see pressed (iDrive Buttons Service hides it) can be held longer: get('longMs', key)
+    const longMs = (key) => { const ms = o.get('longMs', key); return typeof ms === 'number' && ms > 0 ? ms : LONG_MS; };
 
     /** `second`: is CarPlay on the screen, or on its way, for the driver who presses now? */
     function shown() {
@@ -62,7 +66,7 @@ function createController(o) {
         const g = gen;
         st.asks++;
         wantAt = now(); leftAt = -Infinity;
-        Promise.resolve().then(() => o.request()).then((reply) => {
+        Promise.resolve().then(() => o.request(key)).then((reply) => {
             const err = reply && reply.RequestProjectedScreenError;
             const ok = !err || err === 'NO_ERROR' || err === 0;
             st.last = { key, at: now(), result: ok ? 'ok' : 'refused' };
@@ -86,7 +90,7 @@ function createController(o) {
             if (g !== gen || wantAt === -Infinity) return;
             if (i === BLIND_MS.length - 1 && owner === 'PROJECTED') return;      // the last one only while CarPlay is not back
             // `second`: CarPlay is reported there, and a request still on its way would undo a quick second press
-            if (o.get('second') === true && owner === 'PROJECTED' && ownerAt >= pressAt) return;
+            if (o.get('second', key) === true && owner === 'PROJECTED' && ownerAt >= pressAt) return;
             send(key, true);
         }, ms));
     }
@@ -129,7 +133,7 @@ function createController(o) {
                 const down = pressed(s), wasDown = pressed(prev), key = KEYS[b];
                 if (down && !wasDown) {
                     downAt[b] = now(); long[b] = false;
-                    const second = o.get('second') === true && shown();
+                    const second = o.get('second', key) === true && shown();
                     gen++; retry = null;
                     if (!on('enabled') || !on(key) || second) {          // this one is BMW's own
                         leave(now());
@@ -148,7 +152,7 @@ function createController(o) {
                 if (down || !wasDown || downAt[b] === undefined) return;     // only a release counts
                 const pressAt = downAt[b];
                 delete downAt[b];
-                if (long[b] || now() - pressAt >= LONG_MS) { leave(pressAt); return; }          // a long press: BMW's navigation
+                if (long[b] || now() - pressAt >= longMs(key)) { leave(pressAt); return; }      // a long press: BMW's navigation
                 if (!on('enabled') || !on(key)) return;
                 if (timer) clearT(timer);
                 timer = setT(() => ask(key, pressAt), Math.max(0, Number(o.get('delay')) || 0));
