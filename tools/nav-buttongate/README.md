@@ -34,7 +34,13 @@ is fresh and has the word `voice` (the app writes it only with an iPhone on CarP
 
 What the HMI gets later than the car sent it goes in right before another message on the same connection, in the HMI's own
 thread. If messages come too rarely there (a gap over 0.3 s lately), the press is left to BMW as it is. A press begun this way
-is always finished, also when the gate goes old. The log has a `voice ...` line for each step, with the longest gap.
+is always finished, also when the gate goes old. 0.2.5: a press during those 1.2 s stops Siri: the hold ends (after 0.9 s at the
+earliest) and the HMI gets a short press; with `speech` in place of `voice` (Siri is on) every press is the HMI's as it is. The log has a `voice ...` line for each step, with the longest gap.
+
+**0.2.5: the joystick held** (`0xb508`, event `0x8002`, byte 4). BMW acts on a tilt when it is let go, also after the app's own
+action for the hold. The words `tn700`, `te700`, `ts700`, `tw700` (north, east, south, west and the hold time) name the tilts the
+app has an action for: such a tilt is kept from the HMI. Let go earlier, the HMI gets the car's own two messages, the tilt and
+0.06 s later its end; held that long, it never hears of it. The other tilts, the turning and the press are never changed.
 
 Build: `./build.sh` (g++ 7 and glibc 2.27 from Ubuntu 18.04, the head unit's glibc; downloads the packages into
 `/tmp/bionic` the first time). Test: `node test/nav_buttongate_test.js` (builds the library for this machine with a

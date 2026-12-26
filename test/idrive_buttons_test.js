@@ -430,7 +430,7 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
         if (y.options) y.options = y.options.filter((q) => q[0] !== 'next' && q[0] !== 'prev');      // the tracks too
         if (x.key === 'navCarplay' || x.key === 'mapCarplay') { assert.strictEqual(x.default, 'carplay', x.key + ': a fresh install, as before'); y.default = 'carplay'; }
         assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
-    Object.keys(spec.signals).forEach((i) => { const a = Object.assign({}, adm.signals[i]); assert.deepStrictEqual(spec.signals[i], a, i); });
+    Object.keys(spec.signals).forEach((i) => { const a = Object.assign({}, adm.signals[i]); if (a.projectedSpeechActive) { delete a.projectedSpeechActive; a._optional = spec.signals[i]._optional; }          /* Siri: only for the voice key */ assert.deepStrictEqual(spec.signals[i], a, i); });
     const comps = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
     const comp = comps.find((c) => c.id === 'idrive_buttons');
     assert(comp && comp.title === 'iDrive Buttons' && comp.description === spec.description, 'short, English only');

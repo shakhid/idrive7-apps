@@ -1,7 +1,7 @@
 {
   "id": "nav-buttongate",
   "kind": "tool",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "license": "MIT",
   "title": "iDrive Buttons Service",
   "description": "Needed for iDrive Buttons and Auto Drive Mode. Keeps the BMW screen from flashing when you press a reassigned button.",

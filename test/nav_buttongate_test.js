@@ -41,7 +41,7 @@ const reset = () => { fs.rmSync(LOG, { recursive: true, force: true }); fs.mkdir
 reset();
 assert.strictEqual(run(3).trim(), 'calls 9 bad 0');
 let l = log();
-assert(/^\d{13} start nav-buttongate 0\.2\.4 pid \d+ hook ok$/.test(l[0]), l[0]);
+assert(/^\d{13} start nav-buttongate 0\.2\.5 pid \d+ hook ok$/.test(l[0]), l[0]);
 assert(/^\d{13} new b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[1]), l[1]);
 assert(/^\d{13} ccu b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[2]), 'the buttons as they changed');
 assert(/^\d{13} new b508\.8002 t02 i0001 len 5: 05 00 10 00 00$/.test(l[3]), 'the knob: its first message only');
@@ -127,9 +127,14 @@ const said = () => log().filter((x) => / voice/.test(x)).map((x) => x.replace(/^
 near(voice([[0, 1], [150, 0]]), [[1, 150], [0, 1350]], 'a press: held for Siri');
 assert.deepStrictEqual(said(), ['voice pressed: kept, longest gap N ms', 'voice short: hold to the HMI (Siri)', 'voice: Siri let go']);
 near(voice([[0, 1], [900, 0]]), [[1, 500], [0, 650]], 'a hold: a press for BMW');
-assert.deepStrictEqual(said(), ['voice pressed: kept, longest gap N ms', 'voice held: short press to BMW', 'voice: BMW let go']);
+assert.deepStrictEqual(said(), ['voice pressed: kept, longest gap N ms', 'voice held: short press to BMW', 'voice: short press let go']);
 near(voice([[0, 1], [100, 1], [500, 1], [600, 1], [100, 0]]), [[1, 500], [0, 650]], 'repeats while held');
-near(voice([[0, 1], [150, 0], [300, 1], [150, 0], [100, 0]]), [[1, 150], [0, 1350]], 'pressed again too early: not told');
+// 0.2.5: pressed again while the HMI is told "held": Siri is stopped, by a short press after the hold
+near(voice([[0, 1], [150, 0], [300, 1], [150, 0], [100, 0]]), [[1, 150], [0, 1050], [1, 1110], [0, 1260]], 'pressed again before Siri is there: stopped as soon as it is');
+near(voice([[0, 1], [150, 0], [1050, 1], [150, 0]]), [[1, 150], [0, 1200], [1, 1260], [0, 1410]], 'pressed again with Siri there: at once');
+assert.deepStrictEqual(said().slice(2), ['voice: Siri let go, pressed again', 'voice: short press to stop Siri', 'voice: short press let go']);
+near(voice([[0, 1], [150, 0], [300, 1], [100, 0], [100, 1], [100, 0]]), [[1, 150], [0, 1050], [1, 1110], [0, 1260]], 'and once more: one stop');
+near(voice([[0, 1], [150, 0]], { words: 'speech' }), [[1, 0], [0, 150]], 'Siri is on: as in the original');
 near(voice([[0, 1], [100, 0], [1500, 1], [100, 0]]), [[1, 100], [0, 1300], [1, 1700], [0, 2900]], 'twice');
 near(voice([[0, 3]]), [[3, 0]], 'not valid: as it is');
 near(voice([[0, 1], [100, 3], [100, 1], [100, 0]]), [[3, 100], [1, 300], [0, 1500]], 'not valid after a press');
@@ -140,6 +145,36 @@ near(voice([[0, 1], [150, 0]], { touch: false, age: -0.3 }), [[1, 150], [0, 1350
 near(voice([[0, 1], [150, 0]], { every: 500 }), [[1, 0], [0, 150]], 'too few messages: BMW has it');
 assert(/^voice left to BMW: longest gap/.test(said()[0]), said()[0]);
 near(voice([[0, 1], [150, 0]], { other: true }), [[1, 0], [0, 150]], 'messages on another connection do not count');
+// 0.2.5: the joystick (b508.8002, byte 4) held with the app's word for that tilt: kept from the HMI; let go earlier: the car's own messages
+const tilts = (steps, o) => {
+    o = Object.assign({ words: 'nav+ tn400 tw700', every: 20 }, o || {});
+    const all = [];
+    let at = 0;
+    steps.forEach((s, i) => { at += s[0]; all.push([1300 + at, 'b508 8002 ' + hex(i + 1) + ' 00 ' + hex(s[2] || 0) + ' 00 ' + hex(s[1])]); });
+    for (let t = 0; t <= 1300 + at + 300; t += o.every) all.push([t, '1234 8001 aa']);
+    all.sort((a, b) => a[0] - b[0]);
+    let last = 0;
+    const input = all.map((x) => { const l = (x[0] - last) + ' ' + x[1]; last = x[0]; return l; }).join('\n') + '\n';
+    reset(); gate(o.words);
+    const touch = require('child_process').spawn('sh', ['-c', 'while :; do touch "$0"; sleep 0.1; done', GATEF]);
+    try {
+        return execFileSync(HMI, ['any'], { encoding: 'utf8', env: Object.assign({}, process.env, { LD_PRELOAD: SO, FAKE_SAY: '1' }), input }).trim().split('\n').map((x) => x.split(' '))
+            .filter((x) => x[2] === '8002').map((x) => ({ seq: parseInt(x[3], 16), knob: parseInt(x[5], 16), tilt: parseInt(x[7], 16), t: Number(x[0]) }));
+    } finally { touch.kill(); }
+};
+const brief = (g) => g.map((x) => [x.seq, x.tilt]);
+let g = tilts([[0, 0], [100, 1], [150, 0]]);
+assert.deepStrictEqual(brief(g), [[1, 0], [2, 1], [3, 0]], 'short: the car\'s own messages, in order');
+assert(g[2].t - g[1].t >= 55 && g[2].t - g[1].t < 200, 'with a time between them: ' + (g[2].t - g[1].t));
+assert.deepStrictEqual(brief(tilts([[0, 0], [100, 1], [600, 0], [100, 0]])), [[1, 0], [3, 0], [4, 0]], 'held: the HMI never hears of it');
+assert(log().some((x) => / tilt held: kept from BMW$/.test(x)));
+g = tilts([[0, 0], [100, 10, 1], [300, 10, 2], [1700, 11, 2], [100, 0, 2]]);
+assert.deepStrictEqual(g.map((x) => [x.seq, x.knob, x.tilt]), [[1, 0, 0], [3, 2, 0], [4, 2, 0], [5, 2, 0]], 'turned while held: the turn passes; "long" does not');
+assert.deepStrictEqual(brief(tilts([[0, 0], [50, 4], [600, 0], [50, 7], [50, 0]])), [[1, 0], [2, 4], [3, 0], [4, 7], [5, 0]], 'the tilts without a word: BMW\'s');
+assert.deepStrictEqual(brief(tilts([[0, 0], [50, 1], [100, 0], [20, 1], [100, 0]])), [[1, 0], [2, 1], [3, 0], [4, 1], [5, 0]], 'two quick short ones: both');
+assert.deepStrictEqual(brief(tilts([[0, 0], [50, 1], [600, 4], [50, 0]])), [[1, 0], [3, 4], [4, 0]], 'over to another one');
+assert.deepStrictEqual(brief(tilts([[0, 0], [50, 1], [100, 0]], { every: 500 })), [[1, 0], [2, 1], [3, 0]], 'few messages: both at once');
+assert.deepStrictEqual(brief(tilts([[0, 0], [50, 1], [600, 0]], { words: 'nav+ media voice' })), [[1, 0], [2, 1], [3, 0]], 'no word: as in the original');
 fs.rmSync(GATEF, { force: true });
 
 // the line limit, and the size limit (256 KB, then a new file and one old one)
@@ -173,11 +208,11 @@ vers.forEach((v) => {
     if (m[1] === 'GLIBC') assert(n[0] === 2 && (n[1] || 0) <= 27, v + ': the unit has glibc 2.27');
     if (m[1] === 'GLIBCXX') assert((n[2] || 0) <= 24, v + ': the unit has GCC 7\'s libstdc++');
 });
-assert(/nav-buttongate 0\.2\.4: hides a short NAV\/MAP\/COM\/MEDIA press/.test(sh('strings', [bin])), 'the committed library is this version');
+assert(/nav-buttongate 0\.2\.5: hides a short NAV\/MAP\/COM\/MEDIA press/.test(sh('strings', [bin])), 'the committed library is this version');
 
 // the Store package: files, units, drop-in; the guard as mgu-inputgate's with our names
 const comp = JSON.parse(fs.readFileSync(path.join(DIR, 'component.json'), 'utf8'));
-assert.strictEqual(comp.version, '0.2.4');
+assert.strictEqual(comp.version, '0.2.5');
 assert.strictEqual(comp.title, 'iDrive Buttons Service');
 assert.deepStrictEqual(comp.restart, [], 'an install restarts nothing: it loads at the next start');
 sh('python3', [path.join(ROOT, 'release', 'pack_tool.py'), DIR, T]);
