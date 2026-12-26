@@ -23,7 +23,15 @@
 // time each service/method pair passes the hook, each change of FrontCCU's buttons (repeats are not written) and
 // what was done with NAV and MAP. At most MAX_LINES lines per HMI start, LOG_MAX bytes per file (then .1).
 // 0.2.3 (log only, for the voice key): the steering wheel's keys (SteeringWheelPushButton, service 0xb505) as they
-// change: "wheel" lines; not the menu key, the roller's steps and its press (0x8005, 0x8007, 0x8008). Never changed.
+// change: "wheel" lines; not the menu key, the roller's steps and its press (0x8005, 0x8007, 0x8008). Never changed, but the voice key:
+// 0.2.4: the voice key (event 0x8004, one byte: 01 pressed, 00 let go; the HMI itself tells a press from a hold, BMW's
+// assistant starts when a short press is let go, Siri while the key is held). With the gate's word "voice" (the app writes
+// it while an iPhone is on CarPlay) the two change places. A press is kept from the HMI; let go within VOICE_HOLD_MS: the
+// HMI gets a held key (01, then 00 VOICE_SIRI_MS later: Siri); still held then: it gets a short press (01, 00: BMW).
+// What the HMI gets later than the car sent it goes in ahead of another message on the same connection (its own thread,
+// between two messages, as if the car had sent it): never from a thread of ours. So only while messages come often enough
+// there (VOICE_GAP_MS); else the press is the HMI's as it is, with a line in the log. A script once begun is always
+// finished, the gate old or not: the HMI is never left with a key that stays pressed.
 // Errors are swallowed: nothing here may break the HMI.
 #include <vsomeip/vsomeip.hpp>   // compat (v2) API, as used by CommonAPI-SomeIP 3.1.12
 
@@ -69,6 +77,26 @@ Key g_keys[] = { { "nav", "nav+", 5, false, false, B_NONE }, { "map", "map+", 6,
 uint8_t g_last[16];                        // FrontCCU's buttons as last written down
 uint32_t g_lastn;
 const char *SYM = "_ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10shared_ptrIN7vsomeip7messageEE";
+
+// the voice key
+const uint16_t EVT_VOICE = 0x8004;
+const long VOICE_HOLD_MS = 500;            // held this long: BMW's assistant
+const long VOICE_SIRI_MS = 1200;           // how long the HMI sees it held for Siri (in the car Siri was there after 0.9 s)
+const long VOICE_TAP_MS = 150;             // and pressed for BMW's assistant
+const long VOICE_GAP_MS = 300;             // the longest silence on the connection in the last 1-2 s
+const long VOICE_BUSY_MS = 1000;           // the kept message still used by the HMI: wait at most this long
+enum VoiceState { V_IDLE, V_WAIT, V_TAP, V_SIRI, V_REST };   // V_REST: all sent, the driver still holds the key
+struct Voice {
+    VoiceState state;
+    bool down;                             // the key itself, as the car says
+    void *self;                            // the connection it came on
+    long due;
+    std::shared_ptr<vsomeip::message> *msg;   // the press kept back, sent again later; never destroyed at exit
+} g_voice;
+struct Conn { void *self; long last, from, worst, before; int windows; };
+Conn g_conns[8];                           // how often messages come on each connection
+int g_nconns;
+thread_local bool t_sending;               // our own message is on its way to the HMI
 
 typedef void (*handle_proxy_receive_t)(void *self, const std::shared_ptr<vsomeip::message> &);
 handle_proxy_receive_t g_real;
@@ -249,22 +277,126 @@ void look_wheel(const std::shared_ptr<vsomeip::message> &msg, uint16_t m)
     if (pl && wheel_changed(m, pl->get_data(), pl->get_length())) log_msg("wheel", msg, true);
 }
 
-void look(const std::shared_ptr<vsomeip::message> &msg)
+// under g_mu: a message came on this connection
+void count_traffic(void *self, long now)
 {
-    if (!msg) return;
-    uint16_t svc = msg->get_service(), m = msg->get_method();
-    if (first_seen(svc, m)) log_msg("new", msg, svc == SVC_CCU);
-    if (svc == SVC_WHEEL) { look_wheel(msg, m); return; }
-    if (svc != SVC_CCU || m == EVT_ROTARY) return;
-    if (m != EVT_BUTTONS || msg->get_message_type() != vsomeip::message_type_e::MT_NOTIFICATION) {
-        log_msg("ccu", msg, true);
+    int i = 0;
+    while (i < g_nconns && g_conns[i].self != self) i++;
+    if (i == g_nconns) {
+        if (g_nconns == int(sizeof g_conns / sizeof g_conns[0])) return;
+        Conn c = { self, now, now, 0, 0, 0 };
+        g_conns[g_nconns++] = c;
         return;
     }
+    Conn &c = g_conns[i];
+    if (now - c.last > c.worst) c.worst = now - c.last;
+    c.last = now;
+    if (now - c.from >= 1000) { c.before = c.worst; c.worst = 0; c.from = now; if (c.windows < 2) c.windows++; }
+}
+
+// under g_mu: the longest silence lately, -1 = not known yet
+long worst_gap(void *self)
+{
+    for (int i = 0; i < g_nconns; i++)
+        if (g_conns[i].self == self) return g_conns[i].windows ? (g_conns[i].worst > g_conns[i].before ? g_conns[i].worst : g_conns[i].before) : -1;
+    return -1;
+}
+
+// under g_mu
+void voice_done()
+{
+    g_voice.state = g_voice.down ? V_REST : V_IDLE;
+    if (g_voice.msg) g_voice.msg->reset();
+}
+
+// before each message on the voice key's connection: what is due for the HMI goes in first
+void voice_tick(void *self)
+{
+    if (t_sending) return;
+    std::shared_ptr<vsomeip::message> m;
+    uint8_t v = 0;
+    const char *note = 0;
+    long now = mono_ms();
+    pthread_mutex_lock(&g_mu);
+    count_traffic(self, now);
+    Voice &k = g_voice;
+    if ((k.state == V_WAIT || k.state == V_TAP || k.state == V_SIRI) && k.self == self && now >= k.due &&
+        (k.msg->use_count() == 1 || now >= k.due + VOICE_BUSY_MS)) {
+        m = *k.msg;
+        if (k.state == V_WAIT) { v = 1; k.state = V_TAP; k.due = now + VOICE_TAP_MS; note = "voice held: short press to BMW"; }
+        else { note = k.state == V_TAP ? "voice: BMW let go" : "voice: Siri let go"; voice_done(); }
+    }
+    pthread_mutex_unlock(&g_mu);
+    if (!m) return;
+    log_text(note);
+    std::shared_ptr<vsomeip::payload> pl = m->get_payload();
+    pl->set_data(&v, 1);
+    t_sending = true;
+    try { if (g_real) g_real(self, m); } catch (...) { /* never break the HMI */ }
+    t_sending = false;
+}
+
+// the voice key's own message; true = not for the HMI
+bool voice_key(void *self, const std::shared_ptr<vsomeip::message> &msg)
+{
+    if (msg->get_message_type() != vsomeip::message_type_e::MT_NOTIFICATION) return false;
     std::shared_ptr<vsomeip::payload> pl = msg->get_payload();
-    if (!pl) return;
+    if (!pl || pl->get_length() != 1) return false;
+    const uint8_t *d = static_cast<const vsomeip::payload &>(*pl).get_data();
+    if (!d) return false;
+    const uint8_t v = *d;
+    char note[96];
+    note[0] = 0;
+    bool hide = false, held = false;
+    long now = mono_ms();
+    pthread_mutex_lock(&g_mu);
+    Voice &k = g_voice;
+    const bool was = k.down;
+    k.down = v == 1;
+    if (v > 1) {                                       // not valid: the HMI's; a press not told yet is forgotten
+        if (k.state == V_WAIT || k.state == V_REST) voice_done();
+    } else if (k.state == V_IDLE) {
+        if (v == 1 && !was && gate_has("voice")) {
+            long gap = worst_gap(self);
+            if (gap >= 0 && gap <= VOICE_GAP_MS) {
+                if (!k.msg) k.msg = new std::shared_ptr<vsomeip::message>();
+                *k.msg = msg;
+                k.self = self; k.due = now + VOICE_HOLD_MS; k.state = V_WAIT;
+                hide = true;
+                snprintf(note, sizeof note, "voice pressed: kept, longest gap %ld ms", gap);
+            } else snprintf(note, sizeof note, "voice left to BMW: longest gap %ld ms", gap);
+        }
+    } else if (k.state == V_WAIT && v == 0) {          // let go early: the HMI gets it as the start of a hold
+        k.state = V_SIRI; k.due = now + VOICE_SIRI_MS;
+        held = true;
+        snprintf(note, sizeof note, "voice short: hold to the HMI (Siri)");
+    } else {                                           // repeats, and whatever comes while the HMI is being told
+        hide = true;
+        if (k.state == V_REST && v == 0) voice_done();
+    }
+    pthread_mutex_unlock(&g_mu);
+    if (note[0]) log_text(note);
+    if (held) { const uint8_t one = 1; pl->set_data(&one, 1); }
+    return hide;
+}
+
+// true = not for the HMI (the voice key only)
+bool look(void *self, const std::shared_ptr<vsomeip::message> &msg)
+{
+    if (!msg) return false;
+    uint16_t svc = msg->get_service(), m = msg->get_method();
+    if (first_seen(svc, m)) log_msg("new", msg, svc == SVC_CCU);
+    if (svc == SVC_WHEEL) { look_wheel(msg, m); return m == EVT_VOICE && voice_key(self, msg); }
+    if (svc != SVC_CCU || m == EVT_ROTARY) return false;
+    if (m != EVT_BUTTONS || msg->get_message_type() != vsomeip::message_type_e::MT_NOTIFICATION) {
+        log_msg("ccu", msg, true);
+        return false;
+    }
+    std::shared_ptr<vsomeip::payload> pl = msg->get_payload();
+    if (!pl) return false;
     uint32_t n = pl->get_length();
     uint8_t d[16];
-    if (n < 7 || n > sizeof d) { log_msg("ccu", msg, true); return; }
+    if (n < 7 || n > sizeof d) { log_msg("ccu", msg, true); return false; }
     memcpy(d, static_cast<const vsomeip::payload &>(*pl).get_data(), n);
     char note[64];
     pthread_mutex_lock(&g_mu);
@@ -275,26 +407,28 @@ void look(const std::shared_ptr<vsomeip::message> &msg)
     if (fresh) log_msg(changed ? "key" : "ccu", msg, true);          // the real bytes, before the change
     if (changed) pl->set_data(d, n);
     if (note[0]) log_text(note + 1);
+    return false;
 }
 
 }  // namespace
 
 // For a look in /proc/<HMI>/maps: what this library is.
 extern "C" __attribute__((visibility("default"), used))
-const char nav_buttongate_mode[] = "nav-buttongate 0.2.3: hides a short NAV/MAP/COM/MEDIA press while the gate is fresh";
+const char nav_buttongate_mode[] = "nav-buttongate 0.2.4: hides a short NAV/MAP/COM/MEDIA press, swaps the voice key, while the gate is fresh";
 
 extern "C" void _ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10shared_ptrIN7vsomeip7messageEE(
     void *self, const std::shared_ptr<vsomeip::message> &msg)
 {
     if (!g_real) g_real = reinterpret_cast<handle_proxy_receive_t>(dlsym(RTLD_NEXT, SYM));
-    try { look(msg); } catch (...) { /* never break the HMI */ }
-    if (g_real) g_real(self, msg);
+    bool hide = false;
+    try { voice_tick(self); hide = look(self, msg); } catch (...) { /* never break the HMI */ }
+    if (g_real && !hide) g_real(self, msg);
 }
 
 __attribute__((constructor)) static void init()
 {
     g_real = reinterpret_cast<handle_proxy_receive_t>(dlsym(RTLD_NEXT, SYM));
     char s[96];
-    snprintf(s, sizeof s, "start nav-buttongate 0.2.3 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
+    snprintf(s, sizeof s, "start nav-buttongate 0.2.4 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
     log_text(s);
 }

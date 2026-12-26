@@ -5,6 +5,7 @@
  * "map" (a short press does not reach the HMI, so BMW's map does not come up before CarPlay; held 2 s it does), "nav+",
  * "map+" (held too: the app has its own action for the hold). Nothing wanted, the app gone or hung: the file is not
  * touched, it is old within 0.6 s and the HMI gets every key again. Without the tool the file does nothing.
+ * "voice" (0.2.4 of the service): the wheel's voice key, a press and a hold change places (Siri / BMW's assistant).
  * No car or kit code: the tests run it on a fake clock and a fake file system.
  */
 const FILE = '/run/nav-buttongate/gate';

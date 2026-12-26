@@ -383,7 +383,8 @@ test('the car is asked for a mode and nothing else, in the car\'s own request', 
     assert.ok(!/signals\.set\(/.test(buttons) && !/signals\.call\(/.test(main), 'the keys write no signal; their calls are in buttons.js');
     // two calls: CarPlay's screen on a NAV / MAP press (navCarplay, mapCarplay), an HMI screen by its number (Apps on MENU held; CarPlay's, trace.js), nothing else
     assert.deepStrictEqual(buttons.match(/signals\.call\([^)]*\)/g), ["signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context }, 3000)",
-        "signals.call(cp.proxy, 'requestProjectedScreen', { url: url || '' }, 4000)"]);
+        "signals.call(cp.proxy, 'requestProjectedScreen', { url: url || '' }, 4000)", 'signals.call(p, m, a, 3000)'], 'the third: a track on or back (tracks.js)');
+    assert.deepStrictEqual(fs.readFileSync(path.join(APP, 'tracks.js'), 'utf8').match(/p\.call\([^)]*\)/g), ["p.call('sendButtonEvent', { button, action: 'PRESS' })", "p.call('sendButtonEvent', { button, action: 'RELEASE' })"]);
 });
 
 test('the screen lines, in English and (with the language set) Russian', () => {
@@ -414,14 +415,14 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.4.6');
+    assert.strictEqual(spec.version, '0.4.7');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplaySecond', 'com', 'comPress', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'mediaPress', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'noPhoneWhen', 'up']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplaySecond', 'com', 'comPress', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'mediaPress', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'noPhoneWhen', 'up', 'voiceKey']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -455,7 +456,7 @@ test('release: the component is registered with its version and its short Englis
     assert.ok(c, 'in extra_components.json');
     assert.strictEqual(c.description, spec.description, 'the owner (2026-12-25): a short description, in English only');
     assert.ok(c.description.length < 180);
-    assert.deepStrictEqual(c.requires, { 'nav-buttongate': '0.2.1' }, 'the service comes with the app');
+    assert.deepStrictEqual(c.requires, { 'nav-buttongate': '0.2.4' }, 'the service comes with the app');
     const words = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
     assert.ok(words.indexOf(spec.description) >= 0, 'the description has its Russian line');
     spec.settings.forEach((s) => assert.ok(words.indexOf("'" + s.label + "'") >= 0, 'ru: ' + s.label));
@@ -495,22 +496,23 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     // carplay.js (request(key), longMs) and holds.js (Mobile devices) are ahead of iDrive Buttons, which waits for the owner (2026-12-25)
     [['trace.js', 'trace.js'], ['screens.js', 'screens.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'choice'); assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
+    ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'choice'); assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev'], k); });
     assert.strictEqual(by.noPhone.default, 'none'); assert.deepStrictEqual(by.noPhone.options.map((o) => o[0]), ['none', 'com', 'mobile']);
     assert.strictEqual(by.noPhoneWhen.default, 'both'); assert.deepStrictEqual(by.noPhoneWhen.options.map((o) => o[0]), ['both', 'hold']);
+    assert.strictEqual(by.voiceKey.default, 'bmw', 'the voice key: as in the original'); assert.deepStrictEqual(by.voiceKey.options, [['bmw', 'Standard'], ['siri', 'Press: Siri, hold: BMW']]);
     assert.ok(!by.carplayDelay, 'no delay row since 0.4.4: always at once');
     // 0.4.5: in the four press rows the car's own choice is marked "(default)"; the hold rows keep their labels
     ['navCarplay', 'mapCarplay'].forEach((k) => assert.deepStrictEqual(by[k].options[0], ['bmw', 'BMW map (default)'], k));
     ['navHold', 'mapHold'].forEach((k) => assert.deepStrictEqual(by[k].options[0], ['bmw', 'BMW map'], k));
     assert.strictEqual(by.comPress.default, 'bmw'); assert.strictEqual(by.comPress.label, 'Pressing COM');
-    assert.deepStrictEqual(by.comPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile'], 'COM: its own menu is "bmw"');
+    assert.deepStrictEqual(by.comPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'next', 'prev'], 'COM: its own menu is "bmw"');
     assert.deepStrictEqual(by.comPress.options[0], ['bmw', 'COM menu (default)']);
     assert.strictEqual(by.mediaPress.default, 'bmw'); assert.strictEqual(by.mediaPress.label, 'Pressing MEDIA');
-    assert.deepStrictEqual(by.mediaPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com']);
+    assert.deepStrictEqual(by.mediaPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev']);
     assert.deepStrictEqual(by.mediaPress.options[0], ['bmw', 'MEDIA menu (default)']);
-    ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
+    ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev'], k); });
     assert.strictEqual(by.carplaySecond.default, false);
-    ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com'], k); });
+    ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev'], k); });
     assert.deepStrictEqual(by.knobHold.options.map((o) => Number(o[0])), [300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500]);
     assert.strictEqual(by.knobHold.default, '700');
     assert.deepStrictEqual(by.knobHold.options.filter((o) => o[0] !== o[1]), [['700', '700 (recommended)']]);
@@ -1227,7 +1229,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     const onDisk = () => JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
     const moved = { navCarplay: 'carplay', mapCarplay: 'carplay' };             // the checkboxes of 0.4.0 as choices
     assert.deepStrictEqual(onDisk(), Object.assign({}, mine, moved, { keys: true, _keysV: 1 }), 'every value as it was');
-    assert.strictEqual(Object.keys(r.vis).length, 19, 'the rows of the buttons and the reset');
+    assert.strictEqual(Object.keys(r.vis).length, 20, 'the rows of the buttons and the reset');
     assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === true));
     await holdMenu(r);
     assert.deepStrictEqual(r.calls, ['requestGraphicalContext']);
@@ -1256,8 +1258,96 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     for (const v of [Object.assign({ _reset_knobHold: 1 }, defaults, { up: 40 }), null]) {
         const n = await boot(saved(v));
         assert.strictEqual(n.settings.get('keys'), false);
-        assert.ok(Object.keys(n.vis).length === 19 && Object.keys(n.vis).every((k) => n.vis[k] === false));
+        assert.ok(Object.keys(n.vis).length === 20 && Object.keys(n.vis).every((k) => n.vis[k] === false));
     }
+});
+
+testAsync('tracks.js: PRESS and RELEASE to the player that is on; the radio nothing; not known: the one that plays, else CarPlay', async () => {
+    const { createTracks, PLAYERS } = require(path.join(APP, 'tracks.js'));
+    const make = (x) => {
+        const r = { sent: [], log: [], h: null, players: [] };
+        r.t = createTracks(Object.assign({ watch: async (h) => { r.h = h; }, setTimeout: (fn, ms) => setTimeout(fn, ms / 20), log: (l) => r.log.push(l),
+            player: async (i) => { r.players.push(i); return { call: async (m, a) => { r.sent.push([i, m, a.button, a.action].join(' ')); }, get: async () => ((x || {})[i] || 'PLAYER_STATE_PAUSE') }; } }, (x || {}).o || {}));
+        return r;
+    };
+    const S = [{ sourceId: 'phone of X\0', instanceId: 'ExternalDeviceBtA\0' }, { sourceId: 'cp', instanceId: 'CarPlayMedia' }, { sourceId: 'fm', instanceId: '' }];
+    const two = (i, b) => [i + ' sendButtonEvent ' + b + ' PRESS', i + ' sendButtonEvent ' + b + ' RELEASE'];
+    let r = make();
+    await r.t.play('ITEM_NEXT');
+    assert.deepStrictEqual(r.sent, two('CarPlayMedia', 'ITEM_NEXT'), 'nothing known, nothing plays: CarPlay');
+    r = make({ ExternalDeviceUsbFrontA: { value: 1 } });
+    await r.t.play('ITEM_PREV');
+    assert.deepStrictEqual(r.sent, two('ExternalDeviceUsbFrontA', 'ITEM_PREV'), 'the one that plays');
+    r = make({ CarPlayMedia: 'PLAYER_STATE_PLAY' });
+    r.t.start(); r.t.start(); await new Promise((res) => setTimeout(res, 20));
+    assert.deepStrictEqual(r.players, PLAYERS, 'connected ahead, once');
+    r.h.sources(S); r.h.activeSourceId('phone of X');
+    await Promise.all([r.t.play('ITEM_NEXT'), r.t.play('ITEM_NEXT')]);
+    assert.deepStrictEqual(r.sent, two('ExternalDeviceBtA', 'ITEM_NEXT').concat(two('ExternalDeviceBtA', 'ITEM_NEXT')), 'as MediaSource says; one after the other');
+    assert.ok(!/phone of X/.test(r.log.join()), 'no phone name in the log');
+    r.h.activeSourceId({ activeSourceId: 'fm' }); r.sent.length = 0;
+    await r.t.play('ITEM_NEXT');
+    assert.deepStrictEqual(r.sent, [], 'the radio');
+    // refused, no connection: logged, the RELEASE sent all the same, the next one goes on
+    const calls = [];
+    r = make({ o: { player: async (i) => ({ call: async (m, a) => { calls.push(a.action); if (a.action === 'PRESS') throw new Error('REFUSED'); }, get: async () => 0 }) } });
+    await r.t.play('ITEM_NEXT'); await r.t.play('ITEM_NEXT');
+    assert.deepStrictEqual(calls, ['PRESS', 'RELEASE', 'PRESS', 'RELEASE']); assert.deepStrictEqual(r.log, ['ITEM_NEXT failed: REFUSED', 'ITEM_NEXT failed: REFUSED']);
+    r = make({ o: { player: () => Promise.reject(new Error('no')) } });
+    await r.t.play('ITEM_NEXT'); assert.deepStrictEqual(r.log, ['ITEM_NEXT failed: no']);
+});
+
+testAsync('0.4.7: tracks on a press and on a hold, no screen asked for; the voice key\'s word in the gate only with an iPhone', async () => {
+    const os = require('os'), S = fs.mkdtempSync(path.join(os.tmpdir(), 'admo_trk_'));
+    for (const f of fs.readdirSync(APP)) if (/\.js$/.test(f)) fs.copyFileSync(path.join(APP, f), path.join(S, f));
+    fs.mkdirSync(path.join(S, 'kit'));
+    fs.writeFileSync(path.join(S, 'kit', 'mgu.js'), 'module.exports = { run: (a) => { global.__admoTrk = a; } };\n');
+    KIT_QR(S);
+    require(path.join(S, 'main'));
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms)), IDLE = 'KEINE_BETAETIGUNG', SHORT = 'TASTE_KURZ_GEDRUECKT', LONG = 'TASTE_LANG_GEDRUECKT';
+    let n = 0;
+    const boot = async (over) => {
+        const cfg = {}, r = { calls: [], h: {}, watched: [], up: true, cfg, file: path.join(S, 'gate' + (n++)) };
+        spec.settings.forEach((s) => { cfg[s.key] = s.default; });
+        Object.assign(cfg, { keys: true, menuHold: '300', knobHold: '300' }, over);
+        const track = (i) => ({ iface: i, isAvailable: () => true, getValue: async () => 'PLAYER_STATE_PAUSE' });
+        const signals = { set: async () => ({}), on: async () => {}, proxy: async (i, inst) => track(inst),
+            watch: async (i, inst, x) => { r.watched.push(i); Object.assign(r.h, x || {}); return { available: true, proxy: { iface: i, isAvailable: () => r.up, getValue: async (f) => (f === 'currentGraphicalContext' ? { visibleContext: 20003 } : 'HOME') } }; },
+            call: async (p, m, a) => { r.calls.push(m === 'sendButtonEvent' ? a.button + ' ' + a.action : m); return m === 'requestGraphicalContext' ? { errorCode: 'OK' } : {}; } };
+        const before = process.env.MGU_NBG_GATE;            // the tests run side by side: put back at once
+        process.env.MGU_NBG_GATE = r.file;
+        let changed = () => {};
+        r.set = (k, v) => { cfg[k] = v; changed(k, v); };
+        global.__admoTrk.background({ settings: { get: (k) => cfg[k], set: r.set, onChange(fn) { changed = fn; } }, signals, spec, dataDir: S, log: QUIET });
+        if (before === undefined) delete process.env.MGU_NBG_GATE; else process.env.MGU_NBG_GATE = before;
+        await wait(40);
+        const v = (k, s) => { const o = {}; for (let i = 1; i < 8; i++) o['frontOperationButton' + i] = i === k ? s : IDLE; return o; };
+        r.key = async (k, ms) => { r.h.statusPushButtonsState(v(k, SHORT)); await wait(ms); if (ms >= 2000) r.h.statusPushButtonsState(v(k, LONG)); r.h.statusPushButtonsState(v(k, IDLE)); };
+        r.tilt = async (ms) => { const t = (d) => ({ frontRotaryEncoderOperation: 1, frontRotaryEncoderPushButton: IDLE, frontRotaryEncoderDeflection: d }); r.h.statusRotaryEncoderState(t('MITTELSTELLUNG')); r.h.statusRotaryEncoderState(t('WEST_KURZ_GEDRUECKT')); await wait(ms); r.h.statusRotaryEncoderState(t('MITTELSTELLUNG')); };
+        r.gate = () => { try { return fs.readFileSync(r.file, 'utf8'); } catch (e) { return null; } };
+        return r;
+    };
+    const NEXT = ['ITEM_NEXT PRESS', 'ITEM_NEXT RELEASE'], PREV = ['ITEM_PREV PRESS', 'ITEM_PREV RELEASE'], SRC = 'de.bmw.infotainment.entertainment.mediasource.MediaSource';
+    await Promise.all([
+        (async () => { const r = await boot({ mediaPress: 'next' }); assert.strictEqual(r.gate(), 'media'); assert.ok(r.watched.indexOf(SRC) >= 0);
+            await r.key(5, 80); await wait(500); await r.key(5, 80); await wait(2600); assert.deepStrictEqual(r.calls, NEXT.concat(NEXT), 'each press one track, no repeats after it'); })(),
+        (async () => { const r = await boot({ mediaPress: 'next', media: 'prev' }); assert.strictEqual(r.gate(), 'media+'); await r.key(5, 500); await wait(2600); assert.deepStrictEqual(r.calls, PREV, 'held: only the hold'); })(),
+        (async () => { const r = await boot({ mediaPress: 'next' }); await r.key(5, 2050); await wait(400); assert.deepStrictEqual(r.calls, [], 'held 2 s: BMW\'s'); })(),
+        (async () => { const r = await boot({ navHold: 'next' }); await r.key(6, 400); await wait(2600); assert.deepStrictEqual(r.calls, NEXT, 'NAV held: no screen looked at or asked again'); })(),
+        (async () => { const r = await boot({ knobLeft: 'prev' }); await r.tilt(400); await wait(1200); assert.deepStrictEqual(r.calls, PREV, 'the knob'); })(),
+        (async () => { const r = await boot({ mediaPress: 'next', comPress: 'apps' }); await r.key(4, 80); await wait(100); await r.key(5, 80); await wait(600); assert.deepStrictEqual(r.calls.slice().sort(), NEXT.concat(['requestGraphicalContext']), 'a screen on another key still works'); })(),
+        (async () => { const r = await boot({ voiceKey: 'siri' });
+            assert.ok(r.watched.indexOf(SRC) < 0, 'no track set: the players are not connected');
+            assert.strictEqual(r.gate(), null, 'the iPhone not known: BMW');
+            r.h.entryButtonSetup(15); await wait(260); assert.strictEqual(r.gate(), 'voice');
+            const old = fs.statSync(r.file).mtimeMs; await wait(260); assert.ok(fs.statSync(r.file).mtimeMs > old, 'kept fresh');
+            r.h.entryButtonSetup(0); await wait(260); const a = fs.statSync(r.file).mtimeMs; await wait(300); assert.strictEqual(fs.statSync(r.file).mtimeMs, a, 'no iPhone: goes old');
+            r.h.entryButtonSetup(15); await wait(260); assert.ok(fs.statSync(r.file).mtimeMs > a);
+            r.set('voiceKey', 'bmw'); await wait(260); const b = fs.statSync(r.file).mtimeMs; await wait(300); assert.strictEqual(fs.statSync(r.file).mtimeMs, b, 'Standard');
+            r.set('mediaPress', 'next'); await wait(260); assert.strictEqual(r.gate(), 'media'); assert.ok(r.watched.indexOf(SRC) >= 0, 'set later: connected then'); })(),
+        (async () => { const r = await boot({ voiceKey: 'siri', keys: false, _keysV: 1 }); r.h.entryButtonSetup(15); await wait(260); assert.strictEqual(r.gate(), null, 'the buttons off'); })(),
+        (async () => { const r = await boot(); r.h.entryButtonSetup(15); await wait(260); assert.strictEqual(r.gate(), null, 'the default: the original'); })(),
+    ]);
 });
 
 test('keyreset.js: MENU held 25 s resets once; let go earlier nothing; repeats, the car\'s "held" and other keys change nothing', () => {

@@ -189,7 +189,7 @@
     {
       "id": "auto_drive_mode",
       "requires": {
-        "nav-buttongate": "0.2.1"
+        "nav-buttongate": "0.2.4"
       },
       "title": "Auto Drive Mode",
       "build": {

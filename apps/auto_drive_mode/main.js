@@ -53,7 +53,7 @@ const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
 const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 // the settings of the keys and the knob: in the menu only while "keys" is on
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
-    'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'noPhone', 'noPhoneWhen'];
+    'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
 
 function background(bg) {
     const { settings, signals } = bg;

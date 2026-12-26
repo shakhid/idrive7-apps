@@ -419,14 +419,15 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
     assert.strictEqual(spec.autostart, true);
     assert(spec.description.indexOf('•') < 0);
     const ADM = path.join(ROOT, 'apps', 'auto_drive_mode');
-    ['applog.js', 'qrpage.js', 'buttons.js', 'carplay.js', 'holds.js', 'nophone.js', 'gate.js', 'keyreset.js', 'screens.js', 'trace.js'].forEach((f) =>
+    ['applog.js', 'qrpage.js', 'buttons.js', 'carplay.js', 'holds.js', 'nophone.js', 'gate.js', 'keyreset.js', 'screens.js', 'trace.js', 'tracks.js'].forEach((f) =>
         assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(ADM, f), 'utf8'), f + ' = apps/auto_drive_mode/' + f));
     const adm = JSON.parse(fs.readFileSync(path.join(ADM, 'app.json'), 'utf8'));
-    const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
+    const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g).filter((k) => k !== 'voiceKey');          // the voice key: only in Auto Drive Mode until the owner asks
     assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled'].concat(rows));
     assert.deepStrictEqual(spec.screens[0].settings.filter((x) => typeof x === 'string'), spec.settings.map((x) => x.key), 'every setting is in the menu');
     assert.deepStrictEqual(spec.screens[0].settings.slice(-2), [['button', 'BTN_RESET_KEYS', 'Reset buttons'], ['button', 'BTN_LOG', 'Log']]);
     spec.settings.slice(1).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset;
+        if (y.options) y.options = y.options.filter((q) => q[0] !== 'next' && q[0] !== 'prev');      // the tracks too
         if (x.key === 'navCarplay' || x.key === 'mapCarplay') { assert.strictEqual(x.default, 'carplay', x.key + ': a fresh install, as before'); y.default = 'carplay'; }
         assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
     Object.keys(spec.signals).forEach((i) => { const a = Object.assign({}, adm.signals[i]); assert.deepStrictEqual(spec.signals[i], a, i); });
@@ -434,7 +435,7 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
     const comp = comps.find((c) => c.id === 'idrive_buttons');
     assert(comp && comp.title === 'iDrive Buttons' && comp.description === spec.description, 'short, English only');
     assert.deepStrictEqual(comp.requires, { 'nav-buttongate': '0.2.1' });
-    assert.deepStrictEqual(comps.find((c) => c.id === 'auto_drive_mode').requires, comp.requires, 'kept while either app is installed');
+    assert.deepStrictEqual(Object.keys(comps.find((c) => c.id === 'auto_drive_mode').requires), ['nav-buttongate'], 'kept while either app is installed (Auto Drive Mode needs a newer one)');
     const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["idrive_buttons"]))'], { cwd: ROOT, encoding: 'utf8' }));
     const shown = [spec.title, spec.description, 'Reset buttons', 'Log'];
     spec.screens[1].items.forEach((x) => { if (x[2]) shown.push(x[2]); }); spec.screens[2].buttons.forEach((x) => shown.push(x[1]));

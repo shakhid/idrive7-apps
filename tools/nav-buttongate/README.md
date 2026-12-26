@@ -24,7 +24,17 @@ service.method, message type, instance, length and the payload bytes in hex (as 
 time each service/method pair passes the hook (bytes for FrontCCU only); `ccu` is a change of FrontCCU's buttons (not the
 repeats) or another FrontCCU message but the knob's (`0x8002`); `key` is a change where NAV or MAP was hidden.
 `wheel` (0.2.3, read only) is a change of one of the steering wheel's keys (SteeringWheelPushButton `0xb505`), but the menu
-key, the roller's steps and its press: to see what the HMI gets for the voice key.
+key, the roller's steps and its press.
+
+**0.2.4: the voice key** (`0xb505`, event `0x8004`: 01 pressed, 00 let go; the HMI times the hold itself). While the gate
+is fresh and has the word `voice` (the app writes it only with an iPhone on CarPlay), a press and a hold change places:
+
+- let go within 0.5 s: the HMI gets a key held for 1.2 s, so Siri starts;
+- held 0.5 s: the HMI gets a press of 0.15 s, so BMW's assistant starts (the driver may still hold the key).
+
+What the HMI gets later than the car sent it goes in right before another message on the same connection, in the HMI's own
+thread. If messages come too rarely there (a gap over 0.3 s lately), the press is left to BMW as it is. A press begun this way
+is always finished, also when the gate goes old. The log has a `voice ...` line for each step, with the longest gap.
 
 Build: `./build.sh` (g++ 7 and glibc 2.27 from Ubuntu 18.04, the head unit's glibc; downloads the packages into
 `/tmp/bionic` the first time). Test: `node test/nav_buttongate_test.js` (builds the library for this machine with a
