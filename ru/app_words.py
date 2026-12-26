@@ -92,11 +92,7 @@ AUTO_DRIVE_MODE = {
     'CarPlay': 'CarPlay',
     'Next track': 'Следующий трек',
     'Previous track': 'Предыдущий трек',
-    'Fast-forward / rewind on hold': 'Перемотка при удержании',
-    'Let go: another track. Keep holding: fast-forward': 'Отпустили: другой трек. Держите дальше: перемотка',
-    'May not work in CarPlay': 'В CarPlay может не работать',
-    'If the button opens CarPlay and no iPhone is connected': 'Если кнопка ведёт в CarPlay, а iPhone не подключён',
-    "Hold only: the press itself stays BMW's own": 'Только удержание: само нажатие остаётся за BMW',
+    'Fast-forward on hold (not always in CarPlay)': 'Перемотка при удержании (не всегда в CarPlay)',
     'Voice key on the wheel (with CarPlay)': 'Микрофон на руле (с CarPlay)',
     'Standard': 'Стандартно',
     'Press: Siri, hold: BMW': 'Нажатие Siri, удержание BMW',
@@ -106,7 +102,7 @@ AUTO_DRIVE_MODE = {
     'Holding joystick right': 'Удержание джойстика вправо',
     'Joystick hold time, ms': 'Время удержания джойстика, мс',
     '700 (recommended)': '700 (рекомендуется)',
-    'No iPhone: open': 'Без iPhone открывать',
+    'No iPhone: instead of CarPlay': 'Без iPhone вместо CarPlay',
     'No iPhone: works on': 'Без iPhone срабатывает',
     'Press and hold': 'Нажатие и удержание',
     'Hold only': 'Только удержание',
@@ -129,7 +125,7 @@ AUTO_DRIVE_MODE = {
     'Sport': 'Sport',
     'Sport Individual': 'Sport Individual',
     'Sport Plus / XtraBoost': 'Sport Plus / XtraBoost',
-    "Switches the drive mode by speed. Tick the checkbox to get everything iDrive Buttons does: see its description. Turn the buttons on in only one of the two apps.": "Switches the drive mode by speed. Tick the checkbox to get everything iDrive Buttons does: see its description. Turn the buttons on in only one of the two apps.",
+    "Switches the drive mode by speed. Tick the checkbox to get everything iDrive Buttons does: see its description. Turn the buttons on in only one of the two apps. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.": "Switches the drive mode by speed. Tick the checkbox to get everything iDrive Buttons does: see its description. Turn the buttons on in only one of the two apps. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
 }
 
 CARPLAY_TURN = {

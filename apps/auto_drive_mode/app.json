@@ -1,8 +1,8 @@
 {
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode",
-  "description": "Switches the drive mode by speed. Tick the checkbox to get everything iDrive Buttons does: see its description. Turn the buttons on in only one of the two apps.",
-  "version": "0.5.0",
+  "description": "Switches the drive mode by speed. Tick the checkbox to get everything iDrive Buttons does: see its description. Turn the buttons on in only one of the two apps. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
+  "version": "0.5.1",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -86,19 +86,14 @@
       "settings": [
         ["header", "HDR_MODE", "Drive mode"],
         "enabled", "low", "high", "up", "down", "delay", "manual", "atStart",
-        ["text", "GAP_KEYS", ""],
         "keys",
         "navCarplay", "mapCarplay", "comPress", "mediaPress", "carplaySecond",
         "navHold", "mapHold", "menu", "com", "media", "menuHold",
         "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold",
         "windHold",
-        ["button", "NOTE_WIND", "Let go: another track. Keep holding: fast-forward"],
-        ["button", "NOTE_WIND_CP", "May not work in CarPlay"],
         "voiceKey",
         "noPhone",
-        ["button", "NOTE_NOPHONE", "If the button opens CarPlay and no iPhone is connected"],
         "noPhoneWhen",
-        ["button", "NOTE_NOPHONEWHEN", "Hold only: the press itself stays BMW's own"],
         ["button", "BTN_RESET_KEYS", "Reset buttons"],
         ["button", "BTN_LOG", "Log"]
       ],
@@ -589,7 +584,7 @@
     },
     {
       "key": "windHold",
-      "label": "Fast-forward / rewind on hold",
+      "label": "Fast-forward on hold (not always in CarPlay)",
       "type": "bool",
       "default": false
     },
@@ -602,7 +597,7 @@
     },
     {
       "key": "noPhone",
-      "label": "No iPhone: open",
+      "label": "No iPhone: instead of CarPlay",
       "type": "choice",
       "default": "none",
       "options": [["none", "Nothing"], ["com", "COM menu"], ["mobile", "Mobile devices"]]
