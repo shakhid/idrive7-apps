@@ -41,7 +41,7 @@ const isCarplay = (a) => Object.prototype.hasOwnProperty.call(CARPLAY, a);
 
 /**
  * o: { action(key) -> 'none' | 'carplay' | 'next' | 'prev' | a name of SCREENS, holdMs(tilt) -> ms, setTimeout, clearTimeout,
- *      show(action), shown(action) -> true / false / null (not known), or a Promise of it; taken() before the action of a tilt, NAV, MAP, COM or MEDIA }
+ *      show(action), ended() when a track's hold that did its action is over (let go, stopped, another key), shown(action) -> true / false / null (not known), or a Promise of it; taken() before the action of a tilt, NAV, MAP, COM or MEDIA }
  */
 function createHolds(o) {
     const was = {};
@@ -49,6 +49,8 @@ function createHolds(o) {
     let tilt = null, turn = null, push = null;
     const active = (a) => isCarplay(a) || isTrack(a) || Object.prototype.hasOwnProperty.call(SCREENS, a);
     const show = (a) => { Promise.resolve().then(() => o.show(a)).catch(() => { /* refused: the screen stays as it is */ }); };
+    // a hold that winds must always end (tracks.js)
+    const end = () => { const h = held; held = null; if (h && h.fired && isTrack(h.action) && o.ended) o.ended(); };
     const drop = () => {
         if (timer) { o.clearTimeout(timer); timer = null; }
         if (check) { o.clearTimeout(check.timer); check = null; }
@@ -61,7 +63,7 @@ function createHolds(o) {
         }, CHECK_MS);
     }
     function down(key, isTilt) {
-        drop();
+        drop(); end();
         const h = { key, tilt: isTilt, action: o.action(key), fired: false };
         held = h;
         if (!active(h.action)) return;
@@ -77,13 +79,13 @@ function createHolds(o) {
     function up(key) {
         if (!held || held.key !== key) return;
         const h = held;
-        held = null;
+        end();
         if (timer) { o.clearTimeout(timer); timer = null; }
         if (h.fired && h.tilt && !isTrack(h.action)) look(h.action);
     }
     return {
         /** nothing more for what is held now: no action, no second request (the iPhone went away) */
-        stop() { drop(); held = null; },
+        stop() { drop(); end(); },
         /** FrontCCU.statusPushButtonsState */
         onButtons(v) {
             if (!v || typeof v !== 'object') return;

@@ -415,14 +415,14 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.4.8');
+    assert.strictEqual(spec.version, '0.4.9');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplaySecond', 'com', 'comPress', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'mediaPress', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'noPhoneWhen', 'up', 'voiceKey']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplaySecond', 'com', 'comPress', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'mediaPress', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'noPhoneWhen', 'up', 'voiceKey', 'windHold']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -441,7 +441,13 @@ test('the menu: the drive mode section, then after an empty row the switch of th
     assert.deepStrictEqual(list[at - 1], ['text', 'GAP_KEYS', '']);
     assert.strictEqual(list[at - 2], 'atStart');
     const rows = fs.readFileSync(path.join(APP, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
-    assert.deepStrictEqual(list.slice(at + 1, -2), rows, 'all below the switch are hidden with it');
+    const notes = fs.readFileSync(path.join(APP, 'main.js'), 'utf8').match(/const KEY_NOTES = \[([\s\S]*?)\]/)[1].match(/\w+/g);
+    const below = list.slice(at + 1, -2);
+    assert.deepStrictEqual(below.filter((x) => typeof x === 'string'), rows, 'all below the switch are hidden with it');
+    assert.deepStrictEqual(below.filter((x) => Array.isArray(x)).map((x) => x[1]), notes, 'the explanations too');
+    [['NOTE_WIND', 'windHold'], ['NOTE_NOPHONE', 'noPhone'], ['NOTE_NOPHONEWHEN', 'noPhoneWhen']].forEach(([n, k]) => assert.strictEqual(below[below.findIndex((x) => x[1] === n) - 1], k, n + ' right under its row'));
+    below.filter((x) => Array.isArray(x)).forEach((x) => assert.ok(x[0] === 'text' && x[2].length < 60 && fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8').indexOf(x[2]) >= 0, x[2]));
+    assert.strictEqual(spec.settings.find((s) => s.key === 'windHold').default, false);
     assert.deepStrictEqual(list[list.length - 2], ['button', 'BTN_RESET_KEYS', 'Reset buttons'], '0.4.4: the reset, last of the buttons (hidden with them too)');
     assert.ok(/ui\.visible\('BTN_RESET_KEYS', ctx\.settings\.get\('keys'\) === true\)/.test(fs.readFileSync(path.join(APP, 'main.js'), 'utf8')));
     assert.deepStrictEqual(list[list.length - 1], ['button', 'BTN_LOG', 'Log']);
@@ -1229,7 +1235,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     const onDisk = () => JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
     const moved = { navCarplay: 'carplay', mapCarplay: 'carplay' };             // the checkboxes of 0.4.0 as choices
     assert.deepStrictEqual(onDisk(), Object.assign({}, mine, moved, { keys: true, _keysV: 1 }), 'every value as it was');
-    assert.strictEqual(Object.keys(r.vis).length, 20, 'the rows of the buttons and the reset');
+    assert.strictEqual(Object.keys(r.vis).length, 25, 'the rows of the buttons, their explanations and the reset');
     assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === true));
     await holdMenu(r);
     assert.deepStrictEqual(r.calls, ['requestGraphicalContext']);
@@ -1250,7 +1256,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
 
     // each button setting alone is enough
     const list = spec.screens[0].settings;
-    for (const k of list.slice(list.indexOf('keys') + 1, -2)) {
+    for (const k of list.slice(list.indexOf('keys') + 1, -2).filter((x) => typeof x === 'string')) {
         const s = spec.settings.find((x) => x.key === k), other = s.type === 'bool' ? true : (s.options ? s.options.map((x) => x[0]) : s.steps).find((x) => x !== s.default);
         assert.strictEqual((await boot(saved(Object.assign({ _reset_knobHold: 1 }, defaults, { [k]: other })))).settings.get('keys'), true, k);
     }
@@ -1258,7 +1264,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     for (const v of [Object.assign({ _reset_knobHold: 1 }, defaults, { up: 40 }), null]) {
         const n = await boot(saved(v));
         assert.strictEqual(n.settings.get('keys'), false);
-        assert.ok(Object.keys(n.vis).length === 20 && Object.keys(n.vis).every((k) => n.vis[k] === false));
+        assert.ok(Object.keys(n.vis).length === 25 && Object.keys(n.vis).every((k) => n.vis[k] === false));
     }
 });
 
@@ -1295,6 +1301,18 @@ testAsync('tracks.js: PRESS and RELEASE to the player that is on; the radio noth
     assert.deepStrictEqual(calls, ['PRESS', 'RELEASE', 'PRESS', 'RELEASE']); assert.deepStrictEqual(r.log, ['ITEM_NEXT failed: REFUSED', 'ITEM_NEXT failed: REFUSED']);
     r = make({ o: { player: () => Promise.reject(new Error('no')) } });
     await r.t.play('ITEM_NEXT'); assert.deepStrictEqual(r.log, ['ITEM_NEXT failed: no']);
+    // a wind: pressed until let go, to the same player though the source changed; the next track waits for it
+    const T = require(path.join(APP, 'tracks.js')), later = (ms) => new Promise((res) => setTimeout(res, ms));
+    r = make({ o: { clearTimeout } }); r.t.start(); await later(20); r.h.sources(S); r.h.activeSourceId('phone of X');
+    let go; const wind = r.t.play('ITEM_NEXT', new Promise((res) => { go = res; })); const after = r.t.play('ITEM_PREV');
+    await later(100); assert.deepStrictEqual(r.sent, two('ExternalDeviceBtA', 'ITEM_NEXT').slice(0, 1), 'held: no RELEASE');
+    r.h.activeSourceId('cp'); go(); await wind; assert.deepStrictEqual(r.sent.slice(0, 2), two('ExternalDeviceBtA', 'ITEM_NEXT'));
+    await after; assert.deepStrictEqual(r.sent.slice(2), two('CarPlayMedia', 'ITEM_PREV'));
+    // never let go: WIND_MS; a refused RELEASE is sent again
+    const acts = []; let no = 2;
+    r = make({ o: { clearTimeout, setTimeout: (fn, ms) => setTimeout(fn, ms / 1000), player: async () => ({ call: async (m, a) => { acts.push(a.action); if (a.action === 'RELEASE' && no-- > 0) throw new Error('REFUSED'); }, get: async () => 0 }) } });
+    await r.t.play('ITEM_NEXT', new Promise(() => {}));
+    assert.strictEqual(T.WIND_MS, 60000); assert.deepStrictEqual(acts, ['PRESS', 'RELEASE', 'RELEASE', 'RELEASE']); assert.ok(/held 60 s/.test(r.log[0]) && !/failed/.test(r.log.join()));
 });
 
 testAsync('0.4.7: tracks on a press and on a hold, no screen asked for; the voice key\'s word in the gate only with an iPhone', async () => {
@@ -1318,7 +1336,7 @@ testAsync('0.4.7: tracks on a press and on a hold, no screen asked for; the voic
         process.env.MGU_NBG_GATE = r.file;
         let changed = () => {};
         r.set = (k, v) => { cfg[k] = v; changed(k, v); };
-        global.__admoTrk.background({ settings: { get: (k) => cfg[k], set: r.set, onChange(fn) { changed = fn; } }, signals, spec, dataDir: S, log: QUIET });
+        r.bg = global.__admoTrk.background({ settings: { get: (k) => cfg[k], set: r.set, onChange(fn) { changed = fn; } }, signals, spec, dataDir: S, log: QUIET });
         if (before === undefined) delete process.env.MGU_NBG_GATE; else process.env.MGU_NBG_GATE = before;
         await wait(40);
         const v = (k, s) => { const o = {}; for (let i = 1; i < 8; i++) o['frontOperationButton' + i] = i === k ? s : IDLE; return o; };
@@ -1335,6 +1353,13 @@ testAsync('0.4.7: tracks on a press and on a hold, no screen asked for; the voic
         (async () => { const r = await boot({ mediaPress: 'next' }); await r.key(5, 2050); await wait(400); assert.deepStrictEqual(r.calls, [], 'held 2 s: BMW\'s'); })(),
         (async () => { const r = await boot({ navHold: 'next' }); await r.key(6, 400); await wait(2600); assert.deepStrictEqual(r.calls, NEXT, 'NAV held: no screen looked at or asked again'); })(),
         (async () => { const r = await boot({ knobLeft: 'prev' }); assert.strictEqual(r.gate(), 'tw300', 'BMW does not get this tilt'); await r.tilt(400); await wait(1200); assert.deepStrictEqual(r.calls, PREV, 'the knob'); })(),
+        // 0.4.9: wind. The knob held on: pressed until let go; also let go by the reset, the switch and another key
+        (async () => { const r = await boot({ knobLeft: 'prev', windHold: true }); const t = r.tilt(1500); await wait(1200); assert.deepStrictEqual(r.calls, PREV.slice(0, 1), 'still held'); await t; await wait(100); assert.deepStrictEqual(r.calls, PREV); })(),
+        (async () => { const r = await boot({ knobLeft: 'prev', windHold: true }); r.tilt(330); await wait(1300); assert.deepStrictEqual(r.calls, PREV, 'let go at once: a track'); })(),
+        (async () => { const r = await boot({ knobLeft: 'prev', windHold: true }); r.tilt(3000); await wait(1000); r.set('keys', false); await wait(300); assert.deepStrictEqual(r.calls, PREV, 'the buttons switched off'); })(),
+        (async () => { const r = await boot({ knobLeft: 'prev', windHold: true }); r.tilt(3000); await wait(1000); r.bg.resetKeys('test'); await wait(300); assert.deepStrictEqual(r.calls, PREV, 'reset'); assert.strictEqual(r.cfg.windHold, false); })(),
+        (async () => { const r = await boot({ knobLeft: 'prev', windHold: true }); r.tilt(3000); await wait(1000); await r.key(1, 80); await wait(300); assert.deepStrictEqual(r.calls, PREV, 'another key'); })(),
+        (async () => { const r = await boot({ navHold: 'next', windHold: true }); const k = r.key(6, 1300); await wait(1100); assert.deepStrictEqual(r.calls, NEXT.slice(0, 1)); await k; await wait(100); assert.deepStrictEqual(r.calls, NEXT, 'a key'); })(),
         (async () => { const r = await boot({ knobUp: 'apps', knobDown: 'carplay', knobRight: 'next', knobHold: '700', navHold: 'apps' }); assert.strictEqual(r.gate(), 'tn700 te700 ts700', 'every tilt with an action'); })(),
         (async () => { const r = await boot({ mediaPress: 'next', comPress: 'apps' }); await r.key(4, 80); await wait(100); await r.key(5, 80); await wait(600); assert.deepStrictEqual(r.calls.slice().sort(), NEXT.concat(['requestGraphicalContext']), 'a screen on another key still works'); })(),
         (async () => { const r = await boot({ voiceKey: 'siri' });
