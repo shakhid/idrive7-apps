@@ -1,7 +1,7 @@
 {
   "id": "auto_drive_mode_basic",
   "title": "Auto Drive Mode",
-  "description": "Switches the drive mode by speed. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both.",
+  "description": "Switches the drive mode by speed.",
   "version": "0.5.3",
   "autostart": true,
   "license": "MIT",

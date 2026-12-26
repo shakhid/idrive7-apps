@@ -42,13 +42,13 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
         assert.ok(!/FrontCCU|CarPlay|HMIControl|createButtons|createWake|signals\.call/.test(read(APP, 'main.js').replace(/\/\*[\s\S]*?\*\//, '')));
     });
 
-    await test('release: no service with it, the warning not to install both in each description', () => {
+    await test('release: no service with it, the descriptions say which to install, the warning only in X', () => {
         const c = rel.find((x) => x.id === 'auto_drive_mode_basic'), x = rel.find((y) => y.id === 'auto_drive_mode');
         assert.strictEqual(c.title, 'Auto Drive Mode'); assert.strictEqual(x.title, 'Auto Drive Mode X');
         assert.strictEqual(c.requires, undefined); assert.ok(x.requires['nav-buttongate']);
         assert.strictEqual(c.description, spec.description);
-        assert.ok(/never both/.test(c.description)); assert.ok(/don't install it together/.test(x.description));
-        assert.ok(/don't install both/.test(rel.find((y) => y.id === 'idrive_buttons').description));
+        assert.strictEqual(c.description, 'Switches the drive mode by speed.'); assert.ok(/^Want 2 in 1\? Install X: .* get in each other's way\./.test(x.description));
+        assert.ok(!/install/.test(rel.find((y) => y.id === 'idrive_buttons').description));
         assert.ok(read(ROOT, 'ru/app_words.py').indexOf(spec.description) >= 0);
     });
 

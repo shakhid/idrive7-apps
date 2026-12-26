@@ -200,7 +200,7 @@
         ],
         "output": "dist/{id}@{version}.tgz"
       },
-      "description": "Switches the drive mode by speed. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both."
+      "description": "Switches the drive mode by speed."
     },
     {
       "id": "auto_drive_mode",
@@ -219,7 +219,7 @@
         ],
         "output": "dist/{id}@{version}.tgz"
       },
-      "description": "Auto Drive Mode and iDrive Buttons in one app: don't install it together with either of them. Tick the checkbox to assign the buttons: see the description of iDrive Buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own."
+      "description": "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own."
     },
     {
       "id": "idrive_buttons",
@@ -238,7 +238,7 @@
         ],
         "output": "dist/{id}@{version}.tgz"
       },
-      "description": "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Auto Drive Mode X has all of this too: don't install both."
+      "description": "Reassigns the iDrive buttons: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own."
     },
     {
       "id": "cluster_themes",
