@@ -27,7 +27,7 @@ const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
 const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 // the settings "Reset buttons" puts back to the car's own (all but "Enabled")
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
-    'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'noPhone', 'noPhoneWhen'];
+    'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
 
 /* what 0.2.2 and older saved, under today's names (the kit keeps saved values as they are) */
 function upgrade(settings) {
@@ -71,7 +71,7 @@ function background(bg) {
         // the gate for iDrive Buttons Service from here on: a screen of the car on a press does not wait for CarPlay
         .then((s) => { buttons.use({ hmc: s }); buttons.watchScreens(); buttons.startGate(); })
         // CarPlay last: nothing else waits for it (it may answer late, or not at all without a phone), as in Auto Drive Mode
-        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', buttons.onSetup) }, log))
+        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', buttons.onSetup), projectedSpeechActive: safe('Siri', buttons.onSpeech) }, log))
         .then((s) => {
             buttons.use({ cp: failed('CarPlay', s) });
             return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', buttons.onScreen), log) : null;

@@ -1,7 +1,7 @@
 'use strict';
 /*
  * buttons.js - the controller's keys and knob, as Auto Drive Mode ("iDrive button assignment") and iDrive Buttons have them:
- * one file in both apps (iDrive Buttons' menu has no tracks and no voice key yet; a test keeps them equal). It wires the parts that decide (carplay.js, holds.js, trace.js, nophone.js,
+ * one file in both apps (a test keeps them equal). It wires the parts that decide (carplay.js, holds.js, trace.js, nophone.js,
  * screens.js, gate.js, keyreset.js) to the car. The app subscribes to the signals and hands over what arrives.
  *
  * A short press of NAV, MAP, COM or MEDIA (settings navCarplay, mapCarplay, comPress, mediaPress: 'bmw' = BMW's own, CarPlay

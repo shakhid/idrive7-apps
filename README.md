@@ -24,16 +24,13 @@ For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**,
 * **Sets your mode when the car starts.**
 * **Manual choice wins**: a mode outside your two (for example XtraBoost) is left alone until you are back in one of them, or until the next drive.
 * **Optional: iDrive button assignment**, one tick at the end of the menu, off by default. Tick it and you get everything the iDrive Buttons app does; after that every button starts as the car's own. See the [description of iDrive Buttons](#idrive-buttons). Turn the buttons on in only one of the two apps, otherwise they get in each other's way.
-* **Next track and Previous track** (only here so far, with the buttons ticked): two more choices for a press of NAV, MAP, COM or MEDIA and for every hold. They work for the player that is on: CarPlay, Bluetooth or USB; the radio has no tracks. If only the hold is set to a track, the car still opens its own screen on the press.
-* **Holding the joystick** no longer makes the car do its own step when you let go, for every direction with an action. A short tilt stays the car's.
-* **Voice key on the wheel (with CarPlay)** (only here so far, with the buttons ticked): choose "Press: Siri, hold: BMW" and, while an iPhone is on CarPlay, a short press starts Siri and holding the key for half a second starts BMW's assistant. While Siri is on, the key works as in the original, so another press stops it. Without CarPlay, and with "Standard" (the default), the key works as in the original. Needs iDrive Buttons Service 0.2.5, installed with the app; it loads at the next start of the car.
 * **Log**, the last row of the menu: what the app did lately, errors, and how long each step of its start took. "To your phone" shows the whole log as QR codes to photograph, as in Redline. It stays in the car, at most about 128 KB.
 * Runs in the background, doesn't keep the car awake. English and Russian.
 
 
 <a id="idrive-buttons"></a>
 
-## iDrive Buttons (app 0.2.4 + service 0.2.5)
+## iDrive Buttons (app 0.2.5 + service 0.2.5)
 
 The **iDrive controller's buttons open what you choose**: CarPlay, Apps or a BMW screen, on a short press or on a hold. The same settings are in Auto Drive Mode, behind a tick.
 
@@ -45,6 +42,9 @@ The **iDrive controller's buttons open what you choose**: CarPlay, Apps or a BMW
 
 * **A short press of NAV, MAP, COM or MEDIA**, each separately, opens CarPlay (as it was left, or its maps, audio, now playing or calls), Apps, Sport Displays, Tyre pressure, Trip data, Mobile devices, the COM menu, or the car's own screen. For example, NAV opens CarPlay and MAP opens BMW navigation. After a fresh install NAV and MAP open CarPlay, COM and MEDIA stay the car's own. It opens at once when you let go. A second press of NAV or MAP with CarPlay on the screen can open BMW navigation (off by default).
 * **A hold** of NAV, MAP, MENU, COM or MEDIA, or of the joystick up, down, left or right, opens one of the same screens, chosen for each one. By default NAV and MAP open the BMW map, the others do nothing. The hold time can be set: 200 to 1000 ms for the buttons (400 recommended), 300 to 1500 ms for the joystick (700 recommended). A short press of MENU and a short tilt of the joystick stay the car's own. If both the press and the hold open CarPlay, it opens at once on the press.
+* **Next track and Previous track**: two more choices for a press of NAV, MAP, COM or MEDIA and for every hold. They work for the player that is on: CarPlay, Bluetooth or USB; the radio has no tracks. If only the hold is set to a track, the car still opens its own screen on the press.
+* **Holding the joystick** no longer makes the car do its own step when you let go, for every direction with an action. A short tilt stays the car's.
+* **Voice key on the wheel (with CarPlay)**: choose "Press: Siri, hold: BMW" and, while an iPhone is on CarPlay, a short press starts Siri and holding the key for half a second starts BMW's assistant. While Siri is on, the key works as in the original, so another press stops it. Without CarPlay, and with "Standard" (the default), the key works as in the original. Needs iDrive Buttons Service 0.2.5, installed with the app; it loads at the next start of the car.
 * **No iPhone: open** the COM menu or Mobile devices (Nothing by default): when a button or a hold should open CarPlay and no iPhone is connected, that screen opens, where you can connect one. At first the app waits 3 s for CarPlay; once the car has reported both a connected and a disconnected iPhone, the menu opens at once. **No iPhone: works on** press and hold (default) or hold only: then a short press of NAV or MAP set to CarPlay opens the BMW map when no iPhone is connected.
 * **Reset buttons**, after the button settings: press it, then again within 5 s, and every button goes back to the car's own. **Holding MENU for 25 s** does the same without asking, for a screen that can't be used.
 * **Log** (iDrive Buttons only), at the bottom of the menu: the app's log and the service's, on the screen or to a phone as QR codes. Each is kept to 128 KB.
@@ -88,7 +88,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | App | Version | Based on |
 |---|---|---|
 | **Auto Drive Mode**: switches the drive mode by speed, optionally a short press of NAV, MAP, COM or MEDIA and holding a button or the joystick open CarPlay or one of the car's screens: Apps, Sport Displays, Tyre pressure, Trip data, Mobile devices, COM menu (my own app) | 0.4.8 | my own app |
-| **iDrive Buttons**: a short press or a hold of the controller buttons and the joystick opens CarPlay, Apps or a BMW screen (my own app) | 0.2.4, service 0.2.5 | my own app |
+| **iDrive Buttons**: a short press or a hold of the controller buttons and the joystick opens CarPlay, Apps or a BMW screen (my own app) | 0.2.5, service 0.2.5 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes**: cluster themes (GT3, M, Vector, Sport, Track, Drag, Rally, Cruise, Ribbon and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets**: gear, shift lights, boost, temperatures, g-forces and song on the head-up display | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
@@ -136,15 +136,12 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * **Ставит нужный режим при запуске машины.**
 * **Ручной выбор главнее**: режим вне твоей пары (например XtraBoost) не трогает, пока не вернёшься в один из двух режимов, или до следующей поездки.
 * **По желанию: назначение кнопок iDrive**, одна галочка в конце меню, по умолчанию снята. Включи её, и здесь будет всё, что есть в приложении iDrive Buttons; сначала все кнопки остаются как у BMW. Подробности в [описании iDrive Buttons](#idrive-buttons-ru). Включай кнопки только в одной из двух программ, иначе они будут мешать друг другу.
-* **Следующий трек и Предыдущий трек** (пока только здесь, при включённой галочке кнопок): ещё два варианта для нажатия NAV, MAP, COM и MEDIA и для всех удержаний. Работают с тем, что сейчас играет: CarPlay, Bluetooth или USB; у радио треков нет. Если трек выбран только на удержание, при нажатии машина всё равно открывает свой экран.
-* **Удержание джойстика**: после отпускания машина больше не выполняет своё действие, для всех направлений, где что-то выбрано. Короткий наклон остаётся за машиной.
-* **Микрофон на руле (с CarPlay)** (пока только здесь, при включённой галочке кнопок): выбери «Нажатие Siri, удержание BMW», и при подключённом CarPlay короткое нажатие включает Siri, а удержание полсекунды помощника BMW. Пока Siri включена, кнопка работает как в оригинале, поэтому повторное нажатие её останавливает. Без CarPlay и при выборе «Стандартно» (так сначала) кнопка работает как в оригинале. Нужен iDrive Buttons Service 0.2.5, он ставится вместе с программой и начинает работать со следующего запуска машины.
 * **Лог**, последняя строка меню: что программа делала, ошибки и сколько занял каждый шаг запуска. «На телефон» показывает весь лог QR-кодами, которые нужно сфотографировать, как в Redline. Лог остаётся в машине, не больше примерно 128 КБ.
 * Работает в фоне, машине спать не мешает. Английский и русский.
 
 <a id="idrive-buttons-ru"></a>
 
-## iDrive Buttons (приложение 0.2.4 + сервис 0.2.5)
+## iDrive Buttons (приложение 0.2.5 + сервис 0.2.5)
 
 **Кнопки контроллера iDrive открывают то, что выберешь**: CarPlay, Apps или экран BMW, по короткому нажатию или по удержанию. Те же настройки есть в Auto Drive Mode, если включить там галочку.
 
@@ -156,6 +153,9 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 * **Короткое нажатие NAV, MAP, COM или MEDIA**, каждая отдельно, открывает CarPlay (как было, или его карты, аудио, «Сейчас играет» или вызовы), Apps, Sport Displays, давление в шинах, данные о поездке, «Моб. устройства», меню связи или обычный экран машины. Например, NAV открывает CarPlay, а MAP навигацию BMW. После новой установки NAV и MAP открывают CarPlay, COM и MEDIA остаются как у BMW. Открывается сразу, когда отпускаешь кнопку. Второе нажатие NAV или MAP при открытом CarPlay может открывать навигацию BMW (по умолчанию выключено).
 * **Удержание** NAV, MAP, MENU, COM или MEDIA либо джойстика вверх, вниз, влево или вправо открывает один из тех же экранов, на выбор для каждого. По умолчанию NAV и MAP открывают карту BMW, остальные ничего. Время удержания настраивается: для кнопок от 200 до 1000 мс (рекомендуется 400), для джойстика от 300 до 1500 мс (рекомендуется 700). Короткое нажатие MENU и короткий наклон джойстика остаются за машиной. Если и нажатие, и удержание открывают CarPlay, он открывается сразу по нажатию.
+* **Следующий трек и Предыдущий трек**: ещё два варианта для нажатия NAV, MAP, COM и MEDIA и для всех удержаний. Работают с тем, что сейчас играет: CarPlay, Bluetooth или USB; у радио треков нет. Если трек выбран только на удержание, при нажатии машина всё равно открывает свой экран.
+* **Удержание джойстика**: после отпускания машина больше не выполняет своё действие, для всех направлений, где что-то выбрано. Короткий наклон остаётся за машиной.
+* **Микрофон на руле (с CarPlay)**: выбери «Нажатие Siri, удержание BMW», и при подключённом CarPlay короткое нажатие включает Siri, а удержание полсекунды помощника BMW. Пока Siri включена, кнопка работает как в оригинале, поэтому повторное нажатие её останавливает. Без CarPlay и при выборе «Стандартно» (так сначала) кнопка работает как в оригинале. Нужен iDrive Buttons Service 0.2.5, он ставится вместе с программой и начинает работать со следующего запуска машины.
 * **Без iPhone открывать** меню связи (COM) или «Моб. устройства» (по умолчанию ничего): если кнопка или удержание должны открыть CarPlay, а iPhone не подключён, открывается этот экран, где его можно подключить. Сначала программа ждёт CarPlay 3 с; когда машина хотя бы раз сообщит и о подключённом, и об отключённом iPhone, меню открывается сразу. **Без iPhone срабатывает** при нажатии и удержании (по умолчанию) или только при удержании: тогда без iPhone короткое нажатие NAV или MAP, назначенное на CarPlay, открывает карту BMW.
 * **Сбросить кнопки**, после настроек кнопок: нажми, потом ещё раз в течение 5 с, и все кнопки станут как у BMW. **Удержание MENU 25 с** делает то же без вопроса, на случай если экраном не воспользоваться.
 * **Лог** (только в iDrive Buttons), внизу меню: журнал программы и сервиса, на экране или на телефон QR-кодами. Каждый не больше 128 КБ.
@@ -199,7 +199,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 | Приложение | Версия | Основа |
 |---|---|---|
 | **Auto Drive Mode** — режим движения переключается по скорости, по желанию короткое нажатие NAV, MAP, COM или MEDIA и удержание кнопки или джойстика открывают CarPlay или экран машины: Apps, Sport Displays, давление в шинах, данные о поездке, «Моб. устройства», меню связи (моё приложение) | 0.4.8 | моё приложение |
-| **iDrive Buttons** — нажатие или удержание кнопок контроллера и джойстика открывает CarPlay, Apps или экран BMW (моё приложение) | 0.2.4, сервис 0.2.5 | моё приложение |
+| **iDrive Buttons** — нажатие или удержание кнопок контроллера и джойстика открывает CarPlay, Apps или экран BMW (моё приложение) | 0.2.5, сервис 0.2.5 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
