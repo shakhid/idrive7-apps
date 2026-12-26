@@ -12,7 +12,7 @@
  * "No iPhone: open" (noPhone, noPhoneWhen): nophone.js. "Second press of NAV/MAP opens BMW map": carplaySecond.
  * 'next' / 'prev' for a press or a hold: a track on or back (tracks.js). "Voice key on the wheel (with CarPlay)" (voiceKey: 'siri'):
  * the service lets the wheel's voice key start Siri on a press and BMW's assistant on a hold, only while the car says an iPhone is on.
- * "Fast-forward / rewind on hold" (windHold, Auto Drive Mode 0.4.9): a hold set to a track keeps the car's key pressed until it is let go.
+ * "Fast-forward / rewind on hold" (windHold, Auto Drive Mode 0.4.9): a hold set to a track that is held on winds until it is let go (tracks.js).
  * "Reset buttons" (asks first) and MENU held 25 s (keyreset.js, no question: for a black screen): every key back to the car's own.
  */
 const fs = require('fs');
@@ -107,7 +107,7 @@ function createButtons(o) {
         }
         return players[inst];
     };
-    const tracks = createTracks({ watch: (h) => signals.watch(SOURCES, '1', h, log), player, setTimeout, clearTimeout, now: () => Date.now(), log: (line) => log.info('track: ' + line) });
+    const tracks = createTracks({ watch: (h) => signals.watch(SOURCES, '1', h, log), player, setTimeout, clearTimeout, log: (line) => log.info('track: ' + line) });
     let windEnd = null;                                // lets go of the track a hold keeps pressed
     const endWind = () => { const f = windEnd; windEnd = null; if (f) f(); };
     const longMs = (key) => (gate.words().split(' ').map((w) => w.replace('+', '')).indexOf(key) >= 0 ? 2000 : undefined);
