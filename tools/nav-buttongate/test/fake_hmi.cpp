@@ -50,10 +50,13 @@ struct Msg : message {
 // real function got
 static int seq(bool any)
 {
-    CommonAPI::SomeIP::Connection c;
+    CommonAPI::SomeIP::Connection c, other;          // "*" before a line: on another connection
+    const bool quiet = getenv("FAKE_SAY") != 0;     // the real function says what it got
     char line[256];
     while (fgets(line, sizeof line, stdin)) {
         char *p = line;
+        const bool two = *p == '*';
+        if (two) p++;
         long ms = strtol(p, &p, 10);
         if (ms > 0) usleep(useconds_t(ms) * 1000);
         auto msg = std::make_shared<Msg>();
@@ -61,7 +64,8 @@ static int seq(bool any)
         if (any) { msg->s = service_t(strtol(p, &p, 16)); msg->m = method_t(strtol(p, &p, 16)); }
         for (;;) { char *e; long b = strtol(p, &e, 16); if (e == p) break; msg->p->d.push_back(byte_t(b)); p = e; }
         std::shared_ptr<message> mm = msg;
-        c.handleProxyReceive(mm);
+        (two ? other : c).handleProxyReceive(mm);
+        if (quiet) continue;
         for (size_t i = 0; i < msg->p->d.size(); i++) printf(i ? " %02x" : "%02x", msg->p->d[i]);
         printf("\n");
         fflush(stdout);

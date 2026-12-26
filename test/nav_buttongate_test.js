@@ -41,7 +41,7 @@ const reset = () => { fs.rmSync(LOG, { recursive: true, force: true }); fs.mkdir
 reset();
 assert.strictEqual(run(3).trim(), 'calls 9 bad 0');
 let l = log();
-assert(/^\d{13} start nav-buttongate 0\.2\.3 pid \d+ hook ok$/.test(l[0]), l[0]);
+assert(/^\d{13} start nav-buttongate 0\.2\.4 pid \d+ hook ok$/.test(l[0]), l[0]);
 assert(/^\d{13} new b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[1]), l[1]);
 assert(/^\d{13} ccu b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[2]), 'the buttons as they changed');
 assert(/^\d{13} new b508\.8002 t02 i0001 len 5: 05 00 10 00 00$/.test(l[3]), 'the knob: its first message only');
@@ -93,6 +93,55 @@ assert.deepStrictEqual(execFileSync(HMI, ['any'], { encoding: 'utf8', env: Objec
 assert.deepStrictEqual(log().filter((x) => / wheel /.test(x)).map((x) => x.replace(/^\d+ wheel /, '')), ['8003 1: 00', '8003 1: 01', '8004 1: 01', '8003 1: 02', '8003 1: 00'].map((x) => 'b505.' + x.slice(0, 4) + ' t02 i0001 len ' + x.slice(5)));
 fs.rmSync(GATEF, { force: true });
 
+// 0.2.4: the voice key (b505.8004) with the word "voice": a short press is a hold for the HMI, a hold a short press.
+// steps: [ms from the last one, byte]; other messages all along every `every` ms (on another connection with other = true);
+// what the HMI got for the key: [byte, ms since the first press by the driver]
+const voice = (steps, o) => {
+    o = Object.assign({ every: 20, tail: 1800, touch: true, words: 'voice' }, o || {});
+    const lines = [], times = [];
+    let at = 0;
+    steps.forEach((s) => { at += s[0]; times.push([at, s[1]]); });
+    const lead = 1300, all = [];
+    for (let t = 0; t <= lead + at + o.tail; t += o.every) all.push([t, (o.other ? '*' : '') + '%% 1234 8001 aa']);
+    times.forEach((s) => all.push([lead + s[0], '%% b505 8004 ' + hex(s[1])]));
+    all.push([lead, '%% b505 8009 55']);                          // marks the first press
+    all.sort((a, b) => a[0] - b[0] || (/8009/.test(b[1]) ? 1 : 0) - (/8009/.test(a[1]) ? 1 : 0));
+    let last = 0;
+    all.forEach((x) => { lines.push(x[1].replace('%%', String(x[0] - last))); last = x[0]; });
+    reset();
+    if (o.words) gate(o.words); else fs.rmSync(GATEF, { force: true });
+    if (o.age) { const t = Date.now() / 1000 + lead / 1000 + o.age; fs.utimesSync(GATEF, t, t); }
+    const touch = o.words && o.touch ? require('child_process').spawn('sh', ['-c', 'while :; do touch "$0"; sleep 0.1; done', GATEF]) : null;
+    try {
+        const got = execFileSync(HMI, ['any'], { encoding: 'utf8', env: Object.assign({}, process.env, { LD_PRELOAD: SO, FAKE_SAY: '1' }), input: lines.join('\n') + '\n' }).trim().split('\n').map((x) => x.split(' '));
+        const t0 = Number(got.find((x) => x[2] === '8009')[0]);
+        assert.strictEqual(got.filter((x) => x[1] === '1234').length, lines.filter((x) => / 1234 /.test(x)).length, 'every other message passes');
+        return got.filter((x) => x[2] === '8004').map((x) => [parseInt(x[3], 16), Number(x[0]) - t0]);
+    } finally { if (touch) touch.kill(); }
+};
+const near = (got, want, why) => {
+    assert.deepStrictEqual(got.map((x) => x[0]), want.map((x) => x[0]), why + ': ' + JSON.stringify(got));
+    want.forEach((w, i) => assert(got[i][1] >= w[1] - 15 && got[i][1] <= w[1] + 250, why + ' at ' + got[i][1] + ' ms, not ' + w[1]));
+};
+const said = () => log().filter((x) => / voice/.test(x)).map((x) => x.replace(/^\d+ /, '').replace(/\d+ ms/, 'N ms'));
+near(voice([[0, 1], [150, 0]]), [[1, 150], [0, 1350]], 'a press: held for Siri');
+assert.deepStrictEqual(said(), ['voice pressed: kept, longest gap N ms', 'voice short: hold to the HMI (Siri)', 'voice: Siri let go']);
+near(voice([[0, 1], [900, 0]]), [[1, 500], [0, 650]], 'a hold: a press for BMW');
+assert.deepStrictEqual(said(), ['voice pressed: kept, longest gap N ms', 'voice held: short press to BMW', 'voice: BMW let go']);
+near(voice([[0, 1], [100, 1], [500, 1], [600, 1], [100, 0]]), [[1, 500], [0, 650]], 'repeats while held');
+near(voice([[0, 1], [150, 0], [300, 1], [150, 0], [100, 0]]), [[1, 150], [0, 1350]], 'pressed again too early: not told');
+near(voice([[0, 1], [100, 0], [1500, 1], [100, 0]]), [[1, 100], [0, 1300], [1, 1700], [0, 2900]], 'twice');
+near(voice([[0, 3]]), [[3, 0]], 'not valid: as it is');
+near(voice([[0, 1], [100, 3], [100, 1], [100, 0]]), [[3, 100], [1, 300], [0, 1500]], 'not valid after a press');
+near(voice([[0, 1], [150, 0]], { words: null }), [[1, 0], [0, 150]], 'no gate file');
+near(voice([[0, 1], [150, 0]], { words: 'nav+ map com' }), [[1, 0], [0, 150]], 'the gate without the word (no CarPlay)');
+near(voice([[0, 1], [150, 0]], { touch: false, age: -5 }), [[1, 0], [0, 150]], 'an old gate');
+near(voice([[0, 1], [150, 0]], { touch: false, age: -0.3 }), [[1, 150], [0, 1350]], 'the gate goes old meanwhile: finished all the same');
+near(voice([[0, 1], [150, 0]], { every: 500 }), [[1, 0], [0, 150]], 'too few messages: BMW has it');
+assert(/^voice left to BMW: longest gap/.test(said()[0]), said()[0]);
+near(voice([[0, 1], [150, 0]], { other: true }), [[1, 0], [0, 150]], 'messages on another connection do not count');
+fs.rmSync(GATEF, { force: true });
+
 // the line limit, and the size limit (256 KB, then a new file and one old one)
 reset();
 seq(Array.from({ length: 6000 }, (x, i) => [0, 0, i % 2]));
@@ -124,11 +173,11 @@ vers.forEach((v) => {
     if (m[1] === 'GLIBC') assert(n[0] === 2 && (n[1] || 0) <= 27, v + ': the unit has glibc 2.27');
     if (m[1] === 'GLIBCXX') assert((n[2] || 0) <= 24, v + ': the unit has GCC 7\'s libstdc++');
 });
-assert(/nav-buttongate 0\.2\.3: hides a short NAV\/MAP\/COM\/MEDIA press/.test(sh('strings', [bin])), 'the committed library is this version');
+assert(/nav-buttongate 0\.2\.4: hides a short NAV\/MAP\/COM\/MEDIA press/.test(sh('strings', [bin])), 'the committed library is this version');
 
 // the Store package: files, units, drop-in; the guard as mgu-inputgate's with our names
 const comp = JSON.parse(fs.readFileSync(path.join(DIR, 'component.json'), 'utf8'));
-assert.strictEqual(comp.version, '0.2.3');
+assert.strictEqual(comp.version, '0.2.4');
 assert.strictEqual(comp.title, 'iDrive Buttons Service');
 assert.deepStrictEqual(comp.restart, [], 'an install restarts nothing: it loads at the next start');
 sh('python3', [path.join(ROOT, 'release', 'pack_tool.py'), DIR, T]);
@@ -143,7 +192,7 @@ const tool = ext.components.find((c) => c.id === 'nav-buttongate');
 assert(tool && tool.kind === 'tool' && tool.title === comp.title, 'in the Store under its new name');
 assert.strictEqual(tool.description, comp.description, 'the owner (2026-12-25): short, in English only');
 assert(/^Needed for iDrive Buttons and Auto Drive Mode\./.test(comp.description));
-assert(ext.removed.indexOf('nav_probe') < 0 && ext.components.some((c) => c.id === 'nav_probe' && c.requires['nav-buttongate'] === '0.2.3'), 'NAV Probe back for the voice key test (0.5.4), with the service');
+assert(ext.removed.indexOf('nav_probe') >= 0 && !ext.components.some((c) => c.id === 'nav_probe'), 'NAV Probe out of the Store after the voice key test, its code kept');
 
 fs.rmSync(T, { recursive: true, force: true });
 console.log('nav button gate: ok');
