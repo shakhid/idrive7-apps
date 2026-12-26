@@ -322,6 +322,23 @@ test('0.2.5: tracks on a press and a held joystick; the voice key and the tilts 
     r.cfg.enabled = false;
 });
 
+test('0.2.6: a held track winds until let go, only with its checkbox', async () => {
+    const r = car({ navCarplay: 'bmw', mapCarplay: 'bmw', knobLeft: 'prev', knobHold: '300', windHold: true });
+    const sent = [], call = r.signals.call;
+    r.signals.proxy = async (i, inst) => ({ inst, isAvailable: () => true, getValue: async () => 'PLAYER_STATE_FAST_BACKWARD' });
+    r.signals.call = async (p, m, a) => { if (m !== 'sendButtonEvent') return call(p, m, a); sent.push(a.button + ' ' + a.action); return {}; };
+    await r.start(); await wait(100);
+    const tilt = (d) => r.h.statusRotaryEncoderState({ frontRotaryEncoderOperation: 1, frontRotaryEncoderPushButton: IDLE, frontRotaryEncoderDeflection: d });
+    tilt('MITTELSTELLUNG'); tilt('WEST_KURZ_GEDRUECKT'); await wait(1600);
+    assert.deepStrictEqual(sent, ['FAST_BWD PRESS'], 'still held');
+    tilt('MITTELSTELLUNG'); await wait(1000);
+    assert.deepStrictEqual(sent.splice(0), ['FAST_BWD PRESS', 'FAST_BWD RELEASE']);
+    r.cfg.windHold = false;
+    tilt('WEST_KURZ_GEDRUECKT'); await wait(1300); tilt('MITTELSTELLUNG'); await wait(100);
+    assert.deepStrictEqual(sent, ['ITEM_PREV PRESS', 'ITEM_PREV RELEASE'], 'off: a track');
+    r.cfg.enabled = false;
+});
+
 test('main.js: a fresh install opens CarPlay on NAV and MAP; presses, holds, the gate for the service; "Enabled" off', async () => {
     const r = car();
     await r.start();
@@ -432,7 +449,7 @@ test('"Log": the app\'s log at most 128 KB as in Auto Drive Mode, the service\'s
 test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'s; the service is required; the words and the font', () => {
     assert.strictEqual(spec.id, 'idrive_buttons');
     assert.strictEqual(spec.title, 'iDrive Buttons');
-    assert.strictEqual(spec.version, '0.2.5');
+    assert.strictEqual(spec.version, '0.2.6');
     const png = fs.readFileSync(path.join(APP, 'icon.png'));
     assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
     assert.strictEqual(png.readUInt32BE(20), 140);
@@ -442,14 +459,12 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
     ['applog.js', 'qrpage.js', 'buttons.js', 'carplay.js', 'holds.js', 'nophone.js', 'gate.js', 'keyreset.js', 'screens.js', 'trace.js', 'tracks.js'].forEach((f) =>
         assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(ADM, f), 'utf8'), f + ' = apps/auto_drive_mode/' + f));
     const adm = JSON.parse(fs.readFileSync(path.join(ADM, 'app.json'), 'utf8'));
-    const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g)
-        .filter((k) => k !== 'windHold');        // only in Auto Drive Mode 0.4.9 until the owner wants it here
+    const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
     assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled'].concat(rows));
     assert.deepStrictEqual(spec.screens[0].settings.filter((x) => typeof x === 'string'), spec.settings.map((x) => x.key), 'every setting is in the menu');
     assert.deepStrictEqual(spec.screens[0].settings.slice(-2), [['button', 'BTN_RESET_KEYS', 'Reset buttons'], ['button', 'BTN_LOG', 'Log']]);
     spec.settings.slice(1).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset;
         if (x.key === 'navCarplay' || x.key === 'mapCarplay') { assert.strictEqual(x.default, 'carplay', x.key + ': a fresh install, as before'); y.default = 'carplay'; }
-        if (x.key === 'noPhone') { assert.strictEqual(y.label, 'No iPhone: instead of CarPlay'); y.label = x.label; }      // the name of 0.5.1, not here yet
         assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
     Object.keys(spec.signals).forEach((i) => { const a = Object.assign({}, adm.signals[i]); assert.deepStrictEqual(spec.signals[i], a, i); });
     const comps = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;

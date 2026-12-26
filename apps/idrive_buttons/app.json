@@ -1,8 +1,8 @@
 {
   "id": "idrive_buttons",
   "title": "iDrive Buttons",
-  "description": "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen.",
-  "version": "0.2.5",
+  "description": "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
+  "version": "0.2.6",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -70,7 +70,7 @@
       "kind": "menu",
       "title": "iDrive Buttons",
       "settings": ["enabled", "navCarplay", "mapCarplay", "comPress", "mediaPress", "carplaySecond", "navHold", "mapHold", "menu", "com", "media", "menuHold",
-        "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold", "voiceKey", "noPhone", "noPhoneWhen",
+        "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold", "windHold", "voiceKey", "noPhone", "noPhoneWhen",
         ["button", "BTN_RESET_KEYS", "Reset buttons"], ["button", "BTN_LOG", "Log"]],
       "repoLink": true,
       "items": [
@@ -98,8 +98,14 @@
     {"key": "knobLeft", "label": "Holding joystick left", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"], ["next", "Next track"], ["prev", "Previous track"]]},
     {"key": "knobRight", "label": "Holding joystick right", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["apps", "Apps"], ["carplay", "CarPlay"], ["cpmaps", "CarPlay maps"], ["cpmusic", "CarPlay audio"], ["cpnow", "CarPlay now playing"], ["cpphone", "CarPlay calls"], ["sport", "Sport Displays"], ["tyres", "Tyre pressure"], ["trip", "Trip data"], ["mobile", "Mobile devices"], ["com", "COM menu"], ["next", "Next track"], ["prev", "Previous track"]]},
     {"key": "knobHold", "label": "Joystick hold time, ms", "type": "choice", "default": "700", "options": [["300", "300"], ["400", "400"], ["500", "500"], ["600", "600"], ["700", "700 (recommended)"], ["800", "800"], ["900", "900"], ["1000", "1000"], ["1200", "1200"], ["1500", "1500"]]},
+    {
+      "key": "windHold",
+      "label": "Fast-forward on hold (not always in CarPlay)",
+      "type": "bool",
+      "default": false
+    },
     {"key": "voiceKey", "label": "Voice key on the wheel (with CarPlay)", "type": "choice", "default": "bmw", "options": [["bmw", "Standard"], ["siri", "Press: Siri, hold: BMW"]]},
-    {"key": "noPhone", "label": "No iPhone: open", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["com", "COM menu"], ["mobile", "Mobile devices"]]},
+    {"key": "noPhone", "label": "No iPhone: instead of CarPlay", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["com", "COM menu"], ["mobile", "Mobile devices"]]},
     {"key": "noPhoneWhen", "label": "No iPhone: works on", "type": "choice", "default": "both", "options": [["both", "Press and hold"], ["hold", "Hold only"]]}
   ]
 }
