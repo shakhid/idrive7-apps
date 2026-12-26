@@ -54,7 +54,8 @@ const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 // the settings of the keys and the knob: in the menu only while "keys" is on
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
     'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
-// the lines under some of them that say what they do (0.4.9): text only, shown and hidden with them
+// the lines under some of them that say what they do (0.4.9), shown and hidden with them. Rows of the button kind without an
+// action: text rows cannot have the cursor, it jumped over them and the menu felt late (the owner, 0.4.9)
 const KEY_NOTES = ['NOTE_WIND', 'NOTE_WIND_CP', 'NOTE_NOPHONE', 'NOTE_NOPHONEWHEN'];
 
 function background(bg) {
