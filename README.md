@@ -11,6 +11,8 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 1. In MGU Store: **Settings → Add source**, enter `shakhid/idrive7-apps`, channel **Releases**.
 2. Open the **Store** tab (or **Settings → Check now**), pick **Auto Drive Mode** or **Auto Drive Mode X**, **iDrive Buttons**, **Turn signals on HUD** or **Cockpit Plus**, **Install**.
 
+<img src="docs/screenshots/which_app_en.png" alt="Which app to install: Auto Drive Mode, Auto Drive Mode X or iDrive Buttons" width="640">
+
 ## Auto Drive Mode (app 0.5.2)
 
 For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster.
@@ -126,6 +128,8 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 
 1. В MGU Store: **Settings → Add source**, ввести `shakhid/idrive7-apps`, канал **Releases**.
 2. Вкладка **Store** (или **Settings → Check now**), выбрать **Auto Drive Mode** или **Auto Drive Mode X**, **iDrive Buttons**, **Turn signals on HUD** или **Cockpit Plus**, **Install**.
+
+<img src="docs/screenshots/which_app_ru.png" alt="Какую программу ставить: Auto Drive Mode, Auto Drive Mode X или iDrive Buttons" width="640">
 
 ## Auto Drive Mode (приложение 0.5.2)
 
