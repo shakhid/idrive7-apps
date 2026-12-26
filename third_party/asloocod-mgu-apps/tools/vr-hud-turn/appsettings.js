@@ -13,7 +13,7 @@ const OAP_ROOT = '/var/opt/public/oap';
 const isInt = (lo, hi) => (v) => Number.isInteger(v) && v >= lo && v <= hi;
 const COLOR_NAMES = ['green', 'white', 'yellow', 'orange', 'blue'];     // config.js COLORS
 const GHOST_NAMES = ['gray', 'white', 'off'];                          // config.js GHOSTS
-const ROWS = ['time', 'temp', 'range', 'off'];                         // middle.js ROWS
+const ROWS = ['time', 'temp', 'range', 'petrol', 'electric', 'off'];   // middle.js ROWS
 const isBool = (v) => typeof v === 'boolean';
 const KEYS = {
     up: [isInt(-200, 200), 0],          // px higher on the HUD

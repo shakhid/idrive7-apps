@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.5, приложение vr_hud_turn 0.2.4):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.6, приложение vr_hud_turn 0.2.5):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
  * Между стрелками время, температура, снежинка и знак Auto Hold отдельной картинкой.
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
@@ -235,12 +235,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.3.5');
+        assert.strictEqual(comp.version, '0.3.6');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.2.4');
+        assert.strictEqual(app.version, '0.2.5');
         assert.strictEqual(app.versionRow, true, 'внизу меню строка с версией вместо строк авторов');
         assert.ok(!/ • /.test(app.description), 'в описании нет «•» (в Store он показывается как «?»)');
         assert.ok(/\/run\/vr-hud-turn\/ctl\.sock/.test(fs.readFileSync(path.join(APP, 'request.js'), 'utf8')));
@@ -373,7 +373,7 @@ const OFF = 'BLINKEN_AUS';
 
     await test('две строки с любым выбором и размерами: ничего не наезжает и не обрезается', () => {
         const heights = {}, W = 800, H = 480, R = middle.ROWS;
-        const datas = [{ outside: 15, range: { n: 480, unit: 'km' } }, { outside: -28, range: { n: 1088, unit: 'km' } }, { outside: null, range: null }];
+        const datas = [{ outside: 15, range: { n: 480, unit: 'km' }, petrol: { n: 450, unit: 'km' }, electric: { n: 30, unit: 'km' } }, { outside: -28, range: { n: 1088, unit: 'km' }, petrol: { n: 1048, unit: 'km' }, electric: { n: 0, unit: 'km' } }, { outside: null, range: null }];
         for (const top of R) for (const bottom of R) for (const [top_scale, bottom_scale] of [[70, 70], [70, 160], [100, 100], [160, 70], [160, 160]]) for (const t of datas) for (const hold of [false, true]) {
             for (const more of [{}, { layout: 'one' }, { text_level: 'both' }, { shift: 250, up: 150 }, { shift: -250, up: -120 }]) {
                 if ((more.text_level || more.layout) && (top === 'off' || bottom === 'off')) continue;
@@ -427,6 +427,16 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(v(), '450 km');
         r.setElectric({ displayRangeElectricVehicle: 20 }); r.setUnit({ statusUnitOfMeasurementSpeedBC: 'MPH__MLS' });
         assert.strictEqual(v(), '300 mi');
+        assert.deepStrictEqual([r.petrol(), r.electric()], [{ n: 280, unit: 'mi' }, { n: 20, unit: 'mi' }]);
+        r.setPetrol({ range: 4095 }); r.setElectric({ displayRangeElectricVehicle: 4095 });
+        assert.deepStrictEqual([r.petrol(), r.electric()], [null, null]);
+        assert.deepStrictEqual(lines({ top: 'petrol', bottom: 'electric' }, Object.assign({}, d, { petrol: { n: 450, unit: 'km' }, electric: { n: 30, unit: 'km' } })), ['450 km', '30 km']);
+        const one = await rig(read({ top: 'petrol', bottom: 'electric' }));
+        one.kombi('statusRangeTankStatus', { range: 450 });
+        one.kombi('displayRangeElectricVehicle', { displayRangeElectricVehicle: 30 });
+        const drawn = one.pic.sent, at = one.uniforms.u_margin;
+        one.kombi('displayRangeElectricVehicle', { displayRangeElectricVehicle: 9 });
+        assert.deepStrictEqual([one.pic.sent, one.uniforms.u_margin], [drawn + 1, at]);
         const g = await rig(read({ top: 'time', bottom: 'range' }));
         g.clock(22, 20);
         const alone = g.pic.sent;

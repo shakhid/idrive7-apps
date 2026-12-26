@@ -77,6 +77,8 @@ const kmOf = (v, k) => {
 /* the range the car can go, petrol and electricity together */
 function createRange() {
     let petrol = null, electric = null, miles = false, burns = false;
+    const inUnit = () => (petrol || 0) / (miles ? KM_IN_MILE : 1);
+    const shown = (n) => ({ n: Math.round(n), unit: miles ? 'mi' : 'km' });
     return {
         /* values of statusRangeTankStatus, displayRangeElectricVehicle and statusBordcomputerAverage */
         setPetrol(v) { petrol = kmOf(v, 'range'); if (petrol !== null) burns = true; },
@@ -88,9 +90,11 @@ function createRange() {
         /* { n, unit: 'km' | 'mi' }, or null: not known. A car that has told a petrol range never shows the electric one alone */
         value() {
             if (petrol === null && (burns || electric === null)) return null;
-            const p = (petrol || 0) / (miles ? KM_IN_MILE : 1);
-            return { n: Math.round(p + (electric || 0)), unit: miles ? 'mi' : 'km' };
+            return shown(inUnit() + (electric || 0));
         },
+        /* one of the two alone */
+        petrol: () => (petrol === null ? null : shown(inUnit())),
+        electric: () => (electric === null ? null : shown(electric)),
     };
 }
 
