@@ -135,13 +135,13 @@ AUTO_DRIVE_MODE = {
     'Sport': 'Sport',
     'Sport Individual': 'Sport Individual',
     'Sport Plus / XtraBoost': 'Sport Plus / XtraBoost',
-    "Auto Drive Mode and iDrive Buttons in one app: don't install it together with either of them. Tick the checkbox to assign the buttons: see the description of iDrive Buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.": "Auto Drive Mode and iDrive Buttons in one app: don't install it together with either of them. Tick the checkbox to assign the buttons: see the description of iDrive Buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
+    "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.": "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
 }
 
 # Auto Drive Mode without the buttons: the same words, its own description
 AUTO_DRIVE_MODE_BASIC = dict(AUTO_DRIVE_MODE)
 AUTO_DRIVE_MODE_BASIC.update({
-    "Switches the drive mode by speed. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both.": "Switches the drive mode by speed. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both.",
+    "Switches the drive mode by speed.": "Switches the drive mode by speed.",
 })
 
 CARPLAY_TURN = {
@@ -238,7 +238,7 @@ NAV_PROBE = {
 
 IDRIVE_BUTTONS = {
     'iDrive Buttons': 'iDrive Buttons',
-    "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Auto Drive Mode X has all of this too: don't install both.": "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Auto Drive Mode X has all of this too: don't install both.",
+    "Reassigns the iDrive buttons: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.": "Reassigns the iDrive buttons: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
     'Reset buttons': 'Сбросить кнопки',
     'Enabled': 'Включено',
     'Pressing NAV': 'Нажатие NAV',
