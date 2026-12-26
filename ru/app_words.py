@@ -222,7 +222,7 @@ NAV_PROBE = {
 
 IDRIVE_BUTTONS = {
     'iDrive Buttons': 'iDrive Buttons',
-    'Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen.': 'Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen.',
+    "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.": "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
     'Reset buttons': 'Сбросить кнопки',
     'Enabled': 'Включено',
     'Pressing NAV': 'Нажатие NAV',
@@ -255,6 +255,7 @@ IDRIVE_BUTTONS = {
     '400 (recommended)': '400 (рекомендуется)',
     'Next track': 'Следующий трек',
     'Previous track': 'Предыдущий трек',
+    'Fast-forward on hold (not always in CarPlay)': 'Перемотка при удержании (не всегда в CarPlay)',
     'Voice key on the wheel (with CarPlay)': 'Микрофон на руле (с CarPlay)',
     'Standard': 'Стандартно',
     'Press: Siri, hold: BMW': 'Нажатие Siri, удержание BMW',
@@ -264,7 +265,7 @@ IDRIVE_BUTTONS = {
     'Holding joystick right': 'Удержание джойстика вправо',
     'Joystick hold time, ms': 'Время удержания джойстика, мс',
     '700 (recommended)': '700 (рекомендуется)',
-    'No iPhone: open': 'Без iPhone открывать',
+    'No iPhone: instead of CarPlay': 'Без iPhone вместо CarPlay',
     'No iPhone: works on': 'Без iPhone срабатывает',
     'Press and hold': 'Нажатие и удержание',
     'Hold only': 'Только удержание',

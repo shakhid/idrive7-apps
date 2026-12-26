@@ -27,7 +27,7 @@ const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
 const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 // the settings "Reset buttons" puts back to the car's own (all but "Enabled")
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
-    'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
+    'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
 
 /* what 0.2.2 and older saved, under today's names (the kit keeps saved values as they are) */
 function upgrade(settings) {
