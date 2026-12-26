@@ -74,7 +74,8 @@ const RU = [
     [/^car state (\d+)$/, (m, n) => 'Машина: ' + (STATES[n] || 'состояние ' + n)],
     [/^drive cycle: (start|already under way), mode (.*), speed (.*) km\/h$/, (m, a, b, c) => (a === 'start' ? 'Начало поездки' : 'Поездка уже идёт') + ': ' + (b === 'undefined' ? 'режим неизвестен' : b) + ', ' + c + ' км/ч'],
     [/^a plug-in hybrid \(driving mode (.*)\)$/, 'Подзаряжаемый гибрид, режим $1'],
-    [/^not a plug-in hybrid \(mode (.*)\).*$/, 'Не подзаряжаемый гибрид (режим $1): ничего не делает'],
+    [/^not a plug-in hybrid \(driving mode (.*)\)$/, 'Обычная BMW, режим $1'],
+    [/^this car has no (.*): nothing to do$/, 'У этой машины нет режима $1: ничего не делает'],
     [/^mode (.*)$/, 'Режим машины: $1'],
     [/^switching to (.*) \((.*), request (\d+), mode now (.*), speed (.*) km\/h\)$/, (m, a, why, n, b, v) => 'Прошу ' + a + ', попытка ' + n + ' (' + reason(why) + ', сейчас ' + b + ', ' + v + ' км/ч)'],
     [/^the car reports (.*) after (\d+) requests?$/, 'Машина включила $1, попыток: $2'],
@@ -112,7 +113,7 @@ const key = (k) => KEY_NAMES[k] || k.replace('frontOperationButton', 'кнопк
 const STATES = { 1: 'стоит, выключена', 2: 'стоит, выключена', 3: 'стоит, выключена', 5: 'в машине кто-то есть', 7: 'зажигание включено', 8: 'запускается', 10: 'готова ехать', 12: 'выключается' };
 const reason = (w) => (w === 'start' ? 'при старте' : w.replace(/^speed over (.*)$/, 'скорость от $1').replace(/^speed under (.*)$/, 'скорость до $1'));
 
-const modes = (msg) => msg.replace(/PHEV_\w+/g, (m) => nameOf(m));
+const modes = (msg) => msg.replace(/\b(PHEV|SPORT|COMFORT|ECO_PRO|ADAPTIVE)(_[A-Z_]+)?\b/g, (m) => nameOf(m));
 function russian(msg) {
     for (const [re, to] of RU) if (re.test(msg)) return msg.replace(re, to);
     return msg;

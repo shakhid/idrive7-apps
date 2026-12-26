@@ -29,7 +29,7 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
     });
 
     await test('app.json: its own id and names, X\'s drive mode settings, no signal of the buttons', () => {
-        assert.deepStrictEqual([spec.id, spec.title, spec.version], ['auto_drive_mode_basic', 'Auto Drive Mode', '0.5.2']);
+        assert.deepStrictEqual([spec.id, spec.title, spec.version], ['auto_drive_mode_basic', 'Auto Drive Mode', '0.5.3']);
         assert.notStrictEqual(spec.loggingId, xspec.loggingId); assert.ok(/^[A-Z0-9]{4}$/.test(spec.loggingId));
         assert.strictEqual(spec.autostart, true);
         const keys = ['enabled', 'low', 'high', 'up', 'down', 'delay', 'manual', 'atStart'];
@@ -87,7 +87,21 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
         await clicks.BTN_LOG(); assert.deepStrictEqual(opened, ['LOG']);
         assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_LOG', 'BTN_LOG_QR', 'BTN_LOG_REFRESH', 'BTN_LOG_START', 'BTN_QR_NEXT', 'BTN_QR_PREV', 'BTN_QR_SIZE']);
         assert.deepStrictEqual(warns, []);
+        assert.strictEqual(cfg._kind, 'hybrid');
         bg.ctrl.stop();
+        // another BMW: Comfort instead of Hybrid, in the settings too
+        delete cfg._kind;
+        const b2 = app.background({ settings, signals, spec, log, dataDir: S, app: { startReason: 'test' } });
+        await wait(50);
+        h.statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: 4 });
+        b2.ctrl.onState(10);
+        await wait(8100);
+        assert.deepStrictEqual([cfg._kind, cfg.low, cfg.high], ['ordinary', 'COMFORT', 'PHEV_SPORT_INDIVIDUAL']);
+        sets.length = 0;
+        h.statusCarSpeed2({ speedVehicleCentreOfGravity: 40 * 64 });
+        await wait(20);
+        assert.strictEqual(sets[0][2], 'SPORT_INDIVIDUAL');
+        b2.ctrl.stop();
         fs.rmSync(S, { recursive: true });
     });
 

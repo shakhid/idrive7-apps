@@ -2,7 +2,7 @@
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode X",
   "description": "Auto Drive Mode and iDrive Buttons in one app: don't install it together with either of them. Tick the checkbox to assign the buttons: see the description of iDrive Buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -208,6 +208,26 @@
           "Battery Control"
         ],
         [
+          "ECO_PRO_EFFICIENT",
+          "Eco Pro"
+        ],
+        [
+          "COMFORT",
+          "Comfort"
+        ],
+        [
+          "COMFORT_PLUS",
+          "Comfort Plus"
+        ],
+        [
+          "COMFORT_INDIVIDUAL",
+          "Comfort Individual"
+        ],
+        [
+          "ADAPTIVE",
+          "Adaptive"
+        ],
+        [
           "PHEV_SPORT_STANDARD",
           "Sport"
         ],
@@ -250,6 +270,26 @@
         [
           "PHEV_BATTERYCONTROL",
           "Battery Control"
+        ],
+        [
+          "ECO_PRO_EFFICIENT",
+          "Eco Pro"
+        ],
+        [
+          "COMFORT",
+          "Comfort"
+        ],
+        [
+          "COMFORT_PLUS",
+          "Comfort Plus"
+        ],
+        [
+          "COMFORT_INDIVIDUAL",
+          "Comfort Individual"
+        ],
+        [
+          "ADAPTIVE",
+          "Adaptive"
         ],
         [
           "PHEV_SPORT_STANDARD",

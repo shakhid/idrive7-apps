@@ -1,7 +1,7 @@
 'use strict';
 /*
- * auto_drive_mode - "Auto Drive Mode X" (up to 0.5.1 "Auto Drive Mode"; the drive mode alone: apps/auto_drive_mode_basic) for a BMW plug-in hybrid with an MGU (iDrive 7): the driving mode by speed, for
- * example Hybrid at low speed and Sport Individual above 30 km/h. The settings are the app's screen; the work is
+ * auto_drive_mode - "Auto Drive Mode X" (up to 0.5.1 "Auto Drive Mode"; the drive mode alone: apps/auto_drive_mode_basic) for a BMW with an MGU (iDrive 7): the driving mode by speed, for
+ * example Comfort (or Hybrid) at low speed and Sport above 30 km/h. The settings are the app's screen; the work is
  * done in the background, started with the car (app.json autostart), with or without the screen opened.
  *
  * It reads the speed, the driving mode and the car's state, and asks for a mode the way the car's own switch does
@@ -69,6 +69,13 @@ function background(bg) {
         },
         log: (line) => log.info(line),
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
+        // the kind of car, kept for the next start. Not a plug-in hybrid: Hybrid, the default for low speed, becomes Comfort in the
+        // menu too (and back, should the car turn out to be one). Later, as each change calls the controller again
+        learnt: (kind) => setImmediate(() => {
+            settings.set('_kind', kind);
+            const [from, to] = kind === 'ordinary' ? ['PHEV_HYBRID_STANDARD', 'COMFORT'] : ['COMFORT', 'PHEV_HYBRID_STANDARD'];
+            ['low', 'high'].forEach((k) => { if (settings.get(k) === from) settings.set(k, to); });
+        }),
     });
     let cp = null, hmi = null, ccu = null;
     // the keys as they arrive after a start, for the log only (wake.js)
