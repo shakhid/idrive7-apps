@@ -15,7 +15,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 
 ## Auto Drive Mode (app 0.5.2)
 
-For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster.
+**Switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster. Tested on a BMW 530e.
 
 <img src="docs/screenshots/auto_drive_mode_en.jpg" alt="Auto Drive Mode: the app menu, Drive mode section" width="640">
 
@@ -131,7 +131,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 ## Auto Drive Mode (приложение 0.5.2)
 
-Для подзаряжаемого гибрида (сделано для BMW 530e): **переключает режим движения по скорости**, например Hybrid на малой скорости и Sport Individual на большой.
+**Переключает режим движения по скорости**, например Hybrid на малой скорости и Sport Individual на большой. Проверено на BMW 530e.
 
 <img src="docs/screenshots/auto_drive_mode_ru.jpg" alt="Auto Drive Mode: меню программы, раздел «Режим движения»" width="640">
 

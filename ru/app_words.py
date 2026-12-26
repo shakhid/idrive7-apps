@@ -131,7 +131,7 @@ AUTO_DRIVE_MODE = {
 # Auto Drive Mode without the buttons: the same words, its own description
 AUTO_DRIVE_MODE_BASIC = dict(AUTO_DRIVE_MODE)
 AUTO_DRIVE_MODE_BASIC.update({
-    "Switches the drive mode by speed, for plug-in hybrids. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both.": "Switches the drive mode by speed, for plug-in hybrids. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both.",
+    "Switches the drive mode by speed. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both.": "Switches the drive mode by speed. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both.",
 })
 
 CARPLAY_TURN = {
