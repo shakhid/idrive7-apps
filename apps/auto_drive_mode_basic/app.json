@@ -1,0 +1,378 @@
+{
+  "id": "auto_drive_mode_basic",
+  "title": "Auto Drive Mode",
+  "description": "Switches the drive mode by speed, for plug-in hybrids. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both.",
+  "version": "0.5.2",
+  "autostart": true,
+  "license": "MIT",
+  "vendor": "custom",
+  "repoTitle": "GitHub Repository",
+  "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
+  "bundleNotices": [
+    "Auto Drive Mode - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-apps).",
+    "",
+    "Bundled runtime: kit/*, the request for a driving mode and the mode numbers (after eDrive's Battery Control): MIT License (cauliflowermossgrape/idrive7-apps)."
+  ],
+  "loggingId": "ADMB",
+  "iconGlyph": "AUTO",
+  "mguHmi": [
+    "ID7"
+  ],
+  "signals": {
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "_optional": "the speed: nothing is switched without it",
+      "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "_optional": "the driving mode, and the request for a mode as the car's own switch does (as eDrive's Battery Control)",
+      "statusFESVehicleDynamicSwitchHMI": "rs",
+      "fesVehicleDynamicSwitchHMI": "w"
+    },
+    "de.bmw.infrastructure.VehicleCondition": {
+      "_optional": "the car's state: nothing is done while it is not ready to drive",
+      "VehicleCondition": "s",
+      "vehicleConditionNoCrc": "s"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "menu",
+      "title": "Auto Drive Mode",
+      "settings": [
+        ["header", "HDR_MODE", "Drive mode"],
+        "enabled", "low", "high", "up", "down", "delay", "manual", "atStart",
+        ["button", "BTN_LOG", "Log"]
+      ],
+      "repoLink": true,
+      "items": [
+        [
+          "text",
+          "STATUS",
+          ""
+        ],
+        [
+          "text",
+          "LAST",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "LOG",
+      "kind": "menu",
+      "title": "Log",
+      "items": [
+        ["button", "BTN_LOG_REFRESH", "Newest lines"],
+        ["button", "BTN_LOG_START", "Last start"],
+        ["button", "BTN_LOG_QR", "To your phone (QR codes)"],
+        ["button", "LOG_0", ""],
+        ["button", "LOG_1", ""],
+        ["button", "LOG_2", ""],
+        ["button", "LOG_3", ""],
+        ["button", "LOG_4", ""],
+        ["button", "LOG_5", ""],
+        ["button", "LOG_6", ""],
+        ["button", "LOG_7", ""],
+        ["button", "LOG_8", ""],
+        ["button", "LOG_9", ""],
+        ["button", "LOG_10", ""],
+        ["button", "LOG_11", ""],
+        ["button", "LOG_12", ""],
+        ["button", "LOG_13", ""],
+        ["button", "LOG_14", ""],
+        ["button", "LOG_15", ""],
+        ["button", "LOG_16", ""],
+        ["button", "LOG_17", ""],
+        ["button", "LOG_18", ""],
+        ["button", "LOG_19", ""],
+        ["button", "LOG_20", ""],
+        ["button", "LOG_21", ""],
+        ["button", "LOG_22", ""],
+        ["button", "LOG_23", ""],
+        ["button", "LOG_24", ""],
+        ["button", "LOG_25", ""],
+        ["button", "LOG_26", ""],
+        ["button", "LOG_27", ""],
+        ["button", "LOG_28", ""],
+        ["button", "LOG_29", ""],
+        ["button", "LOG_30", ""],
+        ["button", "LOG_31", ""],
+        ["button", "LOG_32", ""],
+        ["button", "LOG_33", ""],
+        ["button", "LOG_34", ""],
+        ["button", "LOG_35", ""],
+        ["button", "LOG_36", ""],
+        ["button", "LOG_37", ""],
+        ["button", "LOG_38", ""],
+        ["button", "LOG_39", ""]
+      ]
+    },
+    {
+      "name": "QR",
+      "kind": "canvas",
+      "title": "Log",
+      "buttons": [
+        ["BTN_QR_NEXT", "Next page"], ["BTN_QR_PREV", "Previous page"], ["BTN_QR_SIZE", "Code size"]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "enabled",
+      "label": "Enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "low",
+      "label": "Low speed mode",
+      "type": "choice",
+      "default": "PHEV_HYBRID_STANDARD",
+      "options": [
+        [
+          "PHEV_HYBRID_STANDARD",
+          "Hybrid"
+        ],
+        [
+          "PHEV_HYBRID_ECO",
+          "Hybrid Eco Pro"
+        ],
+        [
+          "PHEV_HYBRID_COMFORT",
+          "Hybrid Comfort"
+        ],
+        [
+          "PHEV_ELECTRIC_STANDARD",
+          "Electric"
+        ],
+        [
+          "PHEV_ELECTRIC_INDIVIDUAL",
+          "Electric Individual"
+        ],
+        [
+          "PHEV_BATTERYCONTROL",
+          "Battery Control"
+        ],
+        [
+          "PHEV_SPORT_STANDARD",
+          "Sport"
+        ],
+        [
+          "PHEV_SPORT_INDIVIDUAL",
+          "Sport Individual"
+        ],
+        [
+          "PHEV_SPORT_PLUS",
+          "Sport Plus / XtraBoost"
+        ]
+      ]
+    },
+    {
+      "key": "high",
+      "label": "High speed mode",
+      "type": "choice",
+      "default": "PHEV_SPORT_INDIVIDUAL",
+      "options": [
+        [
+          "PHEV_HYBRID_STANDARD",
+          "Hybrid"
+        ],
+        [
+          "PHEV_HYBRID_ECO",
+          "Hybrid Eco Pro"
+        ],
+        [
+          "PHEV_HYBRID_COMFORT",
+          "Hybrid Comfort"
+        ],
+        [
+          "PHEV_ELECTRIC_STANDARD",
+          "Electric"
+        ],
+        [
+          "PHEV_ELECTRIC_INDIVIDUAL",
+          "Electric Individual"
+        ],
+        [
+          "PHEV_BATTERYCONTROL",
+          "Battery Control"
+        ],
+        [
+          "PHEV_SPORT_STANDARD",
+          "Sport"
+        ],
+        [
+          "PHEV_SPORT_INDIVIDUAL",
+          "Sport Individual"
+        ],
+        [
+          "PHEV_SPORT_PLUS",
+          "Sport Plus / XtraBoost"
+        ]
+      ]
+    },
+    {
+      "key": "up",
+      "label": "Switch up at, km/h",
+      "type": "number",
+      "default": 30,
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        45,
+        50,
+        55,
+        60,
+        65,
+        70,
+        75,
+        80,
+        85,
+        90,
+        95,
+        100,
+        105,
+        110,
+        115,
+        120
+      ]
+    },
+    {
+      "key": "down",
+      "label": "Switch down at, km/h",
+      "type": "number",
+      "default": 25,
+      "steps": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        45,
+        50,
+        55,
+        60,
+        65,
+        70,
+        75,
+        80,
+        85,
+        90,
+        95,
+        100,
+        105,
+        110,
+        115,
+        120
+      ]
+    },
+    {
+      "key": "delay",
+      "label": "Delay, s",
+      "type": "number",
+      "default": 2,
+      "steps": [
+        0,
+        0.3,
+        0.5,
+        0.8,
+        1,
+        1.5,
+        2,
+        2.5,
+        3,
+        3.5,
+        4,
+        4.5,
+        5
+      ]
+    },
+    {
+      "key": "manual",
+      "label": "Manual choice wins",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "atStart",
+      "label": "Set mode at start",
+      "type": "bool",
+      "default": true
+    }
+  ]
+}

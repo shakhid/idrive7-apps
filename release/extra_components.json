@@ -187,10 +187,7 @@
       "description": "English: Turn signal arrows on the head-up display, with the time and the outside temperature between them. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone. Русский: Стрелки поворотников на проекции, между ними время и температура снаружи. - Снежинка при +3 °C и ниже, зелёная A, пока Auto Hold держит машину. - Стрелки можно переместить в любое место проекции, одинаково во всех режимах езды. - Цвет, размер и яркость отдельно для мигающей стрелки, неактивной стрелки и текста. - Запись лога и передача его на телефон."
     },
     {
-      "id": "auto_drive_mode",
-      "requires": {
-        "nav-buttongate": "0.2.5"
-      },
+      "id": "auto_drive_mode_basic",
       "title": "Auto Drive Mode",
       "build": {
         "python": "ru/build_auto.py",
@@ -203,7 +200,26 @@
         ],
         "output": "dist/{id}@{version}.tgz"
       },
-      "description": "Switches the drive mode by speed. Tick the checkbox to get everything iDrive Buttons does: see its description. Turn the buttons on in only one of the two apps. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own."
+      "description": "Switches the drive mode by speed, for plug-in hybrids. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both."
+    },
+    {
+      "id": "auto_drive_mode",
+      "requires": {
+        "nav-buttongate": "0.2.5"
+      },
+      "title": "Auto Drive Mode X",
+      "build": {
+        "python": "ru/build_auto.py",
+        "sdkFlag": "--no-sdk",
+        "args": [
+          "third_party/cauliflowermossgrape-idrive7-apps",
+          "{id}",
+          "--app-root",
+          "."
+        ],
+        "output": "dist/{id}@{version}.tgz"
+      },
+      "description": "Auto Drive Mode and iDrive Buttons in one app: don't install it together with either of them. Tick the checkbox to assign the buttons: see the description of iDrive Buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own."
     },
     {
       "id": "idrive_buttons",
@@ -222,7 +238,7 @@
         ],
         "output": "dist/{id}@{version}.tgz"
       },
-      "description": "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own."
+      "description": "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Auto Drive Mode X has all of this too: don't install both."
     },
     {
       "id": "cluster_themes",
@@ -314,7 +330,7 @@
       "kind": "tool",
       "path": "tools/nav-buttongate",
       "title": "iDrive Buttons Service",
-      "description": "Needed for iDrive Buttons and Auto Drive Mode. Keeps the BMW screen from flashing when you press a reassigned button."
+      "description": "Needed for iDrive Buttons and Auto Drive Mode X. Keeps the BMW screen from flashing when you press a reassigned button."
     }
   ],
   "removed": [

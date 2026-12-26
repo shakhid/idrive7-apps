@@ -1,15 +1,15 @@
 {
   "id": "auto_drive_mode",
-  "title": "Auto Drive Mode",
-  "description": "Switches the drive mode by speed. Tick the checkbox to get everything iDrive Buttons does: see its description. Turn the buttons on in only one of the two apps. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
-  "version": "0.5.1",
+  "title": "Auto Drive Mode X",
+  "description": "Auto Drive Mode and iDrive Buttons in one app: don't install it together with either of them. Tick the checkbox to assign the buttons: see the description of iDrive Buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
+  "version": "0.5.2",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
   "repoTitle": "GitHub Repository",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "bundleNotices": [
-    "Auto Drive Mode - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-apps).",
+    "Auto Drive Mode X - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-apps).",
     "",
     "Bundled runtime: kit/*, the request for a driving mode and the mode numbers (after eDrive's Battery Control): MIT License (cauliflowermossgrape/idrive7-apps)."
   ],
@@ -82,7 +82,7 @@
     {
       "name": "MAIN",
       "kind": "menu",
-      "title": "Auto Drive Mode",
+      "title": "Auto Drive Mode X",
       "settings": [
         ["header", "HDR_MODE", "Drive mode"],
         "enabled", "low", "high", "up", "down", "delay", "manual", "atStart",

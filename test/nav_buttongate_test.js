@@ -226,7 +226,7 @@ const ext = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_compone
 const tool = ext.components.find((c) => c.id === 'nav-buttongate');
 assert(tool && tool.kind === 'tool' && tool.title === comp.title, 'in the Store under its new name');
 assert.strictEqual(tool.description, comp.description, 'the owner (2026-12-25): short, in English only');
-assert(/^Needed for iDrive Buttons and Auto Drive Mode\./.test(comp.description));
+assert(/^Needed for iDrive Buttons and Auto Drive Mode X\./.test(comp.description));
 assert(ext.removed.indexOf('nav_probe') >= 0 && !ext.components.some((c) => c.id === 'nav_probe'), 'NAV Probe out of the Store after the voice key test, its code kept');
 
 fs.rmSync(T, { recursive: true, force: true });

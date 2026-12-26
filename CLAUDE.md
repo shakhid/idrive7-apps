@@ -1,6 +1,6 @@
 # idrive7-ru: правила работы (для Claude)
 
-Репозиторий `shakhid/idrive7-apps`: русские версии приложений iDrive 7 (MGU) для MGU Store и собственные приложения владельца (Turn signals on HUD, Auto Drive Mode, Навигатор CarPlay в коде, Best IPTV живёт в другом репозитории `shakhid/BestIPTV`). Подробности про каждое приложение, сборку и перенос оригиналов: `docs/MAINTAINING.md`. Здесь только правила и команды, которые нужно знать с первой минуты.
+Репозиторий `shakhid/idrive7-apps`: русские версии приложений iDrive 7 (MGU) для MGU Store и собственные приложения владельца (Turn signals on HUD, Auto Drive Mode и Auto Drive Mode X, Навигатор CarPlay в коде, Best IPTV живёт в другом репозитории `shakhid/BestIPTV`). Подробности про каждое приложение, сборку и перенос оригиналов: `docs/MAINTAINING.md`. Здесь только правила и команды, которые нужно знать с первой минуты.
 
 ## Общение
 
@@ -22,13 +22,13 @@
 ## Версии
 
 * **Переводы оригиналов:** номер версии всегда как у оригинала. Мы только переводим, версию не меняем. Если что-то переиздаём без изменения версии оригинала (например, поменяли название в Store), версия остаётся той же.
-* **Собственные приложения** (Turn signals on HUD и его сервис, Auto Drive Mode, Best IPTV): версия растёт. Следующая версия Auto Drive Mode 0.5.2, iDrive Buttons 0.2.7, iDrive Buttons Service (`nav-buttongate`) 0.2.6. После 9 повышается средний номер, а не последний: после 0.3.9 идёт 0.4.0 (правило владельца).
+* **Собственные приложения** (Turn signals on HUD и его сервис, Auto Drive Mode, Auto Drive Mode X, iDrive Buttons, Best IPTV): версия растёт. Следующая версия Auto Drive Mode (`auto_drive_mode_basic`) и Auto Drive Mode X (`auto_drive_mode`, id прежний, чтобы обновлялась) 0.5.3; правку `logic.js` и других общих файлов выпускать сразу в обеих. Следующая iDrive Buttons 0.2.7, iDrive Buttons Service (`nav-buttongate`) 0.2.6. После 9 повышается средний номер, а не последний: после 0.3.9 идёт 0.4.0 (правило владельца).
 * Версия в теге и в `app.json` должна совпадать.
 
 ## MGU Store
 
 * Названия приложений всегда и везде английские, как у оригинала: в Store (`title` в `release/extra_components.json`) и в машине на любом языке (`ru/auto_language` переводит название само в себя). Без исключений, Auto Drive Mode тоже (с 0.2.0).
-* Описание в Store: `English: … Русский: …`. Исключение (владелец, 2026-12-25): у Auto Drive Mode, iDrive Buttons и iDrive Buttons Service короткое описание только на английском; у первых двух в нём же пояснения к настройкам (владелец, 2026-12-26), в меню их строками не ставить. Символ «•» в шрифте Store показывается как «?», использовать «-».
+* Описание в Store: `English: … Русский: …`. Исключение (владелец, 2026-12-25): у Auto Drive Mode, Auto Drive Mode X, iDrive Buttons и iDrive Buttons Service короткое описание только на английском; у X и iDrive Buttons в нём же пояснения к настройкам (владелец, 2026-12-26), в меню их строками не ставить. Символ «•» в шрифте Store показывается как «?», использовать «-».
 * Убрать приложение из Store: удалить компонент из `release/extra_components.json` и дописать его id в список `removed`, потом выпустить любой релиз (каталог пересоберётся). Код можно оставить.
 
 ## Релиз
@@ -52,7 +52,7 @@ gh api -X PUT repos/shakhid/idrive7-apps/pulls/<N>/merge -f merge_method=squash
 
 * Наборы cauliflowermossgrape (Ambient config, Live Data, Redline, Engine Config): `python3 ru/apply_cmg.py` (идемпотентно, `--check` только проверяет), потом `python3 ru/build_auto.py third_party/cauliflowermossgrape-apps <id> --no-sdk`. Переводы: `ru/cmg_translations.py`. Фразы с числом внутри («{n} flashes») переводятся шаблоном, а не по частям.
 * Остальные приложения: `ru/build_source.py`, `ru/apply_*.py`, словари `ru/app_words.py`, `ru/source_words.py` (см. `docs/MAINTAINING.md`).
-* Тесты: `node test/run_tests.js` (нужна предварительная сборка Cluster+: `python3 scripts/mgu_build.py --stub-sdk cluster_metrics`), отдельные: `node test/hud_turn_test.js`, `auto_drive_mode_test.js`, `carplay_turn_test.js`. Без `dist/` `run_tests.js` падает на сборке `cluster_metrics`, это не ошибка кода; в CI он проходит.
+* Тесты: `node test/run_tests.js` (нужна предварительная сборка Cluster+: `python3 scripts/mgu_build.py --stub-sdk cluster_metrics`), отдельные: `node test/hud_turn_test.js`, `auto_drive_mode_test.js`, `auto_drive_mode_basic_test.js`, `carplay_turn_test.js`. Без `dist/` `run_tests.js` падает на сборке `cluster_metrics`, это не ошибка кода; в CI он проходит.
 * GitHub Actions: бесплатный тариф, лимит хранилища 0,5 ГБ, бюджеты $0, релизы в него не входят.
 
 ## Правки поверх оригиналов
