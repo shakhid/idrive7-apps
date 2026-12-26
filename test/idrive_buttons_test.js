@@ -302,6 +302,26 @@ test('what 0.2.2 and older saved is kept under today\'s names', async () => {
     }
 });
 
+test('0.2.5: tracks on a press and a held joystick; the voice key and the tilts in the gate, "speech" while Siri is on', async () => {
+    const r = car({ navCarplay: 'bmw', mapCarplay: 'bmw', mediaPress: 'next', knobLeft: 'prev', knobHold: '300', voiceKey: 'siri' });
+    const sent = [], call = r.signals.call;
+    r.signals.proxy = async (i, inst) => ({ inst, isAvailable: () => true, getValue: async () => 'PLAYER_STATE_PAUSE' });
+    r.signals.call = async (p, m, a) => { if (m !== 'sendButtonEvent') return call(p, m, a); sent.push(p.inst + ' ' + a.button + ' ' + a.action); return {}; };
+    await r.start(); await wait(250);
+    assert.strictEqual(r.words(), 'media tw300', 'no iPhone yet: the voice key is BMW\'s');
+    r.h.entryButtonSetup(15); await wait(250);
+    assert.strictEqual(r.words(), 'media tw300 voice');
+    r.h.projectedSpeechActive(true); await wait(250);
+    assert.strictEqual(r.words(), 'media tw300 speech');
+    r.h.projectedSpeechActive(false); await wait(250);
+    assert.strictEqual(r.words(), 'media tw300 voice');
+    await r.key(5, 100); await wait(900);
+    const tilt = (d) => r.h.statusRotaryEncoderState({ frontRotaryEncoderOperation: 1, frontRotaryEncoderPushButton: IDLE, frontRotaryEncoderDeflection: d });
+    tilt('MITTELSTELLUNG'); tilt('WEST_KURZ_GEDRUECKT'); await wait(400); tilt('MITTELSTELLUNG'); await wait(900);
+    assert.deepStrictEqual([sent, r.calls], [['CarPlayMedia ITEM_NEXT PRESS', 'CarPlayMedia ITEM_NEXT RELEASE', 'CarPlayMedia ITEM_PREV PRESS', 'CarPlayMedia ITEM_PREV RELEASE'], []], 'tracks only, no screen');
+    r.cfg.enabled = false;
+});
+
 test('main.js: a fresh install opens CarPlay on NAV and MAP; presses, holds, the gate for the service; "Enabled" off', async () => {
     const r = car();
     await r.start();
@@ -412,7 +432,7 @@ test('"Log": the app\'s log at most 128 KB as in Auto Drive Mode, the service\'s
 test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'s; the service is required; the words and the font', () => {
     assert.strictEqual(spec.id, 'idrive_buttons');
     assert.strictEqual(spec.title, 'iDrive Buttons');
-    assert.strictEqual(spec.version, '0.2.4');
+    assert.strictEqual(spec.version, '0.2.5');
     const png = fs.readFileSync(path.join(APP, 'icon.png'));
     assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
     assert.strictEqual(png.readUInt32BE(20), 140);
@@ -422,20 +442,19 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
     ['applog.js', 'qrpage.js', 'buttons.js', 'carplay.js', 'holds.js', 'nophone.js', 'gate.js', 'keyreset.js', 'screens.js', 'trace.js', 'tracks.js'].forEach((f) =>
         assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(ADM, f), 'utf8'), f + ' = apps/auto_drive_mode/' + f));
     const adm = JSON.parse(fs.readFileSync(path.join(ADM, 'app.json'), 'utf8'));
-    const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g).filter((k) => k !== 'voiceKey');          // the voice key: only in Auto Drive Mode until the owner asks
+    const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
     assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled'].concat(rows));
     assert.deepStrictEqual(spec.screens[0].settings.filter((x) => typeof x === 'string'), spec.settings.map((x) => x.key), 'every setting is in the menu');
     assert.deepStrictEqual(spec.screens[0].settings.slice(-2), [['button', 'BTN_RESET_KEYS', 'Reset buttons'], ['button', 'BTN_LOG', 'Log']]);
     spec.settings.slice(1).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset;
-        if (y.options) y.options = y.options.filter((q) => q[0] !== 'next' && q[0] !== 'prev');      // the tracks too
         if (x.key === 'navCarplay' || x.key === 'mapCarplay') { assert.strictEqual(x.default, 'carplay', x.key + ': a fresh install, as before'); y.default = 'carplay'; }
         assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
-    Object.keys(spec.signals).forEach((i) => { const a = Object.assign({}, adm.signals[i]); if (a.projectedSpeechActive) { delete a.projectedSpeechActive; a._optional = spec.signals[i]._optional; }          /* Siri: only for the voice key */ assert.deepStrictEqual(spec.signals[i], a, i); });
+    Object.keys(spec.signals).forEach((i) => { const a = Object.assign({}, adm.signals[i]); assert.deepStrictEqual(spec.signals[i], a, i); });
     const comps = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
     const comp = comps.find((c) => c.id === 'idrive_buttons');
     assert(comp && comp.title === 'iDrive Buttons' && comp.description === spec.description, 'short, English only');
-    assert.deepStrictEqual(comp.requires, { 'nav-buttongate': '0.2.1' });
-    assert.deepStrictEqual(Object.keys(comps.find((c) => c.id === 'auto_drive_mode').requires), ['nav-buttongate'], 'kept while either app is installed (Auto Drive Mode needs a newer one)');
+    assert.deepStrictEqual(comp.requires, { 'nav-buttongate': '0.2.5' });
+    assert.deepStrictEqual(comps.find((c) => c.id === 'auto_drive_mode').requires, comp.requires, 'kept while either app is installed');
     const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["idrive_buttons"]))'], { cwd: ROOT, encoding: 'utf8' }));
     const shown = [spec.title, spec.description, 'Reset buttons', 'Log'];
     spec.screens[1].items.forEach((x) => { if (x[2]) shown.push(x[2]); }); spec.screens[2].buttons.forEach((x) => shown.push(x[1]));
