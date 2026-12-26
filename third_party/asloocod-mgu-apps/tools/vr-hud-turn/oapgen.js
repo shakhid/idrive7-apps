@@ -20,7 +20,7 @@ const MANIFEST = {
         'de.bmw.body.Light': { attributes: { StatusFunctionsIndicators: 's', StatusFunctionsIndicators2: 's' }, instances: '1' },
         'de.bmw.infotainment.drivingexcitement.FES': { attributes: { statusFESVehicleDynamicSwitchHMI: 'rs' }, instances: '1' },
         'de.bmw.infotainment.vehicle.Vehicle2': { attributes: { statusCarSpeed2: 'rs' }, instances: '1' },
-        'de.bmw.infotainment.KombiIF': { attributes: { statusShowTimeDate: 'rs' }, instances: '1' },
+        'de.bmw.infotainment.KombiIF': { attributes: { statusShowTimeDate: 'rs', statusRangeTankStatus: 'rs', displayRangeElectricVehicle: 'rs', statusBordcomputerAverage: 'rs' }, instances: '1' },
         'de.bmw.infrastructure.EnvironmentalInformation': { attributes: { ExteriorTemperature: 's' }, instances: '1' },
         'de.bmw.chassis.VehicleStabilizationManagement': { attributes: { StandStillFunction: 's' }, instances: '1' },
     },
@@ -37,6 +37,23 @@ function loadGenerator(bundlePath, readFileSync) {
     return bundleRequire(m[1]);
 }
 
+/* the config of one interface; where this unit's catalog lacks one of its attributes, of those it has */
+function generateOne(db, iface, deps) {
+    const proxy = MANIFEST.proxies[iface], names = Object.keys(proxy.attributes);
+    const make = (keep) => {
+        const attributes = {}, proxies = {};
+        keep.forEach((k) => { attributes[k] = proxy.attributes[k]; });
+        proxies[iface] = Object.assign({}, proxy, { attributes });
+        return deps.generator.generate(db, { proxies });
+    };
+    try { return make(names); } catch (e) {
+        const has = names.filter((k) => { try { make([k]); return true; } catch (x) { return false; } });
+        if (!has.length || has.length === names.length) throw e;
+        if (deps.log) deps.log('oapgen: ' + iface + ' without ' + names.filter((k) => has.indexOf(k) < 0).join(', '));
+        return make(has);
+    }
+}
+
 /* writes outDir/<interface>.json for every proxy of MANIFEST, one at a time: an interface this unit's catalog lacks
  * (deps.log says which) leaves the others working; only Light, the reason for the tool, is a must. Returns how many. */
 function generate(catalogPath, outDir, deps) {
@@ -46,9 +63,7 @@ function generate(catalogPath, outDir, deps) {
     Object.keys(MANIFEST.proxies).forEach((iface) => {
         let ifs;
         try {
-            const one = {};
-            one[iface] = MANIFEST.proxies[iface];
-            ifs = deps.generator.generate(db, { proxies: one });
+            ifs = generateOne(db, iface, deps);
         } catch (e) {
             if (iface === MUST) throw e;
             if (deps.log) deps.log('oapgen: ' + iface + ' left out: ' + String(e && e.message ? e.message : e).split('\n')[0]);

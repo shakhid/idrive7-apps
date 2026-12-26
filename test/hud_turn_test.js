@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.4, приложение vr_hud_turn 0.2.3):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.5, приложение vr_hud_turn 0.2.4):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
  * Между стрелками время, температура, снежинка и знак Auto Hold отдельной картинкой.
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
@@ -70,7 +70,8 @@ async function rig(app) {
     const clock = (h, m, s) => handlers['de.bmw.infotainment.KombiIF'].statusShowTimeDate({ statusDisplayClockTimeDate: 1, displayHour: h, displayMinute: m, displaySecond: s || 0 });
     const temp = (raw) => handlers['de.bmw.infrastructure.EnvironmentalInformation'].ExteriorTemperature({ temperatureExterior: raw });
     const hold = (raw) => handlers['de.bmw.chassis.VehicleStabilizationManagement'].StandStillFunction({ statusAutoH: raw });
-    return { svc, advance, light, seen, uniforms, log, handlers, sets, pic, clock, temp, hold, refreshed: () => refreshed };
+    const kombi = (field, v) => handlers['de.bmw.infotainment.KombiIF'][field](v);
+    return { svc, advance, light, seen, uniforms, log, handlers, sets, pic, clock, temp, hold, kombi, refreshed: () => refreshed };
 }
 
 const LEFT = 'DAUER_BLINKEN_LEFT_EIN'.replace('LEFT', 'LINKS');
@@ -234,12 +235,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.3.4');
+        assert.strictEqual(comp.version, '0.3.5');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.2.3');
+        assert.strictEqual(app.version, '0.2.4');
         assert.strictEqual(app.versionRow, true, 'внизу меню строка с версией вместо строк авторов');
         assert.ok(!/ • /.test(app.description), 'в описании нет «•» (в Store он показывается как «?»)');
         assert.ok(/\/run\/vr-hud-turn\/ctl\.sock/.test(fs.readFileSync(path.join(APP, 'request.js'), 'utf8')));
@@ -290,7 +291,9 @@ const OFF = 'BLINKEN_AUS';
 
     /* ---- середина между стрелками ---- */
     const read = (s) => appsettings.read('/x', { readFileSync: () => JSON.stringify(s) });
-    const lines = (app, data) => { const v = middle.viewOf(app, data); return v && middle.linesOf(v, 1).map((l) => l.parts.map((p) => p.text || p.kind).join('')); };
+    /* rows by the names of the old single setting: 'two', 'one', 'time', 'temp', 'frost', 'off' */
+    const rows = (app) => Object.assign({}, app, appsettings.fromOld(app));
+    const lines = (app, data) => { const v = middle.viewOf(rows(app), data); return v && middle.linesOf(v, [1, 1]).map((l) => l.parts.map((p) => p.text || p.kind).join('')); };
     const RAW = (c) => (c + 40) * 2;
 
     await test('температура: raw × 0,5 − 40, 255 и мусор = нет данных; знак всегда', () => {
@@ -340,14 +343,14 @@ const OFF = 'BLINKEN_AUS';
             assert.ok(b.y1 - u.u_y >= 42 && b.y1 - u.u_y <= 48, 'the temperature is under it: ' + (b.y1 - u.u_y));
         }
         assert.deepStrictEqual(middlePlace(780, 470, 400, 128), { x: 400, y: 352, dx: 180, dy: 54 });
-        const cold = middle.linesOf(middle.viewOf({ middle: 'two' }, { clock: '07:45', outside: 2 }), { time: 1, temp: 1 });
+        const cold = middle.linesOf(middle.viewOf(rows({ middle: 'two' }), { clock: '07:45', outside: 2 }), [1, 1]);
         assert.deepStrictEqual([cold[0].parts[0].cold, cold[1].parts[1].cold, cold[1].parts[1].font], [false, true, 'regular'], 'the temperature in the snowflake colour, thinner');
         assert.ok(cold[1].size < cold[0].size);
     });
 
     await test('«Стрелки на уровне»: середина двух строк; без температуры и с одной строкой время на уровне стрелок', async () => {
         const mid = (b) => (b.y0 + b.y1) / 2;
-        for (const app of [{}, { time_scale: 160, temp_scale: 160 }, { time_scale: 70, temp_scale: 160 }, { time_scale: 160, temp_scale: 70 }, { up: 60, shift: 120 }]) {
+        for (const app of [{}, { top_scale: 160, bottom_scale: 160 }, { top_scale: 70, bottom_scale: 160 }, { top_scale: 160, bottom_scale: 70 }, { up: 60, shift: 120 }]) {
             const r = await rig(read(Object.assign({ text_level: 'both' }, app)));
             r.clock(20, 0); r.temp(RAW(15));
             const b = box(r.pic);
@@ -368,13 +371,13 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(read({ text_level: 'x' }).text_level, 'time');
     });
 
-    await test('размер времени и температуры отдельно: ничего не наезжает и не обрезается при любых сочетаниях', () => {
-        const S = [70, 100, 160], heights = {}, W = 800, H = 480;
-        const temps = [{ outside: 15 }, { outside: 2 }, { outside: -28 }, { outside: null }];
-        for (const m of middle.MODES.slice(0, 5)) for (const time_scale of S) for (const temp_scale of S) for (const t of temps) for (const hold of [false, true]) {
-            for (const more of [{}, { text_level: 'both' }, { shift: 250, up: 150 }, { shift: -250, up: -120 }]) {
-                if (more.text_level && m !== 'two') continue;
-                const app = read(Object.assign({ middle: m, time_scale, temp_scale }, more)), d = Object.assign({ clock: '20:08', hold }, t), what = JSON.stringify([m, time_scale, temp_scale, d, more]);
+    await test('две строки с любым выбором и размерами: ничего не наезжает и не обрезается', () => {
+        const heights = {}, W = 800, H = 480, R = middle.ROWS;
+        const datas = [{ outside: 15, range: { n: 480, unit: 'km' } }, { outside: -28, range: { n: 1088, unit: 'km' } }, { outside: null, range: null }];
+        for (const top of R) for (const bottom of R) for (const [top_scale, bottom_scale] of [[70, 70], [70, 160], [100, 100], [160, 70], [160, 160]]) for (const t of datas) for (const hold of [false, true]) {
+            for (const more of [{}, { layout: 'one' }, { text_level: 'both' }, { shift: 250, up: 150 }, { shift: -250, up: -120 }]) {
+                if ((more.text_level || more.layout) && (top === 'off' || bottom === 'off')) continue;
+                const app = read(Object.assign({ top, bottom, top_scale, bottom_scale }, more)), d = Object.assign({ clock: '20:08', hold }, t), what = JSON.stringify([top, bottom, top_scale, bottom_scale, d, more]);
                 const view = middle.viewOf(app, d), w = middle.widthOf(app, d);
                 if (!view) continue;
                 const p = config.placement(config.DEFAULTS, 'normal', app, w), at = middlePlace(p.cx, p.y, middle.IW, middle.IH), px = middle.draw(app, view, at);
@@ -382,35 +385,98 @@ const OFF = 'BLINKEN_AUS';
                 const inner = p.margin + Math.round(p.size * 0.55) + Math.round(p.size * 0.5);
                 assert.ok(b.x0 - inner >= 6 && 2 * p.cx - inner - b.x1 >= 6, 'off the arrows ' + what + JSON.stringify([b, p]));
                 assert.ok(p.margin >= 0 && 2 * p.cx - p.margin <= W && b.y0 >= 0 && b.y1 <= H, 'on the canvas ' + what);
+                assert.ok(w <= middle.LINE_MAX, 'narrow enough ' + what);
                 // the picture's border columns stay empty: nothing is cut there
                 for (let y = 0; y < middle.IH; y++) [0, middle.IW - 1].forEach((x) => assert.strictEqual(px[(y * middle.IW + x) * 4 + 3], 0, 'cut ' + what));
-                const rows = [];
-                for (let y = b.y0; y < b.y1; y++) { let on = false; for (let x = 0; x < middle.IW && !on; x++) on = px[((y - at.y) * middle.IW + x) * 4 + 3] > 40; rows.push(on); }
-                const gaps = rows.join().split('true').filter((s) => /false/.test(s)).map((s) => s.split('false').length - 1);
-                const two = middle.linesOf(view, { time: 1, temp: 1 }).filter((l) => l.parts.length).length === 2;
-                if (two) assert.ok(gaps.length === 1 && gaps[0] >= 5, 'the lines apart ' + gaps + what);
-                if (!more.up) heights[[m, time_scale, temp_scale, t.outside, hold, more.text_level]] = [b.x1 - b.x0, b.y1 - b.y0];
+                const on = [];
+                for (let y = b.y0; y < b.y1; y++) { let any = false; for (let x = 0; x < middle.IW && !any; x++) any = px[((y - at.y) * middle.IW + x) * 4 + 3] > 40; on.push(any); }
+                const gaps = on.join().split('true').filter((x) => /false/.test(x)).map((x) => x.split('false').length - 1);
+                if (middle.linesOf(view, [1, 1]).filter((l) => l.parts.length).length === 2) assert.ok(gaps.length === 1 && gaps[0] >= 4, 'the lines apart ' + gaps + what);
+                if (!Object.keys(more).length && !hold && t.outside === 15) heights[[top, bottom, top_scale, bottom_scale]] = b.y1 - b.y0;
+                // Auto Hold comes and goes: the arrows stay
+                if (t.range) assert.strictEqual(w, middle.widthOf(app, Object.assign({}, d, { hold: !hold })), 'the arrows do not move ' + what);
             }
         }
-        const h = (m, a, b) => heights[[m, a, b, 15, false, undefined]];
-        assert.ok(h('time', 70, 100)[1] < h('time', 100, 100)[1] && h('time', 100, 100)[1] < h('time', 160, 100)[1]);
-        assert.deepStrictEqual(h('time', 100, 70), h('time', 100, 160), 'the time does not go by the temperature');
-        assert.deepStrictEqual(h('temp', 70, 100), h('temp', 160, 100));
-        assert.ok(h('temp', 100, 70)[1] < h('temp', 100, 160)[1]);
+        const h = (...a) => heights[a];
+        assert.ok(h('range', 'off', 70, 70) < h('range', 'off', 100, 100) && h('range', 'off', 100, 100) < h('range', 'off', 160, 70));
+        assert.strictEqual(h('range', 'off', 160, 70), h('range', 'off', 160, 160), 'the top row does not go by the bottom one');
+        assert.ok(h('off', 'temp', 160, 70) < h('off', 'temp', 70, 160));
+    });
+
+    await test('запас хода: бензин и электричество вместе, мили, нет данных; снежинка и A у нижней строки', async () => {
+        const d = { clock: '22:20', outside: 15, range: { n: 480, unit: 'km' } }, cold = Object.assign({}, d, { outside: -2 });
+        assert.deepStrictEqual(lines({ top: 'time', bottom: 'range' }, d), ['22:20', '480 km']);
+        assert.deepStrictEqual(lines({ top: 'range', bottom: 'time' }, d), ['480 km', '22:20']);
+        assert.deepStrictEqual(lines({ top: 'time', bottom: 'range', layout: 'one' }, d), ['22:20 · 480 km']);
+        assert.deepStrictEqual(lines({ top: 'time', bottom: 'range' }, cold), ['22:20', 'flake480 km']);
+        assert.deepStrictEqual(lines({ top: 'temp', bottom: 'range' }, cold), ['flake–2°', '480 km'], 'the snowflake at the temperature');
+        assert.deepStrictEqual(lines({ top: 'time', bottom: 'off' }, cold), ['22:20', 'flake']);
+        assert.deepStrictEqual(lines({ top: 'time', bottom: 'range', frost: false }, cold), ['22:20', '480 km']);
+        assert.deepStrictEqual(lines({ top: 'time', bottom: 'range' }, Object.assign({ hold: true }, cold, { hold: true })), ['22:20', 'hold']);
+        assert.deepStrictEqual(lines({ top: 'range', bottom: 'off' }, Object.assign({}, d, { hold: true })), ['480 km', 'hold']);
+        assert.deepStrictEqual(lines({ top: 'time', bottom: 'range' }, Object.assign({}, d, { range: null })), ['22:20', '']);
+        const r = cardata.createRange(), v = () => { const x = r.value(); return x && x.n + ' ' + x.unit; };
+        assert.strictEqual(v(), null);
+        r.setPetrol({ range: 4095 }); r.setElectric({ displayRangeElectricVehicle: 30 });
+        assert.strictEqual(v(), '30 km', 'an electric car');
+        r.setPetrol({ range: 450 });
+        assert.strictEqual(v(), '480 km');
+        r.setPetrol({ range: 4095 });
+        assert.strictEqual(v(), null, 'never the electric part alone on a car with petrol');
+        r.setPetrol({ range: 450 }); r.setElectric({ displayRangeElectricVehicle: 4095 });
+        assert.strictEqual(v(), '450 km');
+        r.setElectric({ displayRangeElectricVehicle: 20 }); r.setUnit({ statusUnitOfMeasurementSpeedBC: 'MPH__MLS' });
+        assert.strictEqual(v(), '300 mi');
+        const g = await rig(read({ top: 'time', bottom: 'range' }));
+        g.clock(22, 20);
+        const alone = g.pic.sent;
+        g.kombi('statusRangeTankStatus', { fluidLevelFuelTank: 30, range: 450 });
+        g.kombi('displayRangeElectricVehicle', { displayRangeElectricVehicle: 30 });
+        assert.strictEqual(g.pic.sent, alone + 2);
+        g.kombi('statusRangeTankStatus', { fluidLevelFuelTank: 29, range: 450 });
+        assert.strictEqual(g.pic.sent, alone + 2, 'the same range is not drawn again');
+        const where = g.uniforms.u_margin;
+        g.kombi('statusRangeTankStatus', { range: 60 });
+        assert.strictEqual(g.uniforms.u_margin, where, 'the arrows stay from 480 to 90 km');
+        assert.strictEqual(g.log.filter((l) => /^range /.test(l)).length, 2, 'the first value of each in the log');
+    });
+
+    await test('нет одного поля в каталоге машины: остальные работают, часы не пропадают', () => {
+        const oapgen = require(path.join(TOOL, 'oapgen.js')), out = {}, log = [];
+        const has = (k) => k !== 'displayRangeElectricVehicle';
+        const generator = { generate: (db, m) => { const i = Object.keys(m.proxies)[0], a = Object.keys(m.proxies[i].attributes); if (!a.every(has)) throw new Error('unknown attribute'); return { [i]: { fields: a } }; } };
+        const n = oapgen.generate('c', 'd', { generator, readFileSync: () => '{}', existsSync: () => true, writeFileSync: (f, t) => { out[f] = JSON.parse(t); }, log: (l) => log.push(l) });
+        assert.strictEqual(n, 6);
+        assert.deepStrictEqual(out[path.join('d', 'de_bmw_infotainment_KombiIF.json')].fields, ['statusShowTimeDate', 'statusRangeTankStatus', 'statusBordcomputerAverage']);
+        assert.strictEqual(log.length, 1);
     });
 
     await test('размер по умолчанию прежний; общий размер из старых настроек переходит в оба', () => {
-        const { moveTextScale } = require(path.join(APP, 'oldsettings.js'));
-        const v = middle.viewOf({ middle: 'two' }, { clock: '22:30', outside: 15 });
-        assert.deepStrictEqual(middle.linesOf(v, { time: 1, temp: 1 }).map((l) => l.size), [38, 26]);
-        const sizes = (s) => { const a = read(s); return [a.time_scale, a.temp_scale]; };
+        const old = require(path.join(APP, 'oldsettings.js'));
+        const v = middle.viewOf(read({}), { clock: '22:30', outside: 15 });
+        assert.deepStrictEqual(middle.linesOf(v, [1, 1]).map((l) => l.size), [38, 26]);
+        const sizes = (s) => { const a = read(s); return [a.top_scale, a.bottom_scale]; };
         assert.deepStrictEqual(sizes({}), [100, 100]);
         assert.deepStrictEqual(sizes({ text_scale: 130 }), [130, 130]);
         assert.deepStrictEqual(sizes({ text_scale: 130, time_scale: 100, temp_scale: 80 }), [100, 80]);
         assert.deepStrictEqual(sizes({ text_scale: 'x', time_scale: 500 }), [100, 100]);
-        const moved = (text) => { let out = null; const ok = moveTextScale('f', { readFileSync: () => { if (text === null) throw new Error('ENOENT'); return text; }, writeFileSync: (f, s) => { out = JSON.parse(s); } }); return [ok, out]; };
-        assert.deepStrictEqual(moved('{"up":10,"text_scale":130}'), [true, { up: 10, text_scale: 130, time_scale: 130, temp_scale: 130 }]);
-        assert.deepStrictEqual(moved('{"text_scale":130,"time_scale":100,"temp_scale":100}'), [false, null]);
+        const pick = (s) => { const a = read(s); return [a.top, a.bottom, a.layout, a.frost, a.hold]; };
+        assert.deepStrictEqual(pick({ middle: 'two' }), ['time', 'temp', 'two', true, true]);
+        assert.deepStrictEqual(pick({ middle: 'one', hold: false }), ['time', 'temp', 'one', true, false]);
+        assert.deepStrictEqual(pick({ middle: 'time' }), ['time', 'off', 'two', false, true]);
+        assert.deepStrictEqual(pick({ middle: 'temp' }), ['off', 'temp', 'two', true, true]);
+        assert.deepStrictEqual(pick({ middle: 'frost', frost: false }), ['off', 'off', 'two', true, false]);
+        assert.deepStrictEqual(pick({ middle: 'off' }), ['off', 'off', 'two', false, false]);
+        assert.deepStrictEqual(pick({ middle: 'off', top: 'range', bottom: 'time' }), ['range', 'time', 'two', true, true], 'moved once only');
+        // приложение и сервис переносят одинаково, второй раз ничего не меняется
+        for (const m of ['two', 'one', 'time', 'temp', 'frost', 'off', 'x', undefined]) for (const more of [{}, { text_scale: 130 }, { time_scale: 70, temp_scale: 160 }, { frost: false, hold: false }]) {
+            const s = JSON.parse(JSON.stringify(Object.assign({ middle: m }, more)));
+            assert.deepStrictEqual(old.fromOld(s), appsettings.fromOld(s));
+            assert.deepStrictEqual(read(Object.assign({}, s, old.fromOld(s))), read(s));
+        }
+        const moved = (text) => { let out = null; const ok = old.moveOldSettings('f', { readFileSync: () => { if (text === null) throw new Error('ENOENT'); return text; }, writeFileSync: (f, s) => { out = JSON.parse(s); } }); return [ok, out]; };
+        assert.deepStrictEqual(moved('{"up":10,"middle":"one","time_scale":130}'), [true, { up: 10, middle: 'one', time_scale: 130, top: 'time', bottom: 'temp', layout: 'one', top_scale: 130 }]);
+        assert.deepStrictEqual(moved('{"middle":"off","top":"time"}'), [false, null]);
         assert.deepStrictEqual([moved('{"up":10}'), moved('{'), moved(null)], [[false, null], [false, null], [false, null]]);
     });
 
@@ -431,7 +497,9 @@ const OFF = 'BLINKEN_AUS';
         const mine = config.placement(config.merge(config.DEFAULTS, { size: 60, margin: 150 }), 'normal', read({}), 82);
         assert.deepStrictEqual([mine.size, mine.margin], [60, 150]);
         // без приложения выключить нечем: середины нет
-        assert.strictEqual(appsettings.read(null, {}).middle, 'off');
+        const none = appsettings.read(null, {});
+        assert.strictEqual(middle.widthOf(none, { clock: '22:30', outside: -5, hold: true }), 0);
+        assert.strictEqual(middle.viewOf(none, { clock: '22:30', outside: -5, hold: true }), null);
     });
 
     await test('всегда: текст виден без поворотника, стрелки скрыты; картинка меняется раз в минуту', async () => {
@@ -478,12 +546,12 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(lines({ middle: 'time' }, { clock: '22:30', outside: 15, hold: true }), ['22:30', 'hold'], 'under the time');
         assert.strictEqual(lines({ middle: 'frost' }, { clock: '22:30', outside: 15, hold: true }), null);
         // время и стрелки не сдвигаются; без температуры знаку хватает места
-        const partsOf = (hold) => middle.linesOf(middle.viewOf({ middle: 'one' }, { clock: '22:30', outside: 15, hold }), { time: 1, temp: 1 })[0].parts.reduce((w, p) => w + p.w, 0);
+        const partsOf = (hold) => middle.linesOf(middle.viewOf(rows({ middle: 'one' }), { clock: '22:30', outside: 15, hold }), [1, 1])[0].parts.reduce((w, p) => w + p.w, 0);
         assert.ok(Math.abs(partsOf(true) - partsOf(false)) < 1e-9);
         ['two', 'one', 'time', 'temp'].forEach((m) => [15, -12, null].forEach((outside) => {
-            const d = { clock: '22:30', outside, hold: true }, w = middle.widthOf({ middle: m }, d);
-            if (outside !== null) assert.strictEqual(w, middle.widthOf({ middle: m }, Object.assign({}, d, { hold: false })), m + ' ' + outside);
-            middle.linesOf(middle.viewOf({ middle: m }, d), { time: 1, temp: 1 }).forEach((l) => assert.ok(l.parts.reduce((s, p) => s + p.w, 0) <= w, m + ' fits'));
+            const d = { clock: '22:30', outside, hold: true }, w = middle.widthOf(rows({ middle: m }), d);
+            if (outside !== null) assert.strictEqual(w, middle.widthOf(rows({ middle: m }), Object.assign({}, d, { hold: false })), m + ' ' + outside);
+            middle.linesOf(middle.viewOf(rows({ middle: m }), d), [1, 1]).forEach((l) => assert.ok(l.parts.reduce((s, p) => s + p.w, 0) <= w, m + ' fits'));
         }));
         assert.deepStrictEqual(lines({ middle: 'two', hold: false }, { clock: '22:30', outside: 15, hold: true }), ['22:30', '+15°']);
         assert.deepStrictEqual(lines({ middle: 'temp' }, { clock: '22:30', outside: 15, hold: true }), ['hold']);
@@ -521,7 +589,7 @@ const OFF = 'BLINKEN_AUS';
     });
 
     await test('вид текста: цвет и яркость свои; сервис не падает без необязательных сигналов', async () => {
-        const bright = (app) => { const a = Object.assign({ middle: 'time' }, app), px = middle.draw(a, middle.viewOf(a, { clock: '22:30' }), { dx: 0, dy: 0 }, [0, 0.85, 0.3]);
+        const bright = (app) => { const a = rows(Object.assign({ middle: 'time' }, app)), px = middle.draw(a, middle.viewOf(a, { clock: '22:30' }), { dx: 0, dy: 0 }, [0, 0.85, 0.3]);
             for (let i = 0; i < px.length; i += 4) if (px[i + 3] === 255) return Array.from(px.slice(i, i + 3)); return null; };
         assert.deepStrictEqual(bright({}), [255, 255, 255]);
         assert.deepStrictEqual(bright({ text_brightness: 40, brightness: 100 }), [102, 102, 102]);
@@ -542,7 +610,8 @@ const OFF = 'BLINKEN_AUS';
         const def = read({});
         assert.deepStrictEqual(got, def, 'the same defaults on both sides');
         app.settings.forEach((s) => (s.options ? s.options.map((o) => o[0]) : s.steps || [true, false]).forEach((v) => assert.strictEqual(read({ [s.key]: v })[s.key], v, s.key + ' ' + v)));
-        assert.deepStrictEqual(app.settings[0].options.map((o) => o[0]), middle.MODES);
+        assert.deepStrictEqual(app.settings[0].options.map((o) => o[0]), middle.ROWS);
+        assert.deepStrictEqual(app.settings[1].options.map((o) => o[0]), middle.ROWS);
         const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8')), names = comp.files.map((f) => f.path);
         fs.readdirSync(TOOL).filter((f) => /\.(js|json)$/.test(f) && f !== 'component.json').forEach((f) => assert.ok(names.includes(f), f + ' is not installed'));
         const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;

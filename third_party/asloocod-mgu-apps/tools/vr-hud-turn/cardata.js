@@ -7,6 +7,9 @@
  *                     °C = raw * 0.5 - 40, 255: no value; good for TEMP_MS (as Redline takes it)
  *   Auto Hold         de.bmw.chassis.VehicleStabilizationManagement StandStillFunction statusAutoH (as Redline's
  *                     hud-signals.js; not yet seen on a car, so main.js logs each new raw value once)
+ *   the range         KombiIF statusRangeTankStatus range (km, the petrol's as Cluster+ takes it; 4095: no value) and
+ *                     displayRangeElectricVehicle (in the unit the cluster shows): the two together. Not yet compared
+ *                     with a car's own total, so main.js logs the first values
  */
 const TEMP_MS = 10 * 60 * 1000;
 const DAY_S = 86400;
@@ -65,4 +68,30 @@ function createClock(now, wall) {
     };
 }
 
-module.exports = { TEMP_MS, tempOf, autoHoldOf, clockOf, createClock };
+const KM_IN_MILE = 1.609344;
+const kmOf = (v, k) => {
+    const n = v !== null && typeof v === 'object' ? v[k] : v;
+    return typeof n === 'number' && n >= 0 && n < 4095 ? n : null;
+};
+
+/* the range the car can go, petrol and electricity together */
+function createRange() {
+    let petrol = null, electric = null, miles = false, burns = false;
+    return {
+        /* values of statusRangeTankStatus, displayRangeElectricVehicle and statusBordcomputerAverage */
+        setPetrol(v) { petrol = kmOf(v, 'range'); if (petrol !== null) burns = true; },
+        setElectric(v) { electric = kmOf(v, 'displayRangeElectricVehicle'); },
+        setUnit(v) {
+            const u = v !== null && typeof v === 'object' ? v.statusUnitOfMeasurementSpeedBC : null;
+            if (typeof u === 'string') miles = /MPH/i.test(u);
+        },
+        /* { n, unit: 'km' | 'mi' }, or null: not known. A car that has told a petrol range never shows the electric one alone */
+        value() {
+            if (petrol === null && (burns || electric === null)) return null;
+            const p = (petrol || 0) / (miles ? KM_IN_MILE : 1);
+            return { n: Math.round(p + (electric || 0)), unit: miles ? 'mi' : 'km' };
+        },
+    };
+}
+
+module.exports = { TEMP_MS, createRange, tempOf, autoHoldOf, clockOf, createClock };

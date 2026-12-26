@@ -13,7 +13,7 @@ const OAP_ROOT = '/var/opt/public/oap';
 const isInt = (lo, hi) => (v) => Number.isInteger(v) && v >= lo && v <= hi;
 const COLOR_NAMES = ['green', 'white', 'yellow', 'orange', 'blue'];     // config.js COLORS
 const GHOST_NAMES = ['gray', 'white', 'off'];                          // config.js GHOSTS
-const MIDDLES = ['two', 'one', 'time', 'temp', 'frost', 'off'];           // middle.js MODES
+const ROWS = ['time', 'temp', 'range', 'off'];                         // middle.js ROWS
 const isBool = (v) => typeof v === 'boolean';
 const KEYS = {
     up: [isInt(-200, 200), 0],          // px higher on the HUD
@@ -27,14 +27,16 @@ const KEYS = {
     ghost: [(v) => GHOST_NAMES.indexOf(v) >= 0, 'gray'],   // the arrow that is not flashing: gray, white or none
     ghost_brightness: [isInt(10, 100), 100],   // % of that arrow's colour, its own, apart from `brightness`
     brightness: [isInt(10, 100), 100],  // %
-    middle: [(v) => MIDDLES.indexOf(v) >= 0, 'two'],    // what stands between the arrows (middle.js)
+    top: [(v) => ROWS.indexOf(v) >= 0, 'time'],         // what stands between the arrows (middle.js): the top row
+    bottom: [(v) => ROWS.indexOf(v) >= 0, 'temp'],      // and the bottom one
+    layout: [(v) => v === 'two' || v === 'one', 'two'], // one under the other, or side by side
     middle_when: [(v) => v === 'always' || v === 'turn', 'always'],
-    frost: [isBool, true],              // the snowflake before the temperature
-    hold: [isBool, true],               // Auto Hold's sign instead of the temperature
-    text_level: [(v) => v === 'time' || v === 'both', 'time'],  // two lines: the arrows level with the time, or with the middle of both
+    frost: [isBool, true],              // the snowflake
+    hold: [isBool, true],               // Auto Hold's sign instead of the bottom row
+    text_level: [(v) => v === 'time' || v === 'both', 'time'],  // two lines: the arrows level with the top one, or with the middle of both
     text_color: [(v) => ['white', 'gray', 'arrows'].indexOf(v) >= 0, 'white'],
-    time_scale: [isInt(70, 160), 100],  // % of the time's size
-    temp_scale: [isInt(70, 160), 100],  // % of the temperature's, the snowflake's and Auto Hold's sign's
+    top_scale: [isInt(70, 160), 100],   // % of the top row's size
+    bottom_scale: [isInt(70, 160), 100],    // % of the bottom row's, Auto Hold's sign's with it
     text_brightness: [isInt(10, 100), 100],     // % of its own, apart from the arrows'
 };
 
@@ -52,23 +54,43 @@ function findApp(oapRoot, appId, fs) {
     return null;
 }
 
+/* Settings of app 0.2.3 and older (one choice `middle` for both rows, sizes of the time and of the temperature, or one
+ * for both) in today's keys: what looks the same. {}: nothing to change. The app does the same to its file
+ * (apps/vr_hud_turn/oldsettings.js); this is for a car where it was not opened since. */
+const OLD_MIDDLE = {
+    two: { top: 'time', bottom: 'temp', layout: 'two' },
+    one: { top: 'time', bottom: 'temp', layout: 'one' },
+    time: { top: 'time', bottom: 'off', frost: false },
+    temp: { top: 'off', bottom: 'temp' },
+    frost: { top: 'off', bottom: 'off', frost: true, hold: false },
+    off: { top: 'off', bottom: 'off', frost: false, hold: false },
+};
+function fromOld(s) {
+    if (!s || typeof s !== 'object' || s.top !== undefined) return {};
+    const out = {}, size = (k) => [s[k], s.text_scale].filter(isInt(70, 160))[0];
+    if (Object.prototype.hasOwnProperty.call(OLD_MIDDLE, s.middle)) Object.assign(out, OLD_MIDDLE[s.middle]);
+    const top = size('time_scale'), bottom = s.middle === 'time' ? top : size('temp_scale');
+    if (top !== undefined) out.top_scale = top;
+    if (bottom !== undefined) out.bottom_scale = bottom;
+    return out;
+}
+
 /* every key of KEYS from the app's settings; no app: nothing in the middle (it could not be switched off) */
 function read(appDir, fs) {
     let s = null;
     if (appDir) {
         try { s = JSON.parse(fs.readFileSync(path.join(appDir, 'data', 'settings.json'), 'utf8')); } catch (e) { s = null; }
     }
+    s = s && typeof s === 'object' ? Object.assign({}, s, fromOld(s)) : null;
     const out = {};
     Object.keys(KEYS).forEach((k) => {
-        const v = s && typeof s === 'object' ? s[k] : undefined;
+        const v = s ? s[k] : undefined;
         out[k] = KEYS[k][0](v) ? v : KEYS[k][1];
     });
-    // settings older than the two sizes: the one `text_scale` had for both
-    ['time_scale', 'temp_scale'].forEach((k) => { if (s && s[k] === undefined && KEYS[k][0](s.text_scale)) out[k] = s.text_scale; });
     // settings older than `gap`: the distance `wide` gave
     if (out.wide !== 0 && s.gap === undefined) out.gap = 0;
-    if (!appDir) out.middle = 'off';
+    if (!appDir) Object.assign(out, OLD_MIDDLE.off);
     return out;
 }
 
-module.exports = { APP_ID, OAP_ROOT, findApp, read };
+module.exports = { APP_ID, OAP_ROOT, findApp, fromOld, read };

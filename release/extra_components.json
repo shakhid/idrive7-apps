@@ -166,14 +166,14 @@
       "kind": "tool",
       "path": "third_party/asloocod-mgu-apps/tools/vr-hud-turn",
       "title": "Turn signals on HUD, service",
-      "description": "English: Draws the turn signal arrows on the head-up display for the Turn signals on HUD app, with the time and the outside temperature between them. - Position, size, colour and brightness are set in the app, the same in every driving mode. - Draws through Cluster renderer, only reads the car. Русский: Рисует на проекции стрелки поворотников, а между ними время и температуру снаружи, для приложения «Поворотники на HUD». - Положение, размер, цвет и яркость задаются в приложении, одинаково во всех режимах езды. - Рисует через Cluster renderer, машину только читает."
+      "description": "English: Draws the turn signal arrows on the head-up display for the Turn signals on HUD app, with the time, the outside temperature or the range between them. - Position, size, colour and brightness are set in the app, the same in every driving mode. - Draws through Cluster renderer, only reads the car. Русский: Рисует на проекции стрелки поворотников, а между ними время, температуру снаружи или запас хода, для приложения «Поворотники на HUD». - Положение, размер, цвет и яркость задаются в приложении, одинаково во всех режимах езды. - Рисует через Cluster renderer, машину только читает."
     },
     {
       "id": "vr_hud_turn",
       "path": "third_party/asloocod-mgu-apps/apps/vr_hud_turn",
       "title": "Turn signals on HUD",
       "requires": {
-        "vr-hud-turn": "0.3.4"
+        "vr-hud-turn": "0.3.5"
       },
       "build": {
         "python": "ru/build_auto.py",
@@ -184,7 +184,7 @@
         ],
         "output": "third_party/asloocod-mgu-apps/dist/{id}@{version}.tgz"
       },
-      "description": "English: Turn signal arrows on the head-up display, with the time and the outside temperature between them. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone. Русский: Стрелки поворотников на проекции, между ними время и температура снаружи. - Снежинка при +3 °C и ниже, зелёная A, пока Auto Hold держит машину. - Стрелки можно переместить в любое место проекции, одинаково во всех режимах езды. - Цвет, размер и яркость отдельно для мигающей стрелки, неактивной стрелки и текста. - Запись лога и передача его на телефон."
+      "description": "English: Turn signal arrows on the head-up display, with two rows between them: time, outside temperature or range. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone. Русский: Стрелки поворотников на проекции, между ними две строки: время, температура снаружи или запас хода. - Снежинка при +3 °C и ниже, зелёная A, пока Auto Hold держит машину. - Стрелки можно переместить в любое место проекции, одинаково во всех режимах езды. - Цвет, размер и яркость отдельно для мигающей стрелки, неактивной стрелки и текста. - Запись лога и передача его на телефон."
     },
     {
       "id": "auto_drive_mode_basic",

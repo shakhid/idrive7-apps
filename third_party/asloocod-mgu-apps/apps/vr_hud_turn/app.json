@@ -1,8 +1,8 @@
 {
   "id": "vr_hud_turn",
   "title": "Turn signals on HUD",
-  "description": "Turn signal arrows on the head-up display, with the time and the outside temperature between them. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone.",
-  "version": "0.2.3",
+  "description": "Turn signal arrows on the head-up display, with two rows between them: time, outside temperature or range. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone.",
+  "version": "0.2.4",
   "vendor": "custom",
   "loggingId": "VRHT",
   "iconGlyph": "HUD",
@@ -55,36 +55,80 @@
   ],
   "settings": [
     {
-      "key": "middle",
-      "label": "Between the arrows",
+      "key": "top",
+      "label": "Top row",
       "type": "choice",
-      "default": "two",
+      "default": "time",
       "options": [
-        [
-          "two",
-          "Time and temperature, two lines"
-        ],
-        [
-          "one",
-          "Time and temperature, one line"
-        ],
         [
           "time",
           "Time"
         ],
         [
           "temp",
-          "Temperature"
+          "Outside temperature"
         ],
         [
-          "frost",
-          "Snowflake only"
+          "range",
+          "Range"
         ],
         [
           "off",
           "Nothing"
         ]
       ]
+    },
+    {
+      "key": "bottom",
+      "label": "Bottom row",
+      "type": "choice",
+      "default": "temp",
+      "options": [
+        [
+          "time",
+          "Time"
+        ],
+        [
+          "temp",
+          "Outside temperature"
+        ],
+        [
+          "range",
+          "Range"
+        ],
+        [
+          "off",
+          "Nothing"
+        ]
+      ]
+    },
+    {
+      "key": "layout",
+      "label": "Rows",
+      "type": "choice",
+      "default": "two",
+      "options": [
+        [
+          "two",
+          "One under the other"
+        ],
+        [
+          "one",
+          "Side by side"
+        ]
+      ],
+      "when": {
+        "top": [
+          "time",
+          "temp",
+          "range"
+        ],
+        "bottom": [
+          "time",
+          "temp",
+          "range"
+        ]
+      }
     },
     {
       "key": "text_level",
@@ -94,15 +138,25 @@
       "options": [
         [
           "time",
-          "The time"
+          "The top row"
         ],
         [
           "both",
-          "The middle of both lines"
+          "The middle of both rows"
         ]
       ],
       "when": {
-        "middle": "two"
+        "top": [
+          "time",
+          "temp",
+          "range"
+        ],
+        "bottom": [
+          "time",
+          "temp",
+          "range"
+        ],
+        "layout": "two"
       }
     },
     {
@@ -119,43 +173,19 @@
           "turn",
           "Only while flashing"
         ]
-      ],
-      "when": {
-        "middle": [
-          "two",
-          "one",
-          "time",
-          "temp",
-          "frost"
-        ]
-      }
+      ]
     },
     {
       "key": "frost",
       "label": "Snowflake at +3 °C and colder",
       "type": "bool",
-      "default": true,
-      "when": {
-        "middle": [
-          "two",
-          "one",
-          "temp"
-        ]
-      }
+      "default": true
     },
     {
       "key": "hold",
-      "label": "Auto Hold instead of the temperature",
+      "label": "Auto Hold instead of the bottom row",
       "type": "bool",
-      "default": true,
-      "when": {
-        "middle": [
-          "two",
-          "one",
-          "time",
-          "temp"
-        ]
-      }
+      "default": true
     },
     {
       "key": "text_color",
@@ -175,19 +205,11 @@
           "arrows",
           "As the arrows"
         ]
-      ],
-      "when": {
-        "middle": [
-          "two",
-          "one",
-          "time",
-          "temp"
-        ]
-      }
+      ]
     },
     {
-      "key": "time_scale",
-      "label": "Time size, %",
+      "key": "top_scale",
+      "label": "Top row size, %",
       "type": "number",
       "default": 100,
       "steps": [
@@ -213,18 +235,11 @@
         "140": "140",
         "150": "150",
         "160": "160"
-      },
-      "when": {
-        "middle": [
-          "two",
-          "one",
-          "time"
-        ]
       }
     },
     {
-      "key": "temp_scale",
-      "label": "Temperature size, %",
+      "key": "bottom_scale",
+      "label": "Bottom row size, %",
       "type": "number",
       "default": 100,
       "steps": [
@@ -250,14 +265,6 @@
         "140": "140",
         "150": "150",
         "160": "160"
-      },
-      "when": {
-        "middle": [
-          "two",
-          "one",
-          "temp",
-          "frost"
-        ]
       }
     },
     {
@@ -284,15 +291,6 @@
         "50": "50",
         "40": "40",
         "30": "30"
-      },
-      "when": {
-        "middle": [
-          "two",
-          "one",
-          "time",
-          "temp",
-          "frost"
-        ]
       }
     },
     {

@@ -11,12 +11,12 @@ const net = require('net');
 const path = require('path');
 const mgu = require('./kit/mgu');
 const { request, statusText, urlText, commandFor } = require('./request');
-const { moveTextScale } = require('./oldsettings');
+const { moveOldSettings } = require('./oldsettings');
 
 const TIMEOUT_MS = 5000;
 
 // before mgu.run() reads it; this file is in oap_<uid>/source/javascript, the settings in oap_<uid>/data (kit/mgu.js)
-moveTextScale(path.resolve(__dirname, '..', '..', 'data', 'settings.json'), fs);
+moveOldSettings(path.resolve(__dirname, '..', '..', 'data', 'settings.json'), fs);
 
 mgu.run({
     async start(ctx) {
