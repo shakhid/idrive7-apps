@@ -125,7 +125,7 @@ function background(bg) {
         .then(() => signals.watch(HMC, 'HMI_CID', { currentGraphicalContext: buttons.onFront }, log))
         .then((s) => { buttons.use({ hmc: connected('current screen', s) }); buttons.watchScreens(); })
         // CarPlay last: nothing else waits for it (it may answer late, or not at all without a phone)
-        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', buttons.onSetup) }, log))
+        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', buttons.onSetup), projectedSpeechActive: safe('Siri', buttons.onSpeech) }, log))
         .then((s) => {
             cp = connected('carplay', s);
             buttons.use({ cp });

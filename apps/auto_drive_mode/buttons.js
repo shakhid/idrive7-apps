@@ -17,7 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const carplay = require('./carplay');
-const { createHolds, SCREENS, CARPLAY, isCarplay, TRACKS, isTrack } = require('./holds');
+const { createHolds, SCREENS, CARPLAY, isCarplay, TRACKS, isTrack, TILT_MS } = require('./holds');
 const { createScreens } = require('./screens');
 const { createTrace } = require('./trace');
 const { createNoPhone, COM } = require('./nophone');
@@ -35,6 +35,7 @@ const PRESS = { nav: 'navCarplay', map: 'mapCarplay', com: 'comPress', media: 'm
 const HOLD_OF = { nav: 'navHold', map: 'mapHold', com: 'com', media: 'media' };
 const MAPS = ['nav', 'map'];
 const SOURCES = 'de.bmw.infotainment.entertainment.mediasource.MediaSource', PLAYER = 'de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer';
+const TILT_WORD = { up: 'tn', right: 'te', down: 'ts', left: 'tw' };
 const ARM_MS = 5000;                               // "Reset buttons": how long the second press is waited for
 
 /** what "Reset buttons" puts back: the car's own where a setting has it, else the setting's default */
@@ -192,7 +193,11 @@ function createButtons(o) {
     // of the car always, one set to CarPlay while CarPlay can come (an iPhone, or a screen of the car for none, if "works on" has
     // the press) and not as "Second press" would leave it to BMW. "+": its hold is the app's too
     // the voice key: only with an iPhone on CarPlay as the car says it now; else every press is BMW's as in the original
+    let siri = false;                                  // CarPlayManager.projectedSpeechActive: then a press must stop it, as in the original
     const voiceSwap = () => settings.get('voiceKey') === 'siri' && isUp(cp || {}) && noPhone.signal() !== null && noPhone.signal() !== 0;
+    // a tilt with an action of its own: with its hold time, so BMW does not act on it once it was held (0.2.5 of the service)
+    const tiltWords = () => Object.keys(TILT_WORD).filter((k) => { const a = holdAction(k); return isCarplay(a) || isTrack(a) || screens.has(a); })
+        .map((k) => TILT_WORD[k] + (Number(settings.get('knobHold')) || TILT_MS));
     const gateWords = () => (!on() ? [] : Object.keys(PRESS).filter((k) => {
         const p = pressOf(k);
         if (p === 'bmw') return false;
@@ -200,7 +205,7 @@ function createButtons(o) {
         if (settings.get('carplaySecond') === true && owner === 'PROJECTED' && MAPS.indexOf(k) >= 0) return false;
         const n = noPhone.signal();            // an iPhone there (as the car says; not yet believed is good enough here)
         return (n !== null && n !== 0) || (n === 0 && pressNoPhone() && (settings.get('noPhone') === 'com' || settings.get('noPhone') === 'mobile'));
-    }).map((k) => { const h = settings.get(HOLD_OF[k]); return h === 'bmw' || h === 'none' || h === undefined ? k : k + '+'; }).concat(voiceSwap() ? ['voice'] : []));
+    }).map((k) => { const h = settings.get(HOLD_OF[k]); return h === 'bmw' || h === 'none' || h === undefined ? k : k + '+'; }).concat(tiltWords(), voiceSwap() ? [siri ? 'speech' : 'voice'] : []));
     const gate = createGate({
         file: process.env.MGU_NBG_GATE,                // (the tests' own file)
         words: gateWords,
@@ -263,7 +268,9 @@ function createButtons(o) {
         /** HMIContext.currentGraphicalContext */
         onFront: front,
         /** CarPlayManager.entryButtonSetup */
-        onSetup(v) { const was = noPhone.signal(); noPhone.onSetup(v); if (was !== null && was !== 0 && noPhone.signal() === 0) iPhoneGone(); },
+        onSetup(v) { const was = noPhone.signal(); noPhone.onSetup(v); if (noPhone.signal() === 0) siri = false; if (was !== null && was !== 0 && noPhone.signal() === 0) iPhoneGone(); },
+        /** CarPlayManager.projectedSpeechActive: is Siri on */
+        onSpeech(v) { const x = v && typeof v === 'object' ? (v.projectedSpeechActive !== undefined ? v.projectedSpeechActive : v.value) : v; siri = x === true || x === 1 || x === 'true'; },
         /** CarPlayManager.onScreenChange */
         onScreen(v) { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); keys.onScreen(v); },
         /** a setting changed: a screen of the car may have to be read, the players connected */

@@ -32,6 +32,13 @@
 // between two messages, as if the car had sent it): never from a thread of ours. So only while messages come often enough
 // there (VOICE_GAP_MS); else the press is the HMI's as it is, with a line in the log. A script once begun is always
 // finished, the gate old or not: the HMI is never left with a key that stays pressed.
+// 0.2.5: a press while the HMI is still told "held" stops Siri: the hold ends (not before VOICE_STOP_MS, when Siri is there: a
+// shorter one would be BMW's assistant), then the HMI gets a short press. While Siri is on the app writes "speech" instead of
+// "voice": every press is the HMI's as it is.
+// 0.2.5, the joystick held (event 0x8002, byte 4: 0 centre, 1 / 2 north short / long, 4 / 5 east, 7 / 8 south, 10 / 11 west): BMW
+// acts on a tilt when it is let go, also after the app's own action for the hold. The gate's words "tn700", "te700", "ts700",
+// "tw700" name the tilts the app has an action for, with its hold time in ms. Such a tilt is kept from the HMI: let go earlier, the
+// HMI gets the car's own two messages then (the tilt, and TILT_TAP_MS later its end); held that long, it never hears of it.
 // Errors are swallowed: nothing here may break the HMI.
 #include <vsomeip/vsomeip.hpp>   // compat (v2) API, as used by CommonAPI-SomeIP 3.1.12
 
@@ -82,17 +89,30 @@ const char *SYM = "_ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10sh
 const uint16_t EVT_VOICE = 0x8004;
 const long VOICE_HOLD_MS = 500;            // held this long: BMW's assistant
 const long VOICE_SIRI_MS = 1200;           // how long the HMI sees it held for Siri (in the car Siri was there after 0.9 s)
+const long VOICE_STOP_MS = 900;            // pressed again meanwhile: held at least this long, then let go
+const long VOICE_NEXT_MS = 60;             // and pressed this long after
 const long VOICE_TAP_MS = 150;             // and pressed for BMW's assistant
 const long VOICE_GAP_MS = 300;             // the longest silence on the connection in the last 1-2 s
 const long VOICE_BUSY_MS = 1000;           // the kept message still used by the HMI: wait at most this long
-enum VoiceState { V_IDLE, V_WAIT, V_TAP, V_SIRI, V_REST };   // V_REST: all sent, the driver still holds the key
+enum VoiceState { V_IDLE, V_WAIT, V_TAP, V_SIRI, V_AGAIN, V_REST };   // V_AGAIN: Siri's hold is over, the press that stops it comes next; V_REST: all sent, the driver still holds the key
 struct Voice {
     VoiceState state;
     bool down;                             // the key itself, as the car says
     void *self;                            // the connection it came on
-    long due;
+    long due, from;                        // from: when the HMI got the start of the hold for Siri
+    bool again;                            // pressed again meanwhile
     std::shared_ptr<vsomeip::message> *msg;   // the press kept back, sent again later; never destroyed at exit
 } g_voice;
+// the joystick
+const long TILT_TAP_MS = 60;
+struct Tilt {
+    int dir;                               // as the car says: 0 centre, 1..4 north, east, south, west
+    bool kept;                             // not told to the HMI
+    long from, hold;
+    long due;                              // the end of a short tilt, on its way to the HMI (0 = none)
+    void *self;
+    std::shared_ptr<vsomeip::message> *down, *up;
+} g_tilt;
 struct Conn { void *self; long last, from, worst, before; int windows; };
 Conn g_conns[8];                           // how often messages come on each connection
 int g_nconns;
@@ -201,10 +221,10 @@ bool first_seen(uint16_t svc, uint16_t m)
 }
 
 // the gate's words, if the file is fresh; looked at most every 50 ms
-bool gate_has(const char *word)
+const char *gate_words()
 {
     static long checked = -1000;
-    static char words[64];
+    static char words[96];
     long now = mono_ms();
     if (now - checked >= 50) {
         checked = now;
@@ -223,7 +243,23 @@ bool gate_has(const char *word)
             }
         }
     }
-    return strstr(words, word) != 0;
+    return words;
+}
+
+bool gate_has(const char *word) { return strstr(gate_words(), word) != 0; }
+
+// the hold time of a tilt the app has an action for (its word: "tn700"), 0 = the tilt is BMW's
+long gate_tilt(int dir)
+{
+    static const char LETTER[] = " nesw";
+    for (const char *p = gate_words(); *p; p++) {
+        if ((p == gate_words() || p[-1] == ' ') && p[0] == 't' && p[1] == LETTER[dir]) {
+            long ms = 0;
+            for (p += 2; *p >= '0' && *p <= '9' && ms < 10000; p++) ms = ms * 10 + (*p - '0');
+            return ms >= 100 && ms <= 5000 ? ms : 0;
+        }
+    }
+    return 0;
 }
 
 // under g_mu: NAV, MAP, COM and MEDIA for the HMI; true if a byte was changed
@@ -320,11 +356,13 @@ void voice_tick(void *self)
     pthread_mutex_lock(&g_mu);
     count_traffic(self, now);
     Voice &k = g_voice;
-    if ((k.state == V_WAIT || k.state == V_TAP || k.state == V_SIRI) && k.self == self && now >= k.due &&
+    if ((k.state == V_WAIT || k.state == V_TAP || k.state == V_SIRI || k.state == V_AGAIN) && k.self == self && now >= k.due &&
         (k.msg->use_count() == 1 || now >= k.due + VOICE_BUSY_MS)) {
         m = *k.msg;
         if (k.state == V_WAIT) { v = 1; k.state = V_TAP; k.due = now + VOICE_TAP_MS; note = "voice held: short press to BMW"; }
-        else { note = k.state == V_TAP ? "voice: BMW let go" : "voice: Siri let go"; voice_done(); }
+        else if (k.state == V_SIRI && k.again) { k.state = V_AGAIN; k.due = now + VOICE_NEXT_MS; note = "voice: Siri let go, pressed again"; }
+        else if (k.state == V_AGAIN) { v = 1; k.state = V_TAP; k.due = now + VOICE_TAP_MS; note = "voice: short press to stop Siri"; }
+        else { note = k.state == V_TAP ? "voice: short press let go" : "voice: Siri let go"; voice_done(); }
     }
     pthread_mutex_unlock(&g_mu);
     if (!m) return;
@@ -367,11 +405,16 @@ bool voice_key(void *self, const std::shared_ptr<vsomeip::message> &msg)
             } else snprintf(note, sizeof note, "voice left to BMW: longest gap %ld ms", gap);
         }
     } else if (k.state == V_WAIT && v == 0) {          // let go early: the HMI gets it as the start of a hold
-        k.state = V_SIRI; k.due = now + VOICE_SIRI_MS;
+        k.state = V_SIRI; k.due = now + VOICE_SIRI_MS; k.from = now; k.again = false;
         held = true;
         snprintf(note, sizeof note, "voice short: hold to the HMI (Siri)");
     } else {                                           // repeats, and whatever comes while the HMI is being told
         hide = true;
+        if (k.state == V_SIRI && v == 1 && !was && !k.again) {
+            k.again = true;
+            const long stop = k.from + VOICE_STOP_MS;
+            if (stop < k.due) k.due = stop;            // sent with the next message, at once if that is over
+        }
         if (k.state == V_REST && v == 0) voice_done();
     }
     pthread_mutex_unlock(&g_mu);
@@ -380,14 +423,74 @@ bool voice_key(void *self, const std::shared_ptr<vsomeip::message> &msg)
     return hide;
 }
 
-// true = not for the HMI (the voice key only)
+void send_on(void *self, const std::shared_ptr<vsomeip::message> &m)
+{
+    t_sending = true;
+    try { if (g_real) g_real(self, m); } catch (...) { /* never break the HMI */ }
+    t_sending = false;
+}
+
+// the end of a short tilt: due, or before any other message of the knob (now = true)
+void tilt_tick(void *self, bool now)
+{
+    if (t_sending) return;
+    std::shared_ptr<vsomeip::message> m;
+    pthread_mutex_lock(&g_mu);
+    if (g_tilt.due && g_tilt.self == self && (now || mono_ms() >= g_tilt.due)) { m.swap(*g_tilt.up); g_tilt.due = 0; }
+    pthread_mutex_unlock(&g_mu);
+    if (m) send_on(self, m);
+}
+
+// the knob's own message; true = not for the HMI (now)
+bool tilt(void *self, const std::shared_ptr<vsomeip::message> &msg)
+{
+    if (msg->get_message_type() != vsomeip::message_type_e::MT_NOTIFICATION) return false;
+    std::shared_ptr<vsomeip::payload> pl = msg->get_payload();
+    uint8_t d[16];
+    const uint32_t n = pl ? pl->get_length() : 0;
+    if (n < 5 || n > sizeof d) return false;
+    memcpy(d, static_cast<const vsomeip::payload &>(*pl).get_data(), n);
+    tilt_tick(self, true);
+    const int dir = d[4] == 0 ? 0 : d[4] <= 11 && d[4] % 3 != 0 ? d[4] / 3 + 1 : -1;       // -1: not known, the HMI's
+    std::shared_ptr<vsomeip::message> first;
+    const char *note = 0;
+    bool hide = false, centre = false;
+    pthread_mutex_lock(&g_mu);
+    Tilt &k = g_tilt;
+    const long now = mono_ms();
+    if (!k.down) { k.down = new std::shared_ptr<vsomeip::message>(); k.up = new std::shared_ptr<vsomeip::message>(); }
+    if (dir != k.dir) {
+        const bool early = k.kept && k.self == self && now - k.from < k.hold;
+        if (k.kept && dir == 0) {
+            if (early) {
+                first.swap(*k.down);
+                const long gap = worst_gap(self);
+                if (gap >= 0 && gap <= VOICE_GAP_MS) { *k.up = msg; k.due = now + TILT_TAP_MS; hide = true; }      // else both at once
+                note = "tilt short: to BMW";
+            } else note = "tilt held: kept from BMW";
+        }
+        k.kept = false;
+        k.down->reset();
+        const long hold = dir > 0 ? gate_tilt(dir) : 0;
+        if (hold) { k.kept = true; k.self = self; k.from = now; k.hold = hold; *k.down = msg; hide = true; }
+        k.dir = dir;
+    } else if (k.kept) centre = true;                  // the knob turned, or the car says "long": the rest of it is the HMI's
+    pthread_mutex_unlock(&g_mu);
+    if (note) log_text(note);
+    if (first) send_on(self, first);
+    if (centre) { d[4] = 0; pl->set_data(d, n); }
+    return hide;
+}
+
+// true = not for the HMI (the voice key and the joystick only)
 bool look(void *self, const std::shared_ptr<vsomeip::message> &msg)
 {
     if (!msg) return false;
     uint16_t svc = msg->get_service(), m = msg->get_method();
     if (first_seen(svc, m)) log_msg("new", msg, svc == SVC_CCU);
     if (svc == SVC_WHEEL) { look_wheel(msg, m); return m == EVT_VOICE && voice_key(self, msg); }
-    if (svc != SVC_CCU || m == EVT_ROTARY) return false;
+    if (svc != SVC_CCU) return false;
+    if (m == EVT_ROTARY) return tilt(self, msg);
     if (m != EVT_BUTTONS || msg->get_message_type() != vsomeip::message_type_e::MT_NOTIFICATION) {
         log_msg("ccu", msg, true);
         return false;
@@ -414,14 +517,14 @@ bool look(void *self, const std::shared_ptr<vsomeip::message> &msg)
 
 // For a look in /proc/<HMI>/maps: what this library is.
 extern "C" __attribute__((visibility("default"), used))
-const char nav_buttongate_mode[] = "nav-buttongate 0.2.4: hides a short NAV/MAP/COM/MEDIA press, swaps the voice key, while the gate is fresh";
+const char nav_buttongate_mode[] = "nav-buttongate 0.2.5: hides a short NAV/MAP/COM/MEDIA press, swaps the voice key, keeps a held joystick, while the gate is fresh";
 
 extern "C" void _ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10shared_ptrIN7vsomeip7messageEE(
     void *self, const std::shared_ptr<vsomeip::message> &msg)
 {
     if (!g_real) g_real = reinterpret_cast<handle_proxy_receive_t>(dlsym(RTLD_NEXT, SYM));
     bool hide = false;
-    try { voice_tick(self); hide = look(self, msg); } catch (...) { /* never break the HMI */ }
+    try { voice_tick(self); tilt_tick(self, false); hide = look(self, msg); } catch (...) { /* never break the HMI */ }
     if (g_real && !hide) g_real(self, msg);
 }
 
@@ -429,6 +532,6 @@ __attribute__((constructor)) static void init()
 {
     g_real = reinterpret_cast<handle_proxy_receive_t>(dlsym(RTLD_NEXT, SYM));
     char s[96];
-    snprintf(s, sizeof s, "start nav-buttongate 0.2.4 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
+    snprintf(s, sizeof s, "start nav-buttongate 0.2.5 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
     log_text(s);
 }

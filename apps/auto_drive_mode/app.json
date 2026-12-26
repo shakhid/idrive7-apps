@@ -2,7 +2,7 @@
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode",
   "description": "Switches the drive mode by speed. Tick the checkbox to get everything iDrive Buttons does: see its description. Turn the buttons on in only one of the two apps.",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -39,7 +39,7 @@
       "statusRotaryEncoderState": "rs"
     },
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
-      "_optional": "who has the screen and whether an iPhone is connected (read), and the request for CarPlay's screen on a NAV or MAP press or a hold",
+      "_optional": "who has the screen, whether an iPhone is connected and whether Siri is on (read), and the request for CarPlay's screen on a NAV or MAP press or a hold",
       "_instances": "CarPlayManagerInst1",
       "_methods": [
         "requestProjectedScreen"
@@ -47,7 +47,8 @@
       "_broadcasts": [
         "onScreenChange"
       ],
-      "entryButtonSetup": "rs"
+      "entryButtonSetup": "rs",
+      "projectedSpeechActive": "rs"
     },
     "de.bmw.infotainment.hmi.hmicontext.HMIContext": {
       "_optional": "the screen in front after a NAV or MAP press or a hold (read only)",
