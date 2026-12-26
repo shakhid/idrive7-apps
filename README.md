@@ -11,7 +11,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 1. In MGU Store: **Settings → Add source**, enter `shakhid/idrive7-apps`, channel **Releases**.
 2. Open the **Store** tab (or **Settings → Check now**), pick **Auto Drive Mode**, **iDrive Buttons**, **Turn signals on HUD** or **Cockpit Plus**, **Install**.
 
-## Auto Drive Mode (app 0.5.0)
+## Auto Drive Mode (app 0.5.1)
 
 For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**, for example Hybrid when slow and Sport Individual when faster.
 
@@ -24,7 +24,8 @@ For plug-in hybrids (made for a BMW 530e): **switches the drive mode by speed**,
 * **Sets your mode when the car starts.**
 * **Manual choice wins**: a mode outside your two (for example XtraBoost) is left alone until you are back in one of them, or until the next drive.
 * **Optional: iDrive button assignment**, one tick at the end of the menu, off by default. Tick it and you get everything the iDrive Buttons app does; after that every button starts as the car's own. See the [description of iDrive Buttons](#idrive-buttons). Turn the buttons on in only one of the two apps, otherwise they get in each other's way.
-* **Fast-forward / rewind on hold** (off by default): for a hold set to "Next track" or "Previous track". Hold and let go: another track. Keep holding: the song winds until you let go, as with the keys on the steering wheel, for up to a minute. In CarPlay it may not work. Not in iDrive Buttons yet.
+* **Fast-forward / rewind on hold** (off by default): for a hold set to "Next track" or "Previous track". Hold and let go: another track. Keep holding: the song winds until you let go, as with the keys on the steering wheel, for up to a minute. Works with USB; in CarPlay not always. Not in iDrive Buttons yet.
+* **No iPhone: instead of CarPlay** ("No iPhone: open" in iDrive Buttons): what opens when a button is set to CarPlay and no iPhone is connected. With **No iPhone: works on** set to hold only, the press itself stays BMW's own.
 * **Log**, the last row of the menu: what the app did lately, errors, and how long each step of its start took. "To your phone" shows the whole log as QR codes to photograph, as in Redline. It stays in the car, at most about 128 KB.
 * Runs in the background, doesn't keep the car awake. English and Russian.
 
@@ -88,7 +89,7 @@ Screenshots from the app's demo mode (not photos from the car):
 
 | App | Version | Based on |
 |---|---|---|
-| **Auto Drive Mode**: switches the drive mode by speed, optionally a short press of NAV, MAP, COM or MEDIA and holding a button or the joystick open CarPlay or one of the car's screens: Apps, Sport Displays, Tyre pressure, Trip data, Mobile devices, COM menu (my own app) | 0.5.0 | my own app |
+| **Auto Drive Mode**: switches the drive mode by speed, optionally a short press of NAV, MAP, COM or MEDIA and holding a button or the joystick open CarPlay or one of the car's screens: Apps, Sport Displays, Tyre pressure, Trip data, Mobile devices, COM menu (my own app) | 0.5.1 | my own app |
 | **iDrive Buttons**: a short press or a hold of the controller buttons and the joystick opens CarPlay, Apps or a BMW screen (my own app) | 0.2.5, service 0.2.5 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes**: cluster themes (GT3, M, Vector, Sport, Track, Drag, Rally, Cruise, Ribbon and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
@@ -124,7 +125,7 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 1. В MGU Store: **Settings → Add source**, ввести `shakhid/idrive7-apps`, канал **Releases**.
 2. Вкладка **Store** (или **Settings → Check now**), выбрать **Auto Drive Mode**, **iDrive Buttons**, **Turn signals on HUD** или **Cockpit Plus**, **Install**.
 
-## Auto Drive Mode (приложение 0.5.0)
+## Auto Drive Mode (приложение 0.5.1)
 
 Для подзаряжаемого гибрида (сделано для BMW 530e): **переключает режим движения по скорости**, например Hybrid на малой скорости и Sport Individual на большой.
 
@@ -137,7 +138,8 @@ Apps in this repository by other authors, with a Russian translation added (Clus
 * **Ставит нужный режим при запуске машины.**
 * **Ручной выбор главнее**: режим вне твоей пары (например XtraBoost) не трогает, пока не вернёшься в один из двух режимов, или до следующей поездки.
 * **По желанию: назначение кнопок iDrive**, одна галочка в конце меню, по умолчанию снята. Включи её, и здесь будет всё, что есть в приложении iDrive Buttons; сначала все кнопки остаются как у BMW. Подробности в [описании iDrive Buttons](#idrive-buttons-ru). Включай кнопки только в одной из двух программ, иначе они будут мешать друг другу.
-* **Перемотка при удержании** (сначала выключена): для удержаний, где выбран «Следующий трек» или «Предыдущий трек». Удержали и отпустили: другой трек. Держите дальше: песня перематывается, пока не отпустите, как с кнопок на руле, но не дольше минуты. В CarPlay может не работать. В iDrive Buttons этого пока нет.
+* **Перемотка при удержании** (по умолчанию выключена): для удержаний, где выбран «Следующий трек» или «Предыдущий трек». Отпустили: другой трек. Держите дальше: песня перематывается, пока не отпустите, как с кнопок на руле, но не дольше минуты. Работает с USB, в CarPlay не всегда. В iDrive Buttons этого пока нет.
+* **Без iPhone вместо CarPlay** (в iDrive Buttons «Без iPhone открывать»): что откроется, если кнопка ведёт в CarPlay, а iPhone не подключён. Если выбрать **Без iPhone срабатывает**: «Только удержание», само нажатие остаётся за BMW.
 * **Лог**, последняя строка меню: что программа делала, ошибки и сколько занял каждый шаг запуска. «На телефон» показывает весь лог QR-кодами, которые нужно сфотографировать, как в Redline. Лог остаётся в машине, не больше примерно 128 КБ.
 * Работает в фоне, машине спать не мешает. Английский и русский.
 
@@ -200,7 +202,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 
 | Приложение | Версия | Основа |
 |---|---|---|
-| **Auto Drive Mode** — режим движения переключается по скорости, по желанию короткое нажатие NAV, MAP, COM или MEDIA и удержание кнопки или джойстика открывают CarPlay или экран машины: Apps, Sport Displays, давление в шинах, данные о поездке, «Моб. устройства», меню связи (моё приложение) | 0.5.0 | моё приложение |
+| **Auto Drive Mode** — режим движения переключается по скорости, по желанию короткое нажатие NAV, MAP, COM или MEDIA и удержание кнопки или джойстика открывают CarPlay или экран машины: Apps, Sport Displays, давление в шинах, данные о поездке, «Моб. устройства», меню связи (моё приложение) | 0.5.1 | моё приложение |
 | **iDrive Buttons** — нажатие или удержание кнопок контроллера и джойстика открывает CarPlay, Apps или экран BMW (моё приложение) | 0.2.5, сервис 0.2.5 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes** — темы приборной панели: GT3, M, Вектор, Спорт, Трек, Дрэг, Ралли, Круиз, Лента и другие | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |

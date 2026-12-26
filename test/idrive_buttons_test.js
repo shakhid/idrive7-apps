@@ -443,12 +443,13 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
         assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(ADM, f), 'utf8'), f + ' = apps/auto_drive_mode/' + f));
     const adm = JSON.parse(fs.readFileSync(path.join(ADM, 'app.json'), 'utf8'));
     const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g)
-        .filter((k) => k !== 'windHold');        // only in Auto Drive Mode 0.4.9 until the owner has checked it in the car
+        .filter((k) => k !== 'windHold');        // only in Auto Drive Mode 0.4.9 until the owner wants it here
     assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled'].concat(rows));
     assert.deepStrictEqual(spec.screens[0].settings.filter((x) => typeof x === 'string'), spec.settings.map((x) => x.key), 'every setting is in the menu');
     assert.deepStrictEqual(spec.screens[0].settings.slice(-2), [['button', 'BTN_RESET_KEYS', 'Reset buttons'], ['button', 'BTN_LOG', 'Log']]);
     spec.settings.slice(1).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset;
         if (x.key === 'navCarplay' || x.key === 'mapCarplay') { assert.strictEqual(x.default, 'carplay', x.key + ': a fresh install, as before'); y.default = 'carplay'; }
+        if (x.key === 'noPhone') { assert.strictEqual(y.label, 'No iPhone: instead of CarPlay'); y.label = x.label; }      // the name of 0.5.1, not here yet
         assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
     Object.keys(spec.signals).forEach((i) => { const a = Object.assign({}, adm.signals[i]); assert.deepStrictEqual(spec.signals[i], a, i); });
     const comps = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;

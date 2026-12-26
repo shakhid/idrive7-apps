@@ -54,9 +54,6 @@ const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 // the settings of the keys and the knob: in the menu only while "keys" is on
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
     'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
-// the lines under some of them that say what they do (0.4.9), shown and hidden with them. Rows of the button kind without an
-// action: text rows cannot have the cursor, it jumped over them and the menu felt late (the owner, 0.4.9)
-const KEY_NOTES = ['NOTE_WIND', 'NOTE_WIND_CP', 'NOTE_NOPHONE', 'NOTE_NOPHONEWHEN'];
 
 function background(bg) {
     const { settings, signals } = bg;
@@ -145,7 +142,6 @@ mgu.run({
         const ui = ctx.ui;
         const bgx = ctx.background;
         const showKeys = () => Promise.all(KEY_ROWS.map((k) => ui.visible('SET_' + k.toUpperCase(), ctx.settings.get('keys') === true))
-            .concat(KEY_NOTES.map((n) => ui.visible(n, ctx.settings.get('keys') === true)))
             .concat(ui.visible('BTN_RESET_KEYS', ctx.settings.get('keys') === true)));
         wireReset(ui, () => { if (bgx) bgx.resetKeys('menu'); });
         ctx.settings.onChange((key) => { if (key === 'keys') showKeys(); });
@@ -161,7 +157,9 @@ mgu.run({
             writing = true;
             const lines = statusLines(bgx.ctrl.status()), was = written;
             written = lines;
-            return Promise.all(['STATUS', 'LAST'].map((n, i) => (lines[i] !== was[i] ? ui.text(n, lines[i]) : null)))
+            // the second line is there only with a text in it: no empty row under the first (0.5.1)
+            const second = !!lines[1] !== !!was[1] || !was.length ? ui.visible('LAST', !!lines[1]) : null;
+            return Promise.all(['STATUS', 'LAST'].map((n, i) => (lines[i] !== was[i] ? ui.text(n, lines[i]) : null)).concat(second))
                 .catch(() => { written = []; })
                 .then(() => { writing = false; if (again) { again = false; return show(); } return null; });
         };
