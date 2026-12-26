@@ -36,7 +36,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.3.5';
+const VERSION = '0.3.6';
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
 const RECORD_LIMITS = { maxBytes: 512 * 1024, maxMs: 15 * 60 * 1000 };
 
@@ -89,7 +89,7 @@ async function run(deps) {
     const showing = (t) => t < showUntil && blinker.direction() === 'none';
 
     const middleData = (t) => ({ clock: clock.text(), outside: outside && t - outside.at < cardata.TEMP_MS ? outside.c : null,
-        range: range.value(), hold: hold === 'holding' });
+        range: range.value(), petrol: range.petrol(), electric: range.electric(), hold: hold === 'holding' });
 
     /* the picture between the arrows, centred on the pair p; with the arrows only: while a turn signal or "show" is on */
     function placeMiddle(t, p) {
@@ -254,9 +254,9 @@ async function run(deps) {
     /* the first value of each logged as the car sends it (to compare with the cluster), the others in a recording only */
     const rangeSeen = {};
     const onRange = (field, set) => (v) => {
-        const before = JSON.stringify(range.value());
+        const all = () => JSON.stringify([range.value(), range.petrol(), range.electric()]), before = all();
         set(v);
-        const line = 'range ' + field + ': ' + JSON.stringify(v), after = JSON.stringify(range.value());
+        const line = 'range ' + field + ': ' + JSON.stringify(v), after = all();
         if (!rangeSeen[field]) { rangeSeen[field] = true; log(line); } else if (after !== before) trace(line);
         if (after !== before) update();
     };

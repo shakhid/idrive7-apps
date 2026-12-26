@@ -173,7 +173,7 @@
       "path": "third_party/asloocod-mgu-apps/apps/vr_hud_turn",
       "title": "Turn signals on HUD",
       "requires": {
-        "vr-hud-turn": "0.3.5"
+        "vr-hud-turn": "0.3.6"
       },
       "build": {
         "python": "ru/build_auto.py",

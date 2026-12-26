@@ -1,7 +1,7 @@
 'use strict';
 /*
- * middle.js - what stands between the arrows: a top and a bottom row, each the time, the outside temperature, the
- * range or nothing. The top row is level with the arrows, the bottom one under it, smaller and thinner; or both side by
+ * middle.js - what stands between the arrows: a top and a bottom row, each the time, the outside temperature, a
+ * range (petrol and electricity together, or one of them) or nothing. The top row is level with the arrows, the bottom one under it, smaller and thinner; or both side by
  * side; a row alone is level with the arrows. When it is cold a snowflake stands before the temperature (in ice blue), or
  * at the bottom row where no temperature is shown. While Auto Hold holds the car an "A" in a ring takes the bottom row.
  * It is a picture of its own (an image layer, hud.js); the arrows stay the shader's. Black is see-through on the glass,
@@ -18,7 +18,8 @@ const zlib = require('zlib');
 const FONT = require('./glyphs.json');
 
 const IW = 400, IH = 160;
-const ROWS = ['time', 'temp', 'range', 'off'];
+const RANGES = ['range', 'petrol', 'electric'];
+const ROWS = ['time', 'temp'].concat(RANGES, 'off');
 const FROST_C = 3;
 const ICE = [0.7, 0.89, 1], HOLD = [0, 0.85, 0.3];
 const COLORS = { white: [1, 1, 1], gray: [0.45, 0.47, 0.48] };
@@ -57,9 +58,10 @@ const scalesOf = (app) => [share(app && app.top_scale), share(app && app.bottom_
 /* from the first line's middle to the second's: half a digit of each and the room between them, which grows with both */
 const stepOf = (k) => (TOP * k[0] + UNDER * k[1]) * CAP / 2 + (LINE_STEP - (TOP + UNDER) * CAP / 2) * (k[0] + k[1]) / 2;
 
-/* data: { clock: 'HH:MM' | null, outside: °C | null, range: { n, unit } | null, hold: true while Auto Hold holds the car } */
+/* data: { clock: 'HH:MM' | null, outside: °C | null, range, petrol, electric: { n, unit } | null, hold: true while Auto Hold holds the car } */
 function viewOf(app, data) {
-    const what = rowsOf(app), text = { time: data.clock || null, temp: tempText(data.outside), range: rangeText(data.range), off: false };
+    const what = rowsOf(app), text = { time: data.clock || null, temp: tempText(data.outside), off: false };
+    RANGES.forEach((r) => { text[r] = rangeText(data[r]); });
     const cold = !!app && app.frost !== false && typeof data.outside === 'number' && data.outside <= FROST_C;
     const rows = what.map((w) => text[w]), temp = what.indexOf('temp') >= 0;
     const view = { layout: app && app.layout === 'one' && what.indexOf('off') < 0 ? 'one' : 'two', what, rows,
@@ -94,7 +96,7 @@ function linesOf(view, k) {
     }
     // the top row empty by choice: the bottom one stands level with the arrows
     if (view.what[0] === 'off') {
-        const size = (view.what[1] === 'time' || view.what[1] === 'range' ? TOP : ALONE) * k[1];
+        const size = (view.what[1] === 'temp' || view.what[1] === 'off' ? ALONE : TOP) * k[1];
         return [{ size, parts: rowParts(view, 1, size, 'bold') }];
     }
     const size = (view.what[1] === 'off' && view.what[0] === 'temp' ? ALONE : TOP) * k[0], top = { size, parts: rowParts(view, 0, size, 'bold') };
@@ -108,15 +110,19 @@ function widthOf(app, data) {
     const frost = !!app && app.frost !== false, hold = !!app && app.hold !== false;
     if (off && !frost && !hold) return 0;
     // every digit is as wide as the next; a range under 100 takes the room of three
-    const range = data.range ? { n: Math.max(100, data.range.n), unit: data.range.unit } : null;
+    const ranges = {}, some = {};
+    RANGES.forEach((r) => {
+        ranges[r] = data[r] ? { n: Math.max(100, data[r].n), unit: data[r].unit } : null;
+        some[r] = { n: 100, unit: 'km' };
+    });
     const views = [];
     if (off) {
         // nothing but the signs that come and go: the room for either, all the time
         if (frost) views.push({ layout: 'two', what, rows: [false, false], flake: [false, true], hold: false });
         if (hold) views.push({ layout: 'two', what, rows: [false, false], flake: [false, false], hold: true });
     } else {
-        const full = Object.assign({}, data, { clock: '00:00', range });
-        views.push(viewOf(app, Object.assign({}, full, { hold: false })) || viewOf(app, { clock: '00:00', outside: 10, range: { n: 100, unit: 'km' } }));
+        const full = Object.assign({}, data, { clock: '00:00' }, ranges);
+        views.push(viewOf(app, Object.assign({}, full, { hold: false })) || viewOf(app, Object.assign({ clock: '00:00', outside: 10 }, some)));
         // the sign alone in the bottom row can be wider than the row above it
         if (what[1] === 'off' && hold) views.push(viewOf(app, Object.assign({}, full, { hold: true })));
         // (what is shown now too: Auto Hold beside the time with no temperature known is wider)
