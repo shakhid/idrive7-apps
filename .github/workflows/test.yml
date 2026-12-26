@@ -55,7 +55,9 @@ jobs:
         run: node test/hud_turn_test.js
 
       - name: Auto Drive Mode test
-        run: node test/auto_drive_mode_test.js
+        run: |
+          node test/auto_drive_mode_test.js
+          node test/auto_drive_mode_basic_test.js
 
       - name: CarPlay Turn Widget test
         run: node test/carplay_turn_test.js

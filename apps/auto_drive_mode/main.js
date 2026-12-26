@@ -1,6 +1,6 @@
 'use strict';
 /*
- * auto_drive_mode - "Auto Drive Mode" for a BMW plug-in hybrid with an MGU (iDrive 7): the driving mode by speed, for
+ * auto_drive_mode - "Auto Drive Mode X" (up to 0.5.1 "Auto Drive Mode"; the drive mode alone: apps/auto_drive_mode_basic) for a BMW plug-in hybrid with an MGU (iDrive 7): the driving mode by speed, for
  * example Hybrid at low speed and Sport Individual above 30 km/h. The settings are the app's screen; the work is
  * done in the background, started with the car (app.json autostart), with or without the screen opened.
  *

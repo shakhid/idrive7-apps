@@ -1,7 +1,7 @@
 {
   "id": "idrive_buttons",
   "title": "iDrive Buttons",
-  "description": "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
+  "description": "Assigns the iDrive buttons: a press or a hold opens CarPlay, Apps or a BMW screen. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Auto Drive Mode X has all of this too: don't install both.",
   "version": "0.2.6",
   "autostart": true,
   "license": "MIT",
