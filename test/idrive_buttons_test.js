@@ -442,7 +442,8 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
     ['applog.js', 'qrpage.js', 'buttons.js', 'carplay.js', 'holds.js', 'nophone.js', 'gate.js', 'keyreset.js', 'screens.js', 'trace.js', 'tracks.js'].forEach((f) =>
         assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(ADM, f), 'utf8'), f + ' = apps/auto_drive_mode/' + f));
     const adm = JSON.parse(fs.readFileSync(path.join(ADM, 'app.json'), 'utf8'));
-    const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
+    const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g)
+        .filter((k) => k !== 'windHold');        // only in Auto Drive Mode 0.4.9 until the owner has checked it in the car
     assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled'].concat(rows));
     assert.deepStrictEqual(spec.screens[0].settings.filter((x) => typeof x === 'string'), spec.settings.map((x) => x.key), 'every setting is in the menu');
     assert.deepStrictEqual(spec.screens[0].settings.slice(-2), [['button', 'BTN_RESET_KEYS', 'Reset buttons'], ['button', 'BTN_LOG', 'Log']]);

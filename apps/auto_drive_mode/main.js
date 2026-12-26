@@ -53,7 +53,9 @@ const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
 const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 // the settings of the keys and the knob: in the menu only while "keys" is on
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
-    'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
+    'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
+// the lines under some of them that say what they do (0.4.9): text only, shown and hidden with them
+const KEY_NOTES = ['NOTE_WIND', 'NOTE_WIND_CP', 'NOTE_NOPHONE', 'NOTE_NOPHONEWHEN'];
 
 function background(bg) {
     const { settings, signals } = bg;
@@ -142,6 +144,7 @@ mgu.run({
         const ui = ctx.ui;
         const bgx = ctx.background;
         const showKeys = () => Promise.all(KEY_ROWS.map((k) => ui.visible('SET_' + k.toUpperCase(), ctx.settings.get('keys') === true))
+            .concat(KEY_NOTES.map((n) => ui.visible(n, ctx.settings.get('keys') === true)))
             .concat(ui.visible('BTN_RESET_KEYS', ctx.settings.get('keys') === true)));
         wireReset(ui, () => { if (bgx) bgx.resetKeys('menu'); });
         ctx.settings.onChange((key) => { if (key === 'keys') showKeys(); });

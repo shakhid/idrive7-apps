@@ -2,7 +2,7 @@
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode",
   "description": "Switches the drive mode by speed. Tick the checkbox to get everything iDrive Buttons does: see its description. Turn the buttons on in only one of the two apps.",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -90,7 +90,15 @@
         "keys",
         "navCarplay", "mapCarplay", "comPress", "mediaPress", "carplaySecond",
         "navHold", "mapHold", "menu", "com", "media", "menuHold",
-        "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold", "voiceKey", "noPhone", "noPhoneWhen",
+        "knobUp", "knobDown", "knobLeft", "knobRight", "knobHold",
+        "windHold",
+        ["text", "NOTE_WIND", "Let go: another track. Keep holding: fast-forward"],
+        ["text", "NOTE_WIND_CP", "May not work in CarPlay"],
+        "voiceKey",
+        "noPhone",
+        ["text", "NOTE_NOPHONE", "If the button opens CarPlay and no iPhone is connected"],
+        "noPhoneWhen",
+        ["text", "NOTE_NOPHONEWHEN", "Hold only: the press itself stays BMW's own"],
         ["button", "BTN_RESET_KEYS", "Reset buttons"],
         ["button", "BTN_LOG", "Log"]
       ],
@@ -578,6 +586,12 @@
       "default": "700",
       "reset": 1,
       "options": [["300", "300"], ["400", "400"], ["500", "500"], ["600", "600"], ["700", "700 (recommended)"], ["800", "800"], ["900", "900"], ["1000", "1000"], ["1200", "1200"], ["1500", "1500"]]
+    },
+    {
+      "key": "windHold",
+      "label": "Fast-forward / rewind on hold",
+      "type": "bool",
+      "default": false
     },
     {
       "key": "voiceKey",
