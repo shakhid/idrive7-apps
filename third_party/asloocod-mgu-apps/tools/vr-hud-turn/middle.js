@@ -1,11 +1,14 @@
 'use strict';
 /*
- * middle.js - what stands between the arrows: the time level with the arrows and the outside temperature under
- * it, smaller and thinner (or both side by side, or one of them), a snowflake and the temperature in ice blue when it is cold, an "A" in a ring in the temperature's place while Auto Hold holds the car (under the time where only the time is shown).
+ * middle.js - what stands between the arrows: a top and a bottom row, each the time, the outside temperature, the
+ * range or nothing. The top row is level with the arrows, the bottom one under it, smaller and thinner; or both side by
+ * side; a row alone is level with the arrows. When it is cold a snowflake stands before the temperature (in ice blue), or
+ * at the bottom row where no temperature is shown. While Auto Hold holds the car an "A" in a ring takes the bottom row.
  * It is a picture of its own (an image layer, hud.js); the arrows stay the shader's. Black is see-through on the glass,
  * so a lower brightness is a darker colour.
  *
- *   viewOf(app, data)     -> what to show: { mode, clock, temp, frost, hold }, or null: nothing
+ *   viewOf(app, data)     -> what to show: { layout, rows: [top, bottom] (the text, null: not known, false: nothing
+ *                            chosen), what: [top, bottom], flake: [top, bottom], hold }, or null: nothing
  *   widthOf(app, data)    -> the room it takes between the arrows, px (0: the middle is off); the same for every time of
  *                            day and for Auto Hold, so the arrows do not move with them
  *   draw(app, view, at)   -> the picture, RGBA, IW x IH, the middle at.dx px right of and at.dy px below the picture's own
@@ -15,14 +18,16 @@ const zlib = require('zlib');
 const FONT = require('./glyphs.json');
 
 const IW = 400, IH = 160;
-const MODES = ['two', 'one', 'time', 'temp', 'frost', 'off'];
+const ROWS = ['time', 'temp', 'range', 'off'];
 const FROST_C = 3;
 const ICE = [0.7, 0.89, 1], HOLD = [0, 0.85, 0.3];
 const COLORS = { white: [1, 1, 1], gray: [0.45, 0.47, 0.48] };
-/* px at 100 %: the letters' size (the time, alone or above; the temperature under it; both in one line; the temperature
- * or the snowflake alone), how far the second line's middle is under the first's; a digit's height as a share of its size.
- * The time and the temperature are scaled each by its own setting (scalesOf). */
-const TIME = 38, UNDER = 26, ONE = 32, ALONE = 35, LINE_STEP = 36, CAP = 45 / 64;
+/* px at 100 %: the letters' size (the top row; the bottom one under it; both in one line; the temperature or the
+ * snowflake alone), how far the second line's middle is under the first's; a digit's height as a share of its size.
+ * Each row is scaled by its own setting (scalesOf). */
+const TOP = 38, UNDER = 26, ONE = 32, ALONE = 35, LINE_STEP = 36, CAP = 45 / 64;
+/* one line is made smaller to stay this narrow: with the arrows it then fills what the HUD shows of the canvas */
+const LINE_MAX = 290;
 const SEP = ' · ', SPACE = 0.25;
 
 const alpha = {};
@@ -41,69 +46,83 @@ function tempText(c) {
     return (c < 0 && r > 0 ? '–' : '+') + r + '°';
 }
 
-const modeOf = (app) => (app && MODES.indexOf(app.middle) >= 0 ? app.middle : 'off');
-const hasTime = (m) => m === 'two' || m === 'one' || m === 'time';
-const hasTemp = (m) => m === 'two' || m === 'one' || m === 'temp';
-const share = (v) => (Number.isInteger(v) ? v : 100) / 100;
-/* { time, temp }: the driver's sizes, 1 = 100 %; the snowflake and Auto Hold's sign go with the temperature */
-const scalesOf = (app) => ({ time: share(app && app.time_scale), temp: share(app && app.temp_scale) });
-/* from the first line's middle to the second's: half a digit of each and the room between them, which grows with both */
-const stepOf = (k) => (TIME * k.time + UNDER * k.temp) * CAP / 2 + (LINE_STEP - (TIME + UNDER) * CAP / 2) * (k.time + k.temp) / 2;
+/* { n, unit: 'km' | 'mi' } -> '480 km', or null */
+const rangeText = (r) => (r && Number.isInteger(r.n) ? r.n + ' ' + r.unit : null);
 
-/* data: { clock: 'HH:MM' | null, outside: °C | null, hold: true while Auto Hold holds the car } */
+const rowOf = (v) => (ROWS.indexOf(v) >= 0 ? v : 'off');
+const rowsOf = (app) => [rowOf(app && app.top), rowOf(app && app.bottom)];
+const share = (v) => (Number.isInteger(v) ? v : 100) / 100;
+/* [top, bottom]: the driver's sizes, 1 = 100 %; Auto Hold's sign goes with the bottom row */
+const scalesOf = (app) => [share(app && app.top_scale), share(app && app.bottom_scale)];
+/* from the first line's middle to the second's: half a digit of each and the room between them, which grows with both */
+const stepOf = (k) => (TOP * k[0] + UNDER * k[1]) * CAP / 2 + (LINE_STEP - (TOP + UNDER) * CAP / 2) * (k[0] + k[1]) / 2;
+
+/* data: { clock: 'HH:MM' | null, outside: °C | null, range: { n, unit } | null, hold: true while Auto Hold holds the car } */
 function viewOf(app, data) {
-    const mode = modeOf(app);
-    if (mode === 'off') return null;
-    const cold = typeof data.outside === 'number' && data.outside <= FROST_C;
-    if (mode === 'frost') return cold ? { mode, clock: null, temp: null, frost: true, hold: false } : null;
-    const hold = app.hold !== false && !!data.hold;
-    const clock = hasTime(mode) ? data.clock || null : null;
-    const temp = hasTemp(mode) ? tempText(data.outside) : null;
-    if (!clock && !temp && !hold) return null;
-    return { mode, clock, temp, frost: temp !== null && cold && app.frost !== false, hold };
+    const what = rowsOf(app), text = { time: data.clock || null, temp: tempText(data.outside), range: rangeText(data.range), off: false };
+    const cold = !!app && app.frost !== false && typeof data.outside === 'number' && data.outside <= FROST_C;
+    const rows = what.map((w) => text[w]), temp = what.indexOf('temp') >= 0;
+    const view = { layout: app && app.layout === 'one' && what.indexOf('off') < 0 ? 'one' : 'two', what, rows,
+        flake: [cold && what[0] === 'temp', cold && (what[1] === 'temp' || !temp)], hold: !!app && app.hold !== false && !!data.hold };
+    return rows.some(Boolean) || view.flake[1] || view.hold ? view : null;
 }
 
 /* the pieces of a line, left to right: { w, size, kind, text, font, cold } */
 const textPart = (text, size, font, cold) => ({ kind: 'text', size, text, font, cold: !!cold, w: textWidth(text, size, font) });
 const flakeR = (size) => size * CAP * 0.5;
 const ringR = (size) => size * 0.52;
-/* the temperature, or Auto Hold's sign in the room it takes, so the time beside it stays where it is */
-function tempParts(view, size, font) {
-    const out = [];
-    if (view.frost) out.push({ kind: 'flake', size, w: 2 * flakeR(size) + size * 0.25 });
-    if (view.temp) out.push(textPart(view.temp, size, font, view.frost));
-    if (view.hold) return [{ kind: 'hold', size, w: Math.max(2 * ringR(size), sum(out)) }];
-    return out;
-}
 const sum = (parts) => parts.reduce((w, p) => w + p.w, 0);
+
+/* row n: its writing with the snowflake; at the bottom Auto Hold's sign in the room it takes, so nothing moves */
+function rowParts(view, n, size, font) {
+    const out = [], text = view.rows[n];
+    if (view.flake[n]) out.push({ kind: 'flake', size, w: 2 * flakeR(size) + (text ? size * 0.25 : 0) });
+    if (text) out.push(textPart(text, size, font, view.flake[n] && view.what[n] === 'temp'));
+    return n === 1 && view.hold ? [{ kind: 'hold', size, w: Math.max(2 * ringR(size), sum(out)) }] : out;
+}
 
 /* the view's lines: [{ size, parts }], one or two (size: of its digits); k: scalesOf */
 function linesOf(view, k) {
-    if (view.mode === 'frost') return [{ size: ALONE * k.temp, parts: [{ kind: 'flake', size: ALONE * k.temp, w: 2 * flakeR(ALONE * k.temp) }] }];
-    const time = (size) => (view.clock ? [textPart(view.clock, size, 'bold')] : []);
-    if (view.mode === 'two' || (view.mode === 'time' && view.hold)) {
-        return [{ size: TIME * k.time, parts: time(TIME * k.time) }, { size: UNDER * k.temp, parts: tempParts(view, UNDER * k.temp, 'regular') }];
+    if (view.layout === 'one') {
+        const line = (f) => {
+            const a = rowParts(view, 0, ONE * k[0] * f, 'bold'), b = rowParts(view, 1, ONE * k[1] * f, 'bold');
+            const size = ONE * f * (a.length && b.length ? Math.min(k[0], k[1]) : a.length ? k[0] : k[1]);
+            return { size, parts: a.concat(a.length && b.length ? [textPart(SEP, size, 'bold')] : [], b) };
+        };
+        const full = line(1), w = sum(full.parts);
+        return [w > LINE_MAX ? line(LINE_MAX / w) : full];
     }
-    const base = { one: ONE, time: TIME, temp: ALONE }[view.mode], a = time(base * k.time), b = tempParts(view, base * k.temp, 'bold');
-    const size = base * (a.length && b.length ? Math.min(k.time, k.temp) : a.length ? k.time : k.temp);
-    const sep = a.length && b.length ? [textPart(SEP, size, 'bold')] : [];
-    return [{ size, parts: a.concat(sep, b) }];
+    // the top row empty by choice: the bottom one stands level with the arrows
+    if (view.what[0] === 'off') {
+        const size = (view.what[1] === 'time' || view.what[1] === 'range' ? TOP : ALONE) * k[1];
+        return [{ size, parts: rowParts(view, 1, size, 'bold') }];
+    }
+    const size = (view.what[1] === 'off' && view.what[0] === 'temp' ? ALONE : TOP) * k[0], top = { size, parts: rowParts(view, 0, size, 'bold') };
+    return view.what[1] === 'off' && !view.flake[1] && !view.hold ? [top] : [top, { size: UNDER * k[1], parts: rowParts(view, 1, UNDER * k[1], 'regular') }];
 }
 
-/* with the time only there is no temperature: Auto Hold's sign under it goes with the time */
-function sizesFor(app) {
-    const k = scalesOf(app);
-    return modeOf(app) === 'time' ? { time: k.time, temp: k.time } : k;
-}
+const widest = (view, k) => Math.max.apply(null, linesOf(view, k).map((l) => sum(l.parts)));
 
 function widthOf(app, data) {
-    const mode = modeOf(app);
-    if (mode === 'off') return 0;
-    const full = mode === 'frost' ? { mode, frost: true }
-        : viewOf(app, { clock: '00:00', outside: data.outside, hold: false }) || { mode, temp: '+00°' };
-    // (what is shown now too: Auto Hold beside the time with no temperature known is wider)
-    const views = [full, viewOf(app, Object.assign({}, data, { clock: data.clock ? '00:00' : null }))].filter(Boolean);
-    return Math.ceil(Math.max.apply(null, views.map((v) => Math.max.apply(null, linesOf(v, sizesFor(app)).map((l) => sum(l.parts))))));
+    const what = rowsOf(app), k = scalesOf(app), off = what[0] === 'off' && what[1] === 'off';
+    const frost = !!app && app.frost !== false, hold = !!app && app.hold !== false;
+    if (off && !frost && !hold) return 0;
+    // every digit is as wide as the next; a range under 100 takes the room of three
+    const range = data.range ? { n: Math.max(100, data.range.n), unit: data.range.unit } : null;
+    const views = [];
+    if (off) {
+        // nothing but the signs that come and go: the room for either, all the time
+        if (frost) views.push({ layout: 'two', what, rows: [false, false], flake: [false, true], hold: false });
+        if (hold) views.push({ layout: 'two', what, rows: [false, false], flake: [false, false], hold: true });
+    } else {
+        const full = Object.assign({}, data, { clock: '00:00', range });
+        views.push(viewOf(app, Object.assign({}, full, { hold: false })) || viewOf(app, { clock: '00:00', outside: 10, range: { n: 100, unit: 'km' } }));
+        // the sign alone in the bottom row can be wider than the row above it
+        if (what[1] === 'off' && hold) views.push(viewOf(app, Object.assign({}, full, { hold: true })));
+        // (what is shown now too: Auto Hold beside the time with no temperature known is wider)
+        views.push(viewOf(app, Object.assign({}, full, { clock: data.clock ? '00:00' : null })));
+    }
+    return Math.ceil(Math.max.apply(null, views.filter(Boolean).map((v) => widest(v, k))) - 1e-6);
 }
 
 /* ---- drawing ---- */
@@ -184,8 +203,8 @@ function draw(app, view, at, arrows) {
     const lit = (c) => c.map((v) => v * k);
     const text = lit(app.text_color === 'arrows' && arrows ? arrows : COLORS[app.text_color] || COLORS.white);
     // the first line is level with the arrows, the second one under it; or (text_level 'both') the two lines' middle is
-    const sizes = sizesFor(app), step = stepOf(sizes), lines = linesOf(view, sizes);
-    const up = view.mode === 'two' && app.text_level === 'both' && lines.every((l) => l.parts.length)
+    const sizes = scalesOf(app), step = stepOf(sizes), lines = linesOf(view, sizes);
+    const up = app.text_level === 'both' && view.what.indexOf('off') < 0 && lines.length === 2 && lines.every((l) => l.parts.length)
         ? (step + (lines[1].size - lines[0].size) * CAP / 2) / 2 : 0;
     lines.forEach((l, n) => {
         const mid = IH / 2 + at.dy - up + n * step;
@@ -200,4 +219,4 @@ function draw(app, view, at, arrows) {
     return px;
 }
 
-module.exports = { IW, IH, MODES, FROST_C, tempText, viewOf, widthOf, linesOf, draw };
+module.exports = { IW, IH, ROWS, FROST_C, LINE_MAX, tempText, viewOf, widthOf, linesOf, draw };
