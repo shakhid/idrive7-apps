@@ -48,7 +48,7 @@ function rig(settings, opts) {
     const sent = [], logs = [];
     const r = { sent, logs, cfg, deaf: !!opts.deaf };
     r.c = logic.createController({
-        get: (k) => cfg[k], now: () => t, log: (l) => { logs.push(l); LOGGED.add(l); }, changed: () => {},
+        get: (k) => cfg[k], learnt: (k) => { cfg._kind = k; }, now: () => t, log: (l) => { logs.push(l); LOGGED.add(l); }, changed: () => {},
         setTimeout: (fn, ms) => { const x = { fn, at: t + ms, live: true }; timers.push(x); return x; },
         clearTimeout: (x) => { if (x) x.live = false; },
         send: (m) => { sent.push(m); if (!r.deaf) r.later = m; return Promise.resolve(); },
@@ -332,10 +332,56 @@ test('a head unit that starts while the car is already moving does not run the s
     assert.deepStrictEqual(r.sent, ['PHEV_SPORT_INDIVIDUAL']);   // only the speed rule, not the start step
 });
 
-test('not a plug-in hybrid, or disabled: nothing', () => {
-    const a = rig({ delay: 0, low: 'PHEV_ELECTRIC_STANDARD' });
-    a.state(2); a.mode('COMFORT_STANDARD'); a.speed(0); a.state(8); a.state(10); a.wait(10000); a.speed(90);
-    assert.deepStrictEqual(a.sent, []);
+/* a BMW that is not a plug-in hybrid starts in Comfort */
+const ordinary = (r, mode) => { r.state(2); r.mode(mode || 'COMFORT'); r.speed(0); r.state(8); r.state(10); };
+
+test('another BMW: Comfort and Sport by speed, with the default settings too', () => {
+    const r = rig({ low: 'COMFORT', high: 'PHEV_SPORT_STANDARD' });
+    ordinary(r); r.wait(10000);
+    assert.strictEqual(r.c.status().kind, 'ordinary'); assert.strictEqual(r.cfg._kind, 'ordinary');
+    r.speed(40); r.wait(2100); r.speed(10); r.wait(2100);
+    assert.deepStrictEqual(r.sent, ['SPORT_DYNAMIC', 'COMFORT']);
+    r.mode('SPORT_EXPERT'); r.wait(1000); r.speed(60); r.wait(5000);
+    assert.strictEqual(r.c.status().manual, true, 'the driver chose Sport Plus');
+    assert.strictEqual(r.sent.length, 2);
+    const d = rig(); ordinary(d); d.wait(10000); d.speed(40); d.wait(2100); d.speed(0); d.wait(2100);
+    assert.deepStrictEqual(d.sent, ['SPORT_INDIVIDUAL', 'COMFORT'], 'Hybrid counts as Comfort');
+});
+
+test('another BMW: each choice of the menu is one of its own modes, or none and nothing is sent', () => {
+    const own = {};
+    spec.settings.find((s) => s.key === 'high').options.forEach((o) => { own[o[1]] = [logic.ownMode(o[0], 'ordinary'), logic.ownMode(o[0], 'hybrid')]; });
+    assert.deepStrictEqual(own, { Hybrid: ['COMFORT', 'PHEV_HYBRID_STANDARD'], 'Hybrid Eco Pro': ['ECO_PRO_EFFICIENT', 'PHEV_HYBRID_ECO'], 'Hybrid Comfort': ['COMFORT', 'PHEV_HYBRID_COMFORT'],
+        Electric: [null, 'PHEV_ELECTRIC_STANDARD'], 'Electric Individual': [null, 'PHEV_ELECTRIC_INDIVIDUAL'], 'Battery Control': [null, 'PHEV_BATTERYCONTROL'],
+        'Eco Pro': ['ECO_PRO_EFFICIENT', null], Comfort: ['COMFORT', null], 'Comfort Plus': ['COMFORT_PLUS', null], 'Comfort Individual': ['COMFORT_INDIVIDUAL', null], Adaptive: ['ADAPTIVE', 'ADAPTIVE'],
+        Sport: ['SPORT_DYNAMIC', 'PHEV_SPORT_STANDARD'], 'Sport Individual': ['SPORT_INDIVIDUAL', 'PHEV_SPORT_INDIVIDUAL'], 'Sport Plus / XtraBoost': ['SPORT_EXPERT', 'PHEV_SPORT_PLUS'] });
+    const a = rig({ delay: 0, low: 'PHEV_ELECTRIC_STANDARD' }); ordinary(a); a.wait(10000); a.speed(90); a.speed(0); a.wait(30000);
+    assert.deepStrictEqual(a.sent, []); assert.strictEqual(a.c.status().missing, 'PHEV_ELECTRIC_STANDARD');
+    const h = rig({ delay: 0, high: 'COMFORT_PLUS' }); h.drive(); h.speed(90); h.wait(30000);
+    assert.deepStrictEqual(h.sent, [], 'a hybrid has no Comfort Plus'); assert.strictEqual(h.c.status().missing, 'COMFORT_PLUS');
+});
+
+test('another BMW: the start mode, at once when the kind is known from the last drive', () => {
+    const r = rig({ low: 'ECO_PRO_EFFICIENT', high: 'COMFORT' });
+    ordinary(r); r.wait(7000); assert.deepStrictEqual(r.sent, []);
+    r.wait(2000); assert.deepStrictEqual(r.sent, ['ECO_PRO_EFFICIENT']);
+    const k = rig({ low: 'ECO_PRO_EFFICIENT', high: 'COMFORT', _kind: 'ordinary' });
+    ordinary(k); k.wait(1100); assert.deepStrictEqual(k.sent, ['ECO_PRO_EFFICIENT']);
+});
+
+test('a plug-in hybrid is never taken for another BMW: an ordinary mode at its start, Adaptive, a saved kind', () => {
+    const r = rig({ delay: 0 });
+    ordinary(r); r.speed(50); r.wait(3000); assert.deepStrictEqual(r.sent, [], 'not known yet');
+    r.mode('PHEV_HYBRID_STANDARD'); r.wait(3000);
+    assert.deepStrictEqual([r.c.status().kind, r.sent], ['hybrid', ['PHEV_SPORT_INDIVIDUAL']]);
+    const a = rig({ delay: 0 }); ordinary(a, 'ADAPTIVE'); a.wait(20000); a.speed(50); a.wait(9000);
+    assert.deepStrictEqual([a.c.status().kind, a.sent], [null, []], 'Adaptive is on both');
+    const s = rig({ delay: 0, _kind: 'hybrid' }); ordinary(s); s.wait(20000);
+    assert.strictEqual(s.c.status().kind, 'hybrid');
+    const w = rig({ delay: 0, _kind: 'ordinary' }); w.drive(); assert.strictEqual(w.cfg._kind, 'hybrid', 'put right by the first PHEV mode');
+});
+
+test('disabled: nothing', () => {
     const b = rig({ delay: 0, enabled: false });
     b.drive(); b.speed(90);
     assert.deepStrictEqual(b.sent, []);
@@ -388,13 +434,15 @@ test('the car is asked for a mode and nothing else, in the car\'s own request', 
 });
 
 test('the screen lines, in English and (with the language set) Russian', () => {
-    const st = { on: true, state: 10, mode: 'PHEV_HYBRID_STANDARD', phev: true, speed: 12, manual: false,
+    const st = { on: true, state: 10, mode: 'PHEV_HYBRID_STANDARD', kind: 'hybrid', missing: null, speed: 12, manual: false,
         last: { kind: 'switched', mode: 'PHEV_SPORT_INDIVIDUAL', speed: 31 } };
     assert.deepStrictEqual(view.statusLines(st), ['Mode: Hybrid, 12 km/h', 'Last: Sport Individual at 31 km/h']);
     assert.strictEqual(view.statusLines(Object.assign({}, st, { on: false }))[0], 'Off');
     assert.strictEqual(view.statusLines(Object.assign({}, st, { state: 2 }))[0], 'Waiting for the car to start');
     assert.ok(/left alone/.test(view.statusLines(Object.assign({}, st, { manual: true }))[0]));
     assert.strictEqual(view.statusLines(Object.assign({}, st, { last: null }))[1], '');
+    assert.strictEqual(view.statusLines(Object.assign({}, st, { missing: 'COMFORT_PLUS' }))[0], 'This car has no Comfort Plus: choose another');
+    assert.strictEqual(view.statusLines(Object.assign({}, st, { mode: 'SPORT_DYNAMIC', kind: 'ordinary' }))[0], 'Mode: Sport, 12 km/h');
 });
 
 test('the mode names are the car\'s English ones, in Russian too', () => {
@@ -415,7 +463,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.5.2');
+    assert.strictEqual(spec.version, '0.5.3');
     assert.strictEqual(spec.title, 'Auto Drive Mode X', 'the id stays, so the installed app updates');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);

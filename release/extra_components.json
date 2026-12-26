@@ -200,7 +200,7 @@
         ],
         "output": "dist/{id}@{version}.tgz"
       },
-      "description": "Switches the drive mode by speed, for plug-in hybrids. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both."
+      "description": "Switches the drive mode by speed. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both."
     },
     {
       "id": "auto_drive_mode",

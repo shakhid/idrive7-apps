@@ -1,7 +1,7 @@
 'use strict';
 /*
- * auto_drive_mode_basic - "Auto Drive Mode" for a BMW plug-in hybrid with an MGU (iDrive 7): the driving mode by speed, for
- * example Hybrid at low speed and Sport Individual above 30 km/h. The settings are the app's screen; the work is
+ * auto_drive_mode_basic - "Auto Drive Mode" for a BMW with an MGU (iDrive 7): the driving mode by speed, for
+ * example Comfort (or Hybrid) at low speed and Sport above 30 km/h. The settings are the app's screen; the work is
  * done in the background, started with the car (app.json autostart), with or without the screen opened.
  *
  * This is Auto Drive Mode X (apps/auto_drive_mode) without the iDrive buttons and without iDrive Buttons Service: logic.js,
@@ -44,6 +44,13 @@ function background(bg) {
         },
         log: (line) => log.info(line),
         changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
+        // the kind of car, kept for the next start. Not a plug-in hybrid: Hybrid, the default for low speed, becomes Comfort in the
+        // menu too (and back, should the car turn out to be one). Later, as each change calls the controller again
+        learnt: (kind) => setImmediate(() => {
+            settings.set('_kind', kind);
+            const [from, to] = kind === 'ordinary' ? ['PHEV_HYBRID_STANDARD', 'COMFORT'] : ['COMFORT', 'PHEV_HYBRID_STANDARD'];
+            ['low', 'high'].forEach((k) => { if (settings.get(k) === from) settings.set(k, to); });
+        }),
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
     // the first value of each signal, with its time since the app started: what a late start waits for

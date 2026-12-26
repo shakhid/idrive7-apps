@@ -1,8 +1,8 @@
 {
   "id": "auto_drive_mode_basic",
   "title": "Auto Drive Mode",
-  "description": "Switches the drive mode by speed, for plug-in hybrids. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both.",
-  "version": "0.5.2",
+  "description": "Switches the drive mode by speed. Auto Drive Mode X is this app and iDrive Buttons in one: install either X, or this one (with iDrive Buttons if you like), never both.",
+  "version": "0.5.3",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -155,6 +155,26 @@
           "Battery Control"
         ],
         [
+          "ECO_PRO_EFFICIENT",
+          "Eco Pro"
+        ],
+        [
+          "COMFORT",
+          "Comfort"
+        ],
+        [
+          "COMFORT_PLUS",
+          "Comfort Plus"
+        ],
+        [
+          "COMFORT_INDIVIDUAL",
+          "Comfort Individual"
+        ],
+        [
+          "ADAPTIVE",
+          "Adaptive"
+        ],
+        [
           "PHEV_SPORT_STANDARD",
           "Sport"
         ],
@@ -197,6 +217,26 @@
         [
           "PHEV_BATTERYCONTROL",
           "Battery Control"
+        ],
+        [
+          "ECO_PRO_EFFICIENT",
+          "Eco Pro"
+        ],
+        [
+          "COMFORT",
+          "Comfort"
+        ],
+        [
+          "COMFORT_PLUS",
+          "Comfort Plus"
+        ],
+        [
+          "COMFORT_INDIVIDUAL",
+          "Comfort Individual"
+        ],
+        [
+          "ADAPTIVE",
+          "Adaptive"
         ],
         [
           "PHEV_SPORT_STANDARD",
