@@ -306,6 +306,8 @@ test('0.2.5: tracks on a press and a held joystick; the voice key and the tilts 
     const r = car({ navCarplay: 'bmw', mapCarplay: 'bmw', mediaPress: 'next', knobLeft: 'prev', knobHold: '300', voiceKey: 'siri' });
     const sent = [], call = r.signals.call;
     r.signals.proxy = async (i, inst) => ({ inst, isAvailable: () => true, getValue: async () => 'PLAYER_STATE_PAUSE' });
+    const on = r.signals.on;
+    r.signals.on = async (p, f, fn, log) => { if (f !== 'playerState') return on && on(p, f, fn, log); (r.heard = r.heard || {})[p.inst] = fn; };
     r.signals.call = async (p, m, a) => { if (m !== 'sendButtonEvent') return call(p, m, a); sent.push(p.inst + ' ' + a.button + ' ' + a.action); return {}; };
     await r.start(); await wait(250);
     assert.strictEqual(r.words(), 'media tw300', 'no iPhone yet: the voice key is BMW\'s');
@@ -319,6 +321,10 @@ test('0.2.5: tracks on a press and a held joystick; the voice key and the tilts 
     const tilt = (d) => r.h.statusRotaryEncoderState({ frontRotaryEncoderOperation: 1, frontRotaryEncoderPushButton: IDLE, frontRotaryEncoderDeflection: d });
     tilt('MITTELSTELLUNG'); tilt('WEST_KURZ_GEDRUECKT'); await wait(400); tilt('MITTELSTELLUNG'); await wait(900);
     assert.deepStrictEqual([sent, r.calls], [['CarPlayMedia ITEM_NEXT PRESS', 'CarPlayMedia ITEM_NEXT RELEASE', 'CarPlayMedia ITEM_PREV PRESS', 'CarPlayMedia ITEM_PREV RELEASE'], []], 'tracks only, no screen');
+    // 0.2.7: paused, nothing plays: the player that played last
+    assert.ok(r.heard, 'the players are listened to'); r.heard.ExternalDeviceUsbFrontA('PLAYER_STATE_PLAY'); sent.length = 0;
+    await r.key(5, 100); await wait(900);
+    assert.deepStrictEqual(sent, ['ExternalDeviceUsbFrontA ITEM_NEXT PRESS', 'ExternalDeviceUsbFrontA ITEM_NEXT RELEASE'], 'paused: the one that played last');
     r.cfg.enabled = false;
 });
 
@@ -449,15 +455,14 @@ test('"Log": the app\'s log at most 128 KB as in Auto Drive Mode, the service\'s
 test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'s; the service is required; the words and the font', () => {
     assert.strictEqual(spec.id, 'idrive_buttons');
     assert.strictEqual(spec.title, 'iDrive Buttons');
-    assert.strictEqual(spec.version, '0.2.6');
+    assert.strictEqual(spec.version, '0.2.7');
     const png = fs.readFileSync(path.join(APP, 'icon.png'));
     assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
     assert.strictEqual(png.readUInt32BE(20), 140);
     assert.strictEqual(spec.autostart, true);
     assert(spec.description.indexOf('•') < 0);
     const ADM = path.join(ROOT, 'apps', 'auto_drive_mode');
-    // buttons.js and tracks.js: back in this list with 0.2.7 (the track while paused is out in Auto Drive Mode X 0.5.4 first)
-    ['applog.js', 'qrpage.js', 'carplay.js', 'holds.js', 'nophone.js', 'gate.js', 'keyreset.js', 'screens.js', 'trace.js'].forEach((f) =>
+    ['applog.js', 'qrpage.js', 'buttons.js', 'carplay.js', 'holds.js', 'nophone.js', 'gate.js', 'keyreset.js', 'screens.js', 'trace.js', 'tracks.js'].forEach((f) =>
         assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(ADM, f), 'utf8'), f + ' = apps/auto_drive_mode/' + f));
     const adm = JSON.parse(fs.readFileSync(path.join(ADM, 'app.json'), 'utf8'));
     const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
