@@ -1,7 +1,8 @@
 'use strict';
 /*
  * main.js - vr-hud-turn: the turn indicators as arrows on the HUD of a BMW with an MGU (iDrive 7), drawn by
- * cluster-render. A root service (vr-hud-turn.service), Node 8. Reads the car only: SOME/IP subscriptions.
+ * cluster-render. A root service (vr-hud-turn.service), Node 8. Reads the car only: SOME/IP subscriptions, and
+ * the mirror lamps with a diagnostic read (diagread.js).
  *
  *   de.bmw.body.Light StatusFunctionsIndicators   -> the direction, sent on change
  *   de.bmw.body.Light StatusFunctionsIndicators2  -> the direction, and sent at every flash start: re-syncs the flash
@@ -13,6 +14,8 @@
  *   KombiIF statusShowTimeDate, EnvironmentalInformation ExteriorTemperature, VehicleStabilizationManagement
  *   StandStillFunction -> the time, the outside temperature and Auto Hold between the arrows (cardata.js, middle.js):
  *   a picture of its own, always there or with the arrows only (the app's settings); each optional
+ *   the car's lane change warning -> a mark beside the arrows while a car is in the blind spot (blindspot.js), with or
+ *   without a turn signal
  *   the app's "rec start / stop" -> every event into record.log (recorder.js); "share" -> a page on the car's hotspot
  *   to take the log to a phone (share.js)
  *
@@ -29,6 +32,8 @@ const { createHud, middlePlace } = require('./hud');
 const middle = require('./middle');
 const cardata = require('./cardata');
 const { createSomeip } = require('./someip');
+const { createDiagRead } = require('./diagread');
+const { createBlindSpot } = require('./blindspot');
 const oapgen = require('./oapgen');
 const { createEventLog } = require('./eventlog');
 const appsettings = require('./appsettings');
@@ -36,7 +41,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.3.6';
+const VERSION = '0.3.7';
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
 const RECORD_LIMITS = { maxBytes: 512 * 1024, maxMs: 15 * 60 * 1000 };
 
@@ -45,6 +50,7 @@ const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
 const KOMBI = 'de.bmw.infotainment.KombiIF';
 const ENVIRONMENT = 'de.bmw.infrastructure.EnvironmentalInformation';
 const STABILITY = 'de.bmw.chassis.VehicleStabilizationManagement';
+const LANE = 'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance';
 /* the car's clock read again this often, against the unit's clock running off */
 const CLOCK_READ_MS = 10 * 60 * 1000;
 const OPTIONAL_RETRY_MS = 5 * 60 * 1000;
@@ -65,6 +71,7 @@ const PATHS = {
 };
 
 /* deps: { cfg, client, someip, now, wall (the unit's wall clock, ms; Date.now when left out), setTimeout, clearTimeout, log, appSettings() -> the app's offsets (optional),
+ * readDid(ecu, did, ms) (diagread.js, optional),
  * listen(handle) -> the app's socket (optional), recorder (recorder.js, optional), share (share.js, optional) };
  * resolves once the subscriptions were tried */
 async function run(deps) {
@@ -131,6 +138,17 @@ async function run(deps) {
         }, Math.min.apply(null, waits));
     }
 
+    /* the blind spot marks beside the arrows at p; both amber while "show" or the test picture is on, red on the side
+     * signalled to (without waiting for the car's own urgent warning). True: one is lit */
+    function placeMarks(t, p) {
+        const on = app.blind === true, both = on && (showing(t) || cfg.test_pattern), l = blind.levels(), dir = blinker.direction();
+        const level = (side) => (!on ? 0 : l[side] ? (l[side] === 'acute' || dir === side ? 2 : 1) : both ? 1 : 0);
+        const left = level('left'), right = level('right'), k = Number.isInteger(app.blind_brightness) ? app.blind_brightness / 100 : 1;
+        hud.setMarks(config.marksPlace(p, app), left, right, k);
+        return left + right > 0;
+    }
+
+    /* true: a blind spot mark is lit */
     function place(t) {
         const p = config.placement(cfg, 'normal', app, middle.widthOf(app, middleData(t)));
         const rgb = config.look(cfg, app);
@@ -146,6 +164,7 @@ async function run(deps) {
         hud.setGhostColor(config.ghostLook(app));
         placeMiddle(t, p);
         armMiddle(t);
+        return placeMarks(t, p);
     }
     // flash starts this turn: an Indicators2 event that repeats the previous Indicators2 value, at least half a cycle after
     // the last flash start (or the turn's start). Only a car that sends them (X6 G06: one every 640 ms) can be judged stale;
@@ -157,11 +176,11 @@ async function run(deps) {
     function update() {
         const t = now();
         const show = showing(t);
-        place(t);
+        const marked = place(t);
         const lit = show ? { left: true, right: true } : blinker.state(t);
         // the arrow that is not flashing stays on, gray or white, for as long as a turn signal or the hazard lights are on
         hud.show({ left: lit.left, right: lit.right, ghost: blinker.direction() !== 'none' });
-        hud.setActive(blinker.direction() !== 'none' || cfg.test_pattern || show);
+        hud.setActive(blinker.direction() !== 'none' || cfg.test_pattern || show || marked);
         if (timer !== null) deps.clearTimeout(timer);
         timer = null;
         let next = blinker.nextChange(t);
@@ -227,6 +246,7 @@ async function run(deps) {
         speedKmh = typeof v === 'number' && isFinite(v) && v >= 0 && v < 65535 ? v * 0.015625 : null;
         const after = speedKmh === null ? null : Math.round(speedKmh);
         if (after !== before) trace('speed ' + (after === null ? 'none' : after + ' km/h') + ' at ' + Math.round(now()));
+        blind.check();
     }
 
     /* each new raw value logged once: the names and numbers differ by car */
@@ -237,6 +257,8 @@ async function run(deps) {
         seen[k] = true;
         log(k);
     }
+    const blind = createBlindSpot({ read: deps.readDid, speed: () => speedKmh, enabled: () => app.blind === true,
+        onChange: () => update(), now, setTimeout: deps.setTimeout, log, once, trace });
     function onClock(v) {
         const known = clock.text() !== null;
         if (!clock.set(v)) { once('car clock: no time in', v); return; }
@@ -289,6 +311,7 @@ async function run(deps) {
     function reload() {
         app = readApp();
         log('app settings ' + JSON.stringify(app));
+        blind.check();
         update();
     }
 
@@ -324,11 +347,13 @@ async function run(deps) {
         StatusFunctionsIndicators: (p) => onLight('StatusFunctionsIndicators', p),
         StatusFunctionsIndicators2: (p) => onLight('StatusFunctionsIndicators2', p),
     }, onAvailability);
-    await watch(V2, { statusCarSpeed2: onSpeed }, (a) => { if (!a) speedKmh = null; });
+    await watch(V2, { statusCarSpeed2: onSpeed }, (a) => { if (!a) { speedKmh = null; blind.check(); } });
     await watchOptional(KOMBI, { statusShowTimeDate: onClock, statusRangeTankStatus: onRange('statusRangeTankStatus', range.setPetrol),
         displayRangeElectricVehicle: onRange('displayRangeElectricVehicle', range.setElectric), statusBordcomputerAverage: onRange('statusBordcomputerAverage', range.setUnit) });
     await watchOptional(ENVIRONMENT, { ExteriorTemperature: onTemperature });
     await watchOptional(STABILITY, { StandStillFunction: onStandStill }, (a) => { if (!a && hold !== null) { hold = null; update(); } });
+    await watchOptional(LANE, { lateralCollisionAvoidanceQualifiers: blind.onStatus, requestWarningSteeringWheelExteriorMirror: blind.onMirror },
+        (a) => { if (!a) blind.gone(); });
     return { onLight, onAvailability, onSpeed, handle };
 }
 
@@ -407,9 +432,10 @@ function main() {
         start: (ClusterRender, binding) => {
             const client = new ClusterRender('vr-hud-turn');
             process.on('SIGTERM', () => { client.close(); process.exit(0); });
+            const someip = createSomeip(binding, PATHS.someipDir, fs.readFileSync, log);
             const findApp = () => appsettings.findApp(appsettings.OAP_ROOT, appsettings.APP_ID, fs);
             return run({
-                cfg: loaded.config, client, someip: createSomeip(binding, PATHS.someipDir, fs.readFileSync, log),
+                cfg: loaded.config, client, someip, readDid: createDiagRead(someip, { setTimeout, clearTimeout }).read,
                 now: monotonicMs, setTimeout, clearTimeout, log,
                 appSettings: () => { const a = findApp(); return appsettings.read(a ? a.dir : null, fs); },
                 listen: (handle) => listenForApp(handle, findApp, log),

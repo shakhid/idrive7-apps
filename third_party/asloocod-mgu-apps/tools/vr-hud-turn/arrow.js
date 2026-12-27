@@ -5,7 +5,8 @@
  * draws both arrows in the colour u_gr / u_gg / u_gb where they are not lit (gray or white, while a turn signal is on), u_y / u_margin /
  * u_cx / u_size place them (px), u_r / u_g / u_b colour them (0-1, the brightness in them), so place and colour change
  * without a new layer. Everything else is transparent (black, which a HUD
- * shows as nothing). hit() is the shader's test in JavaScript, for the tests; round(x) is floor(x + 0.5) in both.
+ * shows as nothing). The blind spot marks: u_ml / u_mr (0 none, 1 amber, 2 red) at u_mxl / u_mxr, u_my, u_mw wide and
+ * u_mh high, a triangle (u_mt 1) or a bar with round ends (0), u_mk their brightness; an arrow over a mark covers it. hit() is the shader's test in JavaScript, for the tests; round(x) is floor(x + 0.5) in both.
  *
  * Left arrow, s = size, m = margin: a head [m, y] [m + head, y - s/2] [m + head, y + s/2], head = round(s * 0.55),
  * and a shaft from m + head to m + head + round(s * 0.5), round(s * 0.36) high. The right arrow is its mirror image about the vertical line x = cx (the pair's centre, W / 2 by default).
@@ -13,6 +14,7 @@
 
 const W = 800;
 const H = 480;
+const MARK_AMBER = [1, 0.69, 0.125], MARK_RED = [1, 0.23, 0.19];
 
 function triangles(cfg) {
     const s = cfg.size, m = cfg.margin, y = cfg.y, cx = cfg.cx === undefined ? W / 2 : cfg.cx;
@@ -68,6 +70,15 @@ function shader() {
         'uniform float u_gr;',
         'uniform float u_gg;',
         'uniform float u_gb;',
+        'uniform float u_ml;',
+        'uniform float u_mr;',
+        'uniform float u_mxl;',
+        'uniform float u_mxr;',
+        'uniform float u_my;',
+        'uniform float u_mw;',
+        'uniform float u_mh;',
+        'uniform float u_mt;',
+        'uniform float u_mk;',
         'varying vec2 v_uv;',
         'float side(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }',
         'bool tri(vec2 p, vec2 a, vec2 b, vec2 c) {',
@@ -91,6 +102,20 @@ function shader() {
         '        tri(p, vec2(x0, y0), vec2(x1, y0), vec2(x1, y1)) ||',
         '        tri(p, vec2(x0, y0), vec2(x1, y1), vec2(x0, y1));',
         '}',
+        '/* a mark at d from its centre */',
+        'bool mark(vec2 d) {',
+        '    if (u_mt > 0.5) return tri(d, vec2(0.0, -u_mh / 2.0), vec2(u_mw / 2.0, u_mh / 2.0), vec2(-u_mw / 2.0, u_mh / 2.0));',
+        '    float r = u_mw / 2.0;',
+        '    float e = max(abs(d.y) - (u_mh / 2.0 - r), 0.0);',
+        '    return d.x * d.x + e * e <= r * r;',
+        '}',
+        'vec4 marks(vec2 p) {',
+        '    float level = 0.0;',
+        '    if (u_ml > 0.5 && mark(vec2(p.x - u_mxl, p.y - u_my))) level = u_ml;',
+        '    if (u_mr > 0.5 && mark(vec2(p.x - u_mxr, p.y - u_my))) level = u_mr;',
+        '    if (level < 0.5) return vec4(0.0);',
+        '    return vec4((level > 1.5 ? vec3(' + MARK_RED.map(f).join(', ') + ') : vec3(' + MARK_AMBER.map(f).join(', ') + ')) * u_mk, 1.0);',
+        '}',
         'void main() {',
         '    vec2 p = v_uv * vec2(' + f(W) + ', ' + f(H) + ');',
         '    bool al = arrow(p);',
@@ -98,10 +123,10 @@ function shader() {
         '    bool l = u_left > 0.5 && al;',
         '    bool r = u_right > 0.5 && ar;',
         '    bool g = u_ghost > 0.5 && (al || ar);',
-        '    gl_FragColor = (l || r) ? vec4(u_r, u_g, u_b, 1.0) : (g ? vec4(u_gr, u_gg, u_gb, 1.0) : vec4(0.0));',
+        '    gl_FragColor = (l || r) ? vec4(u_r, u_g, u_b, 1.0) : (g ? vec4(u_gr, u_gg, u_gb, 1.0) : marks(p));',
         '}',
         '',
     ].join('\n');
 }
 
-module.exports = { W, H, triangles, hit, shader };
+module.exports = { W, H, MARK_AMBER, MARK_RED, triangles, hit, shader };

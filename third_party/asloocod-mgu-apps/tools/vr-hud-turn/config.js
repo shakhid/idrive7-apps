@@ -99,6 +99,18 @@ function placement(cfg, mode, app, middle) {
     };
 }
 
+/* where the blind spot marks go beside the arrows at p (placement): { shape (1: a triangle, 0: a bar), xl, xr (their
+ * centres), y, w, h }, px; by themselves MARK_GAP outside the tips, moved and sized by the app's blind_... Kept on the
+ * canvas and apart from each other. */
+const MARK_GAP = 12, TRIANGLE = [34, 30], BAR = [8, 56];
+function marksPlace(p, app) {
+    const bar = !!app && app.blind_look === 'bar', k = offset(app, 'blind_scale', 100) / 100;
+    const w = Math.round((bar ? BAR : TRIANGLE)[0] * k), h = Math.round((bar ? BAR : TRIANGLE)[1] * k);
+    const half = Math.max(p.cx - p.margin + MARK_GAP + w / 2 + offset(app, 'blind_wide', 0), w / 2 + 2), cx = p.cx + offset(app, 'blind_shift', 0);
+    const x = (v) => Math.round(clamp(v, w / 2, 800 - w / 2));
+    return { shape: bar ? 0 : 1, xl: x(cx - half), xr: x(cx + half), y: Math.round(clamp(p.y - offset(app, 'blind_up', 0), h / 2, 480 - h / 2)), w, h };
+}
+
 /* the app's colours; green is config.json's `color` (the default [0, 0.85, 0.3]) */
 const COLORS = Object.freeze({
     green: null,
@@ -137,4 +149,4 @@ function ghostLook(app) {
     return base.map((v) => Math.round(clamp(v * k, 0, 1) * 1000) / 1000);
 }
 
-module.exports = { DEFAULTS, COLORS, GHOSTS, merge, load, placement, baseColor, look, ghostLook };
+module.exports = { DEFAULTS, COLORS, GHOSTS, merge, load, placement, marksPlace, baseColor, look, ghostLook };

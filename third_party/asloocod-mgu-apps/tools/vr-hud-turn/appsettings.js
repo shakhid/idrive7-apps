@@ -38,6 +38,13 @@ const KEYS = {
     top_scale: [isInt(70, 160), 100],   // % of the top row's size
     bottom_scale: [isInt(70, 160), 100],    // % of the bottom row's, Auto Hold's sign's with it
     text_brightness: [isInt(10, 100), 100],     // % of its own, apart from the arrows'
+    blind: [isBool, true],              // the blind spot marks (blindspot.js, config.js marksPlace)
+    blind_look: [(v) => v === 'triangle' || v === 'bar', 'triangle'],
+    blind_up: [isInt(-200, 200), 0],    // px, from their own place beside the arrows
+    blind_shift: [isInt(-250, 250), 0],
+    blind_wide: [isInt(-200, 200), 0],  // px each further out (+) or in (-)
+    blind_scale: [isInt(50, 200), 100],         // %
+    blind_brightness: [isInt(10, 100), 100],    // %
 };
 
 /* { dir, gid } of the installed app named appId under oapRoot, or null */
@@ -75,7 +82,8 @@ function fromOld(s) {
     return out;
 }
 
-/* every key of KEYS from the app's settings; no app: nothing in the middle (it could not be switched off) */
+/* every key of KEYS from the app's settings; no app: nothing in the middle and no blind spot marks (they could not be
+ * switched off) */
 function read(appDir, fs) {
     let s = null;
     if (appDir) {
@@ -89,7 +97,7 @@ function read(appDir, fs) {
     });
     // settings older than `gap`: the distance `wide` gave
     if (out.wide !== 0 && s.gap === undefined) out.gap = 0;
-    if (!appDir) Object.assign(out, OLD_MIDDLE.off);
+    if (!appDir) Object.assign(out, OLD_MIDDLE.off, { blind: false });
     return out;
 }
 

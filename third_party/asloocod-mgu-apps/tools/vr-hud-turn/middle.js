@@ -43,8 +43,8 @@ function textWidth(s, size, font) {
 /* '+15°', '–7°' (always signed), or null */
 function tempText(c) {
     if (typeof c !== 'number' || !isFinite(c)) return null;
-    const r = Math.round(Math.abs(c));
-    return (c < 0 && r > 0 ? '–' : '+') + r + '°';
+    const t = Math.abs(c).toFixed(1);
+    return (c < 0 && t !== '0.0' ? '–' : '+') + t + '°';
 }
 
 /* { n, unit: 'km' | 'mi' } -> '480 km', or null */

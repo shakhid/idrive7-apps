@@ -14,7 +14,8 @@ const APPMGMT = '/usr/lib/oap-mainapp/src/AppManagement/AppManagement.js';
 
 /* Light for the indicators (CDS2.statusIndicate, the other candidate, sent nothing on the car, 2026-11-07); FES for the
  * driving mode, Vehicle2 for the speed (as vr-start-sound); KombiIF, EnvironmentalInformation and
- * VehicleStabilizationManagement for the middle between the arrows (cardata.js) */
+ * VehicleStabilizationManagement for the middle between the arrows (cardata.js); LateralCollisionAvoidance and
+ * InternalTasu, the head unit's diagnostic transport, for the blind spot (blindspot.js, diagread.js) */
 const MANIFEST = {
     proxies: {
         'de.bmw.body.Light': { attributes: { StatusFunctionsIndicators: 's', StatusFunctionsIndicators2: 's' }, instances: '1' },
@@ -23,6 +24,10 @@ const MANIFEST = {
         'de.bmw.infotainment.KombiIF': { attributes: { statusShowTimeDate: 'rs', statusRangeTankStatus: 'rs', displayRangeElectricVehicle: 'rs', statusBordcomputerAverage: 'rs' }, instances: '1' },
         'de.bmw.infrastructure.EnvironmentalInformation': { attributes: { ExteriorTemperature: 's' }, instances: '1' },
         'de.bmw.chassis.VehicleStabilizationManagement': { attributes: { StandStillFunction: 's' }, instances: '1' },
+        'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance': { attributes: { lateralCollisionAvoidanceQualifiers: 's' },
+            broadcasts: ['requestWarningSteeringWheelExteriorMirror'], instances: '1' },
+        'com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu': { methods: ['sendTasuRequest'], broadcasts: ['sendTasuResponse'],
+            instances: 'SystemFunctionsInternalTasuInst1' },
     },
 };
 
@@ -39,14 +44,14 @@ function loadGenerator(bundlePath, readFileSync) {
 
 /* the config of one interface; where this unit's catalog lacks one of its attributes, of those it has */
 function generateOne(db, iface, deps) {
-    const proxy = MANIFEST.proxies[iface], names = Object.keys(proxy.attributes);
+    const proxy = MANIFEST.proxies[iface], names = Object.keys(proxy.attributes || {});
     const make = (keep) => {
         const attributes = {}, proxies = {};
         keep.forEach((k) => { attributes[k] = proxy.attributes[k]; });
         proxies[iface] = Object.assign({}, proxy, { attributes });
         return deps.generator.generate(db, { proxies });
     };
-    try { return make(names); } catch (e) {
+    try { return names.length ? make(names) : deps.generator.generate(db, { proxies: { [iface]: proxy } }); } catch (e) {
         const has = names.filter((k) => { try { make([k]); return true; } catch (x) { return false; } });
         if (!has.length || has.length === names.length) throw e;
         if (deps.log) deps.log('oapgen: ' + iface + ' without ' + names.filter((k) => has.indexOf(k) < 0).join(', '));

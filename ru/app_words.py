@@ -53,7 +53,16 @@ VR_HUD_TURN = {
     'Top row size, %': 'Размер верхней строки, %',
     'Bottom row size, %': 'Размер нижней строки, %',
     'Text brightness, %': 'Яркость текста, %',
-    "Turn signal arrows on the head-up display, with two rows between them: time, outside temperature or range. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone.": "Стрелки поворотников на проекции, между ними две строки: время, температура снаружи или запас хода. - Снежинка при +3 °C и ниже, зелёная A, пока Auto Hold держит машину. - Стрелки можно переместить в любое место проекции, одинаково во всех режимах езды. - Цвет, размер и яркость отдельно для мигающей стрелки, неактивной стрелки и текста. - Запись лога и передача его на телефон.",
+    'Blind spot': 'Слепая зона',
+    'Blind spot: look': 'Слепая зона: вид',
+    'Triangle': 'Треугольник',
+    'Bar': 'Полоска',
+    'Blind spot: size, %': 'Слепая зона: размер, %',
+    'Blind spot: higher / lower, px': 'Слепая зона: выше / ниже, px',
+    'Blind spot: left / right, px': 'Слепая зона: влево / вправо, px',
+    'Blind spot: wider / narrower, px': 'Слепая зона: шире / уже, px',
+    'Blind spot: brightness, %': 'Слепая зона: яркость, %',
+    "Turn signal arrows on the head-up display, with two rows between them: time, outside temperature or range. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - A triangle or a bar beside the arrows while a car is in the blind spot. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone.": "Стрелки поворотников на проекции, между ними две строки: время, температура снаружи или запас хода. - Снежинка при +3 °C и ниже, зелёная A, пока Auto Hold держит машину. - Треугольник или полоска рядом со стрелками, пока в слепой зоне машина. - Стрелки можно переместить в любое место проекции, одинаково во всех режимах езды. - Цвет, размер и яркость отдельно для мигающей стрелки, неактивной стрелки и текста. - Запись лога и передача его на телефон.",
 }
 
 AUTO_DRIVE_MODE = {
