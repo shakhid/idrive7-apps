@@ -1,8 +1,8 @@
 {
   "id": "vr_hud_turn",
   "title": "Turn signals on HUD",
-  "description": "Turn signal arrows on the head-up display, with two rows between them: time, outside temperature or range. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - A triangle or a bar beside the arrows while a car is in the blind spot. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone.",
-  "version": "0.2.7",
+  "description": "Turn signal arrows on the head-up display, with two rows between them: time, outside temperature or range with its icon. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - A triangle or a bar beside the arrows while a car is in the blind spot. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone.",
+  "version": "0.2.8",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "vendor": "custom",
   "loggingId": "VRHT",
@@ -53,6 +53,7 @@
         "top_scale",
         "bottom",
         "bottom_scale",
+        "range_icon",
         "layout",
         "text_level",
         "middle_when",
@@ -120,7 +121,7 @@
         ],
         [
           "petrol",
-          "Range, petrol"
+          "Range, petrol / diesel"
         ],
         [
           "electric",
@@ -152,7 +153,7 @@
         ],
         [
           "petrol",
-          "Range, petrol"
+          "Range, petrol / diesel"
         ],
         [
           "electric",
@@ -248,6 +249,12 @@
     {
       "key": "frost",
       "label": "Snowflake at +3 °C and colder",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "range_icon",
+      "label": "Icon before the range",
       "type": "bool",
       "default": true
     },

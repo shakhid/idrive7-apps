@@ -173,7 +173,7 @@
       "path": "third_party/asloocod-mgu-apps/apps/vr_hud_turn",
       "title": "Turn signals on HUD",
       "requires": {
-        "vr-hud-turn": "0.3.8"
+        "vr-hud-turn": "0.3.9"
       },
       "build": {
         "python": "ru/build_auto.py",
@@ -184,7 +184,7 @@
         ],
         "output": "third_party/asloocod-mgu-apps/dist/{id}@{version}.tgz"
       },
-      "description": "English: Turn signal arrows on the head-up display, with two rows between them: time, outside temperature or range. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - A triangle or a bar beside the arrows while a car is in the blind spot. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone. Русский: Стрелки поворотников на проекции, между ними две строки: время, температура снаружи или запас хода. - Снежинка при +3 °C и ниже, зелёная A, пока Auto Hold держит машину. - Треугольник или полоска рядом со стрелками, пока в слепой зоне машина. - Стрелки можно переместить в любое место проекции, одинаково во всех режимах езды. - Цвет, размер и яркость отдельно для мигающей стрелки, неактивной стрелки и текста. - Запись лога и передача его на телефон."
+      "description": "English: Turn signal arrows on the head-up display, with two rows between them: time, outside temperature or range with its icon. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - A triangle or a bar beside the arrows while a car is in the blind spot. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone. Русский: Стрелки поворотников на проекции, между ними две строки: время, температура снаружи или запас хода со значком. - Снежинка при +3 °C и ниже, зелёная A, пока Auto Hold держит машину. - Треугольник или полоска рядом со стрелками, пока в слепой зоне машина. - Стрелки можно переместить в любое место проекции, одинаково во всех режимах езды. - Цвет, размер и яркость отдельно для мигающей стрелки, неактивной стрелки и текста. - Запись лога и передача его на телефон."
     },
     {
       "id": "auto_drive_mode_basic",
