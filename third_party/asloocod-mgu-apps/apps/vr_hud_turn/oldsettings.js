@@ -25,14 +25,28 @@ function fromOld(s) {
     return out;
 }
 
+/* The distance between the arrows saved as 0 ("As before", up to 0.2.6) or, in the first versions, as `wide`: what the
+ * service makes of it (its config.js placement: the canvas less twice the margin and the arrow's length) as a number the
+ * menu has; past the menu's last one it stays as it is. undefined: nothing to change. */
+const MENU_GAP_MAX = 360;
+function gapOf(s) {
+    const wide = Number.isInteger(s.wide) ? s.wide : 0;
+    if (s.gap !== 0 && !(s.gap === undefined && wide !== 0)) return undefined;
+    const middle = s.top !== 'off' || s.bottom !== 'off' || s.frost !== false || s.hold !== false;
+    const size = s.scale > 0 ? Math.round(40 * s.scale / 100) : middle ? 56 : 40;
+    const px = 800 - 2 * (190 + Math.round(size * 0.55) + Math.round(size * 0.5)) + 2 * wide;
+    return px > MENU_GAP_MAX ? px : Math.max(10, Math.round(px / 10) * 10);
+}
+
 /* true: the file was written */
 function moveOldSettings(file, fs) {
     try {
-        const s = JSON.parse(fs.readFileSync(file, 'utf8')), out = fromOld(s);
+        const s = JSON.parse(fs.readFileSync(file, 'utf8')), out = fromOld(s), gap = gapOf(Object.assign({}, s, out));
+        if (gap !== undefined) out.gap = gap;
         if (!Object.keys(out).length) return false;
         fs.writeFileSync(file, JSON.stringify(Object.assign(s, out), null, 1));
         return true;
     } catch (e) { return false; /* nothing saved yet, or not readable: the defaults */ }
 }
 
-module.exports = { fromOld, moveOldSettings };
+module.exports = { fromOld, gapOf, moveOldSettings };

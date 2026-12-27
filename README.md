@@ -53,7 +53,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 
 After installation NAV and MAP open CarPlay, and holding them opens the BMW map; the rest is up to you. iDrive Buttons Service installs with the app and starts working the next time the car starts. Tested on one BMW G30; on other iDrive versions some screens may not open.
 
-## Turn signals on HUD (app 0.2.6 + service 0.3.7)
+## Turn signals on HUD (app 0.2.7 + service 0.3.8)
 
 Turn signal arrows on the head-up display, flashing with the car. Original by [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT); I added:
 
@@ -65,7 +65,7 @@ Turn signal arrows on the head-up display, flashing with the car. Original by [a
 
 <img src="docs/screenshots/hud_turn_signals.jpg" alt="Turn signals on HUD: both arrows shifted to the top right of the projection" width="420">
 
-The app installs the service with it (needs Cluster renderer 0.4.1). "Show arrows" lights them for 15 s when parked.
+The app installs the service with it (needs Cluster renderer 0.4.1). "Show on HUD" lights the arrows and marks when parked, until you use a turn signal, press it again or drive off.
 
 ## Cockpit Plus 1.6.1
 
@@ -168,7 +168,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 После установки NAV и MAP открывают CarPlay, а их удержание карту BMW, остальное настраиваете сами. iDrive Buttons Service ставится вместе с программой и начинает работать со следующего запуска машины. Проверено на одной BMW G30; в других версиях iDrive некоторые экраны могут не открыться.
 
-## Turn signals on HUD (приложение 0.2.6 + сервис 0.3.7)
+## Turn signals on HUD (приложение 0.2.7 + сервис 0.3.8)
 
 Стрелки поворотников на проекции, мигают в такт машине. Оригинал [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT), я добавил:
 
@@ -180,7 +180,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 <img src="docs/screenshots/hud_turn_signals.jpg" alt="Turn signals on HUD: обе стрелки сдвинуты в верхний правый угол проекции" width="420">
 
-Приложение ставит вместе с собой сервис (нужен Cluster renderer 0.4.1). «Показать стрелки» зажигает их на 15 с на стоянке.
+Приложение ставит вместе с собой сервис (нужен Cluster renderer 0.4.1). «Показать на HUD» зажигает на стоянке стрелки и метки, пока вы не включите поворотник, не нажмёте ещё раз или не поедете.
 
 ## Cockpit Plus 1.6.1
 

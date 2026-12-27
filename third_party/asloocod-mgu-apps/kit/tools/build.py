@@ -162,7 +162,7 @@ def build_ui(spec, language='en'):
     ui = {'schemaVersion': '1.3.0', 'containers': {}}
     screens = list(spec.get('screens', []))
     # a "menu" screen with "settings": true shows the settings itself: no separate settings screen
-    if spec.get('settings') and not any(sc.get('settings') is True for sc in screens):
+    if spec.get('settings') and not any(sc.get('settings') for sc in screens):
         screens.append({'name': 'SETTINGS', 'kind': 'settings', 'title': 'Settings'})
     state_ids = {}
     for scr in screens:
@@ -191,8 +191,17 @@ def build_ui(spec, language='en'):
         strings[s] = text
         return {cell: {'value': s, 'type': 'StringId'}}
 
-    def settings_items(items, tail=()):
-        for s in spec['settings']:
+    def settings_items(items, tail=(), order=None):
+        # idrive7-ru: "settings" of a menu screen may be a list: the settings' keys in the screen's own order, with
+        # ["header" | "text" | "button", name, label] rows between them
+        by_key = {s['key']: s for s in spec['settings']}
+        for s in spec['settings'] if order is None else order:
+            if isinstance(s, list):
+                kindi, name, label = s
+                items.append(comp(kindi, name, rows=[text_row(name, label)] if label else [{'Text': {'value': '', 'type': 'Text'}}]))
+                continue
+            if isinstance(s, str):
+                s = by_key[s]
             if s.get('hidden'):
                 continue
             name = 'SET_' + s['key'].upper()
@@ -215,13 +224,13 @@ def build_ui(spec, language='en'):
                                                         'Text2ndRow': {'value': '', 'type': 'Text'}}]))
         # a menu screen's "settingsAfter": the items past that many come after the settings (before the credits)
         items.extend(tail)
-        # idrive7-ru: app.json "versionRow": one row with the app's version instead of the credit rows below
-        if spec.get('versionRow'):
-            ver = sid(app, 'VERSION_ROW')
-            strings[ver] = 'Version ' + str(spec.get('version', ''))
-            items.append(comp('tworow', 'VERSION_ROW', rows=[{
-                'Text1stRow': {'value': ver, 'type': 'StringId'},
-                'Text2ndRow': {'value': '', 'type': 'Text'},
+        # idrive7-ru: app.json "repoLink": one row with this repository and the version instead of the credit rows below
+        if spec.get('repoLink'):
+            own_title, own_link = sid(app, 'REPO_CREDITS_TITLE'), sid(app, 'REPO_CREDITS_LINK')
+            strings[own_title], strings[own_link] = spec.get('repoTitle', 'GitHub Repository'), spec['repoLink']
+            items.append(comp('tworow', 'REPO_CREDITS', rows=[{
+                'Text1stRow': {'value': own_title, 'type': 'StringId'},
+                'Text2ndRow': {'value': own_link, 'type': 'StringId'},
             }]))
         # Translated builds with a credit file only: credit for the translation (localize.py keeps its title)
         elif credit(language):
@@ -232,8 +241,8 @@ def build_ui(spec, language='en'):
                 'Text1stRow': {'value': credit_title, 'type': 'StringId'},
                 'Text2ndRow': {'value': credit_link, 'type': 'StringId'},
             }]))
-        # the project's own credit, last row (not with "versionRow")
-        if not spec.get('versionRow'):
+        # the project's own credit, last row (not with "repoLink")
+        if not spec.get('repoLink'):
             repo_title, repo_link = sid(app, 'REPO_CREDITS_TITLE'), sid(app, 'REPO_CREDITS_LINK')
             strings[repo_title] = 'iDrive 7 custom apps'
             strings[repo_link] = 'GitHub cauliflowermossgrape · github.com/cauliflowermossgrape/idrive7-apps'
@@ -292,7 +301,7 @@ def build_ui(spec, language='en'):
                     items, tail = items[:n], items[n:]
                 else:
                     tail = ()
-                settings_items(items, tail)
+                settings_items(items, tail, scr['settings'] if isinstance(scr['settings'], list) else None)
             groups.append(('List', items))
         tid = nid()
         groups.append(('Titlebar', [(tid, [f'            <component id="{tid}" type="title"/>'],

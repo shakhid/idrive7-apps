@@ -236,13 +236,13 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.3.7');
+        assert.strictEqual(comp.version, '0.3.8');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.2.6');
-        assert.strictEqual(app.versionRow, true, 'внизу меню строка с версией вместо строк авторов');
+        assert.strictEqual(app.version, '0.2.7');
+        assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
         assert.ok(!/ • /.test(app.description), 'в описании нет «•» (в Store он показывается как «?»)');
         assert.ok(/\/run\/vr-hud-turn\/ctl\.sock/.test(fs.readFileSync(path.join(APP, 'request.js'), 'utf8')));
         const g = app.settings.find((s) => s.key === 'ghost');
@@ -292,6 +292,86 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(commandFor('up'), 'show');
         r.svc.onSpeed({ speedVehicleCentreOfGravity: 0 });
         assert.strictEqual(await r.svc.handle('show sport'), 'ok normal');
+    });
+
+    await test('показ на HUD: до поворотника, второго нажатия или начала движения; без скорости 20 с', async () => {
+        const kmh = (r, v) => r.svc.onSpeed({ speedVehicleCentreOfGravity: v === null ? 65535 : v * 64 });
+        const lit = (r) => { const s = r.seen(); return [s.visible, s.left, s.right].join(); };
+        const r = await rig({ up: 10 });
+        kmh(r, 0);
+        assert.strictEqual(await r.svc.handle('state'), 'off');
+        assert.strictEqual(await r.svc.handle('toggle'), 'ok normal');
+        r.advance(3600000);
+        assert.strictEqual(lit(r), '1,1,1', 'no time limit');
+        assert.strictEqual(await r.svc.handle('state'), 'shown');
+        assert.strictEqual(await r.svc.handle('show'), 'ok normal', 'a changed setting keeps it on');
+        r.light(LEFT); r.light(OFF); r.advance(10);
+        assert.strictEqual(lit(r).slice(0, 1), '0');
+        assert.strictEqual(await r.svc.handle('state'), 'off');
+        await r.svc.handle('toggle');
+        assert.strictEqual(await r.svc.handle('toggle'), 'off');
+        assert.strictEqual(r.seen().visible, 0);
+        // the turn signal is on: nothing to light, and nothing lights up after it
+        r.light(RIGHT);
+        assert.strictEqual(await r.svc.handle('toggle'), 'turn');
+        assert.strictEqual(await r.svc.handle('show'), 'turn');
+        r.light(OFF); r.advance(10);
+        assert.strictEqual(r.seen().visible, 0);
+        // driving off
+        await r.svc.handle('toggle');
+        kmh(r, 4); assert.strictEqual(r.seen().visible, 1);
+        kmh(r, 5); assert.strictEqual(r.seen().visible, 0);
+        assert.strictEqual(await r.svc.handle('toggle'), 'moving');
+        kmh(r, 0); r.advance(10);
+        assert.strictEqual(r.seen().visible, 0, 'stays off after the stop');
+        // the speed is lost, and comes back
+        await r.svc.handle('toggle');
+        kmh(r, null); r.advance(19000); assert.strictEqual(r.seen().visible, 1);
+        kmh(r, 0); r.advance(60000); assert.strictEqual(r.seen().visible, 1);
+        r.avail['de.bmw.infotainment.vehicle.Vehicle2'](false); r.advance(20001);
+        assert.strictEqual(r.seen().visible, 0);
+        await r.svc.handle('toggle'); r.advance(19999); assert.strictEqual(r.seen().visible, 1);
+        r.advance(2); assert.strictEqual(r.seen().visible, 0);
+    });
+
+    await test('меню: один список с заголовками, все настройки на месте; кнопка показа, сброс вторым нажатием, строки лога', async () => {
+        const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')), list = app.screens[0].settings;
+        assert.strictEqual(app.screens.length, 1);
+        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).sort());
+        assert.deepStrictEqual(list.filter((x) => x[0] === 'header').map((x) => x[2]), ['Arrows', 'Blind spot', 'Between the arrows', 'Log and reset']);
+        assert.ok(!/as now|As before/.test(JSON.stringify(app)));
+        const { wireMenu } = require(path.join(APP, 'menu.js'));
+        let now = 0, timers = [], replies = {}, sent = [], change = null;
+        const text = {}, seen = {}, click = {}, values = { up: 50, gap: -1 };
+        const settle = async () => { for (let i = 0; i < 12; i++) await null; };
+        const go = async (ms) => { const end = now + ms; for (;;) { timers.sort((a, b) => a.at - b.at); if (!timers.length || timers[0].at > end) break; const t = timers.shift(); now = t.at; t.fn(); await settle(); } now = end; };
+        const settings = { schema: [{ key: 'up', default: 0 }, { key: 'gap', default: -1 }], get: (k) => values[k], set: (k, v) => { values[k] = v; change(k); }, onChange: (fn) => { change = fn; } };
+        replies = { state: 'off', 'rec status': 'rec off 0 0' };
+        wireMenu({ settings, log: { info() {} }, request: (l) => { sent.push(l); return Promise.resolve(replies[l]); },
+            ui: { text: (n, t) => { text[n] = t; }, visible: (n, v) => { seen[n] = v; }, onClick: (n, fn) => { click[n] = fn; } },
+            setTimeout: (fn, ms) => { const t = { at: now + ms, fn }; timers.push(t); return t; }, clearTimeout: (t) => { timers = timers.filter((x) => x !== t); } });
+        await settle();
+        assert.deepStrictEqual(seen, { STATUS: false, URL: false });
+        assert.strictEqual(timers.length, 0, 'nothing is asked while nothing is lit');
+        replies.toggle = 'ok normal'; replies.state = 'shown';
+        click.BTN_SHOW(); await settle();
+        assert.strictEqual(text.BTN_SHOW, 'Remove from HUD');
+        await go(5000); assert.strictEqual(text.BTN_SHOW, 'Remove from HUD');
+        replies.state = 'off'; await go(1000);
+        assert.strictEqual(text.BTN_SHOW, 'Show on HUD (until a turn signal)');
+        assert.strictEqual(timers.length, 0);
+        replies.toggle = 'moving'; click.BTN_SHOW(); await settle();
+        assert.strictEqual(text.BTN_SHOW, 'Only when parked');
+        await go(5000); assert.strictEqual(text.BTN_SHOW, 'Show on HUD (until a turn signal)');
+        // reset: the first press only asks, for 5 s
+        replies.show = 'ok normal'; sent = [];
+        click.BTN_RESET(); assert.deepStrictEqual([text.BTN_RESET, values.up], ['Press again to reset', 50]);
+        await go(5001); assert.deepStrictEqual([text.BTN_RESET, values.up, sent.length], ['Reset all', 50, 0]);
+        click.BTN_RESET(); await go(4000); click.BTN_RESET(); await settle();
+        assert.deepStrictEqual([text.BTN_RESET, values.up, sent], ['Reset all', 0, ['show']]);
+        assert.strictEqual(text.BTN_SHOW, 'Remove from HUD');
+        replies.share = 'share http://1.2.3.4:8471/'; click.BTN_SHARE(); await settle();
+        assert.deepStrictEqual([seen, text.URL], [{ STATUS: true, URL: true }, 'http://1.2.3.4:8471/']);
     });
 
     /* ---- слепая зона ---- */
@@ -414,7 +494,7 @@ const OFF = 'BLINKEN_AUS';
         const r = await mirrors({ blind_brightness: 50 }, { data: [0, 0] });
         await r.svc.handle('show normal');
         assert.deepStrictEqual([r.marks(), r.uniforms.u_mk, r.uniforms.u_mt], [[1, 1, 1], 0.5, 1]);
-        r.advance(15001);
+        r.advance(20001);
         assert.deepStrictEqual(r.marks(), [0, 0, 0]);
         const sh = arrow.shader();
         Object.keys(r.uniforms).forEach((u) => assert.ok(sh.includes('uniform float ' + u + ';'), u));
@@ -658,6 +738,18 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(moved('{"up":10,"middle":"one","time_scale":130}'), [true, { up: 10, middle: 'one', time_scale: 130, top: 'time', bottom: 'temp', layout: 'one', top_scale: 130 }]);
         assert.deepStrictEqual(moved('{"middle":"off","top":"time"}'), [false, null]);
         assert.deepStrictEqual([moved('{"up":10}'), moved('{'), moved(null)], [[false, null], [false, null], [false, null]]);
+        // «Как раньше» (gap 0) и расстояние первых версий (wide) становятся числом: стрелки на том же месте, до 5 px между ними
+        const steps = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')).settings.find((x) => x.key === 'gap').steps;
+        assert.ok(!steps.includes(0));
+        for (const scale of [undefined, 0, 70, 100, 160]) for (const m of [{}, { middle: 'off' }, { top: 'range', bottom: 'off' }, { top: 'off', bottom: 'off', frost: false, hold: false }]) for (const g of [{ gap: 0 }, { wide: 20 }, { wide: -100 }]) {
+            const s = JSON.parse(JSON.stringify(Object.assign({ up: 10, scale }, m, g))), n = JSON.parse(moved(JSON.stringify(s))[1] ? JSON.stringify(moved(JSON.stringify(s))[1]) : 'null');
+            const at = (x) => { const a = read(x); return config.placement(config.DEFAULTS, 'normal', a, middle.widthOf(a, { clock: null, outside: 15 })); };
+            assert.ok(n && (steps.includes(n.gap) || n.gap > 360), JSON.stringify([s, n]));
+            assert.ok(Math.abs(at(s).margin - at(n).margin) <= 3 && at(s).size === at(n).size, JSON.stringify([s, at(s), at(n)]));
+            assert.strictEqual(moved(JSON.stringify(n))[0], false, 'once');
+        }
+        assert.deepStrictEqual(moved('{"top":"time","gap":-1}'), [false, null]);
+        assert.deepStrictEqual(moved('{"top":"time","gap":120,"wide":20}'), [false, null]);
     });
 
     await test('старые сохранённые настройки: размер и расстояние прежние; расстояние растёт, только если текст не помещается', async () => {
@@ -712,7 +804,7 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(r.pic.visible, 0);
         await r.svc.handle('show');
         assert.strictEqual(r.pic.visible, 1);
-        r.advance(15100);
+        r.advance(20100);
         assert.strictEqual(r.pic.visible, 0);
     });
 
@@ -790,8 +882,8 @@ const OFF = 'BLINKEN_AUS';
         const def = read({});
         assert.deepStrictEqual(got, def, 'the same defaults on both sides');
         app.settings.forEach((s) => (s.options ? s.options.map((o) => o[0]) : s.steps || [true, false]).forEach((v) => assert.strictEqual(read({ [s.key]: v })[s.key], v, s.key + ' ' + v)));
-        assert.deepStrictEqual(app.settings[0].options.map((o) => o[0]), middle.ROWS);
-        assert.deepStrictEqual(app.settings[1].options.map((o) => o[0]), middle.ROWS);
+        assert.deepStrictEqual(app.settings.find((s) => s.key === 'top').options.map((o) => o[0]), middle.ROWS);
+        assert.deepStrictEqual(app.settings.find((s) => s.key === 'bottom').options.map((o) => o[0]), middle.ROWS);
         const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8')), names = comp.files.map((f) => f.path);
         fs.readdirSync(TOOL).filter((f) => /\.(js|json)$/.test(f) && f !== 'component.json').forEach((f) => assert.ok(names.includes(f), f + ' is not installed'));
         const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
