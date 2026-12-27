@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.7, приложение vr_hud_turn 0.2.6):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (HUD Signals: сервис vr-hud-turn 0.4.0, приложение vr_hud_turn 0.2.9):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
  * Между стрелками время, температура, снежинка и знак Auto Hold отдельной картинкой.
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
@@ -21,6 +21,7 @@ const middle = require(path.join(TOOL, 'middle.js'));
 const cardata = require(path.join(TOOL, 'cardata.js'));
 const { middlePlace } = require(path.join(TOOL, 'hud.js'));
 
+const app0 = () => JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
 let passed = 0;
 async function test(name, fn) {
     try { await fn(); passed++; console.log('ok   ' + name); } catch (e) { console.error('FAIL ' + name + '\n' + (e && e.stack || e)); process.exitCode = 1; }
@@ -236,12 +237,14 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.3.9');
+        assert.strictEqual(comp.version, '0.4.0');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.2.8');
+        assert.strictEqual(app.version, '0.2.9');
+        assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
+        [app.description, comp.description].forEach((t) => assert.ok(/Needs Cluster renderer/.test(t)));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
         assert.ok(!/ • /.test(app.description), 'в описании нет «•» (в Store он показывается как «?»)');
         assert.ok(/\/run\/vr-hud-turn\/ctl\.sock/.test(fs.readFileSync(path.join(APP, 'request.js'), 'utf8')));
@@ -272,7 +275,7 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/const LIGHT = 'de\.bmw\.body\.Light'/.test(mj) && /const V2 = /.test(mj));
         assert.ok(!/FES|drivingexcitement|require\('\.\/mode'\)/.test(mj), 'режим езды не читается');
         assert.strictEqual((mj.match(/await watch\(/g) || []).length, 2);
-        assert.deepStrictEqual(mj.match(/await watchOptional\(\w+/g).map((x) => x.split('(')[1]), ['KOMBI', 'ENVIRONMENT', 'STABILITY', 'LANE']);
+        assert.deepStrictEqual(mj.match(/await watchOptional\(\w+/g).map((x) => x.split('(')[1]), ['KOMBI', 'TRIP', 'ENVIRONMENT', 'STABILITY', 'LANE']);
     });
 
     await test('без Sport: одно место стрелок во всех режимах, «Выше / ниже в Sport» убрана', async () => {
@@ -334,28 +337,33 @@ const OFF = 'BLINKEN_AUS';
         r.advance(2); assert.strictEqual(r.seen().visible, 0);
     });
 
-    await test('меню: один список с заголовками, все настройки на месте; кнопка показа, сброс вторым нажатием, строки лога', async () => {
-        const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')), list = app.screens[0].settings;
-        assert.strictEqual(app.screens.length, 1);
+    await test('меню: первый экран и страницы, все настройки на месте, язык для сервиса; кнопка показа, сброс вторым нажатием, строки лога', async () => {
+        const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')), list = [].concat(...app.screens.map((s) => s.settings));
+        assert.deepStrictEqual(app.screens.map((s) => [s.name, s.title, s.credits !== false]), [['MAIN', 'HUD Signals', true], ['ARROWS', 'Arrows', false], ['BLIND', 'Blind spot', false], ['MIDDLE', 'Between the arrows', false], ['FUEL', 'Fuel', false], ['LOG', 'Log', false]]);
+        const names = list.filter((x) => Array.isArray(x)).map((x) => x[1]);
+        assert.strictEqual(new Set(names).size, names.length, 'no name twice: the kit finds a row by its name');
         assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).sort());
-        assert.deepStrictEqual(list.filter((x) => x[0] === 'header').map((x) => x[2]), ['Arrows', 'Blind spot', 'Between the arrows', 'Log and reset']);
         assert.ok(!/as now|As before/.test(JSON.stringify(app)));
         const { wireMenu } = require(path.join(APP, 'menu.js'));
         let now = 0, timers = [], replies = {}, sent = [], change = null;
-        const text = {}, seen = {}, click = {}, values = { up: 50, gap: -1 };
+        const opened = [], text = {}, seen = {}, click = {}, values = { up: 50, gap: -1 };
         const settle = async () => { for (let i = 0; i < 12; i++) await null; };
         const go = async (ms) => { const end = now + ms; for (;;) { timers.sort((a, b) => a.at - b.at); if (!timers.length || timers[0].at > end) break; const t = timers.shift(); now = t.at; t.fn(); await settle(); } now = end; };
         const settings = { schema: [{ key: 'up', default: 0 }, { key: 'gap', default: -1 }], get: (k) => values[k], set: (k, v) => { values[k] = v; change(k); }, onChange: (fn) => { change = fn; } };
         replies = { state: 'off', 'rec status': 'rec off 0 0' };
         wireMenu({ settings, log: { info() {} }, request: (l) => { sent.push(l); return Promise.resolve(replies[l]); },
-            ui: { text: (n, t) => { text[n] = t; }, visible: (n, v) => { seen[n] = v; }, onClick: (n, fn) => { click[n] = fn; } },
+            ui: { text: (n, t) => { text[n] = t; }, visible: (n, v) => { seen[n] = v; }, onClick: (n, fn) => { click[n] = fn; }, open: (n) => { opened.push(n); } },
             setTimeout: (fn, ms) => { const t = { at: now + ms, fn }; timers.push(t); return t; }, clearTimeout: (t) => { timers = timers.filter((x) => x !== t); } });
         await settle();
         assert.deepStrictEqual(seen, { STATUS: false, URL: false });
         assert.strictEqual(timers.length, 0, 'nothing is asked while nothing is lit');
+        assert.deepStrictEqual([values.lang, sent.filter((x) => x === 'reload').length, seen.STATUS], ['en', 1, false], 'the units in the language of the car');
+        app.screens.slice(1).forEach((s) => click['BTN_' + s.name]());
+        assert.deepStrictEqual(opened, app.screens.slice(1).map((s) => s.name));
+        assert.deepStrictEqual(Object.keys(click).sort(), list.filter((x) => x[0] === 'button').map((x) => x[1]).sort(), 'every button does something');
         replies.toggle = 'ok normal'; replies.state = 'shown';
         click.BTN_SHOW(); await settle();
-        assert.strictEqual(text.BTN_SHOW, 'Remove from HUD');
+        ['', '_ARROWS', '_BLIND', '_MIDDLE', '_FUEL'].forEach((n) => assert.strictEqual(text['BTN_SHOW' + n], 'Remove from HUD'));
         await go(5000); assert.strictEqual(text.BTN_SHOW, 'Remove from HUD');
         replies.state = 'off'; await go(1000);
         assert.strictEqual(text.BTN_SHOW, 'Show on HUD (until a turn signal)');
@@ -623,7 +631,7 @@ const OFF = 'BLINKEN_AUS';
 
     await test('две строки с любым выбором и размерами: ничего не наезжает и не обрезается', () => {
         const heights = {}, W = 800, H = 480, R = middle.ROWS;
-        const datas = [{ outside: 15, range: { n: 480, unit: 'km' }, petrol: { n: 450, unit: 'km' }, electric: { n: 30, unit: 'km' } }, { outside: -28, range: { n: 1088, unit: 'km' }, petrol: { n: 1048, unit: 'km' }, electric: { n: 0, unit: 'km' } }, { outside: null, range: null }];
+        const datas = [{ outside: 15, range: { n: 480, unit: 'km' }, petrol: { n: 450, unit: 'km' }, electric: { n: 30, unit: 'km' }, average: { n: 7.2, litres: true }, current: { n: 5.8, litres: true } }, { outside: -28, range: { n: 1088, unit: 'km' }, petrol: { n: 1048, unit: 'km' }, electric: { n: 0, unit: 'km' }, average: { n: 12.4, litres: false }, current: null }, { outside: null, range: null }];
         for (const top of R) for (const bottom of R) for (const [top_scale, bottom_scale] of [[70, 70], [70, 160], [100, 100], [160, 70], [160, 160]]) for (const t of datas) for (const hold of [false, true]) {
             for (const more of [{}, { layout: 'one' }, { text_level: 'both' }, { shift: 250, up: 150 }, { shift: -250, up: -120 }]) {
                 if ((more.text_level || more.layout) && (top === 'off' || bottom === 'off')) continue;
@@ -708,12 +716,81 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(g.log.filter((l) => /^range /.test(l)).length, 2, 'the first value of each in the log');
     });
 
+    await test('уровень топлива: шесть видов, длина и толщина, место между строками, под одной или один; мало — красный', async () => {
+        const T = { clock: '20:08', outside: 15, petrol: { n: 430, unit: 'km' }, litres: 26, average: { n: 7.2, litres: true } };
+        const pic = (o, t) => { const a = read(Object.assign({ fuel: true, tank: 42 }, o)), d = Object.assign({}, T, t), v = middle.viewOf(a, d), at = { x: 0, y: 0, dx: 0, dy: 0 }, px = v && middle.draw(a, v, at);
+            const n = { red: 0, dim: 0 }; if (px) for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200) { if (px[i] > 200 && px[i + 1] < 90) n.red++; if (px[i] > 80 && px[i] < 110) n.dim++; }
+            return { a, d, v, px, w: middle.widthOf(a, d), n, b: px && box({ px, iw: middle.IW, ih: middle.IH, x: 0, y: 0 }) }; };
+        const runs = (p) => { const on = []; for (let y = 0; y < middle.IH; y++) { let any = false; for (let x = 0; x < middle.IW && !any; x++) any = p.px[(y * middle.IW + x) * 4 + 3] > 40; on.push(any); } return on.reduce((k, v, i) => k + (v && !on[i - 1] ? 1 : 0), 0); };
+        assert.deepStrictEqual([26, 42, 60, 0, 255, null].map((l) => pic({}, { litres: l }).v.fuel), [0.62, 1, 1, 0, null, null]);
+        assert.strictEqual(pic({ fuel: false }).v.fuel, null);
+        const looks = app0().settings.find((s) => s.key === 'fuel_look').options.map((o) => o[0]);
+        assert.deepStrictEqual(looks.slice().sort(), require(path.join(TOOL, 'fuel.js')).LOOKS.slice().sort());
+        const seen = new Set();
+        looks.forEach((fuel_look) => {
+            for (const [top, bottom] of [['time', 'petrol'], ['time', 'temp'], ['time', 'off'], ['off', 'petrol'], ['off', 'off']]) for (const k of [60, 100, 200]) for (const s of [70, 160]) for (const more of [{}, { layout: 'one' }, { text_level: 'both' }]) {
+                if ((more.layout || more.text_level) && (top === 'off' || bottom === 'off')) continue;
+                const p = pic(Object.assign({ fuel_look, top, bottom, fuel_long: k, fuel_thick: k, fuel_scale: Math.min(k, 160), top_scale: s, bottom_scale: s, frost: false }, more)), what = JSON.stringify([fuel_look, top, bottom, k, s, more, p.b, p.w]);
+                assert.ok(p.b.x1 - p.b.x0 <= p.w + 3 && p.w <= middle.LINE_MAX, 'as wide as said ' + what);
+                assert.ok(p.b.y0 > 0 && p.b.y1 < middle.IH - 1, 'not cut ' + what);
+                assert.strictEqual(p.w, middle.widthOf(p.a, Object.assign({}, p.d, { litres: null })), 'the arrows do not move ' + what);
+                if (top === 'off' && bottom === 'off') assert.ok(Math.abs((p.b.y0 + p.b.y1) / 2 - middle.IH / 2) <= 1.5, 'level with the arrows ' + what);
+            }
+            const p = pic({ fuel_look, top: 'time', bottom: 'petrol', frost: false }), low = pic({ fuel_look, top: 'time', bottom: 'petrol', frost: false }, { litres: 4 });
+            seen.add(p.px.toString('base64'));
+            assert.ok(low.n.red > p.n.red || fuel_look === 'blocks' || fuel_look === 'pointer', 'red when low ' + fuel_look);
+            assert.ok(low.n.red > 0, fuel_look);
+            assert.strictEqual(runs(p) >= (fuel_look === 'pump' ? 2 : 3), true, 'between the rows ' + fuel_look + runs(p));
+        });
+        assert.strictEqual(seen.size, 6);
+        // сервис: уровень приходит с запасом хода, рисуется заново только когда меняется; без данных его нет
+        const r = await rig(read({ fuel: true, tank: 42, top: 'time', bottom: 'off', frost: false, hold: false }));
+        r.clock(20, 8);
+        const h = (b) => b.y1 - b.y0, h0 = h(box(r.pic)), x = r.uniforms.u_margin;
+        r.kombi('statusRangeTankStatus', { fluidLevelFuelTank: 26, range: 450 });
+        const n = r.pic.sent;
+        assert.ok(h(box(r.pic)) > h0 + 10);
+        assert.strictEqual(r.uniforms.u_margin, x);
+        r.kombi('statusRangeTankStatus', { fluidLevelFuelTank: 26, range: 440 });
+        assert.strictEqual(r.pic.sent, n);
+        r.kombi('statusRangeTankStatus', { fluidLevelFuelTank: 25, range: 440 });
+        assert.strictEqual(r.pic.sent, n + 1);
+        r.kombi('statusRangeTankStatus', { fluidLevelFuelTank: 255, range: 440 });
+        assert.strictEqual(h(box(r.pic)), h0);
+    });
+
+    await test('расход: средний и сейчас, «л» и «км» по языку, не чаще раза в секунду; нет данных — пусто', async () => {
+        const T = { clock: '20:08', outside: 15, petrol: { n: 430, unit: 'km' }, average: { n: 7.2, litres: true }, current: { n: 0, litres: true } };
+        assert.deepStrictEqual(lines({ top: 'average', bottom: 'current' }, T), ['avg7.2 l', '0.0 l']);
+        assert.deepStrictEqual(lines({ top: 'average', bottom: 'current', lang: 'ru' }, T), ['avg7.2 л', '0.0 л']);
+        assert.deepStrictEqual(lines({ top: 'petrol', bottom: 'average', lang: 'ru' }, Object.assign({}, T, { average: { n: 32.6, litres: false } })), ['icon430 км', 'avg32.6']);
+        assert.deepStrictEqual(lines({ top: 'petrol', bottom: 'off', lang: 'ru' }, Object.assign({}, T, { petrol: { n: 280, unit: 'mi' } })), ['icon280 mi']);
+        const L = 'VERBRAUCH_IN_L_S_100KM';
+        assert.deepStrictEqual(cardata.averageOf({ consumptionAverage1BC1: 94, statusUnitOfMeasurementConsumptionBC: L }), { n: 9.4, litres: true });
+        assert.deepStrictEqual([0, 4095, 65535].map((n) => cardata.averageOf({ consumptionAverage1BC1: n, statusUnitOfMeasurementConsumptionBC: L })), [null, null, null]);
+        ['VERBRAUCH_IN_MPG_UK', 'VERBRAUCH_IN_MPG_US', 'VERBRAUCH_IN_KM_S_L', 'CONSUMPTION_KML', 2, 3, 4].forEach((u) => assert.strictEqual(cardata.averageOf({ consumptionAverage1BC1: 94, statusUnitOfMeasurementConsumptionBC: u }).litres, false, String(u)));
+        assert.deepStrictEqual([undefined, 0, 1, 'DEFAULT', 'CONSUMPTION_KM'].map((u) => cardata.currentOf({ consumptionCombustionCurrentDigit: 58, combustionUnit: u })), Array(5).fill({ n: 5.8, litres: true }));
+        assert.deepStrictEqual([cardata.currentOf({ consumptionCombustionCurrentDigit: 0 }), cardata.currentOf({ consumptionElectricCurrentDigit: 120 }), cardata.currentOf(null)], [{ n: 0, litres: true }, null, null]);
+        const r = await rig(read({ top: 'time', bottom: 'current' })), on = (n) => r.handlers['de.bmw.infotainment.resetlogic.ResetLogic'].currentConsumption({ consumptionCombustionCurrentDigit: n });
+        r.clock(20, 8); r.advance(5000);
+        const x = r.uniforms.u_margin, n = r.pic.sent;
+        on(58); assert.strictEqual(r.pic.sent, n + 1);
+        for (let i = 0; i < 9; i++) { r.advance(100); on(60 + i); }
+        assert.strictEqual(r.pic.sent, n + 1);
+        r.advance(100); assert.strictEqual(r.pic.sent, n + 2, 'the last one of the second');
+        on(4095); r.advance(1000);
+        assert.strictEqual(r.uniforms.u_margin, x, 'the arrows stay');
+        assert.strictEqual(r.log.filter((l) => /^consumption now: /.test(l)).length, 1);
+        assert.strictEqual(await r.svc.handle('reload'), 'ok');
+        assert.strictEqual(r.seen().visible, 0, 'nothing is lit by reload');
+    });
+
     await test('нет одного поля в каталоге машины: остальные работают, часы не пропадают', () => {
         const oapgen = require(path.join(TOOL, 'oapgen.js')), out = {}, log = [];
         const has = (k) => k !== 'displayRangeElectricVehicle';
         const generator = { generate: (db, m) => { const i = Object.keys(m.proxies)[0], a = Object.keys(m.proxies[i].attributes || {}); if (!a.every(has)) throw new Error('unknown attribute'); return { [i]: { fields: a } }; } };
         const n = oapgen.generate('c', 'd', { generator, readFileSync: () => '{}', existsSync: () => true, writeFileSync: (f, t) => { out[f] = JSON.parse(t); }, log: (l) => log.push(l) });
-        assert.strictEqual(n, 8);
+        assert.strictEqual(n, 9);
         assert.deepStrictEqual(out[path.join('d', 'de_bmw_infotainment_KombiIF.json')].fields, ['statusShowTimeDate', 'statusRangeTankStatus', 'statusBordcomputerAverage']);
         assert.strictEqual(log.length, 1);
     });
@@ -878,14 +955,14 @@ const OFF = 'BLINKEN_AUS';
         await main.run({ cfg: config.merge(config.DEFAULTS, {}), log: (l) => log.push(l), now: () => 0, setTimeout: () => 1, clearTimeout() {}, appSettings: () => read({}),
             client: { effect: () => 1, image: () => 2, uniform() {}, set() {}, pixels() {}, on() {}, connect() {} },
             someip: { watch: async (i) => ({ available: false, error: /Light|Vehicle2/.test(i) ? null : 'no config' }) } });
-        assert.strictEqual(log.filter((l) => /\(optional\)$/.test(l)).length, 4);
+        assert.strictEqual(log.filter((l) => /\(optional\)$/.test(l)).length, 5);
     });
 
     await test('настройки программы и сервиса согласованы; файлы сервиса в component.json', () => {
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')), d = {};
         app.settings.forEach((s) => { d[s.key] = s.default; });
         const got = read(d);
-        assert.deepStrictEqual(Object.assign({}, got, { wide: undefined }), Object.assign({ wide: undefined }, d));
+        assert.deepStrictEqual(Object.assign({}, got, { wide: undefined }), Object.assign({ wide: undefined, lang: 'en' }, d));
         const def = read({});
         assert.deepStrictEqual(got, def, 'the same defaults on both sides');
         app.settings.forEach((s) => (s.options ? s.options.map((o) => o[0]) : s.steps || [true, false]).forEach((v) => assert.strictEqual(read({ [s.key]: v })[s.key], v, s.key + ' ' + v)));

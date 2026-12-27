@@ -13,7 +13,7 @@ const MUST = 'de.bmw.body.Light';
 const APPMGMT = '/usr/lib/oap-mainapp/src/AppManagement/AppManagement.js';
 
 /* Light for the indicators (CDS2.statusIndicate, the other candidate, sent nothing on the car, 2026-11-07); FES for the
- * driving mode, Vehicle2 for the speed (as vr-start-sound); KombiIF, EnvironmentalInformation and
+ * driving mode, Vehicle2 for the speed (as vr-start-sound); KombiIF, ResetLogic, EnvironmentalInformation and
  * VehicleStabilizationManagement for the middle between the arrows (cardata.js); LateralCollisionAvoidance and
  * InternalTasu, the head unit's diagnostic transport, for the blind spot (blindspot.js, diagread.js) */
 const MANIFEST = {
@@ -22,6 +22,7 @@ const MANIFEST = {
         'de.bmw.infotainment.drivingexcitement.FES': { attributes: { statusFESVehicleDynamicSwitchHMI: 'rs' }, instances: '1' },
         'de.bmw.infotainment.vehicle.Vehicle2': { attributes: { statusCarSpeed2: 'rs' }, instances: '1' },
         'de.bmw.infotainment.KombiIF': { attributes: { statusShowTimeDate: 'rs', statusRangeTankStatus: 'rs', displayRangeElectricVehicle: 'rs', statusBordcomputerAverage: 'rs' }, instances: '1' },
+        'de.bmw.infotainment.resetlogic.ResetLogic': { attributes: { currentConsumption: 'rs' }, instances: '1' },
         'de.bmw.infrastructure.EnvironmentalInformation': { attributes: { ExteriorTemperature: 's' }, instances: '1' },
         'de.bmw.chassis.VehicleStabilizationManagement': { attributes: { StandStillFunction: 's' }, instances: '1' },
         'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance': { attributes: { lateralCollisionAvoidanceQualifiers: 's' },

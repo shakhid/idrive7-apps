@@ -7,13 +7,15 @@
  */
 const path = require('path');
 
+const { LOOKS } = require('./fuel');
+
 const APP_ID = 'vr_hud_turn';
 const OAP_ROOT = '/var/opt/public/oap';
 
 const isInt = (lo, hi) => (v) => Number.isInteger(v) && v >= lo && v <= hi;
-const COLOR_NAMES = ['green', 'white', 'yellow', 'orange', 'blue'];     // config.js COLORS
+const COLOR_NAMES = ['green', 'white', 'yellow', 'amber', 'orange', 'pink', 'violet', 'deepblue', 'blue', 'turquoise'];     // config.js COLORS
 const GHOST_NAMES = ['gray', 'white', 'off'];                          // config.js GHOSTS
-const ROWS = ['time', 'temp', 'range', 'petrol', 'electric', 'off'];   // middle.js ROWS
+const ROWS = ['time', 'temp', 'range', 'petrol', 'electric', 'average', 'current', 'off'];   // middle.js ROWS
 const isBool = (v) => typeof v === 'boolean';
 const KEYS = {
     up: [isInt(-200, 200), 0],          // px higher on the HUD
@@ -35,10 +37,17 @@ const KEYS = {
     range_icon: [isBool, true],         // a pump / a plug / both before a range
     hold: [isBool, true],               // Auto Hold's sign instead of the bottom row
     text_level: [(v) => v === 'time' || v === 'both', 'time'],  // two lines: the arrows level with the top one, or with the middle of both
-    text_color: [(v) => ['white', 'gray', 'arrows'].indexOf(v) >= 0, 'white'],
+    text_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0, 'white'],
     top_scale: [isInt(70, 160), 100],   // % of the top row's size
     bottom_scale: [isInt(70, 160), 100],    // % of the bottom row's, Auto Hold's sign's with it
     text_brightness: [isInt(10, 100), 100],     // % of its own, apart from the arrows'
+    fuel: [isBool, false],              // the fuel level (fuel.js)
+    fuel_look: [(v) => LOOKS.indexOf(v) >= 0, 'tank'],
+    fuel_long: [isInt(60, 200), 100],   // % of its length
+    fuel_thick: [isInt(60, 200), 100],  // % of its thickness
+    fuel_scale: [isInt(60, 160), 100],  // % of the size of the look 'pump', where no range stands beside it
+    tank: [isInt(20, 120), 60],         // the size of the tank, litres
+    lang: [(v) => v === 'en' || v === 'ru', 'en'],      // the language of the units; the app writes it when it runs
     blind: [isBool, true],              // the blind spot marks (blindspot.js, config.js marksPlace)
     blind_look: [(v) => v === 'triangle' || v === 'bar', 'triangle'],
     blind_up: [isInt(-200, 200), 0],    // px, from their own place beside the arrows

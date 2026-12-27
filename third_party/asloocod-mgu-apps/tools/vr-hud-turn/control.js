@@ -5,6 +5,7 @@
  *   show          the settings read again, both arrows lit until a turn signal, driving off or "toggle" -> ok normal
  *   toggle        the same, or, while they are lit, off -> ok normal | off
  *   state         -> shown | off
+ *   reload        the settings read again, nothing lit -> ok
  *   -> turn       a turn signal is on: nothing to light
  *   show sport    the same (an older app; since 0.2.7 one place in every driving mode)
  *   -> moving     at show_max_kmh and faster: the settings are taken, nothing is lit (no arrows of their own while driving)
@@ -30,6 +31,10 @@ function createHandler(cfg, deps) {
             if (deps.rec) deps.rec('stop');
             return Promise.resolve(deps.share()).then((x) => (x && x.url ? 'share ' + x.url : 'error ' + (x && x.error ? x.error : 'share')),
                 (e) => 'error ' + (e && e.message ? e.message : e));
+        }
+        if (text === 'reload') {
+            deps.reload();
+            return Promise.resolve('ok');
         }
         if (text === 'state') return Promise.resolve(deps.shown() ? 'shown' : 'off');
         if (text === 'toggle' && deps.shown()) {

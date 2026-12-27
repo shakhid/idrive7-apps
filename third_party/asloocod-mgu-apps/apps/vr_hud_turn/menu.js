@@ -1,6 +1,6 @@
 'use strict';
 /*
- * menu.js - what the rows of the iDrive screen do: "Show on HUD" (its own name says what a press does now), the log's
+ * menu.js - what the rows of the iDrive screens do: a button opens each page, "Show on HUD" (its own name says what a press does now), the log's
  * buttons with their answer under them (those two rows are there only while they say something), "Reset all" on a second
  * press. deps: { ui, settings, log, request(line) -> Promise<reply>, setTimeout, clearTimeout }
  */
@@ -15,18 +15,23 @@ const LABELS = {
     confirm: () => tr('Press again to reset', 'Нажмите ещё раз для сброса'),
 };
 
+/* the pages of the menu, opened by the button of the same name; every page but the log's has its own "Show on HUD" */
+const PAGES = ['ARROWS', 'BLIND', 'MIDDLE', 'FUEL', 'LOG'];
+const SHOW = ['BTN_SHOW'].concat(PAGES.filter((p) => p !== 'LOG').map((p) => 'BTN_SHOW_' + p));
+
 function wireMenu(deps) {
     const { ui, settings } = deps;
     let busy = false, next = null, resetting = false;
     let shown = false, stateTimer = null, noteTimer = null, confirmTimer = null;
 
-    const showLabel = () => ui.text('BTN_SHOW', LABELS[shown ? 'hide' : 'show']());
+    const setShow = (text) => Promise.all(SHOW.map((b) => ui.text(b, text)));
+    const showLabel = () => setShow(LABELS[shown ? 'hide' : 'show']());
 
     /* a few words in place of the button's name, for a while */
     function note(text) {
         deps.clearTimeout(noteTimer);
         noteTimer = deps.setTimeout(() => { noteTimer = null; showLabel(); }, NOTE_MS);
-        return ui.text('BTN_SHOW', text);
+        return setShow(text);
     }
 
     /* on: asked every second whether the arrows are still lit (a turn signal or driving off ends it) */
@@ -80,7 +85,8 @@ function wireMenu(deps) {
     }
 
     status('', '');
-    ui.onClick('BTN_SHOW', () => ask('toggle'));
+    PAGES.forEach((p) => ui.onClick('BTN_' + p, () => ui.open(p)));
+    SHOW.forEach((b) => ui.onClick(b, () => ask('toggle')));
     ui.onClick('BTN_REC_START', () => ask('rec start'));
     ui.onClick('BTN_REC_STOP', () => ask('rec stop'));
     ui.onClick('BTN_SHARE', () => ask('share'));
@@ -95,7 +101,10 @@ function wireMenu(deps) {
         resetting = false;
         return ask('show');
     });
-    settings.onChange((key) => { if (!resetting) ask(commandFor(key)); });
+    settings.onChange((key) => { if (key === 'lang') deps.request('reload'); else if (!resetting) ask(commandFor(key)); });
+    // the units on the HUD are in the car's language, which only the app knows: written for the service when it runs
+    const lang = tr('en', 'ru');
+    if (settings.get('lang') !== lang) settings.set('lang', lang);
     // a recording going on is said when the app starts, and arrows still lit from before
     deps.request('rec status').then((reply) => { if (/^rec on /.test(reply)) status(statusText(reply), ''); });
     askState();

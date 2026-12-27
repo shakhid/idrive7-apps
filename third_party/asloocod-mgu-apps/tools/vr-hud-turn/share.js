@@ -38,10 +38,10 @@ function createShare(cfg, deps) {
 
     function page() {
         return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-            '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Turn signals on HUD: log / Лог поворотников на HUD</title>' +
+            '<meta name="viewport" content="width=device-width, initial-scale=1"><title>HUD Signals: log / лог HUD Signals</title>' +
             '<style>body{font:18px -apple-system,sans-serif;margin:24px;line-height:1.4}' +
             'a{display:block;padding:16px;margin:16px 0;background:#0a7;color:#fff;text-align:center;border-radius:12px;text-decoration:none}</style>' +
-            '</head><body><h1>Turn signals on HUD: log<br>Лог поворотников на HUD</h1>' +
+            '</head><body><h1>HUD Signals: log<br>лог HUD Signals</h1>' +
             '<a href="/' + code + '/vr-hud-turn-log.txt" download>Download the log / Скачать лог</a>' +
             '<p>The file is saved to your phone. Send it to whoever asked for the log.</p>' +
             '<p>Файл сохранится на телефон. Отправьте его в Telegram тому, кто просил лог.</p></body></html>';
