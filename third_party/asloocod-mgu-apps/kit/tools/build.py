@@ -191,7 +191,7 @@ def build_ui(spec, language='en'):
         strings[s] = text
         return {cell: {'value': s, 'type': 'StringId'}}
 
-    def settings_items(items, tail=(), order=None):
+    def settings_items(items, tail=(), order=None, credits=True):
         # idrive7-ru: "settings" of a menu screen may be a list: the settings' keys in the screen's own order, with
         # ["header" | "text" | "button", name, label] rows between them
         by_key = {s['key']: s for s in spec['settings']}
@@ -224,6 +224,9 @@ def build_ui(spec, language='en'):
                                                         'Text2ndRow': {'value': '', 'type': 'Text'}}]))
         # a menu screen's "settingsAfter": the items past that many come after the settings (before the credits)
         items.extend(tail)
+        # idrive7-ru: a menu screen's "credits": false: no credit rows (the pages under the main menu)
+        if not credits:
+            return
         # idrive7-ru: app.json "repoLink": one row with this repository and the version instead of the credit rows below
         if spec.get('repoLink'):
             own_title, own_link = sid(app, 'REPO_CREDITS_TITLE'), sid(app, 'REPO_CREDITS_LINK')
@@ -301,7 +304,8 @@ def build_ui(spec, language='en'):
                     items, tail = items[:n], items[n:]
                 else:
                     tail = ()
-                settings_items(items, tail, scr['settings'] if isinstance(scr['settings'], list) else None)
+                settings_items(items, tail, scr['settings'] if isinstance(scr['settings'], list) else None,
+                               scr.get('credits', True))
             groups.append(('List', items))
         tid = nid()
         groups.append(('Titlebar', [(tid, [f'            <component id="{tid}" type="title"/>'],

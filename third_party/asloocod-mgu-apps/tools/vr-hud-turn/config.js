@@ -116,8 +116,13 @@ const COLORS = Object.freeze({
     green: null,
     white: Object.freeze([1, 1, 1]),
     yellow: Object.freeze([1, 0.85, 0]),
+    amber: Object.freeze([1, 0.7, 0]),
     orange: Object.freeze([1, 0.55, 0]),
+    pink: Object.freeze([1, 0.35, 0.7]),
+    violet: Object.freeze([0.62, 0.38, 1]),
+    deepblue: Object.freeze([0.1, 0.32, 1]),
     blue: Object.freeze([0.2, 0.6, 1]),
+    turquoise: Object.freeze([0, 0.88, 0.82]),
 });
 
 /* the arrows' colour without its brightness, [r, g, b] 0-1: the app's colour, else `color` */

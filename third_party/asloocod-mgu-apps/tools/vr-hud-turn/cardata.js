@@ -10,6 +10,11 @@
  *   the range         KombiIF statusRangeTankStatus range (km, the petrol's as Cluster+ takes it; 4095: no value) and
  *                     displayRangeElectricVehicle (in the unit the cluster shows): the two together. Not yet compared
  *                     with a car's own total, so main.js logs the first values
+ *   the fuel          the same statusRangeTankStatus' fluidLevelFuelTank (litres, 255: no value)
+ *   the consumption   average: KombiIF statusBordcomputerAverage consumptionAverage1BC1; present: ResetLogic
+ *                     currentConsumption consumptionCombustionCurrentDigit, as the car's trip data shows it (the name
+ *                     as in averageConsumption, which Cluster+ reads; not yet seen on a car); both in tenths of the
+ *                     unit the car is set to, 4090 and up: no value
  */
 const TEMP_MS = 10 * 60 * 1000;
 const DAY_S = 86400;
@@ -76,12 +81,17 @@ const kmOf = (v, k) => {
 
 /* the range the car can go, petrol and electricity together */
 function createRange() {
-    let petrol = null, electric = null, miles = false, burns = false;
+    let litres = null, petrol = null, electric = null, miles = false, burns = false;
     const inUnit = () => (petrol || 0) / (miles ? KM_IN_MILE : 1);
     const shown = (n) => ({ n: Math.round(n), unit: miles ? 'mi' : 'km' });
     return {
         /* values of statusRangeTankStatus, displayRangeElectricVehicle and statusBordcomputerAverage */
-        setPetrol(v) { petrol = kmOf(v, 'range'); if (petrol !== null) burns = true; },
+        setPetrol(v) {
+            petrol = kmOf(v, 'range');
+            if (petrol !== null) burns = true;
+            const l = v !== null && typeof v === 'object' ? v.fluidLevelFuelTank : null;
+            litres = typeof l === 'number' && l >= 0 && l < 255 ? l : null;
+        },
         setElectric(v) { electric = kmOf(v, 'displayRangeElectricVehicle'); },
         setUnit(v) {
             const u = v !== null && typeof v === 'object' ? v.statusUnitOfMeasurementSpeedBC : null;
@@ -94,8 +104,19 @@ function createRange() {
         },
         /* one of the two alone */
         petrol: () => (petrol === null ? null : shown(inUnit())),
+        litres: () => litres,
         electric: () => (electric === null ? null : shown(electric)),
     };
 }
 
-module.exports = { TEMP_MS, createRange, tempOf, autoHoldOf, clockOf, createClock };
+/* { n, litres: true for l/100 km }, or null: no value; zero: what 0 means (true: a value, coasting; false: none yet) */
+function useOf(raw, unit, zero) {
+    if (typeof raw !== 'number' || !isFinite(raw) || raw < 0 || raw >= 4090 || (raw === 0 && !zero)) return null;
+    if (/UNGUELTIG|UNBEFUELLT|INVALID/i.test(String(unit)) || unit === 7) return null;
+    return { n: Math.round(raw) / 10, litres: !(unit === 2 || unit === 3 || unit === 4 || /MPG|_US|_UK|KM_?S_?L|KML/i.test(String(unit))) };
+}
+const field = (v, k) => (v !== null && typeof v === 'object' ? v[k] : undefined);
+const averageOf = (v) => useOf(field(v, 'consumptionAverage1BC1'), field(v, 'statusUnitOfMeasurementConsumptionBC'), false);
+const currentOf = (v) => useOf(field(v, 'consumptionCombustionCurrentDigit'), field(v, 'combustionUnit'), true);
+
+module.exports = { averageOf, currentOf, TEMP_MS, createRange, tempOf, autoHoldOf, clockOf, createClock };

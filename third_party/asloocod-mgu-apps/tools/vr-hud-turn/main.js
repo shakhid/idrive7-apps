@@ -14,6 +14,8 @@
  *   KombiIF statusShowTimeDate, EnvironmentalInformation ExteriorTemperature, VehicleStabilizationManagement
  *   StandStillFunction -> the time, the outside temperature and Auto Hold between the arrows (cardata.js, middle.js):
  *   a picture of its own, always there or with the arrows only (the app's settings); each optional
+ *   KombiIF statusRangeTankStatus, statusBordcomputerAverage, ResetLogic currentConsumption -> the range, the fuel
+ *   level and the consumption there too
  *   the car's lane change warning -> a mark beside the arrows while a car is in the blind spot (blindspot.js), with or
  *   without a turn signal
  *   the app's "rec start / stop" -> every event into record.log (recorder.js); "share" -> a page on the car's hotspot
@@ -41,18 +43,21 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.3.9';
+const VERSION = '0.4.0';
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
 const RECORD_LIMITS = { maxBytes: 512 * 1024, maxMs: 15 * 60 * 1000 };
 
 const LIGHT = 'de.bmw.body.Light';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
 const KOMBI = 'de.bmw.infotainment.KombiIF';
+const TRIP = 'de.bmw.infotainment.resetlogic.ResetLogic';
 const ENVIRONMENT = 'de.bmw.infrastructure.EnvironmentalInformation';
 const STABILITY = 'de.bmw.chassis.VehicleStabilizationManagement';
 const LANE = 'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance';
 /* the car's clock read again this often, against the unit's clock running off */
 const CLOCK_READ_MS = 10 * 60 * 1000;
+/* the present consumption changes all the time: a new one is drawn at most this often */
+const USE_MS = 1000;
 const OPTIONAL_RETRY_MS = 5 * 60 * 1000;
 const APP_RETRY_MS = 60000;
 /* the log page on the car's hotspot: the interface and the way of the Store's phone page (its port 8470, ours 8471) */
@@ -93,11 +98,13 @@ async function run(deps) {
     // what stands between the arrows: the car's clock, the outside temperature { c, at }, the range, Auto Hold
     const clock = cardata.createClock(now, deps.wall || Date.now);
     const range = cardata.createRange();
+    let average = null, current = null, nextUse = null, useAt = -USE_MS, useTimer = null;
     let outside = null, hold = null, midTimer = null, kombi = null, clockRead = 0, lastMiddle = '';
     const showing = (t) => t < showUntil && blinker.direction() === 'none';
 
     const middleData = (t) => ({ clock: clock.text(), outside: outside && t - outside.at < cardata.TEMP_MS ? outside.c : null,
-        range: range.value(), petrol: range.petrol(), electric: range.electric(), hold: hold === 'holding' });
+        range: range.value(), petrol: range.petrol(), electric: range.electric(), litres: range.litres(), average, current,
+        hold: hold === 'holding' });
 
     /* the picture between the arrows, centred on the pair p; with the arrows only: while a turn signal or "show" is on */
     function placeMiddle(t, p) {
@@ -105,11 +112,11 @@ async function run(deps) {
         const view = on ? middle.viewOf(app, data) : null;
         if (view) {
             const at = middlePlace(p.cx, p.y, middle.IW, middle.IH), arrows = config.baseColor(cfg, app);
-            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.text_brightness, app.text_level, arrows]);
+            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.text_brightness, app.text_level, app.fuel_long, app.fuel_thick, app.fuel_scale, arrows]);
             hud.setMiddle({ at, key, draw: () => middle.draw(app, view, at, arrows) });
         } else hud.setMiddle(null);
         // the time and the range's number are left out: a line a minute would push everything else out of events.log
-        const text = view ? [view.layout].concat(view.what.map((w, n) => (view.rows[n] ? (w === 'temp' ? view.rows[n] : w) : '')), view.flake[0] || view.flake[1] ? 'snowflake' : '', view.hold ? 'Auto Hold' : '').filter(Boolean).join(' ') : 'nothing';
+        const text = view ? [view.layout].concat(view.what.map((w, n) => (view.rows[n] ? (w === 'temp' ? view.rows[n] : w) : '')), view.flake[0] || view.flake[1] ? 'snowflake' : '', view.hold ? 'Auto Hold' : '', view.fuel !== null ? 'fuel level' : '').filter(Boolean).join(' ') : 'nothing';
         if (text !== lastMiddle) {
             if (lastMiddle || view) log('middle: ' + text);
             lastMiddle = text;
@@ -278,12 +285,30 @@ async function run(deps) {
     /* the first value of each logged as the car sends it (to compare with the cluster), the others in a recording only */
     const rangeSeen = {};
     const onRange = (field, set) => (v) => {
-        const all = () => JSON.stringify([range.value(), range.petrol(), range.electric()]), before = all();
+        const all = () => JSON.stringify([range.value(), range.petrol(), range.electric(), range.litres(), average]), before = all();
         set(v);
         const line = 'range ' + field + ': ' + JSON.stringify(v), after = all();
         if (!rangeSeen[field]) { rangeSeen[field] = true; log(line); } else if (after !== before) trace(line);
         if (after !== before) update();
     };
+    const onAverage = onRange('statusBordcomputerAverage', (v) => { range.setUnit(v); average = cardata.averageOf(v); });
+    /* the first value is logged as it is: which fields it has differs by car */
+    let useSeen = false;
+    function onCurrent(v) {
+        if (!useSeen) { useSeen = true; log('consumption now: ' + JSON.stringify(v)); }
+        nextUse = cardata.currentOf(v);
+        if (useTimer !== null) return;
+        const take = () => {
+            useTimer = null;
+            if (JSON.stringify(nextUse) === JSON.stringify(current)) return;
+            current = nextUse;
+            useAt = now();
+            trace('consumption now ' + (current ? current.n : 'none') + ' at ' + Math.round(useAt));
+            if (app.top === 'current' || app.bottom === 'current') update();
+        };
+        const wait = useAt + USE_MS - now();
+        if (wait <= 0) take(); else useTimer = deps.setTimeout(take, wait);
+    }
     function onStandStill(v) {
         once('Auto Hold statusAutoH', v !== null && typeof v === 'object' ? v.statusAutoH : v);
         const next = cardata.autoHoldOf(v);
@@ -373,7 +398,8 @@ async function run(deps) {
     }, onAvailability);
     await watch(V2, { statusCarSpeed2: onSpeed }, (a) => { if (!a) { speedKmh = null; speedForShow(); blind.check(); } });
     await watchOptional(KOMBI, { statusShowTimeDate: onClock, statusRangeTankStatus: onRange('statusRangeTankStatus', range.setPetrol),
-        displayRangeElectricVehicle: onRange('displayRangeElectricVehicle', range.setElectric), statusBordcomputerAverage: onRange('statusBordcomputerAverage', range.setUnit) });
+        displayRangeElectricVehicle: onRange('displayRangeElectricVehicle', range.setElectric), statusBordcomputerAverage: onAverage });
+    await watchOptional(TRIP, { currentConsumption: onCurrent }, (a) => { if (!a) onCurrent(null); });
     await watchOptional(ENVIRONMENT, { ExteriorTemperature: onTemperature });
     await watchOptional(STABILITY, { StandStillFunction: onStandStill }, (a) => { if (!a && hold !== null) { hold = null; update(); } });
     await watchOptional(LANE, { lateralCollisionAvoidanceQualifiers: blind.onStatus, requestWarningSteeringWheelExteriorMirror: blind.onMirror },

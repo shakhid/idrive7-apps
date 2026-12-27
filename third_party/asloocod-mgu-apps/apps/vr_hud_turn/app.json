@@ -1,8 +1,8 @@
 {
   "id": "vr_hud_turn",
-  "title": "Turn signals on HUD",
-  "description": "Turn signal arrows on the head-up display, with two rows between them: time, outside temperature or range with its icon. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - A triangle or a bar beside the arrows while a car is in the blind spot. - Move the arrows anywhere on the projection, the same in every driving mode. - Colour, size and brightness, separate for the flashing arrow, the idle arrow and the text. - Log recording and sending it to a phone.",
-  "version": "0.2.8",
+  "title": "HUD Signals",
+  "description": "Turn signal arrows on the head-up display, with two rows and the fuel level between them. - Needs Cluster renderer, it does the drawing: the Store installs it with the app. - Rows: time, outside temperature, range, average or present consumption. - Fuel level in six looks, for a tank of any size. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - A triangle or a bar beside the arrows while a car is in the blind spot. - Place, size, brightness and ten colours, the same in every driving mode. - Log recording and sending it to a phone.",
+  "version": "0.2.9",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "vendor": "custom",
   "loggingId": "VRHT",
@@ -12,7 +12,7 @@
     {
       "name": "MAIN",
       "kind": "menu",
-      "title": "Turn signals on HUD",
+      "title": "HUD Signals",
       "settings": [
         [
           "button",
@@ -20,9 +20,48 @@
           "Show on HUD (until a turn signal)"
         ],
         [
-          "header",
-          "HDR_ARROWS",
+          "button",
+          "BTN_ARROWS",
           "Arrows"
+        ],
+        [
+          "button",
+          "BTN_BLIND",
+          "Blind spot"
+        ],
+        [
+          "button",
+          "BTN_MIDDLE",
+          "Between the arrows"
+        ],
+        [
+          "button",
+          "BTN_FUEL",
+          "Fuel"
+        ],
+        [
+          "button",
+          "BTN_LOG",
+          "Log"
+        ],
+        [
+          "button",
+          "BTN_RESET",
+          "Reset all"
+        ]
+      ],
+      "items": []
+    },
+    {
+      "name": "ARROWS",
+      "kind": "menu",
+      "title": "Arrows",
+      "credits": false,
+      "settings": [
+        [
+          "button",
+          "BTN_SHOW_ARROWS",
+          "Show on HUD (until a turn signal)"
         ],
         "up",
         "shift",
@@ -31,11 +70,20 @@
         "color",
         "brightness",
         "ghost",
-        "ghost_brightness",
+        "ghost_brightness"
+      ],
+      "items": []
+    },
+    {
+      "name": "BLIND",
+      "kind": "menu",
+      "title": "Blind spot",
+      "credits": false,
+      "settings": [
         [
-          "header",
-          "HDR_BLIND",
-          "Blind spot"
+          "button",
+          "BTN_SHOW_BLIND",
+          "Show on HUD (until a turn signal)"
         ],
         "blind",
         "blind_look",
@@ -43,11 +91,20 @@
         "blind_up",
         "blind_shift",
         "blind_wide",
-        "blind_brightness",
+        "blind_brightness"
+      ],
+      "items": []
+    },
+    {
+      "name": "MIDDLE",
+      "kind": "menu",
+      "title": "Between the arrows",
+      "credits": false,
+      "settings": [
         [
-          "header",
-          "HDR_MIDDLE",
-          "Between the arrows"
+          "button",
+          "BTN_SHOW_MIDDLE",
+          "Show on HUD (until a turn signal)"
         ],
         "top",
         "top_scale",
@@ -60,12 +117,36 @@
         "frost",
         "hold",
         "text_color",
-        "text_brightness",
+        "text_brightness"
+      ],
+      "items": []
+    },
+    {
+      "name": "FUEL",
+      "kind": "menu",
+      "title": "Fuel",
+      "credits": false,
+      "settings": [
         [
-          "header",
-          "HDR_LOG",
-          "Log and reset"
+          "button",
+          "BTN_SHOW_FUEL",
+          "Show on HUD (until a turn signal)"
         ],
+        "fuel",
+        "fuel_look",
+        "fuel_long",
+        "fuel_thick",
+        "fuel_scale",
+        "tank"
+      ],
+      "items": []
+    },
+    {
+      "name": "LOG",
+      "kind": "menu",
+      "title": "Log",
+      "credits": false,
+      "settings": [
         [
           "button",
           "BTN_REC_START",
@@ -90,11 +171,6 @@
           "text",
           "URL",
           ""
-        ],
-        [
-          "button",
-          "BTN_RESET",
-          "Reset all"
         ]
       ],
       "items": []
@@ -126,6 +202,14 @@
         [
           "electric",
           "Range, electric"
+        ],
+        [
+          "average",
+          "Average consumption"
+        ],
+        [
+          "current",
+          "Consumption now"
         ],
         [
           "off",
@@ -160,6 +244,14 @@
           "Range, electric"
         ],
         [
+          "average",
+          "Average consumption"
+        ],
+        [
+          "current",
+          "Consumption now"
+        ],
+        [
           "off",
           "Nothing"
         ]
@@ -186,14 +278,18 @@
           "temp",
           "range",
           "petrol",
-          "electric"
+          "electric",
+          "average",
+          "current"
         ],
         "bottom": [
           "time",
           "temp",
           "range",
           "petrol",
-          "electric"
+          "electric",
+          "average",
+          "current"
         ]
       }
     },
@@ -218,14 +314,18 @@
           "temp",
           "range",
           "petrol",
-          "electric"
+          "electric",
+          "average",
+          "current"
         ],
         "bottom": [
           "time",
           "temp",
           "range",
           "petrol",
-          "electric"
+          "electric",
+          "average",
+          "current"
         ],
         "layout": "two"
       }
@@ -281,6 +381,42 @@
         [
           "arrows",
           "As the arrows"
+        ],
+        [
+          "green",
+          "Green"
+        ],
+        [
+          "yellow",
+          "Yellow"
+        ],
+        [
+          "amber",
+          "Amber"
+        ],
+        [
+          "orange",
+          "Orange"
+        ],
+        [
+          "pink",
+          "Pink"
+        ],
+        [
+          "violet",
+          "Violet"
+        ],
+        [
+          "deepblue",
+          "Blue"
+        ],
+        [
+          "blue",
+          "Light blue"
+        ],
+        [
+          "turquoise",
+          "Turquoise"
         ]
       ]
     },
@@ -368,6 +504,350 @@
         "50": "50",
         "40": "40",
         "30": "30"
+      }
+    },
+    {
+      "key": "fuel",
+      "label": "Show the fuel level",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "fuel_look",
+      "label": "Look",
+      "type": "choice",
+      "default": "tank",
+      "options": [
+        [
+          "frame",
+          "Frame"
+        ],
+        [
+          "blocks",
+          "Blocks"
+        ],
+        [
+          "pointer",
+          "Line with a pointer"
+        ],
+        [
+          "scale",
+          "Scale"
+        ],
+        [
+          "pump",
+          "Pump as a tank"
+        ],
+        [
+          "tank",
+          "As in the cluster"
+        ]
+      ],
+      "when": {
+        "fuel": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "fuel_long",
+      "label": "Length, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        60,
+        70,
+        80,
+        90,
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160,
+        170,
+        180,
+        190,
+        200
+      ],
+      "labels": {
+        "60": "60",
+        "70": "70",
+        "80": "80",
+        "90": "90",
+        "100": "100",
+        "110": "110",
+        "120": "120",
+        "130": "130",
+        "140": "140",
+        "150": "150",
+        "160": "160",
+        "170": "170",
+        "180": "180",
+        "190": "190",
+        "200": "200"
+      },
+      "when": {
+        "fuel": [
+          true
+        ],
+        "fuel_look": [
+          "frame",
+          "blocks",
+          "pointer",
+          "scale",
+          "tank"
+        ]
+      }
+    },
+    {
+      "key": "fuel_thick",
+      "label": "Thickness, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        60,
+        70,
+        80,
+        90,
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160,
+        170,
+        180,
+        190,
+        200
+      ],
+      "labels": {
+        "60": "60",
+        "70": "70",
+        "80": "80",
+        "90": "90",
+        "100": "100",
+        "110": "110",
+        "120": "120",
+        "130": "130",
+        "140": "140",
+        "150": "150",
+        "160": "160",
+        "170": "170",
+        "180": "180",
+        "190": "190",
+        "200": "200"
+      },
+      "when": {
+        "fuel": [
+          true
+        ],
+        "fuel_look": [
+          "frame",
+          "blocks",
+          "pointer",
+          "scale",
+          "tank"
+        ]
+      }
+    },
+    {
+      "key": "fuel_scale",
+      "label": "Size with no range beside it, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        60,
+        70,
+        80,
+        90,
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160
+      ],
+      "labels": {
+        "60": "60",
+        "70": "70",
+        "80": "80",
+        "90": "90",
+        "100": "100",
+        "110": "110",
+        "120": "120",
+        "130": "130",
+        "140": "140",
+        "150": "150",
+        "160": "160"
+      },
+      "when": {
+        "fuel": [
+          true
+        ],
+        "fuel_look": [
+          "pump"
+        ]
+      }
+    },
+    {
+      "key": "tank",
+      "label": "Tank size, l",
+      "type": "number",
+      "default": 60,
+      "steps": [
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100
+      ],
+      "labels": {
+        "30": "30",
+        "31": "31",
+        "32": "32",
+        "33": "33",
+        "34": "34",
+        "35": "35",
+        "36": "36",
+        "37": "37",
+        "38": "38",
+        "39": "39",
+        "40": "40",
+        "41": "41",
+        "42": "42",
+        "43": "43",
+        "44": "44",
+        "45": "45",
+        "46": "46",
+        "47": "47",
+        "48": "48",
+        "49": "49",
+        "50": "50",
+        "51": "51",
+        "52": "52",
+        "53": "53",
+        "54": "54",
+        "55": "55",
+        "56": "56",
+        "57": "57",
+        "58": "58",
+        "59": "59",
+        "60": "60",
+        "61": "61",
+        "62": "62",
+        "63": "63",
+        "64": "64",
+        "65": "65",
+        "66": "66",
+        "67": "67",
+        "68": "68",
+        "69": "69",
+        "70": "70",
+        "71": "71",
+        "72": "72",
+        "73": "73",
+        "74": "74",
+        "75": "75",
+        "76": "76",
+        "77": "77",
+        "78": "78",
+        "79": "79",
+        "80": "80",
+        "81": "81",
+        "82": "82",
+        "83": "83",
+        "84": "84",
+        "85": "85",
+        "86": "86",
+        "87": "87",
+        "88": "88",
+        "89": "89",
+        "90": "90",
+        "91": "91",
+        "92": "92",
+        "93": "93",
+        "94": "94",
+        "95": "95",
+        "96": "96",
+        "97": "97",
+        "98": "98",
+        "99": "99",
+        "100": "100"
+      },
+      "when": {
+        "fuel": [
+          true
+        ]
       }
     },
     {
@@ -1079,12 +1559,32 @@
           "Yellow"
         ],
         [
+          "amber",
+          "Amber"
+        ],
+        [
           "orange",
           "Orange"
         ],
         [
+          "pink",
+          "Pink"
+        ],
+        [
+          "violet",
+          "Violet"
+        ],
+        [
+          "deepblue",
+          "Blue"
+        ],
+        [
           "blue",
           "Light blue"
+        ],
+        [
+          "turquoise",
+          "Turquoise"
         ]
       ]
     },

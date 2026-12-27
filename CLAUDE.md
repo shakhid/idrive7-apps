@@ -1,6 +1,6 @@
 # idrive7-ru: правила работы (для Claude)
 
-Репозиторий `shakhid/idrive7-apps`: русские версии приложений iDrive 7 (MGU) для MGU Store и собственные приложения владельца (Turn signals on HUD, Auto Drive Mode и Auto Drive Mode X, Навигатор CarPlay в коде, Best IPTV живёт в другом репозитории `shakhid/BestIPTV`). Подробности про каждое приложение, сборку и перенос оригиналов: `docs/MAINTAINING.md`. Здесь только правила и команды, которые нужно знать с первой минуты.
+Репозиторий `shakhid/idrive7-apps`: русские версии приложений iDrive 7 (MGU) для MGU Store и собственные приложения владельца (HUD Signals, Auto Drive Mode и Auto Drive Mode X, Навигатор CarPlay в коде, Best IPTV живёт в другом репозитории `shakhid/BestIPTV`). Подробности про каждое приложение, сборку и перенос оригиналов: `docs/MAINTAINING.md`. Здесь только правила и команды, которые нужно знать с первой минуты.
 
 ## Общение
 
@@ -22,7 +22,7 @@
 ## Версии
 
 * **Переводы оригиналов:** номер версии всегда как у оригинала. Мы только переводим, версию не меняем. Если что-то переиздаём без изменения версии оригинала (например, поменяли название в Store), версия остаётся той же.
-* **Собственные приложения** (Turn signals on HUD и его сервис, Auto Drive Mode, Auto Drive Mode X, iDrive Buttons, Best IPTV): версия растёт. Следующая версия Auto Drive Mode (`auto_drive_mode_basic`) 0.5.4, Auto Drive Mode X (`auto_drive_mode`, id прежний, чтобы обновлялась) 0.5.5; правку `logic.js` и других общих файлов выпускать сразу в обеих. Следующая iDrive Buttons 0.2.8, iDrive Buttons Service (`nav-buttongate`) 0.2.6. После 9 повышается средний номер, а не последний: после 0.3.9 идёт 0.4.0 (правило владельца).
+* **Собственные приложения** (HUD Signals (`vr_hud_turn`) и его сервис, Auto Drive Mode, Auto Drive Mode X, iDrive Buttons, Best IPTV): версия растёт. Следующая версия Auto Drive Mode (`auto_drive_mode_basic`) 0.5.4, Auto Drive Mode X (`auto_drive_mode`, id прежний, чтобы обновлялась) 0.5.5; правку `logic.js` и других общих файлов выпускать сразу в обеих. Следующая iDrive Buttons 0.2.8, iDrive Buttons Service (`nav-buttongate`) 0.2.6. После 9 повышается средний номер, а не последний: после 0.3.9 идёт 0.4.0 (правило владельца).
 * Версия в теге и в `app.json` должна совпадать.
 
 ## MGU Store
