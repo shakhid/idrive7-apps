@@ -14,7 +14,7 @@ const DEFAULTS = Object.freeze({
     margin: 190,                // from the canvas edge to the arrow tip, px (the HUD shows less than the canvas; 150 was too far out)
     y: 240,                     // the arrows' vertical centre, px (0 at the top)
     y_sport: 240,               // the same in Sport / Sport+, where the HUD shows its rev counter
-    show_ms: 15000,             // "Показать стрелки" from the app: both arrows this long
+    show_ms: 20000,             // "Показать на HUD" from the app: both arrows this long while the car's speed is not known
     show_max_kmh: 5,            // and only below this speed (no speed signal: allowed)
     color: Object.freeze([0, 0.85, 0.3]),
     test_pattern: false,        // both arrows on all the time (to place them on the HUD)

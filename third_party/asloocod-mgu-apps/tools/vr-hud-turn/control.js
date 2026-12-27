@@ -2,7 +2,10 @@
 /*
  * control.js - the vr_hud_turn app's socket: /run/vr-hud-turn/ctl.sock, root:<the app's group> 0660, so only the app
  * (and root) can ask. One line per connection, one line back:
- *   show          the settings read again, both arrows lit for show_ms -> ok normal
+ *   show          the settings read again, both arrows lit until a turn signal, driving off or "toggle" -> ok normal
+ *   toggle        the same, or, while they are lit, off -> ok normal | off
+ *   state         -> shown | off
+ *   -> turn       a turn signal is on: nothing to light
  *   show sport    the same (an older app; since 0.2.7 one place in every driving mode)
  *   -> moving     at show_max_kmh and faster: the settings are taken, nothing is lit (no arrows of their own while driving)
  *   rec start / rec stop / rec status   the recording (recorder.js) -> rec on|off <seconds> <bytes>
@@ -15,7 +18,8 @@ const MAX_LINE = 64;
 
 const recReply = (st) => 'rec ' + (st.on ? 'on' : 'off') + ' ' + st.sec + ' ' + st.bytes;
 
-/* deps: { speedKmh() -> km/h | null, reload(), show('sport' | 'normal' | null) -> the mode shown,
+/* deps: { speedKmh() -> km/h | null, reload(), show('sport' | 'normal' | null) -> the mode shown or 'turn',
+ * hide(), shown() -> bool,
  * rec('start' | 'stop' | 'status') -> { on, sec, bytes }, share() -> Promise<{ url } | { error }> } */
 function createHandler(cfg, deps) {
     return function handle(line) {
@@ -27,12 +31,18 @@ function createHandler(cfg, deps) {
             return Promise.resolve(deps.share()).then((x) => (x && x.url ? 'share ' + x.url : 'error ' + (x && x.error ? x.error : 'share')),
                 (e) => 'error ' + (e && e.message ? e.message : e));
         }
-        const m = /^show(?: (sport|normal))?$/.exec(text);
+        if (text === 'state') return Promise.resolve(deps.shown() ? 'shown' : 'off');
+        if (text === 'toggle' && deps.shown()) {
+            deps.hide();
+            return Promise.resolve('off');
+        }
+        const m = /^(?:toggle|show(?: (sport|normal))?)$/.exec(text);
         if (!m) return Promise.resolve('error unknown command');
         deps.reload();
         const speed = deps.speedKmh();
         if (speed !== null && speed >= cfg.show_max_kmh) return Promise.resolve('moving');
-        return Promise.resolve('ok ' + deps.show(m[1] || null));
+        const mode = deps.show(m[1] || null);
+        return Promise.resolve(mode === 'turn' ? mode : 'ok ' + mode);
     };
 }
 

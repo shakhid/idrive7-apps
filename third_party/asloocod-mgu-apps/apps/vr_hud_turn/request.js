@@ -5,7 +5,7 @@
  */
 const SOCK = '/run/vr-hud-turn/ctl.sock';
 
-/* 'ok sport' | 'ok normal' | 'moving' | 'rec on|off <s> <bytes>' | 'share <address>' | 'error <why>' from the service,
+/* 'ok normal' | 'off' | 'shown' | 'turn' | 'moving' | 'rec on|off <s> <bytes>' | 'share <address>' | 'error <why>' from the service,
  * or 'nosocket' / 'denied' / 'timeout' */
 function request(line, connect, timeoutMs) {
     return new Promise((resolve) => {
@@ -41,8 +41,6 @@ function tr(en, ru) {
 }
 
 const TEXT = {
-    'ok normal': () => tr('The arrows are lit for 15 s', 'Стрелки горят 15 с'),
-    moving: () => tr('Saved. The arrows are shown only when parked', 'Сохранено. Стрелки показываются только на стоянке'),
     nosocket: () => tr('The vr-hud-turn service is not installed or not running', 'Сервис vr-hud-turn не установлен или не запущен'),
     denied: () => tr('The service does not see the app yet, try again in a minute', 'Сервис ещё не видит приложение, попробуйте через минуту'),
     timeout: () => tr('The service did not answer', 'Сервис не ответил'),
@@ -69,6 +67,17 @@ function statusText(reply) {
     return tr('Error: ', 'Ошибка: ') + String(reply).replace(/^error /, '');
 }
 
+/* in place of the name of "Show on HUD" when nothing was lit: short, one row */
+const NOTES = {
+    moving: () => tr('Only when parked', 'Показ только на стоянке'),
+    turn: () => tr('Switch the turn signal off first', 'Сначала выключите поворотник'),
+    nosocket: () => tr('The service is not running', 'Сервис vr-hud-turn не запущен'),
+    denied: () => tr('Try again in a minute', 'Попробуйте через минуту'),
+};
+function showNote(reply) {
+    return Object.prototype.hasOwnProperty.call(NOTES, reply) ? NOTES[reply]() : tr('The service did not answer', 'Сервис не ответил');
+}
+
 /* the address line: the log page's address, or nothing */
 function urlText(reply) {
     const m = /^share (\S+)$/.exec(reply);
@@ -80,4 +89,4 @@ function commandFor() {
     return 'show';
 }
 
-module.exports = { SOCK, request, statusText, urlText, commandFor };
+module.exports = { SOCK, request, statusText, urlText, showNote, commandFor, tr };

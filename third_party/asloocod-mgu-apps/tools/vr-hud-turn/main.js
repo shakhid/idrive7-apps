@@ -41,7 +41,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.3.7';
+const VERSION = '0.3.8';
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
 const RECORD_LIMITS = { maxBytes: 512 * 1024, maxMs: 15 * 60 * 1000 };
 
@@ -87,7 +87,8 @@ async function run(deps) {
     let timer = null, staleTimer = null;
     // idrive7-ru 0.2.7: one place in every driving mode; the driving mode is not read
     let speedKmh = null, app = readApp(), lastPlace = '';
-    // "show" from the app: both arrows until showUntil
+    // "show" from the app: both arrows until a turn signal, "hide" or driving off; showUntil: Infinity while the car's
+    // speed is known, else (driving off would not be seen) the time it ends by itself; 0: off
     let showUntil = 0;
     // what stands between the arrows: the car's clock, the outside temperature { c, at }, the range, Auto Hold
     const clock = cardata.createClock(now, deps.wall || Date.now);
@@ -184,7 +185,7 @@ async function run(deps) {
         if (timer !== null) deps.clearTimeout(timer);
         timer = null;
         let next = blinker.nextChange(t);
-        if (show && (next === null || next > showUntil)) next = showUntil;
+        if (show && isFinite(showUntil) && (next === null || next > showUntil)) next = showUntil;
         if (next !== null) timer = deps.setTimeout(() => { timer = null; update(); }, Math.max(0, next - t));
     }
 
@@ -246,6 +247,7 @@ async function run(deps) {
         speedKmh = typeof v === 'number' && isFinite(v) && v >= 0 && v < 65535 ? v * 0.015625 : null;
         const after = speedKmh === null ? null : Math.round(speedKmh);
         if (after !== before) trace('speed ' + (after === null ? 'none' : after + ' km/h') + ' at ' + Math.round(now()));
+        speedForShow();
         blind.check();
     }
 
@@ -301,12 +303,30 @@ async function run(deps) {
         return recorder.status();
     }
 
-    /* the app's "show": the arrows lit for show_ms (one place in every mode: always 'normal') */
+    /* the app's "show": both arrows and marks lit until a turn signal, "hide" or driving off (one place in every mode:
+     * always 'normal'); 'turn': a turn signal is on, nothing to light */
+    const shown = () => showing(now());
     function show() {
-        showUntil = now() + cfg.show_ms;
-        log('show for ' + cfg.show_ms + ' ms');
+        if (blinker.direction() !== 'none') return 'turn';
+        const was = shown();
+        showUntil = speedKmh === null ? now() + cfg.show_ms : Infinity;
+        if (!was) log('show' + (speedKmh === null ? ' for ' + cfg.show_ms + ' ms (no speed)' : ''));
         update();
         return 'normal';
+    }
+    function hide(why) {
+        if (!showUntil) return;
+        showUntil = 0;
+        log('show ended: ' + why);
+        update();
+    }
+    /* a "show" and the speed: driving ends it, an unknown speed puts the time limit back, a known one takes it away */
+    function speedForShow() {
+        if (!shown()) return;
+        if (speedKmh === null) {
+            if (!isFinite(showUntil)) { showUntil = now() + cfg.show_ms; update(); }
+        } else if (speedKmh >= cfg.show_max_kmh) hide('driving');
+        else showUntil = Infinity;
     }
     function reload() {
         app = readApp();
@@ -340,14 +360,18 @@ async function run(deps) {
     log('app settings ' + JSON.stringify(app));
     hud.start();
     update();
-    const handle = control.createHandler(cfg, { speedKmh: () => speedKmh, reload, show, rec,
+    const handle = control.createHandler(cfg, { speedKmh: () => speedKmh, reload, show, hide: () => hide('app'), shown, rec,
         share: deps.share ? () => deps.share.open() : null });
-    if (deps.listen) deps.listen((line) => handle(line).then((reply) => { log('app: ' + line + ' -> ' + reply); return reply; }));
+    if (deps.listen) deps.listen((line) => handle(line).then((reply) => {
+        // the app asks "state" every second while the arrows are shown
+        if (line.trim() !== 'state') log('app: ' + line + ' -> ' + reply);
+        return reply;
+    }));
     await watch(LIGHT, {
         StatusFunctionsIndicators: (p) => onLight('StatusFunctionsIndicators', p),
         StatusFunctionsIndicators2: (p) => onLight('StatusFunctionsIndicators2', p),
     }, onAvailability);
-    await watch(V2, { statusCarSpeed2: onSpeed }, (a) => { if (!a) { speedKmh = null; blind.check(); } });
+    await watch(V2, { statusCarSpeed2: onSpeed }, (a) => { if (!a) { speedKmh = null; speedForShow(); blind.check(); } });
     await watchOptional(KOMBI, { statusShowTimeDate: onClock, statusRangeTankStatus: onRange('statusRangeTankStatus', range.setPetrol),
         displayRangeElectricVehicle: onRange('displayRangeElectricVehicle', range.setElectric), statusBordcomputerAverage: onRange('statusBordcomputerAverage', range.setUnit) });
     await watchOptional(ENVIRONMENT, { ExteriorTemperature: onTemperature });
