@@ -9,7 +9,9 @@
  * winds, if not SCAN_NEXT / SCAN_PREV is tried (names from other authors' code; what the player says is in the log). WIND_MS at
  * the longest; a refused RELEASE is sent again: a lost one would wind on.
  * Each player is an instance of its own (CarPlayMedia, ExternalDeviceBtA...). The one that plays: what MediaSource says; the
- * radio has none, so nothing is sent. MediaSource not answering: the first of PLAYERS that says it plays, else CarPlay's.
+ * radio has none, so nothing is sent. MediaSource not answering (the owner's car): the first of PLAYERS that says it plays; none
+ * does (paused): the one that played last (each one's playerState is listened to), else one that says it is paused, else CarPlay's.
+ * Up to 0.5.3 a paused song on USB or Bluetooth sent the track to CarPlay's player: nothing happened.
  * No name of a song or a phone is logged (a source's id can hold one).
  *
  * createTrackKeys: a short press of NAV, MAP, COM or MEDIA set to a track. Apart from carplay.js, which takes several presses
@@ -27,6 +29,12 @@ function plays(v) {
     return typeof x === 'number' ? x === 1 || x === 4 || x === 5 : /(^|_)PLAY$|FAST_(FORWARD|BACKWARD)/i.test(String(x));
 }
 
+/** MediaPlayer.playerState: is it paused? */
+function paused(v) {
+    const x = v && typeof v === 'object' ? (v.name !== undefined ? v.name : v.value) : v;
+    return typeof x === 'number' ? x === 2 : /PAUSE/i.test(String(x));
+}
+
 /** MediaPlayer.playerState: does it wind? */
 function winds(v) {
     const x = v && typeof v === 'object' ? (v.name !== undefined ? v.name : v.value) : v;
@@ -34,29 +42,39 @@ function winds(v) {
 }
 
 /**
- * o: { watch(handlers) -> Promise: MediaSource's sources and activeSourceId, player(instance) -> Promise<{ call(method, args), get(field, ms) }>
- *      (the same one again for the same instance), setTimeout, clearTimeout (for a wind only), log(line) }
+ * o: { watch(handlers) -> Promise: MediaSource's sources and activeSourceId, player(instance) -> Promise<{ call(method, args), get(field, ms),
+ *      on(field, fn) (may be missing) }> (the same one again for the same instance), setTimeout, clearTimeout (for a wind only), log(line) }
  */
 function createTracks(o) {
-    let active = '', list = null, started = false, waiting = 0, last = Promise.resolve();
+    let active = '', list = null, started = false, played = '', waiting = 0, last = Promise.resolve();
     const wait = (ms) => new Promise((res) => o.setTimeout(res, ms));
-    const warm = (inst) => Promise.resolve().then(() => o.player(inst)).catch(() => { /* tried again on the press */ });
+    const heard = {};
+    /** listens to a player's state once: which one played last */
+    const listen = (inst, p) => {
+        if (heard[inst] === p || typeof p.on !== 'function') return;
+        heard[inst] = p;
+        Promise.resolve().then(() => p.on('playerState', (v) => { if (plays(v)) played = inst; })).catch(() => { delete heard[inst]; });
+    };
+    const warm = (inst) => Promise.resolve().then(() => o.player(inst)).then((p) => listen(inst, p)).catch(() => { /* tried again on the press */ });
     /** the playing source's player, '' when it has none (the radio), null when not known */
     function named() {
         const s = active && list ? list.find((x) => x && text(x.sourceId) === active) : null;
         return s ? text(s.instanceId) : null;
     }
+    /** -> [the player, how it was found] */
     async function find() {
         const states = await Promise.all(PLAYERS.map((inst) => Promise.race([
-            Promise.resolve().then(() => o.player(inst)).then((p) => p.get('playerState', STATE_MS)).then(plays).catch(() => false),
-            wait(STATE_MS).then(() => false)])));
-        const i = states.indexOf(true);
-        return PLAYERS[i < 0 ? 0 : i];
+            Promise.resolve().then(() => o.player(inst)).then((p) => p.get('playerState', STATE_MS)).catch(() => null),
+            wait(STATE_MS).then(() => null)])));
+        const on = PLAYERS[states.findIndex(plays)], still = PLAYERS[states.findIndex(paused)];
+        if (on) { played = on; return [on, 'found by its state']; }
+        if (played) return [played, 'played last, state ' + JSON.stringify(states[PLAYERS.indexOf(played)])];
+        return still ? [still, 'paused'] : [PLAYERS[0], 'none plays'];
     }
     async function where(button) {
-        const known = named(), inst = known === null ? await find() : known;
+        const known = named(), found = known === null ? await find() : null, inst = found ? found[0] : known;
         if (!inst) { o.log(button + ': the source has no player'); return null; }
-        return { p: await o.player(inst), to: inst + (known === null ? ' (found by its state)' : '') };
+        return { p: await o.player(inst), to: inst + (found ? ' (' + found[1] + ')' : '') };
     }
     const quiet = (x) => Promise.resolve(x).then(() => null, (e) => e);
     const press = (p, button) => quiet(p.call('sendButtonEvent', { button, action: 'PRESS' }));
@@ -144,4 +162,4 @@ function createTrackKeys(o) {
     };
 }
 
-module.exports = { createTracks, createTrackKeys, plays, PLAYERS, PRESS_MS, STATE_MS, QUEUE, WIND_MS, TRIES, winds };
+module.exports = { createTracks, createTrackKeys, plays, paused, PLAYERS, PRESS_MS, STATE_MS, QUEUE, WIND_MS, TRIES, winds };

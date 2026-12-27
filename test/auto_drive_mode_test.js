@@ -463,7 +463,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.5.3');
+    assert.strictEqual(spec.version, '0.5.4');
     assert.strictEqual(spec.title, 'Auto Drive Mode X', 'the id stays, so the installed app updates');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
@@ -1325,6 +1325,15 @@ testAsync('tracks.js: PRESS and RELEASE to the player that is on; the radio noth
     let r = make();
     await r.t.play('ITEM_NEXT');
     assert.deepStrictEqual(r.sent, two('CarPlayMedia', 'ITEM_NEXT'), 'nothing known, nothing plays: CarPlay');
+    // paused, MediaSource silent (the owner's car): the player that played last, as heard or as seen on a press; after a start the paused one
+    const st = {}, hear = {}, STOP = 'PLAYER_STATE_STOP', paused = () => { r = make({ o: { player: async (i) => ({ call: async (m, a) => { r.sent.push([i, m, a.button, a.action].join(' ')); }, get: async () => st[i] || STOP, on: async (f, fn) => { hear[i] = fn; } }) } }); };
+    paused(); st.CarPlayMedia = st.ExternalDeviceUsbFrontA = 'PLAYER_STATE_PAUSE'; r.t.start(); await new Promise((res) => setTimeout(res, 20));
+    hear.CarPlayMedia({ value: 1 }); hear.ExternalDeviceUsbFrontA('PLAYER_STATE_PLAY'); hear.ExternalDeviceUsbFrontA('PLAYER_STATE_PAUSE'); hear.CarPlayMedia(2);
+    await r.t.play('ITEM_NEXT');
+    assert.deepStrictEqual(r.sent, two('ExternalDeviceUsbFrontA', 'ITEM_NEXT'), 'paused: the one that played last'); assert.ok(/played last, state "PLAYER_STATE_PAUSE"/.test(r.log.join()));
+    paused(); st.CarPlayMedia = STOP; st.ExternalDeviceUsbFrontA = 'PLAYER_STATE_PLAY'; await r.t.play('ITEM_NEXT'); st.ExternalDeviceUsbFrontA = STOP; r.sent.length = 0;
+    await r.t.play('ITEM_PREV'); assert.deepStrictEqual(r.sent, two('ExternalDeviceUsbFrontA', 'ITEM_PREV'), 'seen on the press before');
+    paused(); st.ExternalDeviceBtA = { value: 2 }; await r.t.play('ITEM_NEXT'); assert.deepStrictEqual(r.sent, two('ExternalDeviceBtA', 'ITEM_NEXT'), 'nothing heard yet: the paused one');
     r = make({ ExternalDeviceUsbFrontA: { value: 1 } });
     await r.t.play('ITEM_PREV');
     assert.deepStrictEqual(r.sent, two('ExternalDeviceUsbFrontA', 'ITEM_PREV'), 'the one that plays');
