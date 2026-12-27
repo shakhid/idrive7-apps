@@ -3,12 +3,12 @@
  * middle.js - what stands between the arrows: a top and a bottom row, each the time, the outside temperature, a
  * range (petrol and electricity together, or one of them) or nothing. The top row is level with the arrows, the bottom one under it, smaller and thinner; or both side by
  * side; a row alone is level with the arrows. When it is cold a snowflake stands before the temperature (in ice blue), or
- * at the bottom row where no temperature is shown. While Auto Hold holds the car an "A" in a ring takes the bottom row.
+ * at the bottom row where no temperature is shown. Before a range stands its sign: a pump, a plug, or both for the total. While Auto Hold holds the car an "A" in a ring takes the bottom row.
  * It is a picture of its own (an image layer, hud.js); the arrows stay the shader's. Black is see-through on the glass,
  * so a lower brightness is a darker colour.
  *
  *   viewOf(app, data)     -> what to show: { layout, rows: [top, bottom] (the text, null: not known, false: nothing
- *                            chosen), what: [top, bottom], flake: [top, bottom], hold }, or null: nothing
+ *                            chosen), what: [top, bottom], flake: [top, bottom], hold, icons }, or null: nothing
  *   widthOf(app, data)    -> the room it takes between the arrows, px (0: the middle is off); the same for every time of
  *                            day and for Auto Hold, so the arrows do not move with them
  *   draw(app, view, at)   -> the picture, RGBA, IW x IH, the middle at.dx px right of and at.dy px below the picture's own
@@ -27,7 +27,7 @@ const COLORS = { white: [1, 1, 1], gray: [0.45, 0.47, 0.48] };
  * snowflake alone), how far the second line's middle is under the first's; a digit's height as a share of its size.
  * Each row is scaled by its own setting (scalesOf). */
 const TOP = 38, UNDER = 26, ONE = 32, ALONE = 35, LINE_STEP = 36, CAP = 45 / 64;
-/* one line is made smaller to stay this narrow: with the arrows it then fills what the HUD shows of the canvas */
+/* a line is made smaller to stay this narrow: with the arrows it then fills what the HUD shows of the canvas */
 const LINE_MAX = 290;
 const SEP = ' · ', SPACE = 0.25;
 
@@ -65,9 +65,34 @@ function viewOf(app, data) {
     const cold = !!app && app.frost !== false && typeof data.outside === 'number' && data.outside <= FROST_C;
     const rows = what.map((w) => text[w]), temp = what.indexOf('temp') >= 0;
     const view = { layout: app && app.layout === 'one' && what.indexOf('off') < 0 ? 'one' : 'two', what, rows,
-        flake: [cold && what[0] === 'temp', cold && (what[1] === 'temp' || !temp)], hold: !!app && app.hold !== false && !!data.hold };
+        flake: [cold && what[0] === 'temp', cold && (what[1] === 'temp' || !temp)], hold: !!app && app.hold !== false && !!data.hold, icons: !!app && app.range_icon !== false };
     return rows.some(Boolean) || view.flake[1] || view.hold ? view : null;
 }
+
+/* the ranges' signs in a box 1 high and w wide: on(x, y) is true where they are lit; iconH: their height, px */
+const ICON = 1.3, iconH = (size) => size * CAP * ICON;
+function inBox(x, y, x0, y0, x1, y1, r) {
+    const dx = Math.max(x0 + r - x, x - x1 + r, 0), dy = Math.max(y0 + r - y, y - y1 + r, 0);
+    return x >= x0 && x <= x1 && y >= y0 && y <= y1 && Math.hypot(dx, dy) <= r;
+}
+/* a line through the points [x, y, x, y, ...], t thick */
+function onLine(x, y, pts, t) {
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+        const dx = pts[i + 2] - pts[i], dy = pts[i + 3] - pts[i + 1];
+        const q = clamp01(((x - pts[i]) * dx + (y - pts[i + 1]) * dy) / (dx * dx + dy * dy));
+        if (Math.hypot(x - pts[i] - q * dx, y - pts[i + 1] - q * dy) <= t / 2) return true;
+    }
+    return false;
+}
+const HOSE = [0.55, 0.52, 0.65, 0.55, 0.66, 0.8, 0.735, 0.87, 0.81, 0.8, 0.81, 0.38, 0.66, 0.16];
+const pump = (x, y) => (inBox(x, y, 0, 0, 0.55, 1, 0.08) && !inBox(x, y, 0.11, 0.13, 0.44, 0.4, 0.03)) || onLine(x, y, HOSE, 0.095);
+const plug = (x, y) => inBox(x, y, 0.13, 0, 0.25, 0.34, 0.05) || inBox(x, y, 0.45, 0, 0.57, 0.34, 0.05) || inBox(x, y, 0, 0.27, 0.7, 0.42, 0.04) ||
+    (y >= 0.4 && Math.hypot((x - 0.35) / 0.29, (y - 0.4) / 0.35) <= 1) || inBox(x, y, 0.29, 0.7, 0.41, 1, 0.04);
+const ICONS = {
+    petrol: { w: 0.86, on: pump },
+    electric: { w: 0.7, on: plug },
+    range: { w: 1.72, on: (x, y) => plug(x, y) || pump(x - 0.86, y) },
+};
 
 /* the pieces of a line, left to right: { w, size, kind, text, font, cold } */
 const textPart = (text, size, font, cold) => ({ kind: 'text', size, text, font, cold: !!cold, w: textWidth(text, size, font) });
@@ -75,9 +100,10 @@ const flakeR = (size) => size * CAP * 0.5;
 const ringR = (size) => size * 0.52;
 const sum = (parts) => parts.reduce((w, p) => w + p.w, 0);
 
-/* row n: its writing with the snowflake; at the bottom Auto Hold's sign in the room it takes, so nothing moves */
+/* row n: its writing with the snowflake or the range's sign; at the bottom Auto Hold's sign in the room it takes, so nothing moves */
 function rowParts(view, n, size, font) {
     const out = [], text = view.rows[n];
+    if (view.icons && text && ICONS[view.what[n]]) out.push({ kind: 'icon', name: view.what[n], size, w: iconH(size) * ICONS[view.what[n]].w + size * 0.2 });
     if (view.flake[n]) out.push({ kind: 'flake', size, w: 2 * flakeR(size) + (text ? size * 0.25 : 0) });
     if (text) out.push(textPart(text, size, font, view.flake[n] && view.what[n] === 'temp'));
     return n === 1 && view.hold ? [{ kind: 'hold', size, w: Math.max(2 * ringR(size), sum(out)) }] : out;
@@ -94,13 +120,18 @@ function linesOf(view, k) {
         const full = line(1), w = sum(full.parts);
         return [w > LINE_MAX ? line(LINE_MAX / w) : full];
     }
+    // a row by itself, smaller when it would be wider than LINE_MAX (a four-digit total with its signs at 160 %)
+    const row = (n, size, font) => {
+        const parts = rowParts(view, n, size, font), w = sum(parts), f = w > LINE_MAX ? LINE_MAX / w : 1;
+        return { size: size * f, parts: f < 1 ? rowParts(view, n, size * f, font) : parts };
+    };
     // the top row empty by choice: the bottom one stands level with the arrows
     if (view.what[0] === 'off') {
         const size = (view.what[1] === 'temp' || view.what[1] === 'off' ? ALONE : TOP) * k[1];
-        return [{ size, parts: rowParts(view, 1, size, 'bold') }];
+        return [row(1, size, 'bold')];
     }
-    const size = (view.what[1] === 'off' && view.what[0] === 'temp' ? ALONE : TOP) * k[0], top = { size, parts: rowParts(view, 0, size, 'bold') };
-    return view.what[1] === 'off' && !view.flake[1] && !view.hold ? [top] : [top, { size: UNDER * k[1], parts: rowParts(view, 1, UNDER * k[1], 'regular') }];
+    const size = (view.what[1] === 'off' && view.what[0] === 'temp' ? ALONE : TOP) * k[0], top = row(0, size, 'bold');
+    return view.what[1] === 'off' && !view.flake[1] && !view.hold ? [top] : [top, row(1, UNDER * k[1], 'regular')];
 }
 
 const widest = (view, k) => Math.max.apply(null, linesOf(view, k).map((l) => sum(l.parts)));
@@ -201,6 +232,20 @@ function putHold(px, cx, cy, r, rgb) {
     putText(px, 'A', cx - textWidth('A', size, 'bold') / 2, cy + size * CAP / 2, size, rgb, 'bold');
 }
 
+/* 6 x 6 samples a pixel */
+function putIcon(px, icon, x0, cy, h, rgb) {
+    const y0 = cy - h / 2, S = 6;
+    for (let y = Math.floor(y0); y < y0 + h; y++) {
+        for (let x = Math.floor(x0); x < x0 + icon.w * h; x++) {
+            let n = 0;
+            for (let i = 0; i < S * S; i++) {
+                if (icon.on((x + (i % S + 0.5) / S - x0) / h, (y + (Math.floor(i / S) + 0.5) / S - y0) / h)) n++;
+            }
+            put(px, x, y, rgb, n / S / S);
+        }
+    }
+}
+
 /* arrows: the arrows' colour without their brightness, [r, g, b] 0-1 */
 function draw(app, view, at, arrows) {
     const px = Buffer.alloc(IW * IH * 4);
@@ -209,7 +254,10 @@ function draw(app, view, at, arrows) {
     const lit = (c) => c.map((v) => v * k);
     const text = lit(app.text_color === 'arrows' && arrows ? arrows : COLORS[app.text_color] || COLORS.white);
     // the first line is level with the arrows, the second one under it; or (text_level 'both') the two lines' middle is
-    const sizes = scalesOf(app), step = stepOf(sizes), lines = linesOf(view, sizes);
+    const sizes = scalesOf(app), lines = linesOf(view, sizes);
+    // a sign is higher than the digits: the lines stand that much further apart
+    const signs = [TOP, UNDER].reduce((h, size, n) => h + (view.icons && ICONS[view.what[n]] ? size * sizes[n] * CAP * (ICON - 1) / 2 : 0), 0);
+    const step = stepOf(sizes) + signs;
     const up = app.text_level === 'both' && view.what.indexOf('off') < 0 && lines.length === 2 && lines.every((l) => l.parts.length)
         ? (step + (lines[1].size - lines[0].size) * CAP / 2) / 2 : 0;
     lines.forEach((l, n) => {
@@ -218,6 +266,7 @@ function draw(app, view, at, arrows) {
         l.parts.forEach((p) => {
             if (p.kind === 'text') putText(px, p.text, x, Math.round(mid + p.size * CAP / 2), p.size, p.cold ? lit(ICE) : text, p.font);
             else if (p.kind === 'flake') putFlake(px, x + flakeR(p.size), mid, flakeR(p.size), lit(ICE));
+            else if (p.kind === 'icon') putIcon(px, ICONS[p.name], x, mid, iconH(p.size), text);
             else putHold(px, x + p.w / 2, mid, ringR(p.size), lit(HOLD));
             x += p.w;
         });

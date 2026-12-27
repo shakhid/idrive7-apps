@@ -32,6 +32,7 @@ const KEYS = {
     layout: [(v) => v === 'two' || v === 'one', 'two'], // one under the other, or side by side
     middle_when: [(v) => v === 'always' || v === 'turn', 'always'],
     frost: [isBool, true],              // the snowflake
+    range_icon: [isBool, true],         // a pump / a plug / both before a range
     hold: [isBool, true],               // Auto Hold's sign instead of the bottom row
     text_level: [(v) => v === 'time' || v === 'both', 'time'],  // two lines: the arrows level with the top one, or with the middle of both
     text_color: [(v) => ['white', 'gray', 'arrows'].indexOf(v) >= 0, 'white'],
