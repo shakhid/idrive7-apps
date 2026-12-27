@@ -33,7 +33,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 
 <a id="idrive-buttons"></a>
 
-## iDrive Buttons (app 0.2.6 + service 0.2.5)
+## iDrive Buttons (app 0.2.7 + service 0.2.5)
 
 **Reassigns the iDrive controller's buttons**: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track.
 
@@ -90,7 +90,7 @@ Screenshots from the app's demo mode (not photos from the car):
 |---|---|---|
 | **Auto Drive Mode**: switches the drive mode by speed (my own app) | 0.5.3 | my own app |
 | **Auto Drive Mode X**: Auto Drive Mode and iDrive Buttons in one app (my own app) | 0.5.4, service 0.2.5 | my own app |
-| **iDrive Buttons**: reassigns the controller buttons and the joystick: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track (my own app) | 0.2.6, service 0.2.5 | my own app |
+| **iDrive Buttons**: reassigns the controller buttons and the joystick: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track (my own app) | 0.2.7, service 0.2.5 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes**: cluster themes (GT3, M, Track, Rally and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets**: gear, shift lights, boost, temperatures, g-forces and song on the head-up display | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
@@ -147,7 +147,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 <a id="idrive-buttons-ru"></a>
 
-## iDrive Buttons (приложение 0.2.6 + сервис 0.2.5)
+## iDrive Buttons (приложение 0.2.7 + сервис 0.2.5)
 
 **Переназначает кнопки контроллера iDrive**: они открывают CarPlay, карты CarPlay, Apps или экран BMW либо переключают трек.
 
@@ -204,7 +204,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 |---|---|---|
 | **Auto Drive Mode** — режим движения переключается по скорости (моё приложение) | 0.5.3 | моё приложение |
 | **Auto Drive Mode X** — Auto Drive Mode и iDrive Buttons в одной программе (моё приложение) | 0.5.4, сервис 0.2.5 | моё приложение |
-| **iDrive Buttons** — переназначает кнопки контроллера и джойстик: открывают CarPlay, карты CarPlay, Apps или экран BMW либо переключают трек (моё приложение) | 0.2.6, сервис 0.2.5 | моё приложение |
+| **iDrive Buttons** — переназначает кнопки контроллера и джойстик: открывают CarPlay, карты CarPlay, Apps или экран BMW либо переключают трек (моё приложение) | 0.2.7, сервис 0.2.5 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes** — темы приборной панели (GT3, M, Трек, Ралли и другие) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
