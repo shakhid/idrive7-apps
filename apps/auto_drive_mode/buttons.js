@@ -102,7 +102,7 @@ function createButtons(o) {
     const player = (inst) => {
         if (!players[inst]) {
             if (typeof signals.proxy !== 'function') return Promise.reject(new Error('no player connection'));
-            players[inst] = signals.proxy(PLAYER, inst).then((p) => ({ call: (m, a) => signals.call(p, m, a, 3000), get: (f, ms) => p.getValue(f, ms) }));
+            players[inst] = signals.proxy(PLAYER, inst).then((p) => ({ call: (m, a) => signals.call(p, m, a, 3000), get: (f, ms) => p.getValue(f, ms), on: (f, fn) => signals.on(p, f, fn, log) }));
             players[inst].catch(() => { delete players[inst]; });
         }
         return players[inst];

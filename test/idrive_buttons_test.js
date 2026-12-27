@@ -456,7 +456,8 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
     assert.strictEqual(spec.autostart, true);
     assert(spec.description.indexOf('•') < 0);
     const ADM = path.join(ROOT, 'apps', 'auto_drive_mode');
-    ['applog.js', 'qrpage.js', 'buttons.js', 'carplay.js', 'holds.js', 'nophone.js', 'gate.js', 'keyreset.js', 'screens.js', 'trace.js', 'tracks.js'].forEach((f) =>
+    // buttons.js and tracks.js: back in this list with 0.2.7 (the track while paused is out in Auto Drive Mode X 0.5.4 first)
+    ['applog.js', 'qrpage.js', 'carplay.js', 'holds.js', 'nophone.js', 'gate.js', 'keyreset.js', 'screens.js', 'trace.js'].forEach((f) =>
         assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(ADM, f), 'utf8'), f + ' = apps/auto_drive_mode/' + f));
     const adm = JSON.parse(fs.readFileSync(path.join(ADM, 'app.json'), 'utf8'));
     const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
