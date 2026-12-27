@@ -29,8 +29,9 @@ function createHud(client, fragmentShader, log, opts) {
     let ready = false;
     let check = null;
     let visible = 0;
-    const sent = { u_left: null, u_right: null, u_y: null, u_margin: null, u_cx: null, u_size: null, u_r: null, u_g: null, u_b: null, u_ghost: null, u_gr: null, u_gg: null, u_gb: null };
-    let geom = null, rgb = null, ghostRgb = null;
+    const sent = { u_left: null, u_right: null, u_y: null, u_margin: null, u_cx: null, u_size: null, u_r: null, u_g: null, u_b: null, u_ghost: null, u_gr: null, u_gg: null, u_gb: null,
+        u_ml: null, u_mr: null, u_mxl: null, u_mxr: null, u_my: null, u_mw: null, u_mh: null, u_mt: null, u_mk: null };
+    let geom = null, rgb = null, ghostRgb = null, marks = null;
     let mid = 0, midVisible = 0, midKey = null, midAt = '';
 
     function sendValue(name, v) {
@@ -56,6 +57,7 @@ function createHud(client, fragmentShader, log, opts) {
             sendValue('u_gg', ghostRgb[1]);
             sendValue('u_gb', ghostRgb[2]);
         }
+        if (marks) Object.keys(marks).forEach((k) => sendValue(k, marks[k]));
     }
 
     return {
@@ -116,6 +118,11 @@ function createHud(client, fragmentShader, log, opts) {
         /* the colour of the arrows that are not lit, [r, g, b] 0-1, or null: none shown */
         setGhostColor(c) {
             ghostRgb = c ? [c[0], c[1], c[2]] : null;
+            sendGeometry();
+        },
+        /* the blind spot marks: place (config.js marksPlace), left / right 0 none, 1 amber, 2 red, brightness 0-1 */
+        setMarks(place, left, right, brightness) {
+            marks = { u_mxl: place.xl, u_mxr: place.xr, u_my: place.y, u_mw: place.w, u_mh: place.h, u_mt: place.shape, u_mk: brightness, u_ml: left, u_mr: right };
             sendGeometry();
         },
         /* the picture between the arrows: at (middlePlace), key (what is on it: drawn again only when it changes), draw() ->

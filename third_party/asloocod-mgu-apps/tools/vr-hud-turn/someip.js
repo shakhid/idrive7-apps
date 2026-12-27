@@ -1,7 +1,7 @@
 'use strict';
 /*
  * someip.js - subscribe to vehicle signals over SOME/IP through the unit's native binding (/usr/lib/someip.node),
- * read only: subscribe and getValue, nothing else.
+ * read only: subscribe and getValue. open() is for diagread.js alone, whose only request is a UDS read.
  *
  * After watch() in kit/runtime/signals.js of idrive7-apps (MIT, see LICENSE.idrive7-apps): the binding deadlocks
  * when buildProxy / init run inline next to other SOME/IP traffic, so every call into it runs in a fresh
@@ -69,7 +69,17 @@ function createSomeip(binding, configDir, readFileSync, log) {
         return res;
     }
 
-    return { watch };
+    /* a proxy whose events go to handlers, for method calls: resolves { call(method, params, ms) }, rejects when it cannot be made */
+    function open(iface, instance, handlers) {
+        if (!binding) return Promise.reject(new Error('someip native binding not available'));
+        return Promise.resolve().then(() => loadConfig(iface)).then((cfg) =>
+            nativeTick(() => binding.buildProxy(cfg, String(instance)).then((px) => px.init().then(() => px)))).then((p) =>
+            Object.keys(handlers).reduce((c, f) => c.then(() => nativeTick(() => p.subscribe({ name: f, onReceive: (v) => {
+                try { handlers[f](v); } catch (e) { log(iface + '.' + f + ': ' + e); }
+            } }))), Promise.resolve()).then(() => ({ call: (method, params, ms) => nativeTick(() => p.callMethod(method, params, ms)) })));
+    }
+
+    return { watch, open };
 }
 
 module.exports = { createSomeip };

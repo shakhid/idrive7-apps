@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.6, приложение vr_hud_turn 0.2.5):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (сервис vr-hud-turn 0.3.7, приложение vr_hud_turn 0.2.6):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
  * Между стрелками время, температура, снежинка и знак Auto Hold отдельной картинкой.
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
@@ -27,7 +27,7 @@ async function test(name, fn) {
 }
 
 /* the service on a fake clock; app: what the iDrive app set */
-async function rig(app) {
+async function rig(app, readDid) {
     let now = 0;
     const timers = [];
     const uniforms = {};
@@ -45,12 +45,13 @@ async function rig(app) {
         on() {}, connect() {}, close() {},
     };
     const handlers = {};
-    const someip = { watch: async (iface, inst, h) => { handlers[iface] = h; return { available: true, error: null, refresh: () => { refreshed++; } }; } };
+    const avail = {};
+    const someip = { watch: async (iface, inst, h, a) => { handlers[iface] = h; avail[iface] = a; return { available: true, error: null, refresh: () => { refreshed++; } }; } };
     const deps = {
         cfg: config.merge(config.DEFAULTS, {}), client, someip, now: () => now, wall: () => now, log: (l) => log.push(l),
         setTimeout: (fn, ms) => { const t = { at: now + ms, fn }; timers.push(t); return t; },
         clearTimeout: (t) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
-        appSettings: () => app,
+        appSettings: () => app, readDid,
     };
     const svc = await main.run(deps);
     const advance = (ms) => {
@@ -71,7 +72,7 @@ async function rig(app) {
     const temp = (raw) => handlers['de.bmw.infrastructure.EnvironmentalInformation'].ExteriorTemperature({ temperatureExterior: raw });
     const hold = (raw) => handlers['de.bmw.chassis.VehicleStabilizationManagement'].StandStillFunction({ statusAutoH: raw });
     const kombi = (field, v) => handlers['de.bmw.infotainment.KombiIF'][field](v);
-    return { svc, advance, light, seen, uniforms, log, handlers, sets, pic, clock, temp, hold, kombi, refreshed: () => refreshed };
+    return { avail, svc, advance, light, seen, uniforms, log, handlers, sets, pic, clock, temp, hold, kombi, refreshed: () => refreshed };
 }
 
 const LEFT = 'DAUER_BLINKEN_LEFT_EIN'.replace('LEFT', 'LINKS');
@@ -235,12 +236,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.3.6');
+        assert.strictEqual(comp.version, '0.3.7');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.2.5');
+        assert.strictEqual(app.version, '0.2.6');
         assert.strictEqual(app.versionRow, true, 'внизу меню строка с версией вместо строк авторов');
         assert.ok(!/ • /.test(app.description), 'в описании нет «•» (в Store он показывается как «?»)');
         assert.ok(/\/run\/vr-hud-turn\/ctl\.sock/.test(fs.readFileSync(path.join(APP, 'request.js'), 'utf8')));
@@ -249,16 +250,20 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(g.default, 'gray');
     });
 
-    await test('машина только читается: SOME/IP — подписка и чтение, никаких записей и вызовов методов', () => {
+    await test('машина только читается: SOME/IP — подписка и чтение; единственный вызов — диагностическое чтение UDS 22', () => {
         const forbidden = /\.(setValue|callMethod|invoke|sendRequest|writeValue|setField|fire)\s*\(/;
         fs.readdirSync(TOOL).filter((f) => f.endsWith('.js')).forEach((f) => {
             const text = fs.readFileSync(path.join(TOOL, f), 'utf8');
-            assert.ok(!forbidden.test(text), f + ' calls the car');
+            assert.ok(!forbidden.test(f === 'someip.js' ? text.replace('p.callMethod(method, params, ms)', '') : text), f + ' calls the car');
+            assert.strictEqual(/\.open\(IFACE|\bl\.call\(/.test(text), f === 'diagread.js', f);
         });
         const sm = fs.readFileSync(path.join(TOOL, 'someip.js'), 'utf8');
         // вызовы через прокси p / px (кроме методов промиса): только подписка и чтение
-        const used = new Set(Array.from(sm.matchAll(/\b(?:p|px)\.(\w+)\(/g)).map((m) => m[1]).filter((n) => n !== 'then' && n !== 'catch'));
-        const allowed = new Set(['init', 'getValue', 'isAvailable', 'subscribe', 'subscribeToAvailability']);
+        const used = new Set(sm.match(/\b(?:p|px)\.(\w+)\(/g).map((m) => m.replace(/^\w+\.|\($/g, '')).filter((n) => n !== 'then' && n !== 'catch'));
+        const dr = fs.readFileSync(path.join(TOOL, 'diagread.js'), 'utf8');
+        assert.strictEqual(dr.split(' l.call(').length, 2);
+        assert.ok(/l\.call\('sendTasuRequest', \{[^}]*serviceID: READ_DID, subroutineID: 0,\s*udsDataLength: 2,/.test(dr) && /READ_DID = 0x22,/.test(dr));
+        const allowed = new Set(['callMethod', 'init', 'getValue', 'isAvailable', 'subscribe', 'subscribeToAvailability']);
         used.forEach((n) => assert.ok(allowed.has(n), 'someip.js calls ' + n));
         ['init', 'getValue', 'subscribe'].forEach((n) => assert.ok(used.has(n), n + ' expected'));
         assert.ok(/binding\.buildProxy\(/.test(sm));
@@ -267,7 +272,7 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/const LIGHT = 'de\.bmw\.body\.Light'/.test(mj) && /const V2 = /.test(mj));
         assert.ok(!/FES|drivingexcitement|require\('\.\/mode'\)/.test(mj), 'режим езды не читается');
         assert.strictEqual((mj.match(/await watch\(/g) || []).length, 2);
-        assert.deepStrictEqual(mj.match(/await watchOptional\(\w+/g).map((x) => x.split('(')[1]), ['KOMBI', 'ENVIRONMENT', 'STABILITY']);
+        assert.deepStrictEqual(mj.match(/await watchOptional\(\w+/g).map((x) => x.split('(')[1]), ['KOMBI', 'ENVIRONMENT', 'STABILITY', 'LANE']);
     });
 
     await test('без Sport: одно место стрелок во всех режимах, «Выше / ниже в Sport» убрана', async () => {
@@ -289,6 +294,171 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(await r.svc.handle('show sport'), 'ok normal');
     });
 
+    /* ---- слепая зона ---- */
+    const { createDiagRead } = require(path.join(TOOL, 'diagread.js'));
+    const tick = async () => { for (let i = 0; i < 12; i++) await null; };
+    const LANE = 'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance';
+    /* the service with mirror lamps that answer `lamps.v`; go(ms): the clock with the readings between */
+    const mirrors = async (app, v) => {
+        const lamps = { v, asked: 0 };
+        const r = await rig(Object.assign(appsettings.read('/x', { readFileSync: () => '{}' }), app), (ecu, did) => { assert.deepStrictEqual([ecu, did], [0x40, 0xD347]); lamps.asked++; return Promise.resolve(lamps.v); });
+        const go = async (ms) => { for (let i = 0; i < ms; i += 100) { r.advance(100); await tick(); } };
+        const marks = () => [r.uniforms.u_ml, r.uniforms.u_mr, r.seen().visible];
+        const speed = (kmh) => r.svc.onSpeed({ speedVehicleCentreOfGravity: kmh * 64 });
+        return Object.assign(r, { lamps, go, marks, speed });
+    };
+
+    await test('слепая зона: лампы в зеркалах — жёлтая метка, в сторону поворотника красная; стрелки сами по себе', async () => {
+        const r = await mirrors({}, { data: [0, 0] });
+        await r.go(3000);
+        assert.strictEqual(r.lamps.asked, 0, 'a parked car is not asked');
+        r.speed(60);
+        await r.go(1000);
+        assert.ok(r.lamps.asked >= 2 && r.lamps.asked <= 3, String(r.lamps.asked));
+        assert.deepStrictEqual(r.marks(), [0, 0, 0]);
+        r.lamps.v = { data: [1, 0] };
+        await r.go(500);
+        assert.deepStrictEqual(r.marks(), [1, 0, 1], 'without a turn signal');
+        assert.deepStrictEqual([r.seen().left, r.seen().right, r.seen().ghost], [0, 0, 0]);
+        r.light(RIGHT);
+        assert.deepStrictEqual(r.marks(), [1, 0, 1]);
+        r.light(LEFT);
+        assert.deepStrictEqual(r.marks(), [2, 0, 1], 'at once, without a new reading');
+        r.light(BOTH);
+        assert.deepStrictEqual(r.marks(), [1, 0, 1], 'the hazard lights are no lane change');
+        r.light(OFF);
+        r.lamps.v = { data: [1, 3] };
+        await r.go(500);
+        assert.deepStrictEqual(r.marks(), [1, 2, 1]);
+        r.lamps.v = { data: [0, 0] };
+        await r.go(500);
+        assert.deepStrictEqual(r.marks(), [0, 0, 0], 'the HUD slot is given back');
+        r.lamps.v = { data: [1, 1] };
+        await r.go(500);
+        r.speed(5);
+        await r.go(500);
+        assert.deepStrictEqual(r.marks(), [0, 0, 0]);
+        const n = r.lamps.asked;
+        await r.go(5000);
+        assert.strictEqual(r.lamps.asked, n);
+        assert.strictEqual(r.log.filter((l) => l === 'mirror lamps [1,0]').length, 1);
+    });
+
+    await test('слепая зона: нет ответа — метка гаснет, отказ блока — больше не спрашивать, выключено — не спрашивать', async () => {
+        const r = await mirrors({}, { data: [1, 0] });
+        r.speed(60);
+        await r.go(1000);
+        assert.deepStrictEqual(r.marks(), [1, 0, 1]);
+        r.lamps.v = { error: 'no reply' };
+        await r.go(3000);
+        assert.deepStrictEqual(r.marks(), [0, 0, 0], 'an old reading is not shown');
+        let n = r.lamps.asked;
+        await r.go(10000);
+        assert.ok(r.lamps.asked - n <= 3, 'slower without an answer');
+        r.lamps.v = { data: [0, 1] };
+        await r.go(5500);
+        assert.deepStrictEqual(r.marks(), [0, 1, 1], 'back by itself');
+        r.lamps.v = { nrc: 0x31 };
+        await r.go(3000);
+        r.lamps.v = { data: [0, 1] };
+        await r.go(6000);
+        assert.deepStrictEqual(r.marks(), [0, 1, 1], 'a refusal of another app\'s does not stop a car that answers');
+        const no = await mirrors({}, { nrc: 0x31 });
+        no.speed(60);
+        await no.go(200000);
+        assert.strictEqual(no.lamps.asked, 3);
+        const off = await mirrors({ blind: false }, { data: [1, 1] });
+        off.speed(60);
+        await off.go(2000);
+        await off.svc.handle('show normal');
+        assert.deepStrictEqual([off.lamps.asked, off.uniforms.u_ml, off.uniforms.u_mr], [0, 0, 0]);
+        const empty = await mirrors({}, { data: [255, 255] });
+        empty.speed(60);
+        await empty.go(3000);
+        assert.deepStrictEqual([empty.lamps.asked, empty.marks()], [1, [0, 0, 0]]);
+        assert.strictEqual(appsettings.read(null, fs).blind, false, 'no app: it could not be switched off');
+    });
+
+    await test('слепая зона: машина присылает сама — лампы не читаются; пропал поставщик — читаются снова', async () => {
+        const r = await mirrors({}, { data: [0, 0] });
+        r.handlers[LANE].lateralCollisionAvoidanceQualifiers({ qualifierLaneChangeWarning: 'FUNCTION_ACTIVE', statusLaneChangeWarning: { statusLaneChangeWarningLeft: 'NO_WARNING', statusLaneChangeWarningRight: 'WARNING_RIGHT' } });
+        r.speed(60);
+        await r.go(2000);
+        assert.deepStrictEqual([r.lamps.asked, r.marks()], [0, [0, 1, 1]]);
+        r.handlers[LANE].lateralCollisionAvoidanceQualifiers({ qualifierLaneChangeWarning: 9, statusLaneChangeWarning: { statusLaneChangeWarningLeft: 2, statusLaneChangeWarningRight: 0 } });
+        assert.deepStrictEqual(r.marks(), [2, 0, 1]);
+        r.avail[LANE](false);
+        await r.go(1000);
+        assert.ok(r.lamps.asked > 0);
+        assert.deepStrictEqual(r.marks(), [0, 0, 0]);
+        const m = await mirrors({}, { data: [0, 0] }), ask = (l, k) => m.handlers[LANE].requestWarningSteeringWheelExteriorMirror({ requestExteriorMirrorDisplayWarningLeftHand: l, requestExteriorMirrorDisplayWarningRightHand: k });
+        ask(1, 15);
+        assert.deepStrictEqual(m.marks(), [0, 0, 0], 'a lamp never seen off');
+        ask(0, 0); ask(1, 0);
+        assert.deepStrictEqual(m.marks(), [1, 0, 1]);
+    });
+
+    await test('слепая зона: место рядом со стрелками, свои сдвиги, размер и вид; «Показать стрелки» зажигает обе', async () => {
+        const place = (o) => { const app = appsettings.read('/x', { readFileSync: () => JSON.stringify(o) }), p = config.placement(config.DEFAULTS, 'normal', app, 81); return [config.marksPlace(p, app), p]; };
+        const [a, p] = place({});
+        assert.deepStrictEqual([a.shape, a.w, a.h, a.y], [1, 34, 30, p.y]);
+        assert.ok(Math.abs(p.margin - (a.xl + 17) - 12) <= 1 && Math.abs((a.xl + a.xr) / 2 - p.cx) <= 1, JSON.stringify([a, p]));
+        const [b] = place({ blind_look: 'bar', blind_scale: 200, blind_up: 50, blind_shift: 30, blind_wide: 20 });
+        assert.deepStrictEqual([b.shape, b.w, b.h, b.y], [0, 16, 112, p.y - 50]);
+        assert.ok(Math.abs((b.xl + b.xr) / 2 - p.cx - 30) <= 1);
+        assert.strictEqual(place({ up: 40, shift: 50 })[0].xl - a.xl, 50, 'with the arrows');
+        for (const shift of [-250, 0, 250]) for (const up of [-120, 150]) for (const blind_shift of [-250, 250]) for (const blind_up of [-150, 150]) for (const blind_wide of [-200, 200]) for (const blind_scale of [50, 200]) for (const blind_look of ['triangle', 'bar']) {
+            const [m] = place({ shift, up, blind_shift, blind_up, blind_wide, blind_scale, blind_look });
+            assert.ok(m.xl - m.w / 2 >= -1 && m.xr + m.w / 2 <= 801 && m.y - m.h / 2 >= -1 && m.y + m.h / 2 <= 481, JSON.stringify(m));
+        }
+        const r = await mirrors({ blind_brightness: 50 }, { data: [0, 0] });
+        await r.svc.handle('show normal');
+        assert.deepStrictEqual([r.marks(), r.uniforms.u_mk, r.uniforms.u_mt], [[1, 1, 1], 0.5, 1]);
+        r.advance(15001);
+        assert.deepStrictEqual(r.marks(), [0, 0, 0]);
+        const sh = arrow.shader();
+        Object.keys(r.uniforms).forEach((u) => assert.ok(sh.includes('uniform float ' + u + ';'), u));
+        assert.ok((sh.match(/uniform float/g) || []).length <= 32, 'cluster-render takes 32 uniforms a layer');
+    });
+
+    await test('диагностическое чтение: только UDS 22, свой ответ среди чужих, отказ, нет ответа, занято', async () => {
+        const calls = [], timers = [];
+        let frame = null, verdict = { TasuErrorEnum: 'NO_ERROR' }, opens = 0, fail = true;
+        const link = { call: (m, p) => { calls.push([m, p]); return Promise.resolve(verdict); } };
+        const rd = createDiagRead({ open: (i, inst, h) => { opens++; frame = h.sendTasuResponse; return fail ? Promise.reject(new Error('no config')) : Promise.resolve(link); } },
+            { setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: (t) => { timers[t - 1] = null; } });
+        const reply = (ecu, ...uds) => frame({ errorCode: 'NO_ERROR', udsResponse: Buffer.from([0, 0, 0, 0, 0, 0, ecu, 0, 0].concat(uds)) });
+        assert.deepStrictEqual(await rd.read(0x40, 0xD347, 1500), { error: 'no config' });
+        fail = false;
+        let a = rd.read(0x40, 0xD347, 1500);
+        assert.deepStrictEqual(await rd.read(0x40, 0xD347, 1500), { error: 'busy' });
+        await tick();
+        assert.deepStrictEqual(calls, [['sendTasuRequest', { sourceAddress: 0xF2, targetAddress: 0x40, serviceID: 0x22, subroutineID: 0, udsDataLength: 2, udsData: Buffer.from([0xD3, 0x47]), deadlockTime: 0 }]]);
+        reply(0x12, 0x62, 0xD3, 0x47, 9, 9); reply(0x40, 0x62, 0xD3, 0x48, 9, 9); reply(0x40, 0x7F, 0x22, 0x78); reply(0x40, 0x7F, 0x19, 0x31);
+        frame({ errorCode: 'NO_ERROR', udsResponse: Buffer.from([0, 0, 0x7F, 0, 1]) }); frame(null);
+        reply(0x40, 0x62, 0xD3, 0x47, 1, 0);
+        assert.deepStrictEqual(await a, { data: [1, 0] });
+        reply(0x40, 0x62, 0xD3, 0x47, 1, 1);
+        a = rd.read(0x40, 0xD347, 1500); await tick(); reply(0x40, 0x7F, 0x22, 0x31);
+        assert.deepStrictEqual(await a, { nrc: 0x31 });
+        a = rd.read(0x40, 0xD347, 1500); await tick(); timers.filter(Boolean).forEach((fn) => fn());
+        assert.deepStrictEqual(await a, { error: 'no reply' });
+        verdict = { TasuErrorEnum: 'APP_REQUEST_TEMPORARILY_NOT_ACCEPTED' };
+        assert.deepStrictEqual(await rd.read(0x40, 0xD347, 1500), { error: 'APP_REQUEST_TEMPORARILY_NOT_ACCEPTED' });
+        assert.strictEqual(opens, 2);
+    });
+
+    await test('someip.open: прокси по конфигу, подписка на ответы, вызов по одному', async () => {
+        const { createSomeip } = require(path.join(TOOL, 'someip.js'));
+        const did = [];
+        const px = { init: async () => { did.push('init'); }, subscribe: async (o) => { did.push('sub ' + o.name); }, callMethod: async (m, p, ms) => { did.push(m + ' ' + ms); return 'NO_ERROR'; } };
+        const s = createSomeip({ buildProxy: async (c, inst) => { did.push(c.id + ' ' + inst); return px; } }, '/d', (f) => { assert.strictEqual(f, '/d/a_b.json'); return '{"id":"a.b"}'; }, () => {});
+        const l = await s.open('a.b', 'I1', { ev: () => {} });
+        assert.strictEqual(await l.call('go', {}, 5), 'NO_ERROR');
+        assert.deepStrictEqual(did, ['a.b I1', 'init', 'sub ev', 'go 5']);
+        await assert.rejects(() => createSomeip(null, '/d', () => '', () => {}).open('a.b', 'I1', {}));
+    });
+
     /* ---- середина между стрелками ---- */
     const read = (s) => appsettings.read('/x', { readFileSync: () => JSON.stringify(s) });
     /* rows by the names of the old single setting: 'two', 'one', 'time', 'temp', 'frost', 'off' */
@@ -302,19 +472,19 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(cardata.tempOf({ temperatureExterior: 0 }), -40);
         assert.strictEqual(cardata.tempOf({ temperatureExterior: 87 }), 3.5);
         [{ temperatureExterior: 255 }, { temperatureExterior: '110' }, {}, null, undefined].forEach((v) => assert.strictEqual(cardata.tempOf(v), null));
-        assert.deepStrictEqual([15, 0, -0.5, -7, 3.5, -12.5].map(middle.tempText), ['+15°', '+0°', '–1°', '–7°', '+4°', '–13°']);
+        assert.deepStrictEqual([15, 0, -0.5, -7, 3.5, -12.5].map(middle.tempText), ['+15.0°', '+0.0°', '–0.5°', '–7.0°', '+3.5°', '–12.5°']);
         assert.strictEqual(middle.tempText(null), null);
     });
 
     await test('раскладка: две строки, одна строка, по отдельности, снежинка, выключено', () => {
         const d = { clock: '22:30', outside: 15 }, cold = { clock: '22:30', outside: 3 };
-        assert.deepStrictEqual(lines({ middle: 'two' }, d), ['22:30', '+15°']);
-        assert.deepStrictEqual(lines({ middle: 'two' }, cold), ['22:30', 'flake+3°']);
-        assert.deepStrictEqual(lines({ middle: 'two', frost: false }, cold), ['22:30', '+3°']);
-        assert.deepStrictEqual(lines({ middle: 'two' }, { clock: '22:30', outside: 3.5 }), ['22:30', '+4°']);
-        assert.deepStrictEqual(lines({ middle: 'one' }, d), ['22:30 · +15°']);
+        assert.deepStrictEqual(lines({ middle: 'two' }, d), ['22:30', '+15.0°']);
+        assert.deepStrictEqual(lines({ middle: 'two' }, cold), ['22:30', 'flake+3.0°']);
+        assert.deepStrictEqual(lines({ middle: 'two', frost: false }, cold), ['22:30', '+3.0°']);
+        assert.deepStrictEqual(lines({ middle: 'two' }, { clock: '22:30', outside: 3.5 }), ['22:30', '+3.5°']);
+        assert.deepStrictEqual(lines({ middle: 'one' }, d), ['22:30 · +15.0°']);
         assert.deepStrictEqual(lines({ middle: 'time' }, cold), ['22:30']);
-        assert.deepStrictEqual(lines({ middle: 'temp' }, d), ['+15°']);
+        assert.deepStrictEqual(lines({ middle: 'temp' }, d), ['+15.0°']);
         assert.deepStrictEqual(lines({ middle: 'frost' }, cold), ['flake']);
         assert.strictEqual(lines({ middle: 'frost' }, d), null);
         assert.strictEqual(lines({ middle: 'off' }, d), null);
@@ -409,7 +579,7 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(lines({ top: 'range', bottom: 'time' }, d), ['480 km', '22:20']);
         assert.deepStrictEqual(lines({ top: 'time', bottom: 'range', layout: 'one' }, d), ['22:20 · 480 km']);
         assert.deepStrictEqual(lines({ top: 'time', bottom: 'range' }, cold), ['22:20', 'flake480 km']);
-        assert.deepStrictEqual(lines({ top: 'temp', bottom: 'range' }, cold), ['flake–2°', '480 km'], 'the snowflake at the temperature');
+        assert.deepStrictEqual(lines({ top: 'temp', bottom: 'range' }, cold), ['flake–2.0°', '480 km'], 'the snowflake at the temperature');
         assert.deepStrictEqual(lines({ top: 'time', bottom: 'off' }, cold), ['22:20', 'flake']);
         assert.deepStrictEqual(lines({ top: 'time', bottom: 'range', frost: false }, cold), ['22:20', '480 km']);
         assert.deepStrictEqual(lines({ top: 'time', bottom: 'range' }, Object.assign({ hold: true }, cold, { hold: true })), ['22:20', 'hold']);
@@ -454,9 +624,9 @@ const OFF = 'BLINKEN_AUS';
     await test('нет одного поля в каталоге машины: остальные работают, часы не пропадают', () => {
         const oapgen = require(path.join(TOOL, 'oapgen.js')), out = {}, log = [];
         const has = (k) => k !== 'displayRangeElectricVehicle';
-        const generator = { generate: (db, m) => { const i = Object.keys(m.proxies)[0], a = Object.keys(m.proxies[i].attributes); if (!a.every(has)) throw new Error('unknown attribute'); return { [i]: { fields: a } }; } };
+        const generator = { generate: (db, m) => { const i = Object.keys(m.proxies)[0], a = Object.keys(m.proxies[i].attributes || {}); if (!a.every(has)) throw new Error('unknown attribute'); return { [i]: { fields: a } }; } };
         const n = oapgen.generate('c', 'd', { generator, readFileSync: () => '{}', existsSync: () => true, writeFileSync: (f, t) => { out[f] = JSON.parse(t); }, log: (l) => log.push(l) });
-        assert.strictEqual(n, 6);
+        assert.strictEqual(n, 8);
         assert.deepStrictEqual(out[path.join('d', 'de_bmw_infotainment_KombiIF.json')].fields, ['statusShowTimeDate', 'statusRangeTankStatus', 'statusBordcomputerAverage']);
         assert.strictEqual(log.length, 1);
     });
@@ -563,7 +733,7 @@ const OFF = 'BLINKEN_AUS';
             if (outside !== null) assert.strictEqual(w, middle.widthOf(rows({ middle: m }), Object.assign({}, d, { hold: false })), m + ' ' + outside);
             middle.linesOf(middle.viewOf(rows({ middle: m }), d), [1, 1]).forEach((l) => assert.ok(l.parts.reduce((s, p) => s + p.w, 0) <= w, m + ' fits'));
         }));
-        assert.deepStrictEqual(lines({ middle: 'two', hold: false }, { clock: '22:30', outside: 15, hold: true }), ['22:30', '+15°']);
+        assert.deepStrictEqual(lines({ middle: 'two', hold: false }, { clock: '22:30', outside: 15, hold: true }), ['22:30', '+15.0°']);
         assert.deepStrictEqual(lines({ middle: 'temp' }, { clock: '22:30', outside: 15, hold: true }), ['hold']);
         const r = await rig(read({}));
         r.clock(22, 30); r.temp(RAW(15));
@@ -609,7 +779,7 @@ const OFF = 'BLINKEN_AUS';
         await main.run({ cfg: config.merge(config.DEFAULTS, {}), log: (l) => log.push(l), now: () => 0, setTimeout: () => 1, clearTimeout() {}, appSettings: () => read({}),
             client: { effect: () => 1, image: () => 2, uniform() {}, set() {}, pixels() {}, on() {}, connect() {} },
             someip: { watch: async (i) => ({ available: false, error: /Light|Vehicle2/.test(i) ? null : 'no config' }) } });
-        assert.strictEqual(log.filter((l) => /\(optional\)$/.test(l)).length, 3);
+        assert.strictEqual(log.filter((l) => /\(optional\)$/.test(l)).length, 4);
     });
 
     await test('настройки программы и сервиса согласованы; файлы сервиса в component.json', () => {
