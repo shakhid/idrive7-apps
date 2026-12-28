@@ -57,6 +57,8 @@ After installation NAV and MAP open CarPlay, and holding them opens the BMW map;
 
 <img src="docs/screenshots/hud_signals_en.jpg" alt="HUD Signals: the first screen, the Arrows tab with a picture of the projection" width="640">
 
+<img src="docs/screenshots/hud_signals_extra_en.jpg" alt="HUD Signals: the Extra tab, three items with words under them" width="640">
+
 **Needs [Cluster renderer](https://github.com/robertnisipeanu/idrive-apps/tree/main/native/cluster-render) 0.4.1 or newer: it does the drawing on the projection. The Store installs it together with the app.** The app was called Turn signals on HUD before; the settings stay.
 
 Turn signal arrows on the head-up display, flashing with the car. Original by [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT); I added:
@@ -69,8 +71,6 @@ Turn signal arrows on the head-up display, flashing with the car. Original by [a
 * **blind spot marks** beside the arrows or apart from them, on a car with BMW's lane change warning: a triangle as in BMW mirrors, a bar or a car from above, amber while a car is there, red when you signal towards it, with their own size; they move with the arrows or stand on their own anywhere on the projection. The signal comes from the car itself: it is the one of the blind spot lamps in the side mirrors, so the car must have that system. The marks light up a little later than the lamps and do not replace them;
 * **extra items** at a place of their own, nothing after installation: up to three of the cabin or outside temperature, time, range, consumption, fuel, the charge of the high-voltage and the 12 V battery, the snowflake and Auto Hold; in a row or a column, always or only with a turn signal, with icons, words or nothing, the values and their icons or words each with their own size; a map under them can be cut away so that they read well. An item the car sends no value for is not shown;
 * **the language**: as in the car, Russian or English.
-
-<img src="docs/screenshots/hud_signals_extra_en.jpg" alt="HUD Signals: the Extra tab, three items with words under them" width="640">
 
 The app installs the service with it. Its screen has the tabs Arrows, Between the arrows, Fuel, Blind spot, Extra and Settings (the log is there too); a picture of the projection beside the settings, the same on every tab, follows every change: everything in its place, with the arrows and rows close up in a frame. The screen is drawn by the GPU renderer (idrive7-renderd), which the Store installs too; without it the settings are in the car's own menu. "Show on HUD" lights the arrows and marks when parked, until you use a turn signal, press it again or drive off.
 
@@ -179,6 +179,8 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 <img src="docs/screenshots/hud_signals_ru.jpg" alt="HUD Signals: первый экран, вкладка «Стрелки» с видом на HUD" width="640">
 
+<img src="docs/screenshots/hud_signals_extra_ru.jpg" alt="HUD Signals: вкладка «Дополнительно», три показания с подписями" width="640">
+
 **Нужен [Cluster renderer](https://github.com/robertnisipeanu/idrive-apps/tree/main/native/cluster-render) 0.4.1 или новее: через него программа рисует на проекции. Store ставит его вместе с ней.** Раньше программа называлась Turn signals on HUD, настройки сохраняются.
 
 Стрелки поворотников на проекции, мигают в такт машине. Оригинал [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT), я добавил:
@@ -191,8 +193,6 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 * **метки слепой зоны** рядом со стрелками или отдельно от них, если в машине есть предупреждение о смене полосы: треугольник, как в зеркалах BMW, полоска или машинка сверху, жёлтые, пока рядом машина, красные при поворотнике в её сторону, размер у них свой; двигаются вместе со стрелками или стоят отдельно в любом месте проекции. Сигнал берётся у самой машины: это тот же сигнал, по которому горят лампы слепой зоны в боковых зеркалах, поэтому такая система в машине должна быть. Метки загораются чуть позже ламп и не заменяют их;
 * **дополнительные показания** на своём месте, после установки пусто: до трёх на выбор из температуры в салоне и снаружи, времени, запаса хода, расхода, топлива, заряда тяговой батареи и аккумулятора 12 В, снежинки и Auto Hold; в ряд или столбиком, всегда или только с поворотником, со значками, подписями или без ничего, размер значений и размер значков или подписей свой; карту за ними можно убрать, чтобы они хорошо читались. Если машина не передаёт значение, его место не показывается;
 * **выбор языка**: как в машине, русский или английский.
-
-<img src="docs/screenshots/hud_signals_extra_ru.jpg" alt="HUD Signals: вкладка «Дополнительно», три показания с подписями" width="640">
 
 Приложение ставит вместе с собой сервис. На экране вкладки «Стрелки», «Между стрелками», «Топливо», «Слепая зона», «Дополнительно» и «Настройки» (там же лог); рядом с настройками рисунок проекции, одинаковый на всех вкладках: всё на своих местах, а стрелки и строки ещё и крупно в рамке; он сразу повторяет каждую правку. Экран рисует GPU-рендер (idrive7-renderd), Store ставит его тоже; без него настройки доступны в обычном меню машины. «Показать на HUD» зажигает на стоянке стрелки и метки, пока вы не включите поворотник, не нажмёте ещё раз или не поедете.
 
