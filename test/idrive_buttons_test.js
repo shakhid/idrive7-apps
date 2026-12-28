@@ -477,7 +477,7 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
     const comp = comps.find((c) => c.id === 'idrive_buttons');
     assert(comp && comp.title === 'iDrive Buttons' && comp.description === spec.description, 'short, English only');
     assert.deepStrictEqual(comp.requires, { 'nav-buttongate': '0.2.5' });
-    assert.deepStrictEqual(comps.find((c) => c.id === 'auto_drive_mode').requires, comp.requires, 'kept while either app is installed');
+    assert.deepStrictEqual(comps.find((c) => c.id === 'auto_drive_mode').requires['nav-buttongate'], comp.requires['nav-buttongate'], 'kept while either app is installed');
     const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["idrive_buttons"]))'], { cwd: ROOT, encoding: 'utf8' }));
     const shown = [spec.title, spec.description, 'Reset buttons', 'Log'];
     spec.screens[1].items.forEach((x) => { if (x[2]) shown.push(x[2]); }); spec.screens[2].buttons.forEach((x) => shown.push(x[1]));

@@ -107,4 +107,7 @@ function measure(f, s) {
     return measureMixed(f, f.size, s, 0);
 }
 
-module.exports = { get, measure, measureMixed, resolveGlyph };
+/** idrive7-ru: every atlas read so far forgotten (they are read again when needed): an app whose screen is closed */
+function drop() { Object.keys(families).forEach((k) => { delete families[k]; }); }
+
+module.exports = { get, measure, measureMixed, resolveGlyph, drop };
