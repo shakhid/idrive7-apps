@@ -365,4 +365,8 @@ function play(words, real) {
     return real;
 }
 
-module.exports = { Recorder, OP, pack, unpack, rampId, rampList, atlasId, atlasList, atlasById, makeLayer, dropLayer, layerById, play, softLayer, setImage, imageById };
+/** idrive7-ru: the glyph atlases forgotten, here and in fonts.js, and the layers, which name them: for an app whose screen is closed
+ *  and whose connection to the renderer is gone (the next frame reads and uploads them again). From gauges.js, drop() */
+function drop() { atlasIds.clear(); atlasList.length = 0; layerById.clear(); fonts.drop(); }
+
+module.exports = { drop, Recorder, OP, pack, unpack, rampId, rampList, atlasId, atlasList, atlasById, makeLayer, dropLayer, layerById, play, softLayer, setImage, imageById };
