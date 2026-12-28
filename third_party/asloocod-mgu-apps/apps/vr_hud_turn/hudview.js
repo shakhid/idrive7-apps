@@ -5,8 +5,8 @@
  * boxes only, no picture: it costs no memory and follows every change at once.
  *
  *   scene(app)                  -> { p (the arrows), marks, view, rows }, px of the HUD's 800 x 480
- *   draw(cv, box, app, o)       -> the picture in box { x, y, w, h }; o: whole (the whole HUD, else as near as it fits), left, right
- *                                  (which arrow is lit), marks (the blind spot marks too)
+ *   draw(cv, box, app, o)       -> the picture in box { x, y, w, h }: the whole HUD with everything in its place, and the arrows
+ *                                  and rows close up in a frame where it is free; o: at the function
  *   gauge(cv, box, app, look)   -> a fuel look alone, for its tile
  */
 const layout = require('./layout');
@@ -15,7 +15,7 @@ const config = require('./config');
 
 /* an example: the car's own values are with the service */
 const DATA = { clock: '14:46', outside: 9, range: { n: 458, unit: 'km' }, petrol: { n: 430, unit: 'km' }, electric: { n: 28, unit: 'km' },
-    average: { n: 7.2, litres: true }, current: { n: 5.8, litres: true }, hold: false };
+    average: { n: 7.2, litres: true }, hold: false };
 const LEVEL = 0.62;
 const SKY = [16, 24, 36], RED = [1, 0.23, 0.15], AMBER = [1, 0.69, 0.125], ICE = [0.7, 0.89, 1];
 const TEXT = { white: [1, 1, 1], gray: [0.45, 0.47, 0.48], green: [0, 0.85, 0.3] };
@@ -166,31 +166,57 @@ function glass(cv, b) {
     cv.quad([[x(307), y(290)], [x(309), y(290)], [x(323), b.y + b.h], [x(293), b.y + b.h]], [255, 255, 255, 24]);
 }
 
-function draw(cv, b, app, o) {
-    const s = scene(app), p = s.p, lift = s.rows ? s.rows.lift : 0;
-    glass(cv, b);
-    let t;
-    if (o.whole) {
-        const k = b.w / 800;
-        t = { k, x: b.x, y: b.y + b.h / 2 - 240 * k };
-    } else {
-        // the pair in the middle, as large as it fits
-        const half = p.cx - p.margin + 18, l = s.rows ? s.rows.lines : [], g = s.rows && s.rows.bar;
-        const ys = [-p.size / 2, p.size / 2].concat(...l.map((q) => q.parts.map((v) => [q.mid - lift - v.size / 2, q.mid - lift + v.size / 2])).reduce((a, c) => a.concat(c), []), g ? [g.mid - lift - g.h / 2, g.mid - lift + g.h / 2] : []);
-        const y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), k = Math.min(b.w / Math.max(430, 2 * half), b.h / (y1 - y0 + 60));
-        t = { k, x: b.x + b.w / 2 - p.cx * k, y: b.y + b.h * 0.5 - (p.y + (y0 + y1) / 2) * k };
+/* the arrows and what is between them, with room around: px from the arrows' middle */
+function extent(s) {
+    const p = s.p, half = p.cx - p.margin + 18, lift = s.rows ? s.rows.lift : 0, ys = [-p.size / 2, p.size / 2];
+    const row = (mid, h) => ys.push(mid - lift - h / 2, mid - lift + h / 2);
+    if (s.rows) {
+        s.rows.lines.forEach((l) => l.parts.forEach((v) => row(l.mid, v.size)));
+        if (s.rows.bar) row(s.rows.bar.mid, s.rows.bar.h);
     }
-    cv.clip(b.x, b.y, b.w, b.h);
+    return { half, y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys) };
+}
+
+/* a box for the close-up: under the arrows or over them, where more is free; null: no room, or a blind spot mark is there */
+function closeUpBox(b, s, e, t, marks) {
+    const gap = 10, top = t.y + (s.p.y + e.y0) * t.k - gap, low = t.y + (s.p.y + e.y1) * t.k + gap, w = 340;
+    const boxes = [[low, b.y + b.h - gap], [b.y + gap, top]].map((y) => ({ x: b.x + (b.w - w) / 2, y0: y[0], y1: y[1], w }))
+        .sort((a, c) => (c.y1 - c.y0) - (a.y1 - a.y0)).filter((q) => q.y1 - q.y0 >= 84);
+    boxes.forEach((q, i) => { q.h = Math.min(150, q.y1 - q.y0); q.y = q.y0 >= low ? q.y1 - q.h : q.y0; });
+    const m = s.marks, hit = (q) => marks && [m.xl, m.xr].some((x) => Math.abs(t.x + x * t.k - (q.x + w / 2)) < (w + m.w * t.k) / 2 && Math.abs(t.y + m.y * t.k - (q.y + q.h / 2)) < (q.h + m.h * t.k) / 2);
+    return boxes.filter((q) => !hit(q))[0] || null;
+}
+
+/* o: near (only the arrows and the rows, as large as they fit), left, right (which arrow is lit), marks (the blind spot marks too) */
+function draw(cv, b, app, o) {
+    const s = scene(app), p = s.p, lift = s.rows ? s.rows.lift : 0, e = extent(s);
     const lit = config.baseColor(config.DEFAULTS, app), c = mix(lit, app.brightness / 100), ghost = config.GHOSTS[app.ghost] || null;
+    const pair = (t) => {
+        [[-1, o.left], [1, o.right]].forEach((a) => {
+            const q = a[1] ? c : ghost && mix(ghost, app.ghost_brightness / 100);
+            if (q) arrow(cv, t, a[0] < 0 ? p.margin : 2 * p.cx - p.margin, p.y, p.size, a[0], q);
+        });
+        if (s.rows) middle(cv, at(t, p.cx, p.y - lift), app, s, lit);
+    };
+    const near = (q, room) => {
+        const k = Math.min(q.w / (2 * e.half), q.h / (e.y1 - e.y0 + room));
+        return { k, x: q.x + q.w / 2 - p.cx * k, y: q.y + q.h / 2 - (p.y + (e.y0 + e.y1) / 2) * k };
+    };
+    glass(cv, b);
+    const k = b.w / 800, t = o.near ? near(b, 60) : { k, x: b.x, y: b.y + b.h / 2 - 240 * k };
+    cv.clip(b.x, b.y, b.w, b.h);
     if (o.marks && app.blind) {
         const m = s.marks, mc = mix(AMBER, app.blind_brightness / 100);
         [m.xl, m.xr].forEach((x) => mark(cv, t, x, m.y, m.w, m.h, m.shape === 1, mc));
     }
-    [[-1, o.left], [1, o.right]].forEach((a) => {
-        const q = a[1] ? c : ghost && mix(ghost, app.ghost_brightness / 100);
-        if (q) arrow(cv, t, a[0] < 0 ? p.margin : 2 * p.cx - p.margin, p.y, p.size, a[0], q);
-    });
-    if (s.rows) middle(cv, at(t, p.cx, p.y - lift), app, s, lit);
+    pair(t);
+    cv.noclip();
+    const q = o.near ? null : closeUpBox(b, s, e, t, o.marks && app.blind), u = q && near(q, 12);
+    if (!q || u.k < t.k * 1.25) return;
+    cv.roundRect(q.x, q.y, q.w, q.h, 8, '#0b0f15');
+    cv.strokeRoundRect(q.x, q.y, q.w, q.h, 8, 1.2, [255, 255, 255, 70]);
+    cv.clip(q.x + 2, q.y + 2, q.w - 4, q.h - 4);
+    pair(u);
     cv.noclip();
 }
 

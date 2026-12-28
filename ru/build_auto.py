@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'auto_language'))
 import auto_language  # noqa: E402
 sys.path.insert(0, str(HERE))
-from app_words import APP_WORDS  # noqa: E402
+from app_words import APP_WORDS, OWN_WORDS_ONLY  # noqa: E402
 
 
 def main():
@@ -62,7 +62,8 @@ def main():
         build.json = _Json()
 
     def only_russian(kit, overlay=None):
-        words = json.loads((Path(kit) / 'runtime' / 'locales' / 'ru.json').read_text(encoding='utf-8'))
+        # OWN_WORDS_ONLY: весь русский текст программы в APP_WORDS, словарь набора в пакет не входит
+        words = {} if args.app in OWN_WORDS_ONLY else json.loads((Path(kit) / 'runtime' / 'locales' / 'ru.json').read_text(encoding='utf-8'))
         words.update(APP_WORDS.get(args.app, {}))
         words.update(link_words)
         return {'en': {}, 'ru': words}

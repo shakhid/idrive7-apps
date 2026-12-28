@@ -5,6 +5,12 @@
 AMBIENT_CONFIG = {'Steering wheel': 'Расположение руля'}
 
 VR_HUD_TURN = {
+    'Back': 'Назад',
+    'Close': 'Закрыть',
+    'Done': 'Готово',
+    'more': 'ещё',
+    'On': 'Вкл.',
+    'error': 'ошибка',
     'Show on HUD (until a turn signal)': 'Показать на HUD (до поворотника)',
     'Arrows': 'Стрелки',
     'Between the arrows': 'Между стрелками',
@@ -44,6 +50,11 @@ VR_HUD_TURN = {
     'One under the other': 'Одна под другой',
     'Side by side': 'В одну линию',
     'Arrows level with': 'Стрелки на уровне',
+    'Distance from the level': 'Отступ от шкалы',
+    'Tight': 'Вплотную',
+    'Close to it': 'Близко',
+    'Medium': 'Средне',
+    'Far': 'Далеко',
     'The top row': 'Верхней строки',
     'The middle of both rows': 'Середины двух строк',
     'Just above the top row': 'Чуть выше верхней строки',
@@ -69,7 +80,7 @@ VR_HUD_TURN = {
     'Blind spot': 'Слепая зона',
     'Triangle': 'Треугольник',
     'Bar': 'Полоска',
-    "Turn signal arrows on the head-up display, with two rows and the fuel level between them. - Needs Cluster renderer, it does the drawing: the Store installs it with the app. - Rows: time, outside temperature, range, average or present consumption. - Fuel level in six looks, for a tank of any size. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - A triangle or a bar beside the arrows, or anywhere else, while a car is in the blind spot. - Place, size, brightness and ten colours, the same in every driving mode. - Log recording and sending it to a phone.": "Стрелки поворотников на проекции, между ними две строки и уровень топлива. - Нужен Cluster renderer, программа рисует через него: Store ставит его вместе с ней. - В строках время, температура снаружи, запас хода, средний расход или расход сейчас. - Уровень топлива в шести видах, для бака любого объёма. - Снежинка при +3 °C и ниже, зелёная A, пока Auto Hold держит машину. - Треугольник или полоска рядом со стрелками или в любом другом месте, пока в слепой зоне машина. - Место, размер, яркость и десять цветов, одинаково во всех режимах езды. - Запись лога и передача его на телефон.",
+    "Turn signal arrows on the head-up display, with two rows and the fuel level between them. - Needs Cluster renderer, it does the drawing: the Store installs it with the app. - Rows: time, outside temperature, range, average consumption. - Fuel level in six looks, for a tank of any size. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - A triangle or a bar beside the arrows, or anywhere else, while a car is in the blind spot. - Place, size, brightness and ten colours, the same in every driving mode. - Log recording and sending it to a phone.": "Стрелки поворотников на проекции, между ними две строки и уровень топлива. - Нужен Cluster renderer, программа рисует через него: Store ставит его вместе с ней. - В строках время, температура снаружи, запас хода, средний расход. - Уровень топлива в шести видах, для бака любого объёма. - Снежинка при +3 °C и ниже, зелёная A, пока Auto Hold держит машину. - Треугольник или полоска рядом со стрелками или в любом другом месте, пока в слепой зоне машина. - Место, размер, яркость и десять цветов, одинаково во всех режимах езды. - Запись лога и передача его на телефон.",
     'Fuel': 'Топливо',
     'Log': 'Лог',
     'Show the fuel level': 'Показывать уровень топлива',
@@ -84,7 +95,6 @@ VR_HUD_TURN = {
     'Size with no range beside it, %': 'Размер без запаса хода, %',
     'Tank size, l': 'Объём бака, л',
     'Average consumption': 'Средний расход',
-    'Consumption now': 'Расход сейчас',
     'Amber': 'Янтарный',
     'Pink': 'Розовый',
     'Violet': 'Фиолетовый',
@@ -333,4 +343,6 @@ IDRIVE_BUTTONS = {
     'Service log': 'Лог сервиса',
 }
 
+# программы, которым словарь набора не нужен: всё, что видно на экране, переведено здесь
+OWN_WORDS_ONLY = ('vr_hud_turn',)
 APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'auto_drive_mode_basic': AUTO_DRIVE_MODE_BASIC, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'idrive_buttons': IDRIVE_BUTTONS}

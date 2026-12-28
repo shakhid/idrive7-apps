@@ -20,12 +20,14 @@ const vm = require('vm');
 // no connection to the GPU renderer and no timer waiting for it in the background: screen.js turns it on while the screen is open
 process.env.MGU_RENDERER = 'software';
 const mgu = require('./kit/mgu');
+const i18n = require('./kit/i18n');
 const { request } = require('./request');
 const { wireMenu } = require('./menu');
 const { createScreen, forget } = require('./screen');
 const { moveOldSettings } = require('./oldsettings');
 
 const TIMEOUT_MS = 5000;
+const LANGUAGE_MS = 60000;
 
 // before mgu.run() reads it; this file is in oap_<uid>/source/javascript, the settings in oap_<uid>/data (kit/mgu.js)
 moveOldSettings(path.resolve(__dirname, '..', '..', 'data', 'settings.json'), fs);
@@ -47,6 +49,10 @@ mgu.run({
         let screen = null;
         const menu = wireMenu({ ui, settings: ctx.settings, log: ctx.log, setTimeout, clearTimeout, changed: () => { if (screen) screen.later(); },
             request: (line) => request(line, (p) => net.createConnection(p), TIMEOUT_MS) });
+        // the car tells its language some time after the start; none told by then: it is the one there is
+        const setLanguage = i18n.setLanguage;
+        if (setLanguage) i18n.setLanguage = function () { const r = setLanguage.apply(this, arguments); menu.units(); return r; };
+        setTimeout(menu.units, LANGUAGE_MS);
         screen = createScreen({ ctx, menu, load: () => require('./pages'), failed: () => ui.open('MENU'), gc: collect,
             unload: () => { forget(PAGE_FILES, require.cache); require('./kit/record').drop(); } });
         ui.onClick('BTN_MENU', () => ui.open('MENU'));
