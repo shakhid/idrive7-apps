@@ -2,7 +2,7 @@
   "id": "auto_drive_mode_basic",
   "title": "Auto Drive Mode",
   "description": "Switches the drive mode by speed.",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
