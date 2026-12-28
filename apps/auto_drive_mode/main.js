@@ -1,12 +1,8 @@
 'use strict';
 /*
  * auto_drive_mode - "Auto Drive Mode X" (up to 0.5.1 "Auto Drive Mode"; the drive mode alone: apps/auto_drive_mode_basic) for a BMW with an MGU (iDrive 7): the driving mode by speed, for
- * example Comfort (or Hybrid) at low speed and Sport above 30 km/h. The work is
+ * example Comfort (or Hybrid) at low speed and Sport above 30 km/h. The settings are the app's screen; the work is
  * done in the background, started with the car (app.json autostart), with or without the screen opened.
- *
- * The screen (0.5.5): drawn pages in the look of BMW M (pages.js: Modes, Buttons, Settings, Log), loaded when it is opened first. Without
- * the GPU renderer (idrive7-renderd, installed with the app) the same pages are a picture, and its "Settings" button opens
- * the car's own menu with every setting (MENU, LOG and QR below: the whole app up to 0.5.4).
  *
  * It reads the speed, the driving mode and the car's state, and asks for a mode the way the car's own switch does
  * (de.bmw.infotainment.drivingexcitement.FES fesVehicleDynamicSwitchHMI, as eDrive's Battery Control does). Nothing
@@ -37,7 +33,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-// no connection to the GPU renderer and no timer waiting for it in the background: pages.js turns it on while the screen is open
+// the one drawn page (qrpage.js) goes to the HMI as a picture: no connection to the GPU renderer, no timer waiting for it
 process.env.MGU_RENDERER = 'software';
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
@@ -152,23 +148,6 @@ mgu.run({
     async start(ctx) {
         const ui = ctx.ui;
         const bgx = ctx.background;
-        const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
-        // the drawn pages: loaded when the screen is opened first
-        let pages = null, broken = false;
-        const drawn = () => {
-            if (pages || broken || !bgx) return pages;
-            try {
-                pages = require('./pages').createPages({ ctx, status: () => bgx.ctrl.status(), reset: () => bgx.resetKeys('menu'), logFile });
-            } catch (e) { broken = true; ctx.log.error('pages: ' + (e && e.stack || e)); ui.open('MENU'); }
-            return pages;
-        };
-        const mainShown = (on) => { if (on) { if (drawn()) pages.show(); } else if (pages) pages.hide(); };
-        ui.onVisible((name, on) => {
-            if (name === 'MAIN') mainShown(on);
-            // the car's own menu lies over the drawn screen: the kit takes the picture away for its screen "SETTINGS" (display.js)
-            if (name === 'MENU' && typeof ui._setVisible === 'function') ui._setVisible('SETTINGS', on);
-        });
-        ui.onClick('BTN_MENU', () => ui.open('MENU'));
         const showKeys = () => Promise.all(KEY_ROWS.map((k) => ui.visible('SET_' + k.toUpperCase(), ctx.settings.get('keys') === true))
             .concat(ui.visible('BTN_RESET_KEYS', ctx.settings.get('keys') === true)));
         wireReset(ui, () => { if (bgx) bgx.resetKeys('menu'); });
@@ -180,7 +159,7 @@ mgu.run({
         const show = (always) => {
             // not while a drop-down (an HMI popup) covers the menu: the HMI went black once with one open (2026-12-25, cause
             // not known); the lines are written when the menu has the focus again
-            if (!bgx || (always !== true && (!ui.isVisible('MENU') || (typeof ui.hasFocus === 'function' && !ui.hasFocus('MENU'))))) return Promise.resolve();
+            if (!bgx || (always !== true && (!ui.isVisible('MAIN') || (typeof ui.hasFocus === 'function' && !ui.hasFocus('MAIN'))))) return Promise.resolve();
             if (writing) { again = true; return Promise.resolve(); }
             writing = true;
             const lines = statusLines(bgx.ctrl.status()), was = written;
@@ -192,10 +171,11 @@ mgu.run({
                 .then(() => { writing = false; if (again) { again = false; return show(); } return null; });
         };
         show(true);
-        if (bgx) bgx.setListener(() => { show(); if (pages) pages.status(); });
-        ui.onVisible((name, on) => { if (name === 'MENU' && on) { written = []; show(); } });
-        if (typeof ui.onFocus === 'function') ui.onFocus((name, on) => { if (name === 'MENU' && on) show(); });
+        if (bgx) bgx.setListener(() => show());
+        ui.onVisible((name, on) => { if (name === 'MAIN' && on) { written = []; show(); } });
+        if (typeof ui.onFocus === 'function') ui.onFocus((name, on) => { if (name === 'MAIN' && on) show(); });
         // the "Log" screen: read when it opens and on its two buttons
+        const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
         const showLog = (start) => {
             const lines = applog.rows(logFile, start);
             return Promise.all(Array.from({ length: applog.ROWS }, (x, i) => Promise.all([ui.text('LOG_' + i, lines[i] || ''), ui.visible('LOG_' + i, i < lines.length)])));
@@ -221,7 +201,6 @@ mgu.run({
         ui.onClick('BTN_QR_PREV', () => { codes.turn(-1); return showCode(); });
         ui.onClick('BTN_QR_SIZE', () => { codes.nextSize(); return showCode(); });
         await showKeys();
-        if (ui.isVisible('MAIN')) mainShown(true);
     },
 });
 

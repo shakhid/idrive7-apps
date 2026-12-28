@@ -35,7 +35,7 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
         const keys = ['enabled', 'low', 'high', 'up', 'down', 'delay', 'manual', 'atStart'];
         assert.deepStrictEqual(spec.settings, xspec.settings.filter((s) => keys.indexOf(s.key) >= 0));
         assert.deepStrictEqual(spec.screens[0].settings, [['header', 'HDR_MODE', 'Drive mode']].concat(keys, [['button', 'BTN_LOG', 'Log']]));
-        assert.deepStrictEqual(spec.screens.slice(1), xspec.screens.slice(2), 'the log and its QR codes');
+        assert.deepStrictEqual(spec.screens.slice(1), xspec.screens.slice(1), 'the log and its QR codes');
         const sig = ['de.bmw.infotainment.vehicle.Vehicle2', 'de.bmw.infotainment.drivingexcitement.FES', 'de.bmw.infrastructure.VehicleCondition'];
         assert.deepStrictEqual(Object.keys(spec.signals), sig);
         sig.forEach((s) => assert.deepStrictEqual(spec.signals[s], xspec.signals[s]));
