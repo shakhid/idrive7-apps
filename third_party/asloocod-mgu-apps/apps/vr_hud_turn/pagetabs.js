@@ -1,0 +1,160 @@
+'use strict';
+/*
+ * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel", "Blind spot" and "Log". All the settings of a
+ * page are on it at once; one that does nothing now (a gauge's length with the fuel level off) is pale.
+ */
+const D = require('./draw');
+const hud = require('./hudview');
+const { t } = require('./kit/i18n');
+const { tr } = require('./request');
+
+const C = D.C, PX = 676, PW = 900, CW = 410, FW = 200, C1 = PX + 18, C2 = PX + PW - 18 - CW;
+const COLORS = ['green', 'white', 'yellow', 'amber', 'orange', 'pink', 'violet', 'deepblue', 'blue', 'turquoise'];
+const TEXT_COLORS = ['white', 'gray', 'arrows'].concat(COLORS.filter((c) => c !== 'white'));
+
+function picture(cv, p, o) {
+    D.panel(cv, 24, 44, 640, 468, tr('On the HUD', 'Вид на HUD'));
+    hud.draw(cv, { x: 36, y: 100, w: 616, h: 338 }, p.app(), o);
+    D.pill(cv, 36, 448, 616, 54, p.menu.showText(), p.menu.isShown() || p.on('show'));
+    cv.target(36, 448, 616, 54, () => p.menu.toggle(), 'show', 27);
+}
+/* pale where the setting does nothing now */
+function pale(cv, p, key, fn) {
+    const on = p.shown(key);
+    if (!on) cv.alpha(0.35);
+    fn(on);
+    if (!on) cv.alpha(1);
+}
+function step(cv, p, key, x, y, w, on) {
+    const n = p.number(key), mid = p.auto(key), foc = p.on(key + '-1') ? -1 : p.on(key + '1') ? 1 : p.on(key) ? 'mid' : 0;
+    const bw = D.stepper(cv, x, y, w, 44, n.value, n.unit, foc);
+    if (!on) return;
+    cv.target(x, y, bw, 44, () => p.step(key, -1), key + '-1', 6);
+    // the number itself opens the list; the controller goes there only where "Auto" is in it
+    if (mid) cv.target(x + bw, y, w - 2 * bw, 44, () => p.choose(key), key, 6); else p.tap(x + bw, y, w - 2 * bw, 44, () => p.choose(key));
+    cv.target(x + w - bw, y, bw, 44, () => p.step(key, 1), key + '1', 6);
+}
+function pick(cv, p, key, x, y, w, on) {
+    D.field(cv, { x, y, w, h: 44, value: w > 300 ? p.name(key) : p.short(key), on: p.on(key) });
+    if (on) cv.target(x, y, w, 44, () => p.choose(key), key, 6);
+}
+/* a column: a label and its setting in each row; labels: other words than the setting's own */
+function column(cv, p, x, y, dy, keys, labels) {
+    keys.forEach((key, i) => pale(cv, p, key, (on) => {
+        const yy = y + i * dy, s = p.item(key), w = s.type === 'bool' ? CW - 80 : CW - FW - 12;
+        if (i) cv.fillRect(x, yy - (dy - 44) / 2, CW, 1, C.line);
+        D.text(cv, (labels && labels[key]) || p.label(key), x, yy + 31, 24, C.text, { max: w });
+        if (s.type === 'bool') {
+            D.toggle(cv, x + CW - 64, yy + 5, !!p.get(key));
+            if (on) cv.target(x - 8, yy - 2, CW + 16, 48, () => p.flip(key), key, 6);
+        } else if (s.type === 'number') step(cv, p, key, x + CW - FW, yy, FW, on);
+        else pick(cv, p, key, x + CW - FW, yy, FW, on);
+    }));
+}
+/* the colours, all in sight; draw(x, y, colour) puts what is coloured into a field */
+function swatches(cv, p, key, names, x, y, w, dx, body) {
+    names.forEach((name, i) => {
+        const xx = x + i * dx, on = p.get(key) === name, k = key + ':' + name;
+        cv.roundRect(xx, y, w, 44, 6, p.on(k) ? C.sel : on ? '#3a4250' : C.box);
+        cv.strokeRoundRect(xx, y, w, 44, 6, on ? 2.5 : 1, on ? '#ffffff' : [255, 255, 255, 48]);
+        body(xx + w / 2, y + 22, name, hud.colorOf(name, p.app()));
+        cv.target(xx, y, w, 44, () => p.set(key, name), k, 6);
+    });
+}
+const arrowAt = (cv, x, y, s, d, c) => { const len = Math.round(s * 0.55) + Math.round(s * 0.5); hud.arrow(cv, { x: 0, y: 0, k: 1 }, x + d * len / 2, y, s, d, c); };
+/* a page's own switch in the corner of its panel */
+function corner(cv, p, key, label) {
+    D.text(cv, label, 1480, 86, 24, C.dim, { a: 'right' });
+    D.toggle(cv, 1494, 62, !!p.get(key));
+    cv.target(1300, 54, 266, 50, () => p.flip(key), key, 6);
+}
+/* a look to choose, drawn in a dark window: body(window) */
+function tile(cv, p, key, value, x, y, w, h, name, on, body) {
+    const sel = p.get(key) === value, k = key + ':' + value, win = { x: x + 8, y: y + 8, w: w - 16, h: h - 46 };
+    cv.roundRect(x, y, w, h, 6, p.on(k) ? C.sel : sel ? '#3a4250' : C.box);
+    cv.strokeRoundRect(x, y, w, h, 6, sel ? 2.5 : 1.2, sel ? '#ffffff' : C.edge);
+    cv.roundRect(win.x, win.y, win.w, win.h, 4, '#05070a');
+    body(win);
+    D.text(cv, name, x + w / 2, y + h - 12, 22, sel ? '#ffffff' : '#c3cad4', { a: 'center', max: w - 20 });
+    if (on) cv.target(x, y, w, h, () => p.set(key, value), k, 6);
+}
+const rule = (cv, y) => cv.fillRect(C1, y, PW - 36, 1, C.line);
+
+function arrows(cv, p) {
+    picture(cv, p, { whole: true, left: true, right: false });
+    D.panel(cv, PX, 44, PW, 468, tr('Arrows', 'Стрелки'));
+    D.text(cv, p.label('color'), C1, 132, 24, C.text, { max: 72 });
+    swatches(cv, p, 'color', COLORS, C1 + 80, 102, 70, 79.3, (x, y, name, c) => arrowAt(cv, x, y, 27, -1, c));
+    rule(cv, 164);
+    column(cv, p, C1, 184, 78, ['up', 'shift', 'gap', 'scale'], { gap: tr('Distance', 'Расстояние') });
+    column(cv, p, C2, 184, 78, ['brightness', 'ghost', 'ghost_brightness'], { ghost_brightness: tr('Its brightness', 'Её яркость') });
+}
+
+function middle(cv, p) {
+    picture(cv, p, { left: true, right: true });
+    D.panel(cv, PX, 44, PW, 468, tr('Between the arrows', 'Между стрелками'));
+    [['top', 'top_scale'], ['bottom', 'bottom_scale']].forEach((k, i) => {
+        const y = 100 + i * 54;
+        D.text(cv, p.label(k[0]), C1, y + 31, 24, C.text, { max: 172 });
+        pick(cv, p, k[0], C1 + 180, y, 456, true);
+        step(cv, p, k[1], C1 + 650, y, 214, true);
+    });
+    rule(cv, 206);
+    D.text(cv, p.label('text_color'), C1, 248, 24, C.text, { max: 132 });
+    swatches(cv, p, 'text_color', TEXT_COLORS, C1 + 140, 217, 52, 56, (x, y, name, c) => {
+        if (name === 'arrows') { arrowAt(cv, x - 11, y, 17, -1, c); arrowAt(cv, x + 11, y, 17, 1, c); } else D.text(cv, '12', x, y + 9, 26, c, { a: 'center', bold: true });
+    });
+    rule(cv, 272);
+    column(cv, p, C1, 284, 56, ['layout', 'text_level', 'middle_when', 'text_brightness']);
+    column(cv, p, C2, 284, 56, ['range_icon', 'frost', 'hold']);
+}
+
+function fuel(cv, p) {
+    picture(cv, p, { left: true, right: true });
+    D.panel(cv, PX, 44, PW, 468, tr('Fuel level', 'Уровень топлива'));
+    corner(cv, p, 'fuel', tr('Show it', 'Показывать'));
+    const app = p.app();
+    pale(cv, p, 'fuel_look', (on) => p.values('fuel_look').forEach((v, i) => tile(cv, p, 'fuel_look', v[0], C1 + (i % 3) * 292, 104 + (i > 2 ? 134 : 0), 280, 124, t(v[1]), on,
+        (b) => hud.gauge(cv, { x: b.x + 32, y: b.y + 7, w: b.w - 64, h: b.h - 14 }, app, v[0]))));
+    (p.get('fuel_look') === 'pump' ? ['fuel_scale', 'tank'] : ['fuel_long', 'fuel_thick', 'tank']).forEach((key, i) => pale(cv, p, key, (on) => {
+        const x = C1 + i * 292;
+        cv.roundRect(x, 378, 280, 118, 6, [255, 255, 255, 8]);
+        D.text(cv, p.label(key), x + 16, 412, 24, C.text, { max: 250 });
+        step(cv, p, key, x + 14, 434, 252, on);
+    }));
+}
+
+function blind(cv, p) {
+    picture(cv, p, { whole: true, left: true, right: true, marks: true });
+    D.panel(cv, PX, 44, PW, 468, tr('Blind spot', 'Слепая зона'));
+    corner(cv, p, 'blind', p.label('blind'));
+    const app = p.app(), green = hud.colorOf('arrows', app);
+    pale(cv, p, 'blind_look', (on) => p.values('blind_look').forEach((v, i) => tile(cv, p, 'blind_look', v[0], C1 + i * 438, 104, 426, 150, t(v[1]), on, (b) => {
+        const cx = b.x + b.w / 2, cy = b.y + b.h / 2, tri = v[0] === 'triangle';
+        arrowAt(cv, cx - 44, cy, 52, 1, green);
+        hud.mark(cv, { x: 0, y: 0, k: 1 }, cx + 40, cy, tri ? 62 : 11, tri ? 55 : 66, tri, hud.AMBER);
+    })));
+    const free = p.get('blind_place') === 'free';
+    column(cv, p, C1, 282, 76, ['blind_place'].concat(free ? ['blind_high', 'blind_side'] : ['blind_up', 'blind_shift']));
+    column(cv, p, C2, 282, 76, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness']);
+}
+
+function log(cv, p) {
+    picture(cv, p, { left: true, right: true });
+    D.panel(cv, PX, 44, PW, 468, tr('Log', 'Лог'));
+    const m = p.menu, s = m.recording();
+    D.text(cv, tr('Recording now', 'Запись сейчас'), C1, 146, 25, C.text);
+    D.text(cv, s === null ? '' : s < 0 ? tr('off', 'не идёт') : tr('on, ' + s + ' min', 'идёт, ' + s + ' мин'), PX + PW - 18, 146, 25, s >= 0 && s !== null ? C.ok : C.dim, { a: 'right' });
+    rule(cv, 172);
+    const button = (x, y, w, name, line, key, on) => { D.pill(cv, x, y, w, 72, t(name), on || p.on(key)); cv.target(x, y, w, 72, () => m.log(line), key, 36); };
+    button(C1, 196, 426, 'Start log recording', 'rec start', 'rec:start', s !== null && s < 0);
+    button(C1 + 438, 196, 426, 'Stop log recording', 'rec stop', 'rec:stop', s !== null && s >= 0);
+    button(C1, 288, 864, 'Send log to phone', 'share', 'rec:share', false);
+    // what came of it, and the address for the phone
+    const st = m.status();
+    const lines = D.wrap(cv, st.text, 23, 864, 2);
+    lines.forEach((l, i) => D.text(cv, l, C1, 402 + i * 32, 23, '#c3cad4'));
+    if (st.url) D.text(cv, st.url, C1, 402 + lines.length * 32 + 8, 32, C.light, { bold: true, max: 864 });
+}
+
+module.exports = { arrows, middle, fuel, blind, log, COLORS, TEXT_COLORS };

@@ -1,7 +1,7 @@
 {
   "id": "vr-hud-turn",
   "kind": "tool",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "title": "HUD Signals, service",
   "description": "English: Draws for the HUD Signals app on the head-up display: turn signal arrows, time, temperature, range, consumption and fuel level between them, blind spot marks. - Needs Cluster renderer, it does the drawing: the Store installs it too. - Everything is set in the app, the same in every driving mode. - Only reads the car. Русский: Рисует на проекции для приложения HUD Signals: стрелки поворотников, между ними время, температуру, запас хода, расход и уровень топлива, метки слепой зоны. - Нужен Cluster renderer, рисует через него: Store ставит его вместе с сервисом. - Всё настраивается в приложении, одинаково во всех режимах езды. - Машину только читает.",
   "mguHmi": [
@@ -71,6 +71,11 @@
     {
       "path": "hud.js",
       "from": "hud.js",
+      "mode": "0644"
+    },
+    {
+      "path": "layout.js",
+      "from": "layout.js",
       "mode": "0644"
     },
     {

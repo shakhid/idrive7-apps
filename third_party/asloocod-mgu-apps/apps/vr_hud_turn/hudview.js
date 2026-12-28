@@ -1,0 +1,208 @@
+'use strict';
+/*
+ * hudview.js - what the HUD shows with the settings as they are now, drawn on a page of the app: the places come from the
+ * service's own files (layout.js, fuel.js, config.js: the same ones here), the shapes are drawn with the kit's recorder. Lines and
+ * boxes only, no picture: it costs no memory and follows every change at once.
+ *
+ *   scene(app)                  -> { p (the arrows), marks, view, rows }, px of the HUD's 800 x 480
+ *   draw(cv, box, app, o)       -> the picture in box { x, y, w, h }; o: whole (the whole HUD, else as near as it fits), left, right
+ *                                  (which arrow is lit), marks (the blind spot marks too)
+ *   gauge(cv, box, app, look)   -> a fuel look alone, for its tile
+ */
+const layout = require('./layout');
+const fuel = require('./fuel');
+const config = require('./config');
+
+/* an example: the car's own values are with the service */
+const DATA = { clock: '14:46', outside: 9, range: { n: 458, unit: 'km' }, petrol: { n: 430, unit: 'km' }, electric: { n: 28, unit: 'km' },
+    average: { n: 7.2, litres: true }, current: { n: 5.8, litres: true }, hold: false };
+const LEVEL = 0.62;
+const SKY = [16, 24, 36], RED = [1, 0.23, 0.15], AMBER = [1, 0.69, 0.125], ICE = [0.7, 0.89, 1];
+const TEXT = { white: [1, 1, 1], gray: [0.45, 0.47, 0.48], green: [0, 0.85, 0.3] };
+
+const dataOf = (app) => Object.assign({ litres: LEVEL * app.tank }, DATA);
+/* a colour at a brightness k, over the dark of the picture: a HUD only adds light */
+const mix = (rgb, k) => rgb.map((v, i) => Math.round(255 * v * k + SKY[i] * (1 - k)));
+
+function scene(app) {
+    const d = dataOf(app), view = layout.viewOf(app, d), p = config.placement(config.DEFAULTS, 'normal', app, layout.widthOf(app, d));
+    return { p, view, marks: config.marksPlace(p, app), rows: view ? layout.place(app, view) : null };
+}
+
+/* t: { x, y, k }: a HUD pixel (0, 0) is at x, y and k wide */
+const rect = (cv, t, x, y, w, h, c) => cv.fillRect(t.x + x * t.k, t.y + y * t.k, w * t.k, h * t.k, c);
+const line = (cv, t, pts, w, c) => { for (let i = 0; i + 3 < pts.length; i += 2) cv.line(t.x + pts[i] * t.k, t.y + pts[i + 1] * t.k, t.x + pts[i + 2] * t.k, t.y + pts[i + 3] * t.k, w * t.k, c); };
+const quad = (cv, t, pts, c) => cv.quad(pts.map((q) => [t.x + q[0] * t.k, t.y + q[1] * t.k]), c);
+const put = (cv, t, s, x, y, size, c, align, font) => cv.text(s, t.x + x * t.k, t.y + y * t.k, size * t.k, c, { font: font || 'bold', align: align || 'left', literal: true });
+const at = (t, x, y, k) => ({ x: t.x + x * t.k, y: t.y + y * t.k, k: t.k * (k || 1) });
+
+/* an arrow with its tip at (x, y), d = -1 to the left, 1 to the right: arrow.js */
+function arrow(cv, t, x, y, s, d, c) {
+    const head = Math.round(s * 0.55), shaft = Math.round(s * 0.5), sh = Math.round(s * 0.36), b = x - d * head;
+    quad(cv, t, [[x, y - 0.3], [b, y - s / 2], [b, y + s / 2], [x, y + 0.3]], c);
+    const o = c.length > 3 && c[3] < 255 ? 0 : 0.8;               // into the head, so that no line is left between them
+    rect(cv, t, d < 0 ? b - o : b - shaft, y - sh / 2, shaft + o, sh, c);
+}
+/* a blind spot mark centred on (x, y) */
+function mark(cv, t, x, y, w, h, triangle, c) {
+    if (triangle) quad(cv, t, [[x - 0.3, y - h / 2], [x + 0.3, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], c);
+    else cv.roundRect(t.x + (x - w / 2) * t.k, t.y + (y - h / 2) * t.k, w * t.k, h * t.k, w * t.k / 2, c);
+}
+
+/* the signs before a range, h high, their left edge at x and their middle at y (layout.js ICONS) */
+const HOSE = [0.55, 0.52, 0.65, 0.55, 0.66, 0.8, 0.735, 0.87, 0.81, 0.8, 0.81, 0.38, 0.66, 0.16];
+function pump(cv, t, level, c) {
+    if (level === null) {
+        rect(cv, t, 0, 0, 0.55, 0.13, c); rect(cv, t, 0, 0.13, 0.11, 0.27, c); rect(cv, t, 0.44, 0.13, 0.11, 0.27, c); rect(cv, t, 0, 0.4, 0.55, 0.6, c);
+    } else {
+        rect(cv, t, 0, 0, 0.55, 0.07, c); rect(cv, t, 0, 0.93, 0.55, 0.07, c); rect(cv, t, 0, 0.07, 0.07, 0.86, c); rect(cv, t, 0.48, 0.07, 0.07, 0.86, c);
+        rect(cv, t, 0.115, 0.885 - 0.77 * level, 0.32, 0.77 * level, c);
+    }
+    line(cv, t, HOSE, 0.095, c);
+}
+function plug(cv, t, c) {
+    rect(cv, t, 0.13, 0, 0.12, 0.3, c); rect(cv, t, 0.45, 0, 0.12, 0.3, c); rect(cv, t, 0, 0.27, 0.7, 0.15, c);
+    rect(cv, t, 0.06, 0.42, 0.58, 0.06, c);
+    cv.arc(t.x + 0.35 * t.k, t.y + 0.46 * t.k, 0, 0.29 * t.k, 90, 270, c);
+    rect(cv, t, 0.29, 0.7, 0.12, 0.3, c);
+}
+/* c: the colour, low: a pump's where there is little fuel left; level: the pump as a tank, or null */
+function sign(cv, t, name, x, y, h, c, low, level) {
+    const u = at(t, x, y - h / 2, h);
+    if (name !== 'petrol') plug(cv, u, c);
+    if (name !== 'electric') pump(cv, name === 'range' ? at(u, 0.86, 0) : u, level, low);
+}
+function flake(cv, t, x, y, r, c) {
+    const w = Math.max(1.6, r * 0.19), b = r * 0.36;
+    for (let i = 0; i < 6; i++) {
+        const a = Math.PI / 2 + i * Math.PI / 3, ex = x + Math.cos(a) * r * 0.58, ey = y + Math.sin(a) * r * 0.58;
+        line(cv, t, [x, y, x + Math.cos(a) * (r - w / 2), y + Math.sin(a) * (r - w / 2)], w, c);
+        [a + Math.PI / 4, a - Math.PI / 4].forEach((q) => line(cv, t, [ex, ey, ex + Math.cos(q) * b, ey + Math.sin(q) * b], w, c));
+    }
+}
+
+/* the fuel looks, as fuel.js has them; g: its gauge (w, h, labels), long / thick: the driver's sizes, col: { text, dim, red } */
+const LOOKS = {
+    frame(cv, t, g, thick, L, col) {
+        const x0 = 3.2, len = g.w - 2 * x0, c = L <= fuel.LOW ? col.red : col.text, stops = [0, 0.25, 0.5, 0.75, 1];
+        cv.strokeRoundRect(t.x, t.y, g.w * t.k, g.h * t.k, 3 * t.k, 1.5 * t.k, col.text);
+        for (let i = 0; i < 4; i++) {
+            const a = stops[i] * len + (i ? 0.8 : 0), b = Math.min(L * len, stops[i + 1] * len - (i < 3 ? 0.8 : 0));
+            if (b > a) rect(cv, t, x0 + a, x0, b - a, g.h - 2 * x0, c);
+            if (i && stops[i] > L) rect(cv, t, x0 + stops[i] * len - 0.8, g.h - 1.5 - 3 * thick, 1.6, 3 * thick, col.text);
+        }
+    },
+    blocks(cv, t, g, thick, L, col) {
+        const n = 10, one = (g.w - 3 * (n - 1)) / n, on = L > 0 ? Math.max(1, Math.round(L * n)) : 0;
+        for (let i = 0; i < n; i++) cv.roundRect(t.x + i * (one + 3) * t.k, t.y, one * t.k, g.h * t.k, 1.4 * t.k, i >= on ? col.dim : i ? col.text : col.red);
+    },
+    pointer(cv, t, g, thick, L, col) {
+        const tri = 7 * (1 + thick) / 2, x0 = tri * 5 / 7, len = g.w - 2 * x0, f = x0 + len * L, c = L <= fuel.LOW ? col.red : col.text;
+        quad(cv, t, [[f - x0, 0], [f + x0, 0], [f + 0.3, tri], [f - 0.3, tri]], c);
+        rect(cv, t, x0, tri, len, 3 * thick, col.dim);
+        if (L > fuel.LOW) rect(cv, t, x0, tri, len * L, 3 * thick, col.text);
+        rect(cv, t, x0, tri, len * fuel.LOW, 3 * thick, col.red);
+        [0, 0.5, 1].forEach((m) => rect(cv, t, x0 + m * len - 0.9, tri + 3 * thick, 1.8, 5, col.text));
+    },
+    scale(cv, t, g, thick, L, col) {
+        const x0 = 4, len = g.w - 2 * x0, bar = 3.4 + 5 * thick, c = L <= fuel.LOW ? col.red : col.text;
+        rect(cv, t, x0 - 0.9, 0, len + 1.8, 1.8, col.text); rect(cv, t, x0 - 0.9, 0, len * fuel.LOW + 0.9, 1.8, col.red);
+        rect(cv, t, x0, 3.4, len * L, bar - 3.4, c);
+        [0, 0.5, 1].forEach((m) => rect(cv, t, x0 + m * len - 0.9, 1.8, 1.8, bar + 1.2, m ? col.text : col.red));
+        [0.25, 0.75].forEach((m) => rect(cv, t, x0 + m * len - 0.9, 1.8, 1.8, 3.7, col.text));
+    },
+    tank(cv, t, g, thick, L, col) {
+        const pts = [[2.5 * thick, 8], [10 + 2 * thick, 1], [g.w - 10 - 2 * thick, 1], [g.w - 2.5 * thick, 8]], down = 2.7 + 2.5 * thick;
+        /* the line's part from its start to q (0-1) of it */
+        const part = (q, dy, w, c) => {
+            const seg = [0, 1, 2].map((i) => Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
+            let left = q * (seg[0] + seg[1] + seg[2]);
+            for (let i = 0; i < 3 && left > 0; i++) {
+                const m = Math.min(1, left / seg[i]), a = pts[i], b = pts[i + 1];
+                line(cv, t, [a[0], a[1] + dy, a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m + dy], w, c);
+                left -= seg[i];
+            }
+        };
+        part(1, 0, 1.9, col.text); part(fuel.LOW, 0, 1.9, col.red);
+        if (L > 0) part(L, down, 5 * thick, L <= fuel.LOW ? col.red : col.text);
+    },
+};
+function drawGauge(cv, t, app, g, L, col) {
+    LOOKS[app.fuel_look](cv, t, g, app.fuel_thick / 100, L, col);
+    (g.labels || []).forEach((l) => put(cv, t, l[0], l[1], l[2], g.label, col.text, 'center'));
+}
+
+/* the rows and the fuel level: t's (0, 0) is the middle of the top row */
+function middle(cv, t, app, s, arrows) {
+    const k = app.text_brightness / 100, rgb = app.text_color === 'arrows' ? arrows : TEXT[app.text_color] || config.COLORS[app.text_color] || TEXT.white;
+    const view = s.view, col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) }, ice = mix(ICE, k);
+    const little = view.fuel !== null && view.fuel <= fuel.LOW, filled = view.look === 'pump' ? view.fuel : null;
+    s.rows.lines.forEach((l) => {
+        let x = l.x;
+        l.parts.forEach((q) => {
+            if (q.kind === 'text') put(cv, t, q.text, x, l.mid + q.size * layout.CAP / 2, q.size, q.cold ? ice : col.text, 'left', q.font === 'bold' ? 'bold' : 'label');
+            else if (q.kind === 'flake') flake(cv, t, x + layout.flakeR(q.size), l.mid, layout.flakeR(q.size), ice);
+            else if (q.kind === 'icon') sign(cv, t, q.name, x, l.mid, layout.iconH(q.size), col.text, filled !== null && little ? col.red : col.text, filled);
+            else if (q.kind === 'avg') {
+                const r = q.size * 0.27, w = Math.max(1.6, q.size * 0.075), cx = x + q.size * 0.38;
+                cv.arc(t.x + cx * t.k, t.y + l.mid * t.k, (r - w) * t.k, r * t.k, 0, 360, col.text);
+                line(cv, t, [cx - r, l.mid + r, cx + r, l.mid - r], w, col.text);
+            }
+            x += q.w;
+        });
+    });
+    const b = s.rows.bar;
+    if (!b) return;
+    if (b.pump) sign(cv, t, 'petrol', b.x, b.mid, b.pump, col.text, little ? col.red : col.text, b.gauge ? null : view.fuel);
+    if (b.gauge) drawGauge(cv, at(t, b.x + b.w - b.gauge.w, b.mid - b.gauge.h / 2), app, b.gauge, view.fuel, col);
+}
+
+/* the glass: a dark sky and a road */
+function glass(cv, b) {
+    const x = (v) => b.x + v * b.w / 616, y = (v) => b.y + v * b.h / 338;
+    cv.gradientRect(b.x, b.y, b.w, b.h * 0.45, [[0, '#0d1420'], [1, '#1a2433']]);
+    cv.gradientRect(b.x, b.y + b.h * 0.45, b.w, b.h * 0.55, [[0, '#10141a'], [1, '#07090c']]);
+    cv.quad([[x(300), y(153)], [x(316), y(153)], [x(596), b.y + b.h], [x(20), b.y + b.h]], '#171b22');
+    cv.quad([[x(307), y(290)], [x(309), y(290)], [x(323), b.y + b.h], [x(293), b.y + b.h]], [255, 255, 255, 24]);
+}
+
+function draw(cv, b, app, o) {
+    const s = scene(app), p = s.p, lift = s.rows ? s.rows.lift : 0;
+    glass(cv, b);
+    let t;
+    if (o.whole) {
+        const k = b.w / 800;
+        t = { k, x: b.x, y: b.y + b.h / 2 - 240 * k };
+    } else {
+        // the pair in the middle, as large as it fits
+        const half = p.cx - p.margin + 18, l = s.rows ? s.rows.lines : [], g = s.rows && s.rows.bar;
+        const ys = [-p.size / 2, p.size / 2].concat(...l.map((q) => q.parts.map((v) => [q.mid - lift - v.size / 2, q.mid - lift + v.size / 2])).reduce((a, c) => a.concat(c), []), g ? [g.mid - lift - g.h / 2, g.mid - lift + g.h / 2] : []);
+        const y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), k = Math.min(b.w / Math.max(430, 2 * half), b.h / (y1 - y0 + 60));
+        t = { k, x: b.x + b.w / 2 - p.cx * k, y: b.y + b.h * 0.5 - (p.y + (y0 + y1) / 2) * k };
+    }
+    cv.clip(b.x, b.y, b.w, b.h);
+    const lit = config.baseColor(config.DEFAULTS, app), c = mix(lit, app.brightness / 100), ghost = config.GHOSTS[app.ghost] || null;
+    if (o.marks && app.blind) {
+        const m = s.marks, mc = mix(AMBER, app.blind_brightness / 100);
+        [m.xl, m.xr].forEach((x) => mark(cv, t, x, m.y, m.w, m.h, m.shape === 1, mc));
+    }
+    [[-1, o.left], [1, o.right]].forEach((a) => {
+        const q = a[1] ? c : ghost && mix(ghost, app.ghost_brightness / 100);
+        if (q) arrow(cv, t, a[0] < 0 ? p.margin : 2 * p.cx - p.margin, p.y, p.size, a[0], q);
+    });
+    if (s.rows) middle(cv, at(t, p.cx, p.y - lift), app, s, lit);
+    cv.noclip();
+}
+
+function gauge(cv, b, app, look) {
+    const a = Object.assign({}, app, { fuel: true, fuel_look: look, fuel_long: 150, fuel_thick: 150 }), col = { text: [255, 255, 255], dim: [98, 100, 104], red: mix(RED, 1) };
+    if (look === 'pump') { const h = b.h * 0.8; sign(cv, { x: b.x + b.w / 2 - h * 0.43, y: b.y + b.h / 2, k: 1 }, 'petrol', 0, 0, h, col.text, col.text, LEVEL); return; }
+    const g = fuel.gauge(a, LEVEL), k = Math.min(b.w / g.w, b.h / g.h, 1.15);
+    drawGauge(cv, { x: b.x + (b.w - g.w * k) / 2, y: b.y + (b.h - g.h * k) / 2, k }, a, g, LEVEL, col);
+}
+
+const css = (rgb) => rgb.map((v) => Math.round(v * 255));
+/* a colour of the settings by its name, 0-255 */
+const colorOf = (name, app) => css(name === 'arrows' ? config.baseColor(config.DEFAULTS, app) : name === 'gray' ? [0.6, 0.63, 0.66] : TEXT[name] || config.COLORS[name] || TEXT.white);
+
+module.exports = { scene, draw, gauge, arrow, mark, colorOf, AMBER: css(AMBER), LOOKS, drawGauge };

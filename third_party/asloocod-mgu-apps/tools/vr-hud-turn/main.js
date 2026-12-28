@@ -43,7 +43,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
 const RECORD_LIMITS = { maxBytes: 512 * 1024, maxMs: 15 * 60 * 1000 };
 
@@ -111,8 +111,8 @@ async function run(deps) {
         const data = middleData(t), on = app.middle_when !== 'turn' || blinker.direction() !== 'none' || showing(t) || cfg.test_pattern;
         const view = on ? middle.viewOf(app, data) : null;
         if (view) {
-            const at = middlePlace(p.cx, p.y, middle.IW, middle.IH), arrows = config.baseColor(cfg, app);
-            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.text_brightness, app.text_level, app.fuel_long, app.fuel_thick, app.fuel_scale, arrows]);
+            const at = middlePlace(p.cx, p.y - middle.liftOf(app, view), middle.IW, middle.IH), arrows = config.baseColor(cfg, app);
+            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.text_brightness, app.fuel_long, app.fuel_thick, app.fuel_scale, arrows]);
             hud.setMiddle({ at, key, draw: () => middle.draw(app, view, at, arrows) });
         } else hud.setMiddle(null);
         // the time and the range's number are left out: a line a minute would push everything else out of events.log
