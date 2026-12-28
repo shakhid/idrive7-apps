@@ -1,7 +1,7 @@
 'use strict';
 /*
- * oldsettings.js - settings saved by older versions in today's keys, before the kit reads them (or the first change
- * made here would put these back to their defaults). Up to 0.2.3: one choice "middle" for both rows, the sizes of the time and of the
+ * oldsettings.js - settings saved by 0.2.3 and older in today's keys, before the kit reads them (or the first change
+ * made here would put these back to their defaults): one choice "middle" for both rows, the sizes of the time and of the
  * temperature, up to 0.2.2 one "text_scale" for both. The service has the same rule (appsettings.js fromOld).
  */
 const OLD_MIDDLE = {
@@ -25,14 +25,6 @@ function fromOld(s) {
     return out;
 }
 
-/* "Consumption now", up to 0.3.0: the average instead, or nothing where the other row shows that */
-function noCurrent(s) {
-    const out = {};
-    if (s.top === 'current') out.top = s.bottom === 'average' ? 'off' : 'average';
-    if (s.bottom === 'current') out.bottom = s.top === 'average' || out.top === 'average' ? 'off' : 'average';
-    return out;
-}
-
 /* The distance between the arrows saved as 0 ("As before", up to 0.2.6) or, in the first versions, as `wide`: what the
  * service makes of it (its config.js placement: the canvas less twice the margin and the arrow's length) as a number the
  * menu has; past the menu's last one it stays as it is. undefined: nothing to change. */
@@ -49,7 +41,7 @@ function gapOf(s) {
 /* true: the file was written */
 function moveOldSettings(file, fs) {
     try {
-        const s = JSON.parse(fs.readFileSync(file, 'utf8')), out = Object.assign(fromOld(s), noCurrent(s)), gap = gapOf(Object.assign({}, s, out));
+        const s = JSON.parse(fs.readFileSync(file, 'utf8')), out = fromOld(s), gap = gapOf(Object.assign({}, s, out));
         if (gap !== undefined) out.gap = gap;
         if (!Object.keys(out).length) return false;
         fs.writeFileSync(file, JSON.stringify(Object.assign(s, out), null, 1));

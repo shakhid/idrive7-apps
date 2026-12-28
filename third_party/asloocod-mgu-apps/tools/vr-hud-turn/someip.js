@@ -26,7 +26,7 @@ function createSomeip(binding, configDir, readFileSync, log) {
 
     /* handlers = { field: fn(value) }; onAvailability(bool), optional, on every change of the provider; resolves
      * { available, error, refresh() } (error: null or a string). Fields with a getter are read whenever the provider
-     * comes, and by refresh(). */
+     * comes, and by refresh(); refresh(true): a failed read is not logged. */
     async function watch(iface, instance, handlers, onAvailability) {
         const res = { iface, available: false, error: null, refresh() {} };
         if (!binding) { res.error = 'someip native binding not available'; return res; }
@@ -37,12 +37,12 @@ function createSomeip(binding, configDir, readFileSync, log) {
         try {
             const cfg = loadConfig(iface);
             const p = await nativeTick(() => binding.buildProxy(cfg, String(instance)).then((px) => px.init().then(() => px)));
-            const fetchAll = () => fields.forEach((f) => {
+            const fetchAll = (quiet) => fields.forEach((f) => {
                 if (cfg.fields && cfg.fields[f] && cfg.fields[f].getter) {
-                    p.getValue(f, 3000).then((v) => call(f, v)).catch((e) => log(iface + '.' + f + ' get: ' + e));
+                    p.getValue(f, 3000).then((v) => call(f, v)).catch((e) => { if (!quiet) log(iface + '.' + f + ' get: ' + e); });
                 }
             });
-            res.refresh = () => { setImmediate(() => { if (res.available) fetchAll(); }); };
+            res.refresh = (quiet) => { setImmediate(() => { if (res.available) fetchAll(quiet); }); };
             await nativeTick(() => {
                 try {
                     return p.subscribeToAvailability((a) => {
@@ -51,7 +51,7 @@ function createSomeip(binding, configDir, readFileSync, log) {
                         if (onAvailability) {
                             try { onAvailability(!!a); } catch (e) { log(iface + ' availability: ' + e); }
                         }
-                        if (a) setImmediate(fetchAll);
+                        if (a) setImmediate(() => fetchAll());
                     });
                 } catch (e) { return null; /* an older binding */ }
             });

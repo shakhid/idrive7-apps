@@ -11,8 +11,10 @@
  *                     displayRangeElectricVehicle (in the unit the cluster shows): the two together. Not yet compared
  *                     with a car's own total, so main.js logs the first values
  *   the fuel          the same statusRangeTankStatus' fluidLevelFuelTank (litres, 255: no value)
- *   the consumption   the average: KombiIF statusBordcomputerAverage consumptionAverage1BC1, in tenths of the unit
- *                     the car is set to, 4090 and up: no value
+ *   the consumption   average: KombiIF statusBordcomputerAverage consumptionAverage1BC1; present: ResetLogic
+ *                     currentConsumption consumptionCombustionCurrentDigit, as the car's trip data shows it (the name
+ *                     as in averageConsumption, which Cluster+ reads; not yet seen on a car); both in tenths of the
+ *                     unit the car is set to, 4090 and up: no value
  */
 const TEMP_MS = 10 * 60 * 1000;
 const DAY_S = 86400;
@@ -107,13 +109,20 @@ function createRange() {
     };
 }
 
-/* { n, litres: true for l/100 km }, or null: no value (0: none yet) */
-function useOf(raw, unit) {
-    if (typeof raw !== 'number' || !isFinite(raw) || raw <= 0 || raw >= 4090) return null;
+/* { n, litres: true for l/100 km }, or null: no value; zero: what 0 means (true: a value, coasting; false: none yet) */
+function useOf(raw, unit, zero) {
+    if (typeof raw !== 'number' || !isFinite(raw) || raw < 0 || raw >= 4090 || (raw === 0 && !zero)) return null;
     if (/UNGUELTIG|UNBEFUELLT|INVALID/i.test(String(unit)) || unit === 7) return null;
     return { n: Math.round(raw) / 10, litres: !(unit === 2 || unit === 3 || unit === 4 || /MPG|_US|_UK|KM_?S_?L|KML/i.test(String(unit))) };
 }
 const field = (v, k) => (v !== null && typeof v === 'object' ? v[k] : undefined);
-const averageOf = (v) => useOf(field(v, 'consumptionAverage1BC1'), field(v, 'statusUnitOfMeasurementConsumptionBC'));
+/* the value under the name k, also one or two levels down */
+function find(v, k, depth) {
+    if (v === null || typeof v !== 'object') return undefined;
+    if (v[k] !== undefined) return v[k];
+    return depth ? Object.keys(v).map((n) => find(v[n], k, depth - 1)).filter((x) => x !== undefined)[0] : undefined;
+}
+const averageOf = (v) => useOf(field(v, 'consumptionAverage1BC1'), field(v, 'statusUnitOfMeasurementConsumptionBC'), false);
+const currentOf = (v) => useOf(find(v, 'consumptionCombustionCurrentDigit', 2), find(v, 'combustionUnit', 2), true);
 
-module.exports = { averageOf, TEMP_MS, createRange, tempOf, autoHoldOf, clockOf, createClock };
+module.exports = { averageOf, currentOf, TEMP_MS, createRange, tempOf, autoHoldOf, clockOf, createClock };
