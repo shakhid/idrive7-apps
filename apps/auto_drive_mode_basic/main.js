@@ -17,7 +17,9 @@
  */
 const os = require('os');
 const path = require('path');
-// the one drawn page (qrpage.js) goes to the HMI as a picture: no connection to the GPU renderer, no timer waiting for it
+const v8 = require('v8');
+const vm = require('vm');
+// no connection to the GPU renderer and no timer waiting for it in the background: screen.js turns it on while the screen is open
 process.env.MGU_RENDERER = 'software';
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
@@ -25,10 +27,21 @@ const { watchState } = require('./vehiclestate');
 const { statusLines, request } = require('./view');
 const applog = require('./applog');
 const { createQrPage } = require('./qrpage');
+const { createScreen, forget } = require('./screen');
 
 const LOG_FILE = 'auto_drive_mode_basic.log';           // the kit's, by the app's id
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
+
+/* what pages.js loads; forgotten when the screen is closed */
+const PAGE_FILES = ['pages', 'pagemodes', 'pagesettings', 'pagelog', 'draw'].map((f) => path.join(__dirname, f + '.js'));
+/* the memory of a closed screen given back at once: Node by itself would keep it for hours. One run of a few ms. (The flag stays
+ * on: switched off again, the next collection stops the program on Node 8) */
+function collect() {
+    v8.setFlagsFromString('--expose_gc');
+    const gc = vm.runInNewContext('gc');
+    gc(); gc();
+}
 
 function background(bg) {
     const { settings, signals } = bg;
@@ -80,6 +93,17 @@ mgu.run({
     async start(ctx) {
         const ui = ctx.ui;
         const bgx = ctx.background;
+        const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
+        // the drawn pages: loaded while the screen is open
+        const screen = createScreen({ ctx, load: () => require('./pages'), failed: () => ui.open('MENU'), gc: collect,
+            pages: { logFile },
+            unload: () => { forget(PAGE_FILES, require.cache); require('./kit/gauges').drop(); } });
+        ui.onVisible((name, on) => {
+            if (name === 'MAIN') { if (on) screen.show(); else screen.hide(); }
+            // the car's own menu lies over the drawn screen: the kit takes the picture away for its screen "SETTINGS" (display.js)
+            if (name === 'MENU' && typeof ui._setVisible === 'function') ui._setVisible('SETTINGS', on);
+        });
+        ui.onClick('BTN_MENU', () => ui.open('MENU'));
         // The two status lines are written only while the menu is on the screen, a changed line only, one write at a time: up to
         // 0.3.8 every km/h went to the HMI, also with the menu closed, and it stopped answering at the start of a drive (the
         // owner's log, 2026-12-24)
@@ -87,7 +111,7 @@ mgu.run({
         const show = (always) => {
             // not while a drop-down (an HMI popup) covers the menu: the HMI went black once with one open (2026-12-25, cause
             // not known); the lines are written when the menu has the focus again
-            if (!bgx || (always !== true && (!ui.isVisible('MAIN') || (typeof ui.hasFocus === 'function' && !ui.hasFocus('MAIN'))))) return Promise.resolve();
+            if (!bgx || (always !== true && (!ui.isVisible('MENU') || (typeof ui.hasFocus === 'function' && !ui.hasFocus('MENU'))))) return Promise.resolve();
             if (writing) { again = true; return Promise.resolve(); }
             writing = true;
             const lines = statusLines(bgx.ctrl.status()), was = written;
@@ -100,10 +124,9 @@ mgu.run({
         };
         show(true);
         if (bgx) bgx.setListener(() => show());
-        ui.onVisible((name, on) => { if (name === 'MAIN' && on) { written = []; show(); } });
-        if (typeof ui.onFocus === 'function') ui.onFocus((name, on) => { if (name === 'MAIN' && on) show(); });
+        ui.onVisible((name, on) => { if (name === 'MENU' && on) { written = []; show(); } });
+        if (typeof ui.onFocus === 'function') ui.onFocus((name, on) => { if (name === 'MENU' && on) show(); });
         // the "Log" screen: read when it opens and on its two buttons
-        const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
         const showLog = (start) => {
             const lines = applog.rows(logFile, start);
             return Promise.all(Array.from({ length: applog.ROWS }, (x, i) => Promise.all([ui.text('LOG_' + i, lines[i] || ''), ui.visible('LOG_' + i, i < lines.length)])));
@@ -128,6 +151,7 @@ mgu.run({
         ui.onClick('BTN_QR_NEXT', () => { codes.turn(1); return showCode(); });
         ui.onClick('BTN_QR_PREV', () => { codes.turn(-1); return showCode(); });
         ui.onClick('BTN_QR_SIZE', () => { codes.nextSize(); return showCode(); });
+        if (ui.isVisible('MAIN')) screen.show();
     },
 });
 

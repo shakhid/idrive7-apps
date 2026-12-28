@@ -14,7 +14,7 @@ const APP = path.join(ROOT, 'apps', 'auto_drive_mode_basic'), X = path.join(ROOT
 const read = (d, f) => fs.readFileSync(path.join(d, f), 'utf8');
 const spec = JSON.parse(read(APP, 'app.json')), xspec = JSON.parse(read(X, 'app.json'));
 const rel = JSON.parse(read(ROOT, 'release/extra_components.json')).components;
-const SHARED = ['logic.js', 'vehiclestate.js', 'view.js', 'applog.js', 'qrpage.js'];
+const SHARED = ['logic.js', 'vehiclestate.js', 'view.js', 'applog.js', 'qrpage.js', 'screen.js', 'pages.js', 'pagemodes.js', 'pagesettings.js', 'pagelog.js', 'draw.js'];
 
 let passed = 0;
 async function test(name, fn) {
@@ -29,23 +29,23 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
     });
 
     await test('app.json: its own id and names, X\'s drive mode settings, no signal of the buttons', () => {
-        assert.deepStrictEqual([spec.id, spec.title, spec.version], ['auto_drive_mode_basic', 'Auto Drive Mode', '0.5.3']);
+        assert.deepStrictEqual([spec.id, spec.title, spec.version], ['auto_drive_mode_basic', 'Auto Drive Mode', '0.5.4']);
         assert.notStrictEqual(spec.loggingId, xspec.loggingId); assert.ok(/^[A-Z0-9]{4}$/.test(spec.loggingId));
         assert.strictEqual(spec.autostart, true);
         const keys = ['enabled', 'low', 'high', 'up', 'down', 'delay', 'manual', 'atStart'];
         assert.deepStrictEqual(spec.settings, xspec.settings.filter((s) => keys.indexOf(s.key) >= 0));
-        assert.deepStrictEqual(spec.screens[0].settings, [['header', 'HDR_MODE', 'Drive mode']].concat(keys, [['button', 'BTN_LOG', 'Log']]));
-        assert.deepStrictEqual(spec.screens.slice(1), xspec.screens.slice(2), 'the log and its QR codes');
+        assert.deepStrictEqual(spec.screens[1].settings, [['header', 'HDR_MODE', 'Drive mode']].concat(keys, [['button', 'BTN_LOG', 'Log']]));
+        assert.deepStrictEqual(spec.screens.slice(2), xspec.screens.slice(2), 'the log and its QR codes');
         const sig = ['de.bmw.infotainment.vehicle.Vehicle2', 'de.bmw.infotainment.drivingexcitement.FES', 'de.bmw.infrastructure.VehicleCondition'];
         assert.deepStrictEqual(Object.keys(spec.signals), sig);
         sig.forEach((s) => assert.deepStrictEqual(spec.signals[s], xspec.signals[s]));
         assert.ok(!/FrontCCU|CarPlay|HMIControl|createButtons|createWake|signals\.call/.test(read(APP, 'main.js').replace(/\/\*[\s\S]*?\*\//, '')));
     });
 
-    await test('release: no service with it, the descriptions say which to install, the warning only in X', () => {
+    await test('release: the renderer for the drawn screen, no service of the buttons with it, the descriptions say which to install, the warning only in X', () => {
         const c = rel.find((x) => x.id === 'auto_drive_mode_basic'), x = rel.find((y) => y.id === 'auto_drive_mode');
         assert.strictEqual(c.title, 'Auto Drive Mode'); assert.strictEqual(x.title, 'Auto Drive Mode X');
-        assert.strictEqual(c.requires, undefined); assert.ok(x.requires['nav-buttongate']);
+        assert.deepStrictEqual(c.requires, { 'idrive7-renderd': '2.1.7', 'mgu-inputgate': '1.0.0' }); assert.ok(x.requires['nav-buttongate']);
         assert.strictEqual(c.description, spec.description);
         assert.strictEqual(c.description, 'Switches the drive mode by speed.'); assert.ok(/^Want 2 in 1\? Install X: .* get in each other's way\./.test(x.description));
         assert.ok(!/install/.test(rel.find((y) => y.id === 'idrive_buttons').description));
@@ -80,12 +80,12 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
         await wait(20);
         assert.deepStrictEqual(sets[0], ['de.bmw.infotainment.drivingexcitement.FES', 'fesVehicleDynamicSwitchHMI', 'PHEV_SPORT_INDIVIDUAL']);
         const texts = {}, clicks = {}, opened = [];
-        const ui = { isVisible: () => true, visible: async () => {}, text: async (n, v) => { texts[n] = v; }, onVisible() {}, onFocus() {}, onClick: (n, fn) => { clicks[n] = fn; }, open: async (n) => { opened.push(n); }, comp: () => null, image: async () => {} };
+        const ui = { isVisible: (n) => n === 'MENU', visible: async () => {}, text: async (n, v) => { texts[n] = v; }, onVisible() {}, onFocus() {}, onClick: (n, fn) => { clicks[n] = fn; }, open: async (n) => { opened.push(n); }, comp: () => null, image: async () => {} };
         await app.start({ ui, background: bg, settings, spec, log, dataDir: S, loop() {}, theme: () => ({}), canvas: () => ({}) });
         await wait(20);
         assert.strictEqual(texts.STATUS, 'Mode: Hybrid, 40 km/h');
         await clicks.BTN_LOG(); assert.deepStrictEqual(opened, ['LOG']);
-        assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_LOG', 'BTN_LOG_QR', 'BTN_LOG_REFRESH', 'BTN_LOG_START', 'BTN_QR_NEXT', 'BTN_QR_PREV', 'BTN_QR_SIZE']);
+        assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_LOG', 'BTN_LOG_QR', 'BTN_LOG_REFRESH', 'BTN_LOG_START', 'BTN_MENU', 'BTN_QR_NEXT', 'BTN_QR_PREV', 'BTN_QR_SIZE']);
         assert.deepStrictEqual(warns, []);
         assert.strictEqual(cfg._kind, 'hybrid');
         bg.ctrl.stop();

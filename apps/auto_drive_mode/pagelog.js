@@ -5,7 +5,8 @@
  */
 const D = require('./draw');
 const applog = require('./applog');
-const { tr, nameOf } = require('./view');
+const view = require('./view');
+const { tr } = view, nameOf = view.nameOf || String;                 // iDrive Buttons has no modes
 
 const C = D.C, ROWS = 9, RH = 43, Y0 = 118;
 const SIZES = [['large', () => tr('large', 'большой')], ['medium', () => tr('medium', 'средний')], ['small', () => tr('small', 'маленький')]];
@@ -37,14 +38,27 @@ function dot(r, low, high) {
     return null;
 }
 
-function createLogPage(o) {              // o: { file, name }
-    let start = false, rows = [], off = 0, qr = null, first = null;
-    const load = () => { rows = join(applog.rows(o.file, start).map(parseRow)); off = 0; first = rows.length > 1 && rows[0].day ? rows.shift() : null; };
+/* the lines of the service's log (svclog.js, "dd.mm hh:mm:ss text", oldest first), newest first */
+function serviceRows(lines) {
+    const out = [];
+    lines.slice().reverse().forEach((l) => {
+        const m = /^(\d\d\.\d\d) (\d\d:\d\d:\d\d) (.*)$/.exec(l), day = m && m[1] + ' (UTC)';
+        if (!m) { out.push({ msg: l }); return; }
+        if (!out.some((r) => r.day === day)) out.push({ day });
+        out.push({ time: m[2], msg: m[3] });
+    });
+    return out.length ? out : [{ msg: tr('No service log: install the service and restart the car', 'Лога сервиса нет: поставьте сервис и перезапустите машину') }];
+}
+
+/* o: { file, name, service (optional: { rows() -> its newest lines, qr() -> the lines that go into the codes }) } */
+function createLogPage(o) {
+    let svc = false, start = false, rows = [], off = 0, qr = null, first = null;
+    const load = () => { rows = svc ? serviceRows(o.service.rows()) : join(applog.rows(o.file, start).map(parseRow)); off = 0; first = rows.length > 1 && rows[0].day ? rows.shift() : null; };
     const max = () => Math.max(0, rows.length - ROWS);
     const makeCodes = () => {
         const qrlog = require('./kit/qrlog');
         const size = SIZES[qr.size][0];
-        qr.list = qrlog.pages(qrlog.logText(o.file), size, o.name);
+        qr.list = qrlog.pages([qrlog.logText(o.file)].concat(o.service ? o.service.qr() : []).join('\n'), size, o.name);
         qr.version = qrlog.SIZES[size].version;
         qr.page = Math.min(qr.page, qr.list.length - 1);
         qr.code = null;
@@ -52,7 +66,7 @@ function createLogPage(o) {              // o: { file, name }
     const turn = (d) => { qr.page = (qr.page + d + qr.list.length) % qr.list.length; qr.code = null; };
     let carry = 0;
     const api = {
-        open() { qr = null; start = false; load(); },
+        open() { qr = null; start = false; svc = false; load(); },
         /* a finger or the knob: dy px down the list; false at its end */
         scroll(dy) {
             if (qr) return false;
@@ -65,11 +79,11 @@ function createLogPage(o) {              // o: { file, name }
             return true;
         },
         draw(cv, p) { if (qr) drawCode(cv, p); else drawRows(cv, p); },
-        state: () => ({ start, off, rows: rows.length, qr: qr && { page: qr.page, pages: qr.list.length, size: SIZES[qr.size][0] } }),
+        state: () => ({ start, svc, off, rows: rows.length, qr: qr && { page: qr.page, pages: qr.list.length, size: SIZES[qr.size][0] } }),
     };
     const button = (cv, p, key, y, s, run, on) => { D.pill(cv, 1194, y, 364, 58, s, on || p.on(key)); cv.target(1194, y, 364, 58, () => { run(); p.paint(); }, key, 29); };
     function drawRows(cv, p) {
-        D.panel(cv, 24, 44, 1140, 468, start ? tr('Last start', 'Последний запуск') : tr('Newest lines', 'Последние события'));
+        D.panel(cv, 24, 44, 1140, 468, svc ? tr('Service log', 'Лог сервиса') : start ? tr('Last start', 'Последний запуск') : tr('Newest lines', 'Последние события'));
         const shown = rows.slice(off, off + ROWS), day = rows.slice(0, off + 1).reverse().find((r) => r.day) || first;
         if (day) D.text(cv, day.day, 1140, 86, 21, C.dim, { a: 'right' });
         shown.forEach((r, i) => {
@@ -89,11 +103,13 @@ function createLogPage(o) {              // o: { file, name }
             cv.scroll = { y: Y0, bar: { x: 1152, y: by, w: 4, h: bh } };
         }
         D.panel(cv, 1176, 44, 400, 468, tr('Show', 'Показать'));
-        button(cv, p, 'log:new', 116, tr('Newest lines', 'Последние события'), () => { start = false; load(); }, !start);
-        button(cv, p, 'log:start', 192, tr('Last start', 'Последний запуск'), () => { start = true; load(); }, start);
-        cv.fillRect(1194, 282, 364, 1, C.line);
-        D.text(cv, tr('Send to the developer', 'Отправить разработчику'), 1194, 324, 23, C.text, { max: 364 });
-        button(cv, p, 'log:qr', 346, tr('To your phone (QR codes)', 'На телефон (QR-коды)'), () => { qr = { page: 0, size: 1 }; makeCodes(); }, false);
+        const list = [['log:new', () => tr('Newest lines', 'Последние события'), false, false], ['log:start', () => tr('Last start', 'Последний запуск'), true, false]]
+            .concat(o.service ? [['log:service', () => tr('Service log', 'Лог сервиса'), false, true]] : []);
+        list.forEach((b, i) => button(cv, p, b[0], 116 + i * (o.service ? 68 : 76), b[1](), () => { start = b[2]; svc = b[3]; load(); }, start === b[2] && svc === b[3]));
+        const y = o.service ? 334 : 282;
+        cv.fillRect(1194, y, 364, 1, C.line);
+        D.text(cv, tr('Send to the developer', 'Отправить разработчику'), 1194, y + 42, 23, C.text, { max: 364 });
+        button(cv, p, 'log:qr', y + 64, tr('To your phone (QR codes)', 'На телефон (QR-коды)'), () => { qr = { page: 0, size: 1 }; makeCodes(); }, false);
     }
     function drawCode(cv, p) {
         if (!qr.code) qr.code = require('./kit/qr').encode(qr.list[qr.page], { version: qr.version, ecl: 'L' });

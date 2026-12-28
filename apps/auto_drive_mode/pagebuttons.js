@@ -102,7 +102,7 @@ function draw(cv, p) {
     const press = tr('press', 'нажатие'), hold = tr('hold', 'удерж.');
     f('menu', CX - 104, 50, 208, hold);
     lead(cv, [[CX, 98], [CX, 144]]);
-    cv.target(1012, 54, 84, 48, () => p.flip('keys'), 'keys', 20);
+    cv.target(1012, 54, 84, 48, () => p.flip(p.sw), p.sw, 20);
     const pair = (a, b, x, y) => { f(a, x, y, W, press); f(b, x, y + H + 4, W, hold); };
     pair('mediaPress', 'media', L, 112); lead(cv, [[L + W, 160], [378, 160]]);
     pair('comPress', 'com', L, 222); lead(cv, [[L + W, 250], [366, 250]]);

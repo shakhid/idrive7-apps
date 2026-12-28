@@ -3,6 +3,8 @@
  * pages.js - what is on the drawn screen: the tabs "Modes", "Buttons", "Settings" and "Log" in the look of BMW M (the kit's theme
  * M Tricolour), worked by touch and by the iDrive controller. Every value is a setting of app.json: the same one on every page and
  * in the car's own menu (the MENU screen, which is what opens without the GPU renderer). Nothing of the car (speed, mode) is on it.
+ * The same file in Auto Drive Mode X, the plain Auto Drive Mode and iDrive Buttons (a test looks): an app has the tabs whose
+ * settings it has.
  * screen.js loads this when the screen opens and throws it away when it is closed: nothing here may outlive that.
  */
 const G = require('./kit/gauges');
@@ -14,18 +16,20 @@ const ARM_MS = 5000;
 const TABS = { modes: () => tr('Modes', 'Режимы'), buttons: () => tr('Buttons', 'Кнопки'), settings: () => tr('Settings', 'Настройки'), log: () => tr('Log', 'Лог') };
 
 /* o: { ctx, state { tab, section } (kept from one opening to the next), later() (draw again), reset() (every button setting back),
- *      logFile, tabs (default all four) } */
+ *      logFile, service (optional, pagelog.js) } */
 function createPages(o) {
     const ctx = o.ctx, settings = ctx.settings, d = ctx.display, log = ctx.log, state = o.state, later = o.later;
-    const all = o.tabs || ['modes', 'buttons', 'settings', 'log'];
+    const item = (key) => (ctx.spec.settings || []).find((s) => s.key === key);
+    // the switch of the buttons: "keys" in X, in iDrive Buttons the app's own "enabled"
+    const SW = item('keys') ? 'keys' : 'enabled';
+    const all = [].concat(item('low') ? 'modes' : [], item('navCarplay') ? 'buttons' : [], 'settings', 'log');
     if (all.indexOf(state.tab) < 0) state.tab = all[0];
     let armed = null, taps = [];
-    const logPage = require('./pagelog').createLogPage({ file: o.logFile, name: ctx.spec.id + ' ' + ctx.spec.version });
-    const keysOn = () => settings.get('keys') === true;
+    const logPage = require('./pagelog').createLogPage({ file: o.logFile, name: ctx.spec.id + ' ' + ctx.spec.version, service: o.service });
+    const keysOn = () => settings.get(SW) === true;
     const tabs = () => all.filter((k) => k !== 'buttons' || keysOn());
 
     /* ---------- the settings, as the pages show them ---------- */
-    const item = (key) => (ctx.spec.settings || []).find((s) => s.key === key);
     const values = (key) => { const s = item(key); return s.type === 'choice' ? s.options : (s.steps || []).map((v) => [v, String(v)]); };
     const optionOf = (key) => values(key).find((v) => v[0] === settings.get(key)) || [settings.get(key), String(settings.get(key))];
     const NUMERIC = { menuHold: 1, knobHold: 1 };                    // choices that are numbers
@@ -33,7 +37,7 @@ function createPages(o) {
         version: ctx.spec.version,
         get: (key) => settings.get(key),
         set: (key, v) => settings.set(key, v),
-        item, values,
+        item, values, sw: SW,
         numeric: (key) => item(key).type === 'number' || !!NUMERIC[key],
         /* a number as text, in the car's language (0.5 / 0,5) */
         number: (key) => String(settings.get(key)).replace('.', tr('.', ',')),
@@ -106,8 +110,8 @@ function createPages(o) {
         scroll: (dy) => state.tab === 'log' && logPage.scroll(dy),
         /* a setting changed: the buttons switched off, their tab goes */
         setting(key) {
-            if (key !== 'keys' || keysOn()) return;
-            if (state.tab === 'buttons') { state.tab = 'settings'; if (d.focusKey) d.focusKey = 'tgt:keys'; }
+            if (key !== SW || !item('navCarplay') || keysOn()) return;
+            if (state.tab === 'buttons') { state.tab = 'settings'; if (d.focusKey) d.focusKey = 'tgt:' + SW; }
             state.section = 'keys';
         },
     };

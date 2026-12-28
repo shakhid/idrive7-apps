@@ -2,7 +2,7 @@
   "id": "idrive_buttons",
   "title": "iDrive Buttons",
   "description": "Reassigns the iDrive buttons: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -67,6 +67,14 @@
   "screens": [
     {
       "name": "MAIN",
+      "kind": "canvas",
+      "title": "iDrive Buttons",
+      "buttons": [
+        ["BTN_PAGE", "Next page"], ["BTN_MENU", "Settings"]
+      ]
+    },
+    {
+      "name": "MENU",
       "kind": "menu",
       "title": "iDrive Buttons",
       "settings": ["enabled", "navCarplay", "mapCarplay", "comPress", "mediaPress", "carplaySecond", "navHold", "mapHold", "menu", "com", "media", "menuHold",

@@ -2,7 +2,7 @@
   "id": "auto_drive_mode_basic",
   "title": "Auto Drive Mode",
   "description": "Switches the drive mode by speed.",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -37,6 +37,14 @@
   "screens": [
     {
       "name": "MAIN",
+      "kind": "canvas",
+      "title": "Auto Drive Mode",
+      "buttons": [
+        ["BTN_PAGE", "Next page"], ["BTN_MENU", "Settings"]
+      ]
+    },
+    {
+      "name": "MENU",
       "kind": "menu",
       "title": "Auto Drive Mode",
       "settings": [
