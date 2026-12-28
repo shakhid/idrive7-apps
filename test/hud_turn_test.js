@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (HUD Signals: сервис vr-hud-turn 0.4.1, приложение vr_hud_turn 0.3.0):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (HUD Signals: сервис vr-hud-turn 0.4.2, приложение vr_hud_turn 0.3.1):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
  * Между стрелками время, температура, снежинка и знак Auto Hold отдельной картинкой.
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
@@ -238,12 +238,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.4.1');
+        assert.strictEqual(comp.version, '0.4.2');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.3.0');
+        assert.strictEqual(app.version, '0.3.1');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(/Needs Cluster renderer/.test(t)));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -781,6 +781,13 @@ const OFF = 'BLINKEN_AUS';
             assert.strictEqual(runs(p) >= (fuel_look === 'pump' ? 2 : 3), true, 'between the rows ' + fuel_look + runs(p));
         });
         assert.strictEqual(seen.size, 6);
+        // «Значок перед запасом хода» выключен: колонки нет и перед шкалой (кроме вида «Заправка-бак», там она сама и есть уровень)
+        const { place } = require(path.join(TOOL, 'layout.js'));
+        looks.forEach((fuel_look) => ['petrol', 'temp'].forEach((bottom) => [true, false].forEach((range_icon) => {
+            const q = pic({ fuel_look, top: 'time', bottom, range_icon, frost: false }), bar = place(q.a, q.v).bar, what = [fuel_look, bottom, range_icon].join();
+            if (fuel_look === 'pump') { assert.strictEqual(!bar, bottom === 'petrol' && range_icon, what); return; }
+            assert.strictEqual(bar.pump > 0, range_icon && bottom === 'temp', what);
+        })));
         // сервис: уровень приходит с запасом хода, рисуется заново только когда меняется; без данных его нет
         const r = await rig(read({ fuel: true, tank: 42, top: 'time', bottom: 'off', frost: false, hold: false }));
         r.clock(20, 8);

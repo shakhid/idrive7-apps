@@ -110,7 +110,8 @@ function iconOf(view, name) {
 /* a petrol pump stands before one of the rows (Auto Hold's sign takes the bottom one's place) */
 const hasPump = (view) => !!view.icons && view.what.some((w, n) => (w === 'petrol' || w === 'range') && !!view.rows[n] && !(n === 1 && view.hold));
 
-/* the fuel level's own line: { w, h, gauge (none for the look 'pump'), pump: the small pump's height before it }, or
+/* the fuel level's own line: { w, h, gauge (none for the look 'pump'), pump: the small pump's height before it (0:
+ * a range beside it has the sign, or the signs are switched off) }, or
  * null: none (off, not known, or shown by the pump before the range) */
 const PUMP_GAP = 6;
 function fuelOf(view, app) {
@@ -119,7 +120,7 @@ function fuelOf(view, app) {
         const h = 30 * share(app && app.fuel_scale);
         return hasPump(view) ? null : { w: h * 0.86, h, gauge: null, pump: h };
     }
-    const g = fuel.gauge(app, view.fuel), pump = hasPump(view) ? 0 : 20 * (1 + share(app.fuel_thick)) / 2;
+    const g = fuel.gauge(app, view.fuel), pump = !view.icons || hasPump(view) ? 0 : 20 * (1 + share(app.fuel_thick)) / 2;
     return { w: g.w + (pump ? pump * 0.86 + PUMP_GAP : 0), h: Math.max(g.h, pump), gauge: g, pump };
 }
 

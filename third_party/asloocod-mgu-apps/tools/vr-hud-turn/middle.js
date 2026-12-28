@@ -5,7 +5,7 @@
  * nothing. The top row is level with the arrows, the bottom one under it, smaller and thinner; or both side by side; a row alone is level with the arrows. When it is cold a snowflake stands before the temperature (in ice blue), or
  * at the bottom row where no temperature is shown. Before a range stands its sign: a pump, a plug, or both for the total. While Auto Hold holds the car an "A" in a ring takes the bottom row.
  * The fuel level (fuel.js) stands between the two rows, under the only one, or alone level with the arrows; with no petrol
- * range beside it a small pump stands before it. Its look 'pump' is the sign before the range itself, filled.
+ * range beside it a small pump stands before it, if the signs are on (range_icon). Its look 'pump' is the sign before the range itself, filled.
  * It is a picture of its own (an image layer, hud.js); the arrows stay the shader's. Black is see-through on the glass,
  * so a lower brightness is a darker colour.
  *
