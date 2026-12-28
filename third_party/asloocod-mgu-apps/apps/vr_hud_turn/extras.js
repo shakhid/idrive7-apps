@@ -21,6 +21,24 @@ const PLACES = ['extra_1', 'extra_2', 'extra_3'];
 const SIZE = 26, GAP = 0.3, BETWEEN = 0.8, LINE = 1.35, PAD = 0.4;
 const W = 800, H = 480, EDGE = 6;
 
+/* extra_marks 'words': the value and a small word under it instead of an icon; [word, its width at the size 1] */
+const WORD = 0.62, UNDER = 0.3, STACK = 0.75;
+const WORDS = {
+    cabin: { ru: ['Салон', 2.594], en: ['Cabin', 2.363] },
+    temp: { ru: ['Снаружи', 3.704], en: ['Outside', 3.308] },
+    time: { ru: ['Время', 2.736], en: ['Time', 2.059] },
+    range: { ru: ['Запас', 2.373], en: ['Range', 2.629] },
+    petrol: { ru: ['Бензин', 3.086], en: ['Petrol', 2.630] },
+    electric: { ru: ['Электро', 3.493], en: ['Electric', 3.183] },
+    average: { ru: ['Средний', 3.719], en: ['Average', 3.446] },
+    gauge: { ru: ['Топливо', 3.640], en: ['Fuel', 1.808] },
+    litres: { ru: ['В баке', 2.708], en: ['In tank', 2.896] },
+    soc: { ru: ['Батарея', 3.414], en: ['Battery', 3.177] },
+    aux: { ru: ['12 В', 1.713], en: ['12 V', 1.725] },
+    frost: { ru: ['Лёд', 1.674], en: ['Ice', 1.215] },
+    hold: { ru: ['Auto Hold', 4.204], en: ['Auto Hold', 4.204] },
+};
+
 const share = (v) => (Number.isInteger(v) ? v : 100) / 100;
 const num = (v) => (Number.isInteger(v) ? v : 0);
 const on = (app) => PLACES.map((k) => app && app[k]).filter((id) => ITEMS.indexOf(id) > 0);
@@ -94,10 +112,32 @@ function partOf(id, app, data, S) {
     return p.text ? p : null;
 }
 
+/* with words: every item a stack, the value over its word, both on the item's middle line; tx, x: the value's or the sign's left edge */
+function stack(parts, app, S, column) {
+    parts.forEach((p) => {
+        const sign = p.gauge || p.id === 'hold' || p.id === 'frost' || (p.id === 'gauge');
+        if (!sign) { p.iw = 0; p.ih = 0; p.gap = 0; p.cold = p.cold && 'text'; }
+        const q = WORDS[p.id][app.lang === 'ru' ? 'ru' : 'en'];
+        p.word = q[0]; p.ws = S * WORD; p.ww = q[1] * p.ws; p.vw = p.iw + p.tw; p.vh = Math.max(p.ih, p.text ? layout.CAP * S : 0); p.w = Math.max(p.vw, p.ww);
+    });
+    const low = layout.CAP * S * WORD + UNDER * S, tall = Math.max.apply(null, parts.map((p) => p.vh));
+    let x = -(parts.reduce((a, p) => a + p.w, 0) + (parts.length - 1) * BETWEEN * S) / 2;
+    let y = -(parts.reduce((a, p) => a + p.vh + low, 0) + (parts.length - 1) * STACK * S) / 2;
+    parts.forEach((p) => {
+        const c = column ? 0 : x + p.w / 2, top = column ? y : -(tall + low) / 2, room = column ? p.vh : tall;
+        p.tx = p.x = c - p.vw / 2; p.wx = c - p.ww / 2;
+        p.mid = top + room / 2; p.wy = top + room + low;
+        p.box = { x0: c - p.w / 2, x1: c + p.w / 2, y0: p.mid - p.vh / 2, y1: p.wy };
+        x += p.w + BETWEEN * S; y += p.vh + low + STACK * S;
+    });
+    return parts;
+}
+
 /* the parts with their places at the size S, from the group's middle */
 function lay(ids, app, data, S, column) {
     const parts = ids.map((id) => partOf(id, app, data, S)).filter(Boolean);
     parts.forEach((p) => { p.tw = p.text ? layout.textWidth(p.text, S, 'bold') : 0; p.gap = p.iw && p.text ? GAP * S : 0; p.w = p.iw + p.gap + p.tw; p.h = Math.max(p.ih, p.text ? layout.CAP * S : 0); });
+    if (app.extra_marks === 'words') return stack(parts, app, S, column);
     if (column) {
         // the icons in the middle of their own column, the digits in line; the fuel level across both
         const some = parts.filter((p) => !p.gauge), iw = Math.max.apply(null, some.map((p) => p.iw).concat(0)), tw = Math.max.apply(null, some.map((p) => p.tw).concat(0));
@@ -119,6 +159,7 @@ function lay(ids, app, data, S, column) {
 function boxOf(parts) {
     const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     parts.forEach((p) => {
+        if (p.box) { b.x0 = Math.min(b.x0, p.box.x0); b.x1 = Math.max(b.x1, p.box.x1); b.y0 = Math.min(b.y0, p.box.y0); b.y1 = Math.max(b.y1, p.box.y1); return; }
         b.x0 = Math.min(b.x0, p.iw ? p.x : p.tx); b.x1 = Math.max(b.x1, p.text ? p.tx + p.tw : p.x + p.iw);
         b.y0 = Math.min(b.y0, p.mid - p.h / 2); b.y1 = Math.max(b.y1, p.mid + p.h / 2);
     });

@@ -203,12 +203,14 @@ function group(cv, t, app, view, dark, arrows) {
     view.parts.forEach((p) => {
         const low = p.level <= fuel.LOW ? col.red : col.text;
         if (p.text) put(cv, t, p.text, p.tx, p.mid + S * layout.CAP / 2, S, p.cold ? ice : col.text, 'left', 'bold');
+        if (p.word) put(cv, t, p.word, p.wx, p.wy, p.ws, mix(rgb, k * 0.72), 'left', 'bold');
         if (p.gauge) drawGauge(cv, at(t, p.x, p.mid - p.ih / 2, p.k), app, p.gauge, p.level, col);
         else if (p.id === 'hold') {
             const r = layout.ringR(S), x = p.x + p.iw / 2, w = Math.max(1.8, r * 0.17), c = mix(HOLD, k);
             cv.arc(t.x + x * t.k, t.y + p.mid * t.k, (r - w) * t.k, r * t.k, 0, 360, c);
             put(cv, t, 'A', x, p.mid + r * 1.3 * layout.CAP / 2, r * 1.3, c, 'center', 'bold');
-        } else if (p.cold) flake(cv, t, p.x + p.iw / 2, p.mid, layout.flakeR(S), ice);
+        } else if (p.word && p.text) return;
+        else if (p.cold) flake(cv, t, p.x + p.iw / 2, p.mid, layout.flakeR(S), ice);
         else if (p.id === 'average') average(cv, t, p.x + p.iw / 2, p.mid, S, col.text);
         else if (p.id === 'gauge' || p.id === 'litres') sign(cv, t, 'petrol', p.x, p.mid, p.ih, col.text, low, p.level);
         else if (layout.ICONS[p.id]) sign(cv, t, p.id, p.x, p.mid, p.ih, col.text, col.text, null);

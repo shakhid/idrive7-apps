@@ -149,18 +149,18 @@ function extra(cv, p) {
     D.panel(cv, PX, 44, PW, 468, tr('Extra', 'Дополнительно'));
     const dark = '#05070a';
     ['extra_1', 'extra_2', 'extra_3'].forEach((key, i) => {
-        const x = C1 + i * 292, y = 100, w = 280, id = p.get(key);
-        cv.roundRect(x, y, w, 72, 6, dark);
-        cv.strokeRoundRect(x, y, w, 72, 6, 1.2, C.edge);
-        if (id !== 'off') hud.item(cv, { x: x + 14, y: y + 6, w: w - 28, h: 60, dark }, p.app(), id); else D.text(cv, String(i + 1), x + w / 2, y + 47, 30, C.dim, { a: 'center' });
-        D.field(cv, { x, y: y + 80, w, h: 44, value: p.name(key), on: p.on(key), none: id === 'off', size: 23 });
-        cv.target(x, y, w, 124, () => p.choose(key), key, 6);
+        const x = C1 + i * 292, y = 96, w = 280, id = p.get(key);
+        cv.roundRect(x, y, w, 62, 6, dark);
+        cv.strokeRoundRect(x, y, w, 62, 6, 1.2, C.edge);
+        if (id !== 'off') hud.item(cv, { x: x + 14, y: y + 6, w: w - 28, h: 50, dark }, p.app(), id); else D.text(cv, String(i + 1), x + w / 2, y + 42, 30, C.dim, { a: 'center' });
+        D.field(cv, { x, y: y + 69, w, h: 44, value: p.name(key), on: p.on(key), none: id === 'off', size: 23 });
+        cv.target(x, y, w, 113, () => p.choose(key), key, 6);
     });
-    D.text(cv, p.label('extra_color'), C1, 272, 24, C.text, { max: 132 });
-    textColors(cv, p, 'extra_color', 241);
-    rule(cv, 299);
-    column(cv, p, C1, 312, 66, ['extra_layout', 'extra_up', 'extra_shift']);
-    column(cv, p, C2, 312, 66, ['extra_clear', 'extra_scale', 'extra_brightness']);
+    D.text(cv, p.label('extra_color'), C1, 254, 24, C.text, { max: 132 });
+    textColors(cv, p, 'extra_color', 223);
+    rule(cv, 277);
+    column(cv, p, C1, 287, 56, ['extra_layout', 'extra_marks', 'extra_up', 'extra_shift']);
+    column(cv, p, C2, 287, 56, ['extra_clear', 'extra_scale', 'extra_brightness']);
 }
 
 module.exports = { extra, arrows, middle, fuel, blind, COLORS, TEXT_COLORS };

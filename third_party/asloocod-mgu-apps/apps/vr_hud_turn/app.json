@@ -1966,6 +1966,22 @@
       ]
     },
     {
+      "key": "extra_marks",
+      "label": "Marks",
+      "type": "choice",
+      "default": "icons",
+      "options": [
+        [
+          "icons",
+          "Icons"
+        ],
+        [
+          "words",
+          "Words"
+        ]
+      ]
+    },
+    {
       "key": "extra_clear",
       "label": "Clear the map behind",
       "type": "bool",
