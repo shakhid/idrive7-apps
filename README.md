@@ -61,7 +61,7 @@ After installation NAV and MAP open CarPlay, and holding them opens the BMW map;
 
 **Needs [Cluster renderer](https://github.com/robertnisipeanu/idrive-apps/tree/main/native/cluster-render) 0.4.1 or newer: it does the drawing on the projection. The Store installs it together with the app.** The app was called Turn signals on HUD before; the settings stay.
 
-Turn signal arrows on the head-up display, flashing with the car. Original by [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT); I added:
+**HUD Signals** by [shakhid](https://github.com/shakhid), based on the turn signal arrows by [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT). Turn signal arrows on the head-up display, flashing with the car, and also:
 
 * **Placement**: move the pair anywhere on the projection and set the distance between the arrows; with two rows the arrows stand at one of six heights, from just above the top row to just below the bottom one, and the rows stand at one of four distances from the fuel level;
 * **a gray or white arrow** that does not flash while a signal is on;
@@ -114,7 +114,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | **Live Data**: live ECU data, trip computer, custom screens, widget | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline**: tachometer, shift lights, HUD | 2.2.9 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.9 |
 | **Engine Config**: exhaust flap, BM3 / MHD engine maps | 0.9.32 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.32 |
-| **HUD Signals**: turn signal arrows, time, temperature, range, consumption and fuel level on the projection | 0.3.3, service 0.4.4 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3, then my changes |
+| **HUD Signals**: turn signal arrows, time, temperature, range, consumption and fuel level on the projection (my own app) | 0.3.3, service 0.4.4 | my own app, based on [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3 |
 
 Apps by other authors come with a Russian translation. Authors and licences are in the notices of each folder in `third_party/`. The Cockpit and Cluster Centre / Cluster Info / Cluster Layouts code is PolyForm Noncommercial 1.0.0 (noncommercial use only).
 
@@ -183,7 +183,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 **Нужен [Cluster renderer](https://github.com/robertnisipeanu/idrive-apps/tree/main/native/cluster-render) 0.4.1 или новее: через него программа рисует на проекции. Store ставит его вместе с ней.** Раньше программа называлась Turn signals on HUD, настройки сохраняются.
 
-Стрелки поворотников на проекции, мигают в такт машине. Оригинал [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT), я добавил:
+**HUD Signals** от [shakhid](https://github.com/shakhid), на основе стрелок поворотников [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT). Стрелки поворотников на проекции, мигают в такт машине, а ещё:
 
 * **Положение**: пару стрелок можно поставить в любое место проекции и выбрать расстояние между ними; при двух строках стрелки стоят на одной из шести высот, от чуть выше верхней строки до чуть ниже нижней, а отступ строк от шкалы топлива выбирается из четырёх;
 * **серую или белую не мигающую стрелку**, пока горит поворотник;
@@ -236,6 +236,6 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 | **Live Data** — живые данные блоков, бортовой компьютер, свои экраны, виджет | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline** — тахометр, индикаторы переключения, HUD | 2.2.9 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.9 |
 | **Engine Config** — заслонка выхлопа, карты двигателя BM3 / MHD | 0.9.32 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.32 |
-| **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход и уровень топлива на проекции | 0.3.3, сервис 0.4.4 | [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3, дальше мои изменения |
+| **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход и уровень топлива на проекции (моё приложение) | 0.3.3, сервис 0.4.4 | моё приложение, на основе [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3 |
 
 Приложения других авторов идут с русским переводом. Авторы и лицензии в уведомлениях каждой папки в `third_party/`. Код Cockpit и Cluster Centre / Cluster Info / Cluster Layouts под PolyForm Noncommercial 1.0.0 (только некоммерческое использование).
