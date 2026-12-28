@@ -52,7 +52,7 @@ gh api -X PUT repos/shakhid/idrive7-apps/pulls/<N>/merge -f merge_method=squash
 
 * Наборы cauliflowermossgrape (Ambient config, Live Data, Redline, Engine Config): `python3 ru/apply_cmg.py` (идемпотентно, `--check` только проверяет), потом `python3 ru/build_auto.py third_party/cauliflowermossgrape-apps <id> --no-sdk`. Переводы: `ru/cmg_translations.py`. Фразы с числом внутри («{n} flashes») переводятся шаблоном, а не по частям.
 * Остальные приложения: `ru/build_source.py`, `ru/apply_*.py`, словари `ru/app_words.py`, `ru/source_words.py` (см. `docs/MAINTAINING.md`).
-* Тесты: `node test/run_tests.js` (нужна предварительная сборка Cluster+: `python3 scripts/mgu_build.py --stub-sdk cluster_metrics`), отдельные: `node test/hud_turn_test.js`, `auto_drive_mode_test.js`, `auto_drive_mode_basic_test.js`, `carplay_turn_test.js`. Без `dist/` `run_tests.js` падает на сборке `cluster_metrics`, это не ошибка кода; в CI он проходит.
+* Тесты: `node test/run_tests.js` (нужна предварительная сборка Cluster+: `python3 scripts/mgu_build.py --stub-sdk cluster_metrics`), отдельные: `node test/hud_turn_test.js`, `hud_turn_pages_test.js`, `auto_drive_mode_test.js`, `auto_drive_mode_basic_test.js`, `carplay_turn_test.js`. Без `dist/` `run_tests.js` падает на сборке `cluster_metrics`, это не ошибка кода; в CI он проходит.
 * GitHub Actions: бесплатный тариф, лимит хранилища 0,5 ГБ, бюджеты $0, релизы в него не входят.
 
 ## Правки поверх оригиналов

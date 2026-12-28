@@ -2,7 +2,9 @@
 /*
  * menu.js - what the rows of the iDrive screens do: a button opens each page, "Show on HUD" (its own name says what a press does now), the log's
  * buttons with their answer under them (those two rows are there only while they say something), "Reset all" on a second
- * press. deps: { ui, settings, log, request(line) -> Promise<reply>, setTimeout, clearTimeout }
+ * press. deps: { ui, settings, log, request(line) -> Promise<reply>, setTimeout, clearTimeout, changed() (optional) }
+ * The drawn screen (pages.js) works through what wireMenu returns: the same buttons with the same words; changed() says that one of
+ * them says something else now.
  */
 const { statusText, urlText, showNote, commandFor, tr } = require('./request');
 
@@ -23,8 +25,10 @@ function wireMenu(deps) {
     const { ui, settings } = deps;
     let busy = false, next = null, resetting = false;
     let shown = false, stateTimer = null, noteTimer = null, confirmTimer = null;
+    let showWords = '', said = { text: '', url: '' }, rec = null;
+    const changed = () => { if (deps.changed) deps.changed(); };
 
-    const setShow = (text) => Promise.all(SHOW.map((b) => ui.text(b, text)));
+    const setShow = (text) => { showWords = text; changed(); return Promise.all(SHOW.map((b) => ui.text(b, text))); };
     const showLabel = () => setShow(LABELS[shown ? 'hide' : 'show']());
 
     /* a few words in place of the button's name, for a while */
@@ -54,10 +58,20 @@ function wireMenu(deps) {
     }
 
     function status(text, url) {
+        said = { text, url };
+        changed();
         return Promise.all([['STATUS', text], ['URL', url]].map((r) => Promise.all([ui.text(r[0], r[1]), ui.visible(r[0], !!r[1])])));
     }
 
+    /* the recording as the service says: its minutes, -1 when there is none, null when that is not known */
+    function recorded(reply) {
+        const m = /^rec (on|off) (\d+) /.exec(reply);
+        rec = m ? (m[1] === 'on' ? Math.floor(Number(m[2]) / 60) : -1) : /^share /.test(reply) ? -1 : null;
+        changed();
+    }
+
     function answer(line, reply) {
+        if (/^(rec |share)/.test(line)) recorded(reply);
         if (line !== 'show' && line !== 'toggle') return status(statusText(reply), urlText(reply));
         if (reply === 'ok normal') return setShown(true);
         setShown(false);
@@ -81,6 +95,7 @@ function wireMenu(deps) {
     function endConfirm() {
         deps.clearTimeout(confirmTimer);
         confirmTimer = null;
+        changed();
         return ui.text('BTN_RESET', LABELS.reset());
     }
 
@@ -90,9 +105,10 @@ function wireMenu(deps) {
     ui.onClick('BTN_REC_START', () => ask('rec start'));
     ui.onClick('BTN_REC_STOP', () => ask('rec stop'));
     ui.onClick('BTN_SHARE', () => ask('share'));
-    ui.onClick('BTN_RESET', () => {
+    function reset() {
         if (confirmTimer === null) {
             confirmTimer = deps.setTimeout(endConfirm, CONFIRM_MS);
+            changed();
             return ui.text('BTN_RESET', LABELS.confirm());
         }
         endConfirm();
@@ -100,14 +116,22 @@ function wireMenu(deps) {
         settings.schema.forEach((s) => { if (settings.get(s.key) !== s.default) settings.set(s.key, s.default); });
         resetting = false;
         return ask('show');
-    });
+    }
+    ui.onClick('BTN_RESET', reset);
     settings.onChange((key) => { if (key === 'lang') deps.request('reload'); else if (!resetting) ask(commandFor(key)); });
     // the units on the HUD are in the car's language, which only the app knows: written for the service when it runs
     const lang = tr('en', 'ru');
     if (settings.get('lang') !== lang) settings.set('lang', lang);
     // a recording going on is said when the app starts, and arrows still lit from before
-    deps.request('rec status').then((reply) => { if (/^rec on /.test(reply)) status(statusText(reply), ''); });
+    const look = () => deps.request('rec status').then((reply) => { recorded(reply); if (/^rec on /.test(reply)) status(statusText(reply), ''); });
+    look();
     askState();
+    return {
+        toggle: () => ask('toggle'), log: (line) => ask(line), reset, look,
+        showText: () => (noteTimer !== null ? showWords : LABELS[shown ? 'hide' : 'show']()), isShown: () => shown,
+        resetText: () => LABELS[confirmTimer === null ? 'reset' : 'confirm'](), armed: () => confirmTimer !== null,
+        status: () => said, recording: () => rec,
+    };
 }
 
 module.exports = { wireMenu };

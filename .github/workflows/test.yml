@@ -52,7 +52,9 @@ jobs:
           for t in test_runtime test_cluster_info test_cluster_info_overlay test_cluster_info_gap; do node kit/tools/$t.js; done
 
       - name: HUD Signals tests
-        run: node test/hud_turn_test.js
+        run: |
+          node test/hud_turn_test.js
+          node test/hud_turn_pages_test.js
 
       - name: Auto Drive Mode test
         run: |

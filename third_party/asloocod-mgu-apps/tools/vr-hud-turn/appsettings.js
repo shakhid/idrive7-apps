@@ -8,6 +8,7 @@
 const path = require('path');
 
 const { LOOKS } = require('./fuel');
+const { LEVELS } = require('./layout');
 
 const APP_ID = 'vr_hud_turn';
 const OAP_ROOT = '/var/opt/public/oap';
@@ -27,7 +28,7 @@ const KEYS = {
     scale: [(v) => v === 0 || isInt(50, 200)(v), 0],    // % of the size; 0: by itself (larger with something in the middle)
     color: [(v) => COLOR_NAMES.indexOf(v) >= 0, 'green'],
     ghost: [(v) => GHOST_NAMES.indexOf(v) >= 0, 'gray'],   // the arrow that is not flashing: gray, white or none
-    ghost_brightness: [isInt(10, 100), 100],   // % of that arrow's colour, its own, apart from `brightness`
+    ghost_brightness: [isInt(10, 100), 50],    // % of that arrow's colour, its own, apart from `brightness`
     brightness: [isInt(10, 100), 100],  // %
     top: [(v) => ROWS.indexOf(v) >= 0, 'time'],         // what stands between the arrows (middle.js): the top row
     bottom: [(v) => ROWS.indexOf(v) >= 0, 'temp'],      // and the bottom one
@@ -36,7 +37,9 @@ const KEYS = {
     frost: [isBool, true],              // the snowflake
     range_icon: [isBool, true],         // a pump / a plug / both before a range
     hold: [isBool, true],               // Auto Hold's sign instead of the bottom row
-    text_level: [(v) => v === 'time' || v === 'both', 'time'],  // two lines: the arrows level with the top one, or with the middle of both
+    // two lines: the arrows a little above the top one, level with it, a little under it, level with the middle of both, with
+    // the bottom one, a little under it
+    text_level: [(v) => LEVELS.indexOf(v) >= 0, 'time'],
     text_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0, 'white'],
     top_scale: [isInt(70, 160), 100],   // % of the top row's size
     bottom_scale: [isInt(70, 160), 100],    // % of the bottom row's, Auto Hold's sign's with it
@@ -50,9 +53,13 @@ const KEYS = {
     lang: [(v) => v === 'en' || v === 'ru', 'en'],      // the language of the units; the app writes it when it runs
     blind: [isBool, true],              // the blind spot marks (blindspot.js, config.js marksPlace)
     blind_look: [(v) => v === 'triangle' || v === 'bar', 'triangle'],
-    blind_up: [isInt(-200, 200), 0],    // px, from their own place beside the arrows
+    blind_up: [isInt(-200, 200), 0],    // px, from their own place beside the arrows (blind_place 'arrows')
     blind_shift: [isInt(-250, 250), 0],
     blind_wide: [isInt(-200, 200), 0],  // px each further out (+) or in (-)
+    blind_place: [(v) => v === 'arrows' || v === 'free', 'arrows'],     // beside the arrows, or on their own from the HUD's centre:
+    blind_high: [isInt(-220, 220), 0],  // px higher than it
+    blind_side: [isInt(-340, 340), 0],  // px to its right (+) or left (-)
+    blind_apart: [isInt(60, 760), 480], // px between the two marks
     blind_scale: [isInt(50, 200), 100],         // %
     blind_brightness: [isInt(10, 100), 100],    // %
 };

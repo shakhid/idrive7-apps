@@ -1,6 +1,6 @@
 'use strict';
 /**
- * test/hud_turn_x_test.js - «Поворотники на HUD» (HUD Signals: сервис vr-hud-turn 0.4.0, приложение vr_hud_turn 0.2.9):
+ * test/hud_turn_x_test.js - «Поворотники на HUD» (HUD Signals: сервис vr-hud-turn 0.4.1, приложение vr_hud_turn 0.3.0):
  * пока горит поворотник или аварийка, обе стрелки на HUD: мигающая зелёная поверх другой серой или белой (или без неё).
  * Между стрелками время, температура, снежинка и знак Auto Hold отдельной картинкой.
  * Сервис гоняется с поддельными часами, клиентом cluster-render и SOME/IP; проверяется ещё, что машине он только
@@ -95,7 +95,7 @@ const OFF = 'BLINKEN_AUS';
         r.light(LEFT);
         const s = r.seen();
         assert.deepStrictEqual([s.visible, s.left, s.right, s.ghost], [1, 1, 0, 1]);
-        assert.deepStrictEqual([s.gr, s.gg, s.gb], [0.45, 0.47, 0.48]);
+        assert.deepStrictEqual([s.gr, s.gg, s.gb], [0.225, 0.235, 0.24], 'half as bright by itself');
     });
 
     await test('левый: пауза между вспышками — обе серые, слой остаётся; потом снова вспышка', async () => {
@@ -141,7 +141,7 @@ const OFF = 'BLINKEN_AUS';
         const r = await rig({ ghost: 'white' });
         r.light(LEFT);
         const s = r.seen();
-        assert.deepStrictEqual([s.ghost, s.gr, s.gg, s.gb], [1, 1, 1, 1]);
+        assert.deepStrictEqual([s.ghost, s.gr, s.gg, s.gb], [1, 0.5, 0.5, 0.5]);
     });
 
     await test('подложка «Выключена»: мигает только одна стрелка, как раньше', async () => {
@@ -154,11 +154,11 @@ const OFF = 'BLINKEN_AUS';
     });
 
     await test('своя яркость не мигающей стрелки; общая яркость её не трогает', async () => {
-        let r = await rig({ ghost: 'white', ghost_brightness: 50 });
+        let r = await rig({ ghost: 'white', ghost_brightness: 30 });
         r.light(RIGHT);
         let s = r.seen();
-        assert.deepStrictEqual([s.gr, s.gg, s.gb], [0.5, 0.5, 0.5]);
-        r = await rig({ ghost: 'white', brightness: 50 });
+        assert.deepStrictEqual([s.gr, s.gg, s.gb], [0.3, 0.3, 0.3]);
+        r = await rig({ ghost: 'white', brightness: 50, ghost_brightness: 100 });
         r.light(RIGHT);
         s = r.seen();
         assert.deepStrictEqual([s.gr, s.gg, s.gb], [1, 1, 1], 'the general brightness is for the flashing arrow');
@@ -174,12 +174,12 @@ const OFF = 'BLINKEN_AUS';
     });
 
     await test('конфиг: ghostLook (серый по умолчанию, белый, выкл, мусор = серый)', () => {
-        assert.deepStrictEqual(config.ghostLook({}), [0.45, 0.47, 0.48]);
-        assert.deepStrictEqual(config.ghostLook({ ghost: 'white' }), [1, 1, 1]);
+        assert.deepStrictEqual(config.ghostLook({}), [0.225, 0.235, 0.24]);
+        assert.deepStrictEqual(config.ghostLook({ ghost: 'white', ghost_brightness: 100 }), [1, 1, 1]);
         assert.strictEqual(config.ghostLook({ ghost: 'off' }), null);
-        assert.deepStrictEqual(config.ghostLook({ ghost: 'pink' }), [0.45, 0.47, 0.48]);
-        assert.deepStrictEqual(config.ghostLook({ ghost: 'gray', ghost_brightness: 50 }), [0.225, 0.235, 0.24]);
-        assert.deepStrictEqual(config.ghostLook(null), [0.45, 0.47, 0.48]);
+        assert.deepStrictEqual(config.ghostLook({ ghost: 'pink' }), [0.225, 0.235, 0.24]);
+        assert.deepStrictEqual(config.ghostLook({ ghost: 'gray', ghost_brightness: 100 }), [0.45, 0.47, 0.48]);
+        assert.deepStrictEqual(config.ghostLook(null), [0.225, 0.235, 0.24]);
     });
 
     await test('настройки приложения: ghost проверяется, неверное значение = серый', () => {
@@ -188,7 +188,8 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(appsettings.read('/x', mk({ ghost: 'off' })).ghost, 'off');
         assert.strictEqual(appsettings.read('/x', mk({ ghost: 7 })).ghost, 'gray');
         assert.strictEqual(appsettings.read('/x', mk({ ghost_brightness: 40 })).ghost_brightness, 40);
-        assert.strictEqual(appsettings.read('/x', mk({ ghost_brightness: 5 })).ghost_brightness, 100);
+        assert.strictEqual(appsettings.read('/x', mk({ ghost_brightness: 5 })).ghost_brightness, 50);
+        assert.strictEqual(appsettings.read('/x', mk({ ghost_brightness: 100 })).ghost_brightness, 100, 'saved by an older version: stays');
         assert.strictEqual(appsettings.read(null, mk({})).ghost, 'gray');
         assert.strictEqual(appsettings.APP_ID, 'vr_hud_turn');
     });
@@ -237,12 +238,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.4.0');
+        assert.strictEqual(comp.version, '0.4.1');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.2.9');
+        assert.strictEqual(app.version, '0.3.0');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(/Needs Cluster renderer/.test(t)));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -338,8 +339,10 @@ const OFF = 'BLINKEN_AUS';
     });
 
     await test('меню: первый экран и страницы, все настройки на месте, язык для сервиса; кнопка показа, сброс вторым нажатием, строки лога', async () => {
-        const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')), list = [].concat(...app.screens.map((s) => s.settings));
-        assert.deepStrictEqual(app.screens.map((s) => [s.name, s.title, s.credits !== false]), [['MAIN', 'HUD Signals', true], ['ARROWS', 'Arrows', false], ['BLIND', 'Blind spot', false], ['MIDDLE', 'Between the arrows', false], ['FUEL', 'Fuel', false], ['LOG', 'Log', false]]);
+        const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')), list = [].concat(...app.screens.map((s) => s.settings || []));
+        assert.deepStrictEqual([app.screens[0].name, app.screens[0].kind, app.screens[0].buttons.map((b) => b[0])], ['MAIN', 'canvas', ['BTN_PAGE', 'BTN_MENU']]);
+        const menus = app.screens.slice(1);
+        assert.deepStrictEqual(menus.map((s) => [s.name, s.title, s.credits !== false]), [['MENU', 'HUD Signals', true], ['ARROWS', 'Arrows', false], ['BLIND', 'Blind spot', false], ['MIDDLE', 'Between the arrows', false], ['FUEL', 'Fuel', false], ['LOG', 'Log', false]]);
         const names = list.filter((x) => Array.isArray(x)).map((x) => x[1]);
         assert.strictEqual(new Set(names).size, names.length, 'no name twice: the kit finds a row by its name');
         assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).sort());
@@ -358,8 +361,8 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(seen, { STATUS: false, URL: false });
         assert.strictEqual(timers.length, 0, 'nothing is asked while nothing is lit');
         assert.deepStrictEqual([values.lang, sent.filter((x) => x === 'reload').length, seen.STATUS], ['en', 1, false], 'the units in the language of the car');
-        app.screens.slice(1).forEach((s) => click['BTN_' + s.name]());
-        assert.deepStrictEqual(opened, app.screens.slice(1).map((s) => s.name));
+        menus.slice(1).forEach((s) => click['BTN_' + s.name]());
+        assert.deepStrictEqual(opened, menus.slice(1).map((s) => s.name));
         assert.deepStrictEqual(Object.keys(click).sort(), list.filter((x) => x[0] === 'button').map((x) => x[1]).sort(), 'every button does something');
         replies.toggle = 'ok normal'; replies.state = 'shown';
         click.BTN_SHOW(); await settle();
@@ -659,6 +662,41 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(h('range', 'off', 70, 70) < h('range', 'off', 100, 100) && h('range', 'off', 100, 100) < h('range', 'off', 160, 70));
         assert.strictEqual(h('range', 'off', 160, 70), h('range', 'off', 160, 160), 'the top row does not go by the bottom one');
         assert.ok(h('off', 'temp', 160, 70) < h('off', 'temp', 70, 160));
+    });
+
+    await test('«Стрелки на уровне»: шесть высот по порядку, стрелки стоят, строки двигаются; ничего не обрезано', () => {
+        const { LEVELS, WIDE } = require(path.join(TOOL, 'layout.js')), glyphs = JSON.parse(fs.readFileSync(path.join(TOOL, 'glyphs.json'), 'utf8'));
+        assert.deepStrictEqual(LEVELS, app0().settings.find((s) => s.key === 'text_level').options.map((o) => o[0]));
+        const d = { clock: '20:08', outside: 15, petrol: { n: 450, unit: 'km' }, litres: 26 };
+        for (const more of [{}, { fuel: true, tank: 42 }, { top_scale: 160, bottom_scale: 160, fuel: true, tank: 42 }, { bottom: 'temp', top_scale: 70 }, { up: 150 }, { up: -120, shift: 200 }]) {
+            const tops = LEVELS.map((text_level) => {
+                const app = read(Object.assign({ top: 'time', bottom: 'petrol', text_level }, more)), view = middle.viewOf(app, d), p = config.placement(config.DEFAULTS, 'normal', app, middle.widthOf(app, d));
+                const at = middlePlace(p.cx, p.y - middle.liftOf(app, view), middle.IW, middle.IH), px = middle.draw(app, view, at), what = JSON.stringify([text_level, more]);
+                const b = box({ px, iw: middle.IW, ih: middle.IH, x: at.x, y: at.y }), whole = box({ px, iw: middle.IW, ih: middle.IH, x: 0, y: 0 });
+                assert.ok(whole.y0 > 0 && whole.y1 < middle.IH - 1 && b.y0 >= 0 && b.y1 <= 480, 'not cut ' + what + JSON.stringify([whole, b]));
+                return b.y0 - p.y;
+            });
+            tops.reduce((a, b) => { assert.ok(b < a, 'the arrows lower and lower: the rows higher and higher ' + tops); return b; });
+        }
+        // the program knows the widths of the letters without reading the pictures of them
+        ['bold', 'regular'].forEach((f) => {
+            assert.strictEqual(WIDE[f].size, glyphs[f].size);
+            assert.deepStrictEqual(Object.keys(WIDE[f].w).sort(), Object.keys(glyphs[f].glyphs).sort());
+            Object.keys(WIDE[f].w).forEach((c) => assert.strictEqual(WIDE[f].w[c], glyphs[f].glyphs[c][5], f + ' ' + c));
+        });
+    });
+
+    await test('слепая зона отдельно от стрелок: от центра проекции, стрелки её не двигают', () => {
+        const place = (a) => { const app = read(Object.assign({ blind_place: 'free' }, a)); return config.marksPlace(config.placement(config.DEFAULTS, 'normal', app, 0), app); };
+        const m = place({});
+        assert.deepStrictEqual([m.xl, m.xr, m.y], [160, 640, 240]);
+        assert.deepStrictEqual(place({ up: 150, shift: 250, blind_up: 50, blind_shift: 50, blind_wide: 50 }), m);
+        const low = place({ blind_high: -190, blind_apart: 700, blind_side: 20 });
+        assert.deepStrictEqual([low.xl, low.xr, low.y], [70, 770, 430]);
+        for (const blind_high of [-220, 220]) for (const blind_side of [-340, 0, 340]) for (const blind_apart of [60, 760]) for (const blind_scale of [50, 200]) for (const blind_look of ['triangle', 'bar']) {
+            const q = place({ blind_high, blind_side, blind_apart, blind_scale, blind_look });
+            assert.ok(q.xl - q.w / 2 >= -0.5 && q.xr + q.w / 2 <= 800.5 && q.y - q.h / 2 >= 0 && q.y + q.h / 2 <= 480 && q.xl < q.xr, JSON.stringify(q));
+        }
     });
 
     await test('запас хода: бензин и электричество вместе, мили, нет данных; снежинка и A у нижней строки', async () => {
@@ -970,6 +1008,7 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(app.settings.find((s) => s.key === 'bottom').options.map((o) => o[0]), middle.ROWS);
         const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8')), names = comp.files.map((f) => f.path);
         fs.readdirSync(TOOL).filter((f) => /\.(js|json)$/.test(f) && f !== 'component.json').forEach((f) => assert.ok(names.includes(f), f + ' is not installed'));
+        ['layout.js', 'fuel.js', 'config.js'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(TOOL, f), 'utf8'), f + ' is the same file in the program (its picture of the HUD)'));
         const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
         assert.strictEqual(store.find((c) => c.id === 'vr_hud_turn').requires['vr-hud-turn'], comp.version);
         assert.strictEqual(store.find((c) => c.id === 'vr-hud-turn').description, comp.description);

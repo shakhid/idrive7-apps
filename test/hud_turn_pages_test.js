@@ -1,0 +1,178 @@
+'use strict';
+/**
+ * test/hud_turn_pages_test.js - the drawn screen of HUD Signals (screen.js, pages.js and what it loads): every tab in both languages,
+ * every setting reachable, the picture of the HUD follows a change at once, and a closed screen costs nothing: no frame, no
+ * renderer, no page in memory.
+ */
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..'), BASE = path.join(ROOT, 'third_party', 'asloocod-mgu-apps'), APP = path.join(BASE, 'apps', 'vr_hud_turn');
+const spec = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
+const S = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hud_pages_')));
+const copy = (from, to) => { fs.mkdirSync(to); fs.readdirSync(from).forEach((f) => { const a = path.join(from, f), b = path.join(to, f); if (fs.statSync(a).isDirectory()) copy(a, b); else fs.copyFileSync(a, b); }); };
+const drop = (dir) => { fs.readdirSync(dir).forEach((f) => { const a = path.join(dir, f); if (fs.statSync(a).isDirectory()) drop(a); else fs.unlinkSync(a); }); fs.rmdirSync(dir); };
+process.on('exit', () => drop(S));
+fs.readdirSync(APP).filter((f) => /\.js$/.test(f)).forEach((f) => fs.copyFileSync(path.join(APP, f), path.join(S, f)));
+copy(path.join(BASE, 'kit', 'runtime'), path.join(S, 'kit'));
+
+let passed = 0;
+async function test(name, fn) {
+    try { await fn(); passed++; console.log('ok   ' + name); } catch (e) { console.error('FAIL ' + name + '\n' + (e && e.stack || e)); process.exitCode = 1; }
+}
+const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+let lang = 'en';
+require(path.join(S, 'kit', 'i18n')).getLanguage = () => lang;                // before the pages take it
+const record = require(path.join(S, 'kit', 'record')), themes = require(path.join(S, 'kit', 'themes'));
+const { Recorder } = record;
+const { createScreen, forget, CLOSE_MS } = require(path.join(S, 'screen'));
+const { wireMenu } = require(path.join(S, 'menu'));
+const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
+const PAGE_FILES = eval(/const PAGE_FILES = (\[[^\]]*\])/.exec(main)[1]).map((f) => path.join(S, f + '.js'));
+
+const TABS = ['arrows', 'middle', 'fuel', 'blind', 'settings', 'log'];
+function make(over, replies) {
+    const r = { cfg: {}, warns: [], frames: 0, modes: [], ls: [], opened: [], sent: [], clicks: {}, gcs: 0 };
+    spec.settings.forEach((s) => { r.cfg[s.key] = s.default; });
+    Object.assign(r.cfg, over);
+    const d = r.d = { focusKey: null, sheet: null, gpu: null, keepTimer: null, last: 1, recorders: new Map([[1, 1]]), own: () => !!d.gpu, active: () => !!d.gpu, _focus() {},
+        _mode() { r.modes.push(process.env.MGU_RENDERER); d.gpu = process.env.MGU_RENDERER === 'auto' && !r.noGpu ? {} : null; },
+        openSheet(s) { r.sheet = s; return true; } };
+    const ui = { image: () => { r.frames++; return Promise.resolve(); }, onClick: (n, f) => { r.clicks[n] = f; }, open: (n) => r.opened.push(n), text: () => {}, visible: () => {}, _invalidate() { r.invalid = true; } };
+    const settings = { schema: spec.settings, get: (k) => r.cfg[k], set(k, v) { r.cfg[k] = v; r.ls.forEach((f) => f(k, v)); }, onChange: (f) => r.ls.push(f),
+        shown: (s) => !s.hidden && Object.keys(s.when || {}).every((k) => s.when[k].indexOf(r.cfg[k]) >= 0) };
+    const log = { info() {}, warn: (m) => r.warns.push(m), error: (m) => r.warns.push(m) };
+    const ctx = { ui, display: d, spec, settings, log, theme: () => themes.theme(), onTab(f) { r.tab = f; }, onTap(f) { r.tap = f; }, onLayout(f) { r.layout = f; }, hideButton() {},
+        canvas: () => (r.cv = new Recorder(1600, 520, {})) };
+    r.menu = wireMenu({ ui, settings, log, setTimeout, clearTimeout, changed: () => { if (r.screen) r.screen.later(); },
+        request: (l) => { r.sent.push(l); return Promise.resolve((replies || {})[l] || (l === 'state' ? 'off' : l === 'rec status' ? 'rec off 0 0' : 'ok normal')); } });
+    r.screen = createScreen({ ctx, menu: r.menu, load: r.load || (() => (r.broken ? require(path.join(S, 'nothing')) : require(path.join(S, 'pages')))), failed: () => r.opened.push('MENU'),
+        unload: () => { forget(PAGE_FILES, require.cache); record.drop(); }, gc: () => { r.gcs++; } });
+    r.look = () => { r.targets = r.cv.targets; r.keys = r.targets.map((t) => t.key); return r.keys; };
+    r.go = (tab) => { r.screen.go(tab); return r.look(); };
+    r.press = (key) => { const t = r.targets.find((x) => x.key === key); assert.ok(t, 'on the page: ' + key + ' in ' + r.keys); t.run(); };
+    r.words = () => Buffer.from(r.cv.words().slice().buffer).toString('base64');
+    return r;
+}
+const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
+
+(async () => {
+    process.env.MGU_RENDERER = 'software';
+
+    await test('every tab is drawn with any choice, in English and in Russian, and its fields are inside the picture, none over another', async () => {
+        const choices = [{}, { fuel: true, bottom: 'petrol' }, { blind: false, ghost: 'off' }, { top: 'off', bottom: 'off', fuel: true, fuel_look: 'pump' }, { blind_place: 'free', blind_look: 'bar', text_color: 'arrows', color: 'violet' },
+            { top: 'range', bottom: 'electric', layout: 'one', top_scale: 160, bottom_scale: 160, up: -120, shift: 250, fuel: true, fuel_look: 'cluster', fuel_long: 200, fuel_thick: 200 }]
+            .concat(spec.settings.find((s) => s.key === 'text_level').options.map((o) => ({ text_level: o[0], bottom: 'average', fuel: true, fuel_look: 'pointer', color: 'white' })));
+        for (const l of ['en', 'ru']) {
+            lang = l;
+            for (const c of choices) {
+                const r = make(c); r.screen.show();
+                TABS.forEach((tab) => (tab === 'settings' ? ['arrows', 'rows', 'text', 'fuel', 'blind', 'about'] : [null]).forEach((section) => {
+                    r.screen.state.section = section; r.go(tab);
+                    const what = l + ' ' + tab + ' ' + section + ' ' + JSON.stringify(c);
+                    assert.strictEqual(new Set(r.keys).size, r.keys.length, 'one key, one field ' + what);
+                    r.targets.forEach((t, i) => {
+                        assert.ok(t.x >= 0 && t.y >= 38 && t.x + t.w <= 1600 && t.y + t.h <= 520, what + ' ' + t.key);
+                        r.targets.slice(i + 1).forEach((q) => assert.ok(t.x + t.w <= q.x + 0.01 || q.x + q.w <= t.x + 0.01 || t.y + t.h <= q.y + 0.01 || q.y + q.h <= t.y + 0.01, what + ': ' + t.key + ' over ' + q.key));
+                    });
+                }));
+                assert.deepStrictEqual(r.warns, []);
+                r.screen.hide();
+            }
+        }
+        lang = 'en';
+    });
+
+    await test('every setting is in the list of "Settings" once, and on the page of its own', () => {
+        const { SECTIONS } = require(path.join(S, 'pagesettings'));
+        assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').sort(), spec.settings.filter((s) => !s.hidden && s.key !== 'lang').map((s) => s.key).sort());
+        const on = new Set();
+        [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'pump' }, { blind_place: 'free' }].forEach((c) => {
+            const r = make(c); r.screen.show();
+            ['arrows', 'middle', 'fuel', 'blind'].forEach((tab) => r.go(tab).forEach((k) => on.add(k)));
+            r.screen.hide();
+        });
+        const has = Array.from(on);
+        spec.settings.filter((s) => !s.hidden && s.key !== 'lang').forEach((s) => assert.ok(has.some((k) => k === s.key || k === s.key + '1' || k.indexOf(s.key + ':') === 0 || k.indexOf(s.key + '=') === 0), s.key + ' in ' + has.join(' ')));
+    });
+
+    await test('the picture follows a change at once: colour, place, size, look', async () => {
+        const r = make({ bottom: 'petrol', fuel: true }); r.screen.show(); r.go('arrows');
+        for (const [k, v] of [['color', 'orange'], ['up', 60], ['shift', 100], ['scale', 160], ['ghost_brightness', 100], ['fuel_look', 'blocks'], ['text_level', 'under'], ['top_scale', 150]]) {
+            const was = r.words(), n = r.frames;
+            r.cfg[k] = v; r.ls.forEach((f) => f(k, v));
+            await wait(15);
+            assert.ok(r.frames > n && r.words() !== was, k);
+        }
+        assert.deepStrictEqual(r.warns, []); r.screen.hide();
+    });
+
+    await test('+ and –: one step, "Auto" goes on from the size there is, the ends hold; a list opens and sets', () => {
+        const r = make({}); r.screen.show(); r.go('arrows');
+        r.press('up1'); assert.strictEqual(r.cfg.up, 10); r.press('up-1'); r.press('up-1'); assert.strictEqual(r.cfg.up, -10);
+        for (let i = 0; i < 60; i++) r.press('up1');
+        assert.strictEqual(r.cfg.up, Math.max.apply(null, spec.settings.find((s) => s.key === 'up').steps));
+        r.press('scale1'); assert.ok(r.cfg.scale > 100 && r.cfg.scale <= 200, String(r.cfg.scale));
+        r.press('gap-1'); assert.ok(r.cfg.gap > 0, String(r.cfg.gap));
+        r.press('ghost'); assert.ok(r.sheet); r.screen.hide();
+    });
+
+    await test('the buttons do what those of the car\'s menu do: show, log, reset on a second press', async () => {
+        const r = make({ up: 50 }, { share: 'share http://1.2.3.4:8471/', toggle: 'ok normal' }); r.screen.show(); r.go('arrows'); await wait(5);
+        r.press('show'); await wait(5); assert.ok(r.sent.indexOf('toggle') >= 0 && r.menu.isShown());
+        assert.strictEqual(r.menu.showText(), 'Remove from HUD');
+        r.go('log'); r.press('rec:share'); await wait(5); assert.strictEqual(r.menu.status().url, 'http://1.2.3.4:8471/'); assert.strictEqual(r.menu.recording(), -1);
+        r.screen.state.section = 'about'; r.go('settings');
+        r.press('reset'); assert.strictEqual(r.cfg.up, 50); assert.ok(r.menu.armed());
+        r.press('reset'); assert.strictEqual(r.cfg.up, 0); assert.ok(!r.menu.armed());
+        r.screen.hide();
+    });
+
+    await test('closed: no renderer, no frame, no timer, and the pages, fonts and pictures are let go; it opens again where it was', async () => {
+        await wait(CLOSE_MS + 100);                                          // the screens of the tests above
+        process.env.MGU_RENDERER = 'software';
+        const inside = () => PAGE_FILES.filter((f) => require.cache[f]).length;
+        const r = make({});
+        r.cfg.up = 20; r.ls.forEach((f) => f('up', 20)); await wait(50);
+        assert.deepStrictEqual([r.frames, r.modes, inside()], [0, [], 0], 'never opened');
+        r.screen.show(); assert.deepStrictEqual([r.modes, r.frames, inside()], [['auto'], 1, PAGE_FILES.length]);
+        r.screen.go('fuel');
+        for (let i = 0; i < 50; i++) r.ls.forEach((f) => f('up', i));
+        await wait(50); assert.strictEqual(r.frames, 3, 'fifty changes, one frame');
+        await wait(2100); assert.ok(r.frames >= 4 && r.frames <= 6, 'the sign of life, once a second: ' + r.frames);
+        r.d.keepTimer = setInterval(() => {}, 1000);
+        r.screen.hide(); r.ls.forEach((f) => f('up', 1));
+        await wait(CLOSE_MS - 500); r.screen.show(); assert.deepStrictEqual(r.modes, ['auto'], 'opened again at once: the same connection'); r.screen.hide();
+        const n = r.frames; await wait(CLOSE_MS + 200);
+        assert.deepStrictEqual([r.frames, r.modes, r.d.keepTimer, r.d.last, r.d.recorders.size, r.invalid, r.gcs, inside()], [n, ['auto', 'software'], null, null, 0, true, 1, 0]);
+        Object.keys(require.cache).forEach((k) => require.cache[k].children.forEach((c) => assert.ok(PAGE_FILES.indexOf(c.filename) < 0, k + ' still holds ' + c.filename)));
+        r.ls.forEach((f) => f('up', 5)); r.tap(5, 5); r.tab(1); await wait(50); assert.strictEqual(r.frames, n);
+        r.screen.show(); assert.strictEqual(r.screen.state.tab, 'fuel'); assert.strictEqual(r.frames, n + 1);
+        await close(r); assert.deepStrictEqual(r.warns, []);
+    });
+
+    await test('without the renderer a frame comes a little later and seldom; pages that do not load: the car\'s own menu', async () => {
+        const r = make({}); r.noGpu = true; r.screen.show(); assert.strictEqual(r.frames, 0);
+        await wait(800); assert.strictEqual(r.frames, 1);
+        for (let i = 0; i < 10; i++) { r.ls.forEach((f) => f('up', i)); await wait(20); }
+        assert.strictEqual(r.frames, 1); await wait(1500); assert.strictEqual(r.frames, 2); await close(r);
+        const b = make({}); b.broken = true; b.screen.show(); assert.deepStrictEqual([b.opened, b.frames, b.screen.visible()], [['MENU'], 0, false]);
+    });
+
+    await test('main.js: the renderer off before the kit, the pages only when the screen opens; nothing newer than the car\'s Node 8', () => {
+        assert.ok(main.indexOf("process.env.MGU_RENDERER = 'software'") < main.indexOf("require('./kit/mgu')"));
+        assert.ok(/load: \(\) => require\('\.\/pages'\)/.test(main)); assert.strictEqual(main.match(/require\('\.\/pages'\)/g).length, 1);
+        assert.ok(!/noexpose/.test(main), 'switched off again, the next collection stops the program (checked on Node 8)');
+        const used = new Set(); const look = (f) => { if (used.has(f)) return; used.add(f); (fs.readFileSync(path.join(APP, f + '.js'), 'utf8').match(/require\('\.\/([a-z]+)'\)/g) || []).forEach((q) => look(/\.\/([a-z]+)/.exec(q)[1])); };
+        look('pages'); used.delete('request');
+        assert.deepStrictEqual(Array.from(used).sort(), PAGE_FILES.map((f) => path.basename(f, '.js')).sort(), 'every page file is forgotten when the screen closes');
+        fs.readdirSync(APP).filter((f) => /\.js$/.test(f)).forEach((f) => {
+            const s = fs.readFileSync(path.join(APP, f), 'utf8');
+            [/\?\.[a-z([]/i, /\?\?/, /catch \{/, /\{ ?\.\.\.(?!args)/, /\.flat(Map)?\(/, /fromEntries|matchAll|replaceAll|\.at\(/, /[^\w.#]\d[\d_]*n\b/].forEach((re) => assert.ok(!re.test(s), f + ' ' + re));
+        });
+    });
+    console.log(passed + ' passed' + (process.exitCode ? ', FAILED' : ''));
+    process.exit(process.exitCode || 0);
+})();

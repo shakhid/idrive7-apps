@@ -45,4 +45,7 @@ function measure(f, s) {
     return w;
 }
 
-module.exports = { get, measure };
+/** idrive7-ru: every atlas read so far forgotten (they are read again when needed): an app whose screen is closed */
+function drop() { Object.keys(families).forEach((k) => { delete families[k]; }); }
+
+module.exports = { get, measure, drop };
