@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel" and "Blind spot". All the settings of a
+ * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel", "Blind spot" and "Extra". All the settings of a
  * page are on it at once; one that does nothing now (a gauge's length with the fuel level off) is pale.
  */
 const D = require('./draw');
@@ -79,6 +79,9 @@ function tile(cv, p, key, value, x, y, w, h, name, on, body) {
     D.text(cv, name, x + w / 2, y + h - 12, 22, sel ? '#ffffff' : '#c3cad4', { a: 'center', max: w - 20 });
     if (on) cv.target(x, y, w, h, () => p.set(key, value), k, 6);
 }
+const textColors = (cv, p, key, y0) => swatches(cv, p, key, TEXT_COLORS, C1 + 140, y0, 52, 56, (x, y, name, c) => {
+    if (name === 'arrows') { arrowAt(cv, x - 11, y, 17, -1, c); arrowAt(cv, x + 11, y, 17, 1, c); } else D.text(cv, '12', x, y + 9, 26, c, { a: 'center', bold: true });
+});
 const rule = (cv, y) => cv.fillRect(C1, y, PW - 36, 1, C.line);
 
 function arrows(cv, p) {
@@ -102,9 +105,7 @@ function middle(cv, p) {
     });
     rule(cv, 206);
     D.text(cv, p.label('text_color'), C1, 248, 24, C.text, { max: 132 });
-    swatches(cv, p, 'text_color', TEXT_COLORS, C1 + 140, 217, 52, 56, (x, y, name, c) => {
-        if (name === 'arrows') { arrowAt(cv, x - 11, y, 17, -1, c); arrowAt(cv, x + 11, y, 17, 1, c); } else D.text(cv, '12', x, y + 9, 26, c, { a: 'center', bold: true });
-    });
+    textColors(cv, p, 'text_color', 217);
     rule(cv, 272);
     column(cv, p, C1, 284, 56, ['layout', 'text_level', 'middle_when', 'text_brightness']);
     column(cv, p, C2, 284, 56, ['range_icon', 'frost', 'hold', 'fuel_room']);
@@ -142,4 +143,24 @@ function blind(cv, p) {
     column(cv, p, C2, 282, 76, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness']);
 }
 
-module.exports = { arrows, middle, fuel, blind, COLORS, TEXT_COLORS };
+/* three places, each with what stands there now over its list */
+function extra(cv, p) {
+    picture(cv, p);
+    D.panel(cv, PX, 44, PW, 468, tr('Extra', 'Дополнительно'));
+    const dark = '#05070a';
+    ['extra_1', 'extra_2', 'extra_3'].forEach((key, i) => {
+        const x = C1 + i * 292, y = 100, w = 280, id = p.get(key);
+        cv.roundRect(x, y, w, 72, 6, dark);
+        cv.strokeRoundRect(x, y, w, 72, 6, 1.2, C.edge);
+        if (id !== 'off') hud.item(cv, { x: x + 14, y: y + 6, w: w - 28, h: 60, dark }, p.app(), id); else D.text(cv, String(i + 1), x + w / 2, y + 47, 30, C.dim, { a: 'center' });
+        D.field(cv, { x, y: y + 80, w, h: 44, value: p.name(key), on: p.on(key), none: id === 'off', size: 23 });
+        cv.target(x, y, w, 124, () => p.choose(key), key, 6);
+    });
+    D.text(cv, p.label('extra_color'), C1, 272, 24, C.text, { max: 132 });
+    textColors(cv, p, 'extra_color', 241);
+    rule(cv, 299);
+    column(cv, p, C1, 312, 66, ['extra_layout', 'extra_up', 'extra_shift']);
+    column(cv, p, C2, 312, 66, ['extra_clear', 'extra_scale', 'extra_brightness']);
+}
+
+module.exports = { extra, arrows, middle, fuel, blind, COLORS, TEXT_COLORS };

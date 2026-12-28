@@ -25,7 +25,7 @@ const SEP = ' · ', SPACE = 0.25;
 
 /* how wide the signs of glyphs.json are (a test compares), so that whoever only lays the lines out does not load the glyphs */
 const WIDE = {
-    bold: { size: 64, w: { '0': 30.59, '1': 30.59, '2': 30.59, '3': 30.59, '4': 30.59, '5': 30.59, '6': 30.59, '7': 30.59, '8': 30.59, '9': 30.59, ':': 15.61, '+': 30.59, '–': 27.64, '°': 20.48, '·': 15.61, 'A': 37.56, 'k': 31.3, 'm': 49.59, 'i': 17.22, '.': 15.61, 'l': 18.17, 'л': 37.04, 'к': 32.51, 'м': 45.04 } },
+    bold: { size: 64, w: { '0': 30.59, '1': 30.59, '2': 30.59, '3': 30.59, '4': 30.59, '5': 30.59, '6': 30.59, '7': 30.59, '8': 30.59, '9': 30.59, ':': 15.61, '+': 30.59, '–': 27.64, '°': 20.48, '·': 15.61, 'A': 37.56, 'k': 31.3, 'm': 49.59, 'i': 17.22, '.': 15.61, 'l': 18.17, 'л': 37.04, 'к': 32.51, 'м': 45.04, 'C': 34.94, '%': 49.22 } },
     regular: { size: 44, w: { '0': 21.03, '1': 21.03, '2': 21.03, '3': 21.03, '4': 21.03, '5': 21.03, '6': 21.03, '7': 21.03, '8': 21.03, '9': 21.03, '+': 21.03, '–': 18.7, '°': 12.89, ':': 9.91, 'k': 19.23, 'm': 33.12, 'i': 10.2, '.': 9.91, 'l': 10.69, 'л': 23.63, 'к': 20.51, 'м': 29.13 } },
 };
 
@@ -232,4 +232,4 @@ function place(app, view) {
     };
 }
 
-module.exports = { IW, IH, ROWS, LEVELS, FROST_C, LINE_MAX, CAP, ICONS, WIDE, tempText, viewOf, widthOf, linesOf, place, textWidth, iconOf, iconH, flakeR, ringR, clamp01 };
+module.exports = { inBox, rangeText, useText, IW, IH, ROWS, LEVELS, FROST_C, LINE_MAX, CAP, ICONS, WIDE, tempText, viewOf, widthOf, linesOf, place, textWidth, iconOf, iconH, flakeR, ringR, clamp01 };

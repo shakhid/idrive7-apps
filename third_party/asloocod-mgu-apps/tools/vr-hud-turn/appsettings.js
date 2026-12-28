@@ -9,6 +9,7 @@ const path = require('path');
 
 const { LOOKS } = require('./fuel');
 const { LEVELS } = require('./layout');
+const { ITEMS } = require('./extras');
 
 const APP_ID = 'vr_hud_turn';
 const OAP_ROOT = '/var/opt/public/oap';
@@ -63,6 +64,16 @@ const KEYS = {
     blind_apart: [isInt(60, 760), 480], // px between the two marks
     blind_scale: [isInt(50, 200), 100],         // %
     blind_brightness: [isInt(10, 100), 100],    // %
+    extra_1: [(v) => ITEMS.indexOf(v) >= 0, 'off'],     // the group of up to three items at a place of its own (extras.js)
+    extra_2: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
+    extra_3: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
+    extra_layout: [(v) => v === 'row' || v === 'column', 'row'],
+    extra_clear: [isBool, true],        // black behind it: no map there
+    extra_up: [isInt(-220, 220), -80],  // px, its middle from the HUD's centre
+    extra_shift: [isInt(-340, 340), 0],
+    extra_scale: [isInt(50, 200), 100],         // %
+    extra_brightness: [isInt(10, 100), 100],    // %
+    extra_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0, 'white'],
 };
 
 /* { dir, gid } of the installed app named appId under oapRoot, or null */

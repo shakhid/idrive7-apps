@@ -1,0 +1,91 @@
+'use strict';
+/*
+ * extradraw.js - the picture of the group of extra items (extras.js says what stands where), RGBA, w x h, drawn with middle.js's own
+ * strokes. With extra_clear the ground behind the group is solid black instead of see-through: black is nothing on the glass, so
+ * whatever lies under this picture on the HUD (a map of another app) is not seen there.
+ */
+const { palette, paint } = require('./middle');
+const { CAP, ICONS: SIGNS, iconOf, flakeR, ringR, clamp01 } = require('./layout');
+const { CABIN, ICONS } = require('./extras');
+const fuel = require('./fuel');
+
+function putRing(px, cx, cy, r0, r1, rgb) {
+    for (let y = Math.floor(cy - r1 - 1); y <= cy + r1 + 1; y++) {
+        for (let x = Math.floor(cx - r1 - 1); x <= cx + r1 + 1; x++) {
+            const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+            paint.put(px, x, y, rgb, clamp01(r1 + 0.5 - d) * (r0 > 0 ? clamp01(d - r0 + 0.5) : 1));
+        }
+    }
+}
+function putCabin(px, x, y, h, rgb) {
+    const bar = (a, b, t) => paint.putBar(px, x + a[0] * h, y + a[1] * h, x + b[0] * h, y + b[1] * h, t * h, rgb), T = CABIN.tube, B = CABIN.bulb;
+    CABIN.paths.forEach((p) => p.slice(1).forEach((q, i) => bar(p[i], q, CABIN.line)));
+    CABIN.wheels.forEach((w) => putRing(px, x + w[0] * h, y + w[1] * h, CABIN.wheel[0] * h, CABIN.wheel[1] * h, rgb));
+    bar([T[0], T[1] + T[2]], [T[0], T[3]], 2 * T[2]);
+    putRing(px, x + T[0] * h, y + B[0] * h, 0, B[1] * h, rgb);
+}
+
+/* the icons of the last picture: a value that changes does not change its icon, and that is most of the work. paint draws it at (x, y) of
+ * a small picture of its own; what is kept is how much of each pixel it covers */
+let kept = {};
+function stamp(px, next, id, x, y, w, h, rgb, paint1) {
+    const x0 = Math.floor(x) - 1, y0 = Math.floor(y) - 1, fx = x - x0, fy = y - y0, key = [id, fx.toFixed(2), fy.toFixed(2), w.toFixed(2), h.toFixed(2)].join(' ');
+    let q = kept[key];
+    if (!q) {
+        const s = Buffer.alloc((Math.ceil(w) + 4) * (Math.ceil(h) + 4) * 4), W = s.w = Math.ceil(w) + 4;
+        s.h = Math.ceil(h) + 4;
+        paint1(s, fx, fy);
+        q = { w: W, a: Buffer.alloc(s.length / 4) };
+        for (let i = 0; i < q.a.length; i++) q.a[i] = s[i * 4 + 3];
+    }
+    next[key] = q;
+    for (let i = 0; i < q.a.length; i++) if (q.a[i]) paint.put(px, x0 + i % q.w, y0 + Math.floor(i / q.w), rgb, q.a[i] / 255);
+}
+
+/* one picture at a time, its memory used again (the client copies it) */
+let sheet = null;
+function blank(w, h) {
+    if (sheet && sheet.w === w && sheet.h === h) return sheet.fill(0);
+    sheet = Buffer.alloc(w * h * 4);
+    sheet.w = w; sheet.h = h;
+    return sheet;
+}
+
+/* black under the picture inside b, its corners rounded */
+function clear(px, b, r) {
+    for (let y = Math.max(0, Math.floor(b.y0)); y < Math.min(px.h, b.y1); y++) {
+        for (let x = Math.max(0, Math.floor(b.x0)); x < Math.min(px.w, b.x1); x++) {
+            const dx = Math.max(b.x0 + r - x - 0.5, x + 0.5 - b.x1 + r, 0), dy = Math.max(b.y0 + r - y - 0.5, y + 0.5 - b.y1 + r, 0);
+            const under = clamp01(r + 0.5 - Math.hypot(dx, dy)), i = (y * px.w + x) * 4, a = px[i + 3] / 255, all = a + under * (1 - a);
+            if (all <= a) continue;
+            for (let c = 0; c < 3; c++) px[i + c] = Math.round(px[i + c] * a / all);
+            px[i + 3] = Math.round(all * 255);
+        }
+    }
+}
+
+/* at: { dx, dy } as middle.js draw(); arrows: the arrows' colour */
+function draw(app, view, w, h, at, arrows) {
+    const px = blank(w, h), next = {}, col = palette(app.extra_color, app.extra_brightness, arrows), S = view.S, cx = w / 2 + at.dx, cy = h / 2 + at.dy;
+    view.parts.forEach((p) => {
+        const x = cx + p.x, mid = cy + p.mid, y = mid - p.ih / 2, main = p.cold ? col.ice : col.text, low = p.level <= fuel.LOW ? col.red : col.text;
+        const icon = (name, rgb, draw1) => stamp(px, next, name, x, y, p.iw, p.ih, rgb, draw1), W1 = [1, 1, 1];
+        if (p.text) paint.putText(px, p.text, cx + p.tx, Math.round(mid + S * CAP / 2), S, main, 'bold');
+        if (p.gauge) {
+            const g = p.gauge, k = p.k;
+            paint.putGauge(px, { w: g.w * k, h: g.h * k, label: g.label * k, labels: (g.labels || []).map((l) => [l[0], l[1] * k, l[2] * k]), at: (a, b) => g.at(a / k, b / k) }, x, y, col);
+        } else if (p.id === 'hold') paint.putHold(px, x + p.iw / 2, mid, ringR(S), col.hold);
+        else if (p.cold) paint.putFlake(px, x + p.iw / 2, mid, flakeR(S), col.ice);
+        else if (p.id === 'average') paint.putAvg(px, x + p.iw / 2, mid, S, col.text);
+        else if (p.id === 'cabin') icon('cabin', col.text, (s, a, b) => putCabin(s, a, b, p.ih, W1));
+        else if (p.id === 'gauge' || p.id === 'litres') icon('pump' + p.level, low, (s, a, b) => paint.putIcon(s, iconOf({ look: 'pump', fuel: p.level }, 'petrol'), a, b + p.ih / 2, p.ih, W1));
+        else if (SIGNS[p.id]) icon(p.id, col.text, (s, a, b) => paint.putIcon(s, SIGNS[p.id], a, b + p.ih / 2, p.ih, W1));
+        else if (ICONS[p.id]) icon(p.id === 'soc' ? 'soc' + p.level : p.id, col.text, (s, a, b) => paint.putIcon(s, { w: ICONS[p.id].w, on: p.id === 'soc' ? ICONS.soc.on(p.level) : ICONS[p.id].on }, a, b + p.ih / 2, p.ih, W1));
+    });
+    kept = next;
+    const b = view.box, pad = view.pad;
+    if (app.extra_clear !== false) clear(px, { x0: cx + b.x0 - pad, y0: cy + b.y0 - pad, x1: cx + b.x1 + pad, y1: cy + b.y1 + pad }, pad);
+    return px;
+}
+
+module.exports = { draw };

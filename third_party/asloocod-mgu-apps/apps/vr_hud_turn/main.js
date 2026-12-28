@@ -1,12 +1,13 @@
 'use strict';
 /*
  * vr_hud_turn - the iDrive app of HUD Signals: where the arrows stand (higher / lower, the pair left / right, the gap
- * between them, size), what is between them, the fuel level and the blind spot marks, as kit settings, saved in this app's
+ * between them, size), what is between them, the fuel level, the blind spot marks and up to three extra items, as kit settings, saved in this app's
  * data/settings.json, where the vr-hud-turn service reads them.
  *
  * The screen (0.3.0): drawn pages in the look of BMW M with a picture of the HUD that follows every change (pages.js; screen.js loads them when
  * the screen opens and lets everything go when it is closed). Its "Settings" button, there without the GPU renderer
- * (idrive7-renderd, installed with the app), opens the car's own menu with every setting (MENU: the whole app up to 0.2.9).
+ * (idrive7-renderd, installed with the app), opens the car's own menu with every setting (MENU: the whole app up to 0.2.9) but the extra items': an
+ * app may bring 1024 strings, and their lists would not fit.
  *
  * Every change and "Show on HUD" ask the service to light both arrows (standing only) until a turn signal, a second
  * press or driving off, so the new place is seen at once (menu.js). "Start / Stop log recording" and "Send log to phone":
@@ -33,7 +34,7 @@ const LANGUAGE_MS = 60000;
 moveOldSettings(path.resolve(__dirname, '..', '..', 'data', 'settings.json'), fs);
 
 /* what pages.js loads; forgotten when the screen is closed */
-const PAGE_FILES = ['pages', 'pagetabs', 'pagesettings', 'draw', 'hudview', 'layout', 'fuel', 'config'].map((f) => path.join(__dirname, f + '.js'));
+const PAGE_FILES = ['pages', 'pagetabs', 'pagesettings', 'draw', 'hudview', 'layout', 'extras', 'fuel', 'config'].map((f) => path.join(__dirname, f + '.js'));
 /* the memory of a closed screen given back at once: Node by itself would keep it for hours. One run of a few ms */
 function collect() {
     v8.setFlagsFromString('--expose_gc');

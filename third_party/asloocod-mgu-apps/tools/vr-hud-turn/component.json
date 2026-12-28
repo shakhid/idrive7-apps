@@ -59,6 +59,16 @@
       "mode": "0644"
     },
     {
+      "path": "extradraw.js",
+      "from": "extradraw.js",
+      "mode": "0644"
+    },
+    {
+      "path": "extras.js",
+      "from": "extras.js",
+      "mode": "0644"
+    },
+    {
       "path": "fuel.js",
       "from": "fuel.js",
       "mode": "0644"

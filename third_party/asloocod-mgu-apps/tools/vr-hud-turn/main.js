@@ -15,6 +15,8 @@
  *   StandStillFunction -> the time, the outside temperature and Auto Hold between the arrows (cardata.js, middle.js):
  *   a picture of its own, always there or with the arrows only (the app's settings); each optional
  *   KombiIF statusRangeTankStatus, statusBordcomputerAverage -> the range, the fuel level and the consumption there too
+ *   the extra items at a place of their own (extras.js): the same values, and the cabin's temperature and the two batteries'
+ *   charge, each subscribed to only once it is chosen
  *   the car's lane change warning -> a mark beside the arrows while a car is in the blind spot (blindspot.js), with or
  *   without a turn signal
  *   the app's "rec start / stop" -> every event into record.log (recorder.js); "share" -> a page on the car's hotspot
@@ -32,6 +34,8 @@ const { shader } = require('./arrow');
 const { createHud, middlePlace } = require('./hud');
 const middle = require('./middle');
 const cardata = require('./cardata');
+const extras = require('./extras');
+const extradraw = require('./extradraw');
 const { createSomeip } = require('./someip');
 const { createDiagRead } = require('./diagread');
 const { createBlindSpot } = require('./blindspot');
@@ -95,12 +99,14 @@ async function run(deps) {
     const clock = cardata.createClock(now, deps.wall || Date.now);
     const range = cardata.createRange();
     let average = null;
+    const own = { cabin: null, soc: null, aux: null }, watched = {};      // cardata.js EXTRA
+    let lastExtra = '';
     let outside = null, hold = null, midTimer = null, kombi = null, clockRead = 0, lastMiddle = '';
     const showing = (t) => t < showUntil && blinker.direction() === 'none';
 
     const middleData = (t) => ({ clock: clock.text(), outside: outside && t - outside.at < cardata.TEMP_MS ? outside.c : null,
         range: range.value(), petrol: range.petrol(), electric: range.electric(), litres: range.litres(), average,
-        hold: hold === 'holding' });
+        hold: hold === 'holding', cabin: own.cabin, soc: own.soc, aux: own.aux });
 
     /* the picture between the arrows, centred on the pair p; with the arrows only: while a turn signal or "show" is on */
     function placeMiddle(t, p) {
@@ -119,11 +125,26 @@ async function run(deps) {
         }
     }
 
+    /* the extra items, all the time (the app's settings) */
+    function placeExtras(t) {
+        const ids = extras.on(app), view = ids.length ? extras.viewOf(app, middleData(t)) : null;
+        if (view) {
+            const arrows = config.baseColor(cfg, app);
+            const key = JSON.stringify([view.S, view.parts.map((p) => [p.id, p.text, p.cold, p.level, p.x, p.mid]), app.extra_color, app.extra_brightness, app.extra_clear, app.fuel_look, app.fuel_long, app.fuel_thick, arrows]);
+            hud.setExtra({ cx: view.cx, cy: view.cy, w: view.w, h: view.h, key, draw: (w, h, at) => extradraw.draw(app, view, w, h, at, arrows) });
+        } else hud.setExtra(null, !ids.length);
+        const text = view ? view.parts.map((p) => p.id).join(' ') + ' at ' + view.cx + ',' + view.cy : 'nothing';
+        if (text !== lastExtra) {
+            if (lastExtra || view) log('extra: ' + text);
+            lastExtra = text;
+        }
+    }
+
     /* the next minute or the end of the temperature, whichever is first; not at all with the middle off */
     function armMiddle(t) {
         if (midTimer !== null) deps.clearTimeout(midTimer);
         midTimer = null;
-        if (!middle.widthOf(app, middleData(t))) return;
+        if (!middle.widthOf(app, middleData(t)) && !extras.on(app).length) return;
         const left = outside ? outside.at + cardata.TEMP_MS - t : 0;
         const waits = [clock.untilMinute(), left > 0 ? left : null].filter((x) => x !== null);
         if (!waits.length) return;
@@ -167,6 +188,7 @@ async function run(deps) {
         hud.setColor(rgb);
         hud.setGhostColor(config.ghostLook(app));
         placeMiddle(t, p);
+        placeExtras(t);
         armMiddle(t);
         return placeMarks(t, p);
     }
@@ -337,6 +359,7 @@ async function run(deps) {
         log('app settings ' + JSON.stringify(app));
         blind.check();
         update();
+        watchExtras();
     }
 
     function watch(iface, handlers, onAvail) {
@@ -357,6 +380,22 @@ async function run(deps) {
                 deps.setTimeout(() => { watchOptional(iface, handlers, onAvail, true); }, OPTIONAL_RETRY_MS);
             } else if (iface === KOMBI) kombi = res;
             return res;
+        });
+    }
+
+    /* what only the extra items show: subscribed to when it is chosen first, kept until the service ends */
+    function watchExtras() {
+        extras.on(app).filter((id) => cardata.EXTRA[id] && !watched[id]).forEach((id) => {
+            const q = cardata.EXTRA[id];
+            let told = false;
+            watched[id] = true;
+            const take = (v) => { if (v !== own[id]) { own[id] = v; if (extras.on(app).indexOf(id) >= 0) update(); } };
+            watchOptional(q.iface, { [q.field]: (v) => {
+                const n = q.of(v);
+                if (n === null) once('extra ' + id + ': no value in', v);
+                else if (!told) { told = true; log('extra ' + id + ': ' + JSON.stringify(v)); } else if (n !== own[id]) trace('extra ' + id + ' ' + n);
+                take(n);
+            } }, (a) => { if (!a) take(null); });
         });
     }
 
@@ -382,6 +421,7 @@ async function run(deps) {
     await watchOptional(STABILITY, { StandStillFunction: onStandStill }, (a) => { if (!a && hold !== null) { hold = null; update(); } });
     await watchOptional(LANE, { lateralCollisionAvoidanceQualifiers: blind.onStatus, requestWarningSteeringWheelExteriorMirror: blind.onMirror },
         (a) => { if (!a) blind.gone(); });
+    watchExtras();
     return { onLight, onAvailability, onSpeed, handle };
 }
 

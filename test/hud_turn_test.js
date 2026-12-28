@@ -19,6 +19,8 @@ const appsettings = require(path.join(TOOL, 'appsettings.js'));
 const arrow = require(path.join(TOOL, 'arrow.js'));
 const middle = require(path.join(TOOL, 'middle.js'));
 const cardata = require(path.join(TOOL, 'cardata.js'));
+const extras = require(path.join(TOOL, 'extras.js'));
+const extradraw = require(path.join(TOOL, 'extradraw.js'));
 const { middlePlace } = require(path.join(TOOL, 'hud.js'));
 
 const app0 = () => JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
@@ -35,14 +37,19 @@ async function rig(app, readDid) {
     const log = [];
     const sets = [];
     let visible = 0;
-    const pic = { visible: 0, x: 0, y: 0, sent: 0, px: null };
+    const pic = { visible: 0, x: 0, y: 0, sent: 0, px: null }, more = { made: 0, dropped: 0, pic: null };        // more: the extra items' picture
     let refreshed = 0;
     const client = {
         effect: (o) => { visible = o.visible; return 1; },
         uniform: (ref, name, v) => { uniforms[name] = v[0]; },
-        image: (o) => { Object.assign(pic, { iw: o.iw, ih: o.ih, visible: o.visible }); return 2; },
-        pixels: (ref, rects, px) => { assert.strictEqual(ref, 2); assert.strictEqual(px.length, pic.iw * pic.ih * 4); pic.px = px; pic.sent++; },
-        set: (ref, o) => { if (ref === 2) { Object.assign(pic, o); return; } sets.push(o); if (o.visible !== undefined) visible = o.visible; },
+        image: (o) => {
+            if (o.z === undefined) { Object.assign(pic, { iw: o.iw, ih: o.ih, visible: o.visible }); return 2; }
+            assert.ok(!more.pic && o.klass === 'overlay' && o.z === -1 && o.w === o.iw && o.h === o.ih && o.w <= 800 && o.h <= 480);
+            more.pic = { ref: 3 + more.made++, x: 0, y: 0, iw: o.iw, ih: o.ih, visible: o.visible, sent: 0 }; return more.pic.ref;
+        },
+        drop: (ref) => { assert.strictEqual(ref, more.pic.ref); more.pic = null; more.dropped++; },
+        pixels: (ref, rects, px) => { if (more.pic && ref === more.pic.ref) { assert.strictEqual(px.length, more.pic.iw * more.pic.ih * 4); more.pic.px = px; more.pic.sent++; return; } assert.strictEqual(ref, 2); assert.strictEqual(px.length, pic.iw * pic.ih * 4); pic.px = px; pic.sent++; },
+        set: (ref, o) => { if (more.pic && ref === more.pic.ref) { Object.assign(more.pic, o); return; } if (ref === 2) { Object.assign(pic, o); return; } sets.push(o); if (o.visible !== undefined) visible = o.visible; },
         on() {}, connect() {}, close() {},
     };
     const handlers = {};
@@ -73,7 +80,7 @@ async function rig(app, readDid) {
     const temp = (raw) => handlers['de.bmw.infrastructure.EnvironmentalInformation'].ExteriorTemperature({ temperatureExterior: raw });
     const hold = (raw) => handlers['de.bmw.chassis.VehicleStabilizationManagement'].StandStillFunction({ statusAutoH: raw });
     const kombi = (field, v) => handlers['de.bmw.infotainment.KombiIF'][field](v);
-    return { avail, svc, advance, light, seen, uniforms, log, handlers, sets, pic, clock, temp, hold, kombi, refreshed: () => refreshed };
+    return { more, reload: (o) => { app = Object.assign({}, app, o); return svc.handle('reload'); }, avail, svc, advance, light, seen, uniforms, log, handlers, sets, pic, clock, temp, hold, kombi, refreshed: () => refreshed };
 }
 
 const LEFT = 'DAUER_BLINKEN_LEFT_EIN'.replace('LEFT', 'LINKS');
@@ -274,7 +281,7 @@ const OFF = 'BLINKEN_AUS';
         // подписки сервиса: Light, скорость и три необязательных (часы, температура, Auto Hold); режим езды (FES) с 0.2.7 не читается
         const mj = fs.readFileSync(path.join(TOOL, 'main.js'), 'utf8');
         assert.ok(/const LIGHT = 'de\.bmw\.body\.Light'/.test(mj) && /const V2 = /.test(mj));
-        assert.ok(!/FES|drivingexcitement|require\('\.\/mode'\)/.test(mj), 'режим езды не читается');
+        assert.ok(!/FES|require\('\.\/mode'\)/.test(mj), 'режим езды не читается');
         assert.strictEqual((mj.match(/await watch\(/g) || []).length, 2);
         assert.deepStrictEqual(mj.match(/await watchOptional\(\w+/g).map((x) => x.split('(')[1]), ['KOMBI', 'ENVIRONMENT', 'STABILITY', 'LANE']);
     });
@@ -345,7 +352,7 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(menus.map((s) => [s.name, s.title, s.credits !== false]), [['MENU', 'HUD Signals', true], ['ARROWS', 'Arrows', false], ['BLIND', 'Blind spot', false], ['MIDDLE', 'Between the arrows', false], ['FUEL', 'Fuel', false], ['LOG', 'Log', false]]);
         const names = list.filter((x) => Array.isArray(x)).map((x) => x[1]);
         assert.strictEqual(new Set(names).size, names.length, 'no name twice: the kit finds a row by its name');
-        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language').sort());
+        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^extra_/.test(k)).sort(), 'the extra items are on the drawn screen only: 1024 strings are the most an app may bring');
         assert.ok(!/as now|As before/.test(JSON.stringify(app)));
         const { wireMenu } = require(path.join(APP, 'menu.js'));
         let now = 0, timers = [], replies = {}, sent = [], change = null;
@@ -857,7 +864,7 @@ const OFF = 'BLINKEN_AUS';
         const has = (k) => k !== 'displayRangeElectricVehicle';
         const generator = { generate: (db, m) => { const i = Object.keys(m.proxies)[0], a = Object.keys(m.proxies[i].attributes || {}); if (!a.every(has)) throw new Error('unknown attribute'); return { [i]: { fields: a } }; } };
         const n = oapgen.generate('c', 'd', { generator, readFileSync: () => '{}', existsSync: () => true, writeFileSync: (f, t) => { out[f] = JSON.parse(t); }, log: (l) => log.push(l) });
-        assert.strictEqual(n, 8);
+        assert.strictEqual(n, 11);
         assert.deepStrictEqual(out[path.join('d', 'de_bmw_infotainment_KombiIF.json')].fields, ['statusShowTimeDate', 'statusRangeTankStatus', 'statusBordcomputerAverage']);
         assert.strictEqual(log.length, 1);
     });
@@ -1011,6 +1018,80 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual([c.text(), c.doubtful()], ['00:00', true], 'the unit setting its clock does not move the time');
     });
 
+    /* ---- дополнительно: до трёх показаний на своём месте ---- */
+    const C2 = 'de.bmw.infotainment.climate.Climate2', EF = 'de.bmw.infotainment.drivingexcitement.Efficiencytainment2', CDS = 'de.bmw.infotainment.vehicle.CDS';
+    const ALL = { clock: '22:30', outside: 9, range: { n: 1458, unit: 'km' }, petrol: { n: 1430, unit: 'km' }, electric: { n: 28, unit: 'km' }, average: { n: 17.2, litres: true }, litres: 26, hold: true, cabin: 21.5, soc: 100, aux: 91 };
+    const extraApp = (o) => Object.assign(read({}), o);
+    const ids = (o, d) => { const v = extras.viewOf(extraApp(o), d); return v && v.parts.map((p) => p.id + (p.text ? '=' + p.text : '')); };
+
+    await test('дополнительно: значения из машины; салон и батареи, мусор = нет данных', () => {
+        const E = cardata.EXTRA;
+        assert.deepStrictEqual([155, 0, 250, 251, 255, null, undefined, 'x'].map((v) => E.cabin.of({ temperatureInside: v })), [21.5, 6, 31, null, null, null, null, null]);
+        assert.deepStrictEqual([64, 0, 100, 101, 255, null].map((v) => E.soc.of({ displayChargingConditionHighVoltageStorage: v })), [64, 0, 100, null, null, null]);
+        assert.deepStrictEqual([91, 255].map((v) => E.aux.of({ conditionBatteryChargingCondition: v })), [91, null]);
+        const { MANIFEST } = require(path.join(TOOL, 'oapgen.js'));
+        Object.keys(E).forEach((k) => assert.strictEqual(MANIFEST.proxies[E[k].iface].attributes[E[k].field], 'rs'));
+    });
+
+    await test('дополнительно: всё из списка в каждом из трёх мест; чего нет, того не видно; снежинка и Auto Hold по делу', () => {
+        const want = { cabin: 'cabin=21.5°C', temp: 'temp=+9.0°C', time: 'time=22:30', range: 'range=1458 km', petrol: 'petrol=1430 km', electric: 'electric=28 km', average: 'average=17.2 l', gauge: 'gauge', litres: 'litres=26 l', soc: 'soc=100 %', aux: 'aux=91 %', hold: 'hold' };
+        extras.PLACES.forEach((k) => Object.keys(want).forEach((id) => assert.deepStrictEqual(ids({ [k]: id }, ALL), [want[id]], k)));
+        assert.deepStrictEqual(ids({ extra_1: 'litres', extra_2: 'petrol', extra_3: 'average', lang: 'ru' }, ALL), ['litres=26 л', 'petrol=1430 км', 'average=17.2 л']);
+        assert.strictEqual(ids({}, ALL), null);
+        extras.ITEMS.forEach((id) => assert.strictEqual(ids({ extra_1: id }, { clock: null, outside: null, range: null, petrol: null, electric: null, average: null, litres: null, hold: false, cabin: null, soc: null, aux: null }), null, id));
+        assert.strictEqual(ids({ extra_1: 'frost' }, ALL), null);
+        assert.deepStrictEqual(ids({ extra_1: 'frost', extra_3: 'temp' }, Object.assign({}, ALL, { outside: 3 })), ['frost', 'temp=+3.0°C']);
+        const cold = (o) => extras.viewOf(extraApp(Object.assign({ extra_1: 'temp' }, o)), Object.assign({}, ALL, { outside: -5 })).parts[0].cold;
+        assert.deepStrictEqual([cold({}), cold({ frost: false })], [true, false]);
+        assert.deepStrictEqual(ids({ extra_1: 'cabin', extra_2: 'soc', extra_3: 'time' }, Object.assign({}, ALL, { soc: null })), ['cabin=21.5°C', 'time=22:30']);
+        // машина стоит на Auto Hold и поехала: соседи не двигаются
+        ['row', 'column'].forEach((extra_layout) => {
+            const at = (hold) => { const v = extras.viewOf(extraApp({ extra_1: 'time', extra_2: 'hold', extra_3: 'cabin', extra_layout }), Object.assign({}, ALL, { hold })); return v.parts.filter((p) => p.id !== 'hold').map((p) => [v.cx + p.x, v.cy + p.mid]); };
+            assert.deepStrictEqual(at(true), at(false));
+        });
+    });
+
+    await test('дополнительно: в ряд и столбиком ничего не наезжает, не обрезано и на проекции при любом месте и размере; карта за надписью закрыта', () => {
+        const sets = [['cabin', 'temp', 'soc'], ['range', 'petrol', 'electric'], ['gauge', 'litres', 'aux'], ['time', 'average', 'hold'], ['gauge', 'range', 'cabin'], ['off', 'aux', 'off']];
+        for (const s of sets) for (const extra_layout of ['row', 'column']) for (const extra_scale of [50, 100, 200]) for (const at of [[0, 0], [220, -340], [-220, 340]]) for (const fuel_look of ['pump', 'scale']) {
+            const app = extraApp({ extra_1: s[0], extra_2: s[1], extra_3: s[2], extra_layout, extra_scale, extra_up: at[0], extra_shift: at[1], fuel_look, fuel_long: 200, fuel_thick: 200, lang: 'ru' }), v = extras.viewOf(app, ALL), what = JSON.stringify([s, extra_layout, extra_scale, at, fuel_look]);
+            assert.strictEqual(v.parts.length, s.filter((x) => x !== 'off').length, what);
+            assert.ok(v.cx + v.box.x0 - v.pad >= -1 && v.cx + v.box.x1 + v.pad <= 801 && v.cy + v.box.y0 - v.pad >= -1 && v.cy + v.box.y1 + v.pad <= 481, 'on the canvas ' + what);
+            v.parts.slice(1).forEach((p, i) => { const q = v.parts[i]; assert.ok(extra_layout === 'row' ? p.x > q.x + q.w : p.mid - p.h / 2 > q.mid + q.h / 2, 'apart ' + what); });
+            if (at[0] || fuel_look === 'pump') continue;
+            const px = Buffer.from(extradraw.draw(app, v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3])), bare = extradraw.draw(Object.assign({}, app, { extra_clear: false }), v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3]);
+            let holes = 0, out = 0, lit = 0;
+            for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) {
+                const i = (y * v.w + x) * 4, X = x + 0.5 - v.w / 2, Y = y + 0.5 - v.h / 2, inside = X > v.box.x0 && X < v.box.x1 && Y > v.box.y0 && Y < v.box.y1;
+                if (inside && px[i + 3] !== 255) holes++;
+                if (bare[i + 3] > 60) { lit++; if (X < v.box.x0 - 2.5 || X > v.box.x1 + 2.5 || Y < v.box.y0 - 2.5 || Y > v.box.y1 + 2.5) out++; }
+            }
+            assert.deepStrictEqual([holes, out], [0, 0], what); assert.ok(lit > 50, what);
+        }
+    });
+
+    await test('дополнительно: по умолчанию ничего не занимает; спрашивается у машины только выбранное; картинка своя, под стрелками, по мере изменений', async () => {
+        const r = await rig(extraApp({ middle_when: 'turn' })), base = 6;
+        assert.deepStrictEqual([r.more.made, Object.keys(r.handlers).length, r.log.some((l) => /^extra/.test(l))], [0, base, false]);
+        await r.reload({ extra_1: 'cabin', extra_2: 'temp' });
+        assert.deepStrictEqual([r.more.made, Object.keys(r.handlers).length, !!r.handlers[C2], !!r.handlers[EF], !!r.handlers[CDS]], [0, base + 1, true, false, false], 'no value yet: no picture');
+        r.handlers[C2].statusTemperatureInside({ temperatureInside: 155 });
+        let p = r.more.pic; assert.deepStrictEqual([p.visible, p.sent, r.seen().visible], [1, 1, 0], 'without a turn signal, the arrows hidden');
+        assert.ok(Math.abs(p.x + p.iw / 2 - 400) <= 1 && Math.abs(p.y + p.ih / 2 - 320) <= 1, p.x + ' ' + p.y);
+        r.handlers[C2].statusTemperatureInside({ temperatureInside: 155 }); r.temp(255); assert.strictEqual(p.sent, 1, 'nothing new: nothing drawn');
+        r.temp(98); r.temp(97); r.handlers[C2].statusTemperatureInside({ temperatureInside: 156 });
+        p = r.more.pic; assert.ok(r.more.made <= 2 && p.visible, 'made again once at most: ' + r.more.made);
+        r.light(LEFT); const sent = p.sent; r.advance(3000); assert.strictEqual(p.sent, sent, 'flashing draws nothing new'); r.light(OFF);
+        r.advance(cardata.TEMP_MS + 1000); assert.ok(r.log.some((l) => /^extra: cabin at/.test(l)), 'the outside temperature is no longer known');
+        r.avail[C2](false); assert.strictEqual(r.more.pic.visible, 0, 'the provider gone: no value left');
+        r.avail[C2](true); r.handlers[C2].statusTemperatureInside({ temperatureInside: 150 }); assert.strictEqual(r.more.pic.visible, 1);
+        await r.reload({ extra_1: 'soc', extra_2: 'aux', extra_3: 'time' }); assert.deepStrictEqual([!!r.handlers[EF], !!r.handlers[CDS]], [true, true]);
+        r.handlers[EF].statusChargeOfBatteryHybrid({ displayChargingConditionHighVoltageStorage: 64 }); r.handlers[CDS].statusBattery2({ conditionBatteryChargingCondition: 91 });
+        r.clock(12, 0, 0); const n = r.more.pic.sent; r.advance(59000); assert.strictEqual(r.more.pic.sent, n); r.advance(2000); assert.strictEqual(r.more.pic.sent, n + 1, 'the next minute, with nothing between the arrows');
+        await r.reload({ extra_1: 'off', extra_2: 'off', extra_3: 'off' });
+        assert.deepStrictEqual([r.more.pic, r.more.made - r.more.dropped], [null, 0], 'nothing chosen: the picture and its memory given back');
+    });
+
     await test('вид текста: цвет и яркость свои; сервис не падает без необязательных сигналов', async () => {
         const bright = (app) => { const a = rows(Object.assign({ middle: 'time' }, app)), px = middle.draw(a, middle.viewOf(a, { clock: '22:30' }), { dx: 0, dy: 0 }, [0, 0.85, 0.3]);
             for (let i = 0; i < px.length; i += 4) if (px[i + 3] === 255) return Array.from(px.slice(i, i + 3)); return null; };
@@ -1038,7 +1119,8 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(app.settings.find((s) => s.key === 'bottom').options.map((o) => o[0]), middle.ROWS);
         const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8')), names = comp.files.map((f) => f.path);
         fs.readdirSync(TOOL).filter((f) => /\.(js|json)$/.test(f) && f !== 'component.json').forEach((f) => assert.ok(names.includes(f), f + ' is not installed'));
-        ['layout.js', 'fuel.js', 'config.js'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(TOOL, f), 'utf8'), f + ' is the same file in the program (its picture of the HUD)'));
+        [1, 2, 3].forEach((n) => assert.deepStrictEqual(app.settings.find((s) => s.key === 'extra_' + n).options.map((o) => o[0]), extras.ITEMS));
+        ['layout.js', 'extras.js', 'fuel.js', 'config.js'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(TOOL, f), 'utf8'), f + ' is the same file in the program (its picture of the HUD)'));
         assert.ok(!fs.existsSync(path.join(APP, '..', '..', 'kit', 'localization', 'credit.ru.json')), 'no line of a translator: the Russian text is our own (ru/app_words.py)');
         const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
         assert.strictEqual(store.find((c) => c.id === 'vr_hud_turn').requires['vr-hud-turn'], comp.version);

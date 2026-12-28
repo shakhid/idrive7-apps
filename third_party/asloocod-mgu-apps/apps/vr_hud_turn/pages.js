@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pages.js - what is on the drawn screen: the tabs "Arrows", "Between the arrows", "Fuel", "Blind spot" and "Settings" (the log is a section of it) in the look of
+ * pages.js - what is on the drawn screen: the tabs "Arrows", "Between the arrows", "Fuel", "Blind spot", "Extra" and "Settings" (the log is a section of it) in the look of
  * BMW M. Every value is a setting of app.json: the same one on every page and in the car's own menu (the MENU screen).
  * screen.js loads this when the screen opens and throws it away when it is closed: nothing here may outlive that.
  */
@@ -13,7 +13,7 @@ const pageSettings = require('./pagesettings');
 const { tr } = require('./request');
 
 const TABS = [['arrows', () => tr('Arrows', 'Стрелки')], ['middle', () => tr('Between the arrows', 'Между стрелками')], ['fuel', () => tr('Fuel', 'Топливо')],
-    ['blind', () => tr('Blind spot', 'Слепая зона')], ['settings', () => tr('Settings', 'Настройки')]];
+    ['blind', () => tr('Blind spot', 'Слепая зона')], ['extra', () => tr('Extra', 'Дополнительно')], ['settings', () => tr('Settings', 'Настройки')]];
 /* choices with less room on their page than in a list */
 const SHORT = {
     text_level: { above: () => tr('Just above top', 'Чуть выше верхней'), time: () => tr('Top row', 'Верхней строки'), below: () => tr('Just below top', 'Чуть ниже верхней'),
@@ -30,7 +30,7 @@ function createPages(o) {
 
     const item = (key) => (ctx.spec.settings || []).find((s) => s.key === key);
     /* the same English word, another gender in Russian */
-    const LIKE = { text_color: { gray: () => tr('Gray', 'Серый') }, ghost: { white: () => tr('White', 'Белая') } };
+    const LIKE = { text_color: { gray: () => tr('Gray', 'Серый') }, extra_color: { gray: () => tr('Gray', 'Серый') }, ghost: { white: () => tr('White', 'Белая') } };
     const values = (key) => { const s = item(key); return s.type === 'choice' ? s.options.map((q) => (LIKE[key] && LIKE[key][q[0]] ? [q[0], LIKE[key][q[0]]()] : q)) : s.steps.map((v) => [v, s.labels && s.labels[v] !== undefined ? s.labels[v] : String(v)]); };
     const isAuto = (key, v) => (key === 'gap' && v < 0) || (key === 'scale' && v === 0);
     const appOf = () => { const a = {}; ctx.spec.settings.forEach((s) => { a[s.key] = settings.get(s.key); }); a.lang = tr('en', 'ru'); return a; };

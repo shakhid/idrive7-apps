@@ -6,6 +6,7 @@
 const D = require('./draw');
 const { t } = require('./kit/i18n');
 const { tr } = require('./request');
+const extras = require('./extras');
 
 const C = D.C;
 const SECTIONS = [
@@ -15,6 +16,8 @@ const SECTIONS = [
     { id: 'fuel', name: () => tr('Fuel', 'Топливо'), keys: ['fuel', 'fuel_look', 'fuel_long', 'fuel_thick', 'fuel_scale', 'tank'], sub: (p) => (p.get('fuel') ? p.name('fuel_look').toLowerCase() : tr('off', 'выключено')) },
     { id: 'blind', name: () => tr('Blind spot', 'Слепая зона'), keys: ['blind', 'blind_look', 'blind_place', 'blind_scale', 'blind_up', 'blind_shift', 'blind_wide', 'blind_high', 'blind_side', 'blind_apart', 'blind_brightness'],
         sub: (p) => (p.get('blind') ? p.name('blind_look').toLowerCase() : tr('off', 'выключена')) },
+    { id: 'extra', name: () => tr('Extra', 'Дополнительно'), keys: ['extra_1', 'extra_2', 'extra_3', 'extra_layout', 'extra_clear', 'extra_up', 'extra_shift', 'extra_scale', 'extra_brightness', 'extra_color'],
+        sub: (p) => { const n = extras.on(p.app()).length; return n ? tr(n + ' of 3', n + ' из 3') : tr('nothing chosen', 'ничего не выбрано'); } },
     { id: 'log', name: () => tr('Log', 'Лог'), keys: [], sub: () => tr('recording, to your phone', 'запись, на телефон') },
     { id: 'about', name: () => tr('Language and version', 'Язык и версия'), keys: ['language', '*version', '*link', '*reset'], sub: (p) => p.name('language') + tr(', reset', ', сброс') },
 ];
@@ -39,7 +42,7 @@ function log(cv, p, x, w) {
 function draw(cv, p) {
     const cur = SECTIONS.find((s) => s.id === p.state.section) || SECTIONS[0];
     D.box(cv, 24, 44, 392, 468);
-    const dy = Math.min(77, 462 / SECTIONS.length);                       // seven sections: a little closer
+    const dy = Math.min(77, 462 / SECTIONS.length);                       // eight sections: a little closer
     SECTIONS.forEach((s, i) => {
         const y = 48 + i * dy, on = s === cur;
         if (on) { cv.fillRect(24, y, 392, dy - 3, [239, 43, 45, 56]); cv.fillRect(24, y, 5, dy - 3, '#ef2b2d'); }
@@ -50,36 +53,37 @@ function draw(cv, p) {
     const x = 428, w = 1148, bw = 530, bx = x + w - 18 - bw;
     D.panel(cv, x, 44, w, 468, cur.name());
     if (cur.id === 'log') { log(cv, p, x, w); return; }
-    keysOf(cur, p).forEach((key, i) => {
-        const y = 98 + i * 51.5, m = y + 25;
+    const keys = keysOf(cur, p), step = Math.min(51.5, 412 / keys.length), h = Math.min(42, step - 4), up = h / 2;   // a long section: closer rows
+    keys.forEach((key, i) => {
+        const y = 98 + i * step, m = y + step / 2 - 0.75;
         if (i) cv.fillRect(x + 18, y, w - 36, 1, C.line);
         const label = (s, max) => D.text(cv, s, x + 18, m + 9, 24, C.text, { max });
         if (key === '*version') { label(tr('Version', 'Версия'), 400); D.text(cv, p.version, x + w - 18, m + 9, 24, C.dim, { a: 'right' }); return; }
         if (key === '*link') { label('GitHub', 400); D.text(cv, 'github.com/shakhid/idrive7-apps', x + w - 18, m + 9, 24, C.dim, { a: 'right' }); return; }
         if (key === '*reset') {
             label(tr('All settings', 'Все настройки'), 540);
-            D.pill(cv, bx, m - 20, bw, 42, p.menu.resetText(), p.menu.armed() || p.on('reset'));
-            cv.target(bx, m - 20, bw, 42, () => p.menu.reset(), 'reset', 21);
+            D.pill(cv, bx, m - up, bw, h, p.menu.resetText(), p.menu.armed() || p.on('reset'));
+            cv.target(bx, m - up, bw, h, () => p.menu.reset(), 'reset', h / 2);
             return;
         }
         const s = p.item(key);
         if (s.type === 'bool') {
             label(p.label(key), w - 150);
             D.toggle(cv, x + w - 82, m - 17, !!p.get(key));
-            cv.target(x + 8, y + 3, w - 16, 46, () => p.flip(key), key, 6);
+            cv.target(x + 8, y + 2, w - 16, step - 4, () => p.flip(key), key, 6);
             return;
         }
         label(p.label(key), bx - x - 36);
         if (s.type === 'number') {
             const n = p.number(key), mid = p.auto(key);
-            const sw = D.stepper(cv, bx, m - 20, bw, 42, n.value, n.unit, p.on(key + '-1') ? -1 : p.on(key + '1') ? 1 : p.on(key) ? 'mid' : 0);
-            cv.target(bx, m - 20, sw, 42, () => p.step(key, -1), key + '-1', 6);
-            if (mid) cv.target(bx + sw, m - 20, bw - 2 * sw, 42, () => p.choose(key), key, 6); else p.tap(bx + sw, m - 20, bw - 2 * sw, 42, () => p.choose(key));
-            cv.target(bx + bw - sw, m - 20, sw, 42, () => p.step(key, 1), key + '1', 6);
+            const sw = D.stepper(cv, bx, m - up, bw, h, n.value, n.unit, p.on(key + '-1') ? -1 : p.on(key + '1') ? 1 : p.on(key) ? 'mid' : 0);
+            cv.target(bx, m - up, sw, h, () => p.step(key, -1), key + '-1', 6);
+            if (mid) cv.target(bx + sw, m - up, bw - 2 * sw, h, () => p.choose(key), key, 6); else p.tap(bx + sw, m - up, bw - 2 * sw, h, () => p.choose(key));
+            cv.target(bx + bw - sw, m - up, sw, h, () => p.step(key, 1), key + '1', 6);
             return;
         }
-        D.field(cv, { x: bx, y: m - 20, w: bw, h: 42, value: p.name(key), on: p.on(key), size: 23 });
-        cv.target(bx, m - 20, bw, 42, () => p.choose(key), key, 6);
+        D.field(cv, { x: bx, y: m - up, w: bw, h, value: p.name(key), on: p.on(key), size: 23 });
+        cv.target(bx, m - up, bw, h, () => p.choose(key), key, 6);
     });
 }
 /* the first row of a section, for the controller that has just opened it */
