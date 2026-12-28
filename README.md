@@ -67,7 +67,7 @@ Turn signal arrows on the head-up display, flashing with the car. Original by [a
 * **blind spot marks** beside the arrows or apart from them, on a car with BMW's lane change warning: a triangle or a bar, amber while a car is there, red when you signal towards it, with their own size; they move with the arrows or stand on their own anywhere on the projection. The signal comes from the car itself: it is the one of the blind spot lamps in the side mirrors, so the car must have that system. The marks light up a little later than the lamps and do not replace them;
 * an **English interface**.
 
-<img src="docs/screenshots/hud_turn_signals.jpg" alt="HUD Signals: both arrows shifted to the top right of the projection" width="420">
+<img src="docs/screenshots/hud_signals_en.jpg" alt="HUD Signals: the first screen, the Arrows tab with a picture of the projection" width="640">
 
 The app installs the service with it. Its screen has the tabs Arrows, Between the arrows, Fuel, Blind spot, Settings and Log; a picture of the projection beside the settings, the same on every tab, follows every change: everything in its place, with the arrows and rows close up in a frame. The screen is drawn by the GPU renderer (idrive7-renderd), which the Store installs too; without it the settings are in the car's own menu. "Show on HUD" lights the arrows and marks when parked, until you use a turn signal, press it again or drive off.
 
@@ -186,7 +186,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 * **метки слепой зоны** рядом со стрелками или отдельно от них, если в машине есть предупреждение о смене полосы: треугольник или полоска, жёлтые, пока рядом машина, красные при поворотнике в её сторону, размер у них свой; двигаются вместе со стрелками или стоят отдельно в любом месте проекции. Сигнал берётся у самой машины: это тот же сигнал, по которому горят лампы слепой зоны в боковых зеркалах, поэтому такая система в машине должна быть. Метки загораются чуть позже ламп и не заменяют их;
 * **английский интерфейс**.
 
-<img src="docs/screenshots/hud_turn_signals.jpg" alt="HUD Signals: обе стрелки сдвинуты в верхний правый угол проекции" width="420">
+<img src="docs/screenshots/hud_signals_ru.jpg" alt="HUD Signals: первый экран, вкладка «Стрелки» с видом на HUD" width="640">
 
 Приложение ставит вместе с собой сервис. На экране вкладки «Стрелки», «Между стрелками», «Топливо», «Слепая зона», «Настройки» и «Лог»; рядом с настройками рисунок проекции, одинаковый на всех вкладках: всё на своих местах, а стрелки и строки ещё и крупно в рамке; он сразу повторяет каждую правку. Экран рисует GPU-рендер (idrive7-renderd), Store ставит его тоже; без него настройки доступны в обычном меню машины. «Показать на HUD» зажигает на стоянке стрелки и метки, пока вы не включите поворотник, не нажмёте ещё раз или не поедете.
 
