@@ -43,21 +43,15 @@ function arrow(cv, t, x, y, s, d, c) {
     const o = c.length > 3 && c[3] < 255 ? 0 : 0.8;               // into the head, so that no line is left between them
     rect(cv, t, d < 0 ? b - o : b - shaft, y - sh / 2, shaft + o, sh, c);
 }
-/* a car from above, in its own box of 96 x 200: what is cut out of the body is dark, on the HUD nothing is lit there. The left half, the right one mirrors it */
-const CAR_CUTS = [
-    [[18, 64], [49, 57], [49, 84], [27, 88]], // the windscreen
-    [[28, 150], [49, 153], [49, 175], [22, 169]], // the rear window
-    [[18, 76], [24, 95], [24, 143], [18, 158]], // a side window
-    [[18, 28], [21, 16], [31, 10], [30, 16]], // a headlight
-    [[19, 183], [36, 189], [35, 193], [20, 189]], // a tail light
-];
+/* a car from above, in its own box of 96 x 200: what is cut out of the body is dark, on the HUD nothing is lit there (config.js CAR) */
 const DARK = '#0b0f16';
 function car(cv, t, x, y, w, h, c) {
+    const B = config.CAR.body;
     const kx = w * t.k / 96, ky = h * t.k / 200, x0 = t.x + (x - w / 2) * t.k, y0 = t.y + (y - h / 2) * t.k;
     const shape = (pts, col) => [0, 1].forEach((r) => cv.quad(pts.map((q) => [x0 + (r ? 96 - q[0] : q[0]) * kx, y0 + q[1] * ky]), col));
-    shape([[14, 66], [3, 68], [3, 74], [14, 78]], c); // the mirrors
-    cv.roundRect(x0 + 12 * kx, y0 + 3 * ky, 72 * kx, 194 * ky, 24 * kx, c);
-    CAR_CUTS.forEach((pts) => shape(pts, DARK));
+    shape(config.CAR.mirror, c);
+    cv.roundRect(x0 + (48 - B[0]) * kx, y0 + (100 - B[1]) * ky, 2 * B[0] * kx, 2 * B[1] * ky, B[2] * kx, c);
+    config.CAR.cuts.forEach((pts) => shape(pts, DARK));
 }
 /* a blind spot mark centred on (x, y); shape: config.js marksPlace */
 function mark(cv, t, x, y, w, h, shape, c) {

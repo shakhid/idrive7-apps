@@ -1,8 +1,8 @@
 {
   "id": "vr_hud_turn",
   "title": "HUD Signals",
-  "description": "Turn signal arrows on the head-up display, with two rows and the fuel level between them. - Needs Cluster renderer, it does the drawing: the Store installs it with the app. - Rows: time, outside temperature, range, average consumption. - Fuel level in six looks, for a tank of any size. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - A triangle or a bar beside the arrows, or anywhere else, while a car is in the blind spot. - Place, size, brightness and ten colours, the same in every driving mode. - Log recording and sending it to a phone.",
-  "version": "0.3.1",
+  "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows the blind spot, frost and Auto Hold.",
+  "version": "0.3.2",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "vendor": "custom",
   "loggingId": "VRHT",

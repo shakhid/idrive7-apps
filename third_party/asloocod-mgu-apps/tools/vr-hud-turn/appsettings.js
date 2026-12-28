@@ -53,7 +53,7 @@ const KEYS = {
     tank: [isInt(20, 120), 60],         // the size of the tank, litres
     lang: [(v) => v === 'en' || v === 'ru', 'en'],      // the language of the units; the app writes it when it runs
     blind: [isBool, true],              // the blind spot marks (blindspot.js, config.js marksPlace)
-    blind_look: [(v) => v === 'triangle' || v === 'bar', 'triangle'],
+    blind_look: [(v) => ['triangle', 'bar', 'car'].indexOf(v) >= 0, 'triangle'],
     blind_up: [isInt(-200, 200), 0],    // px, from their own place beside the arrows (blind_place 'arrows')
     blind_shift: [isInt(-250, 250), 0],
     blind_wide: [isInt(-200, 200), 0],  // px each further out (+) or in (-)

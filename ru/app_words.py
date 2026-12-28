@@ -81,7 +81,7 @@ VR_HUD_TURN = {
     'As in BMW mirrors': 'Как в зеркалах BMW',
     'Car': 'Машинка',
     'Bar': 'Полоска',
-    "Turn signal arrows on the head-up display, with two rows and the fuel level between them. - Needs Cluster renderer, it does the drawing: the Store installs it with the app. - Rows: time, outside temperature, range, average consumption. - Fuel level in six looks, for a tank of any size. - A snowflake at +3 °C and colder, a green A while Auto Hold holds the car. - A triangle or a bar beside the arrows, or anywhere else, while a car is in the blind spot. - Place, size, brightness and ten colours, the same in every driving mode. - Log recording and sending it to a phone.": "Стрелки поворотников на проекции, между ними две строки и уровень топлива. - Нужен Cluster renderer, программа рисует через него: Store ставит его вместе с ней. - В строках время, температура снаружи, запас хода, средний расход. - Уровень топлива в шести видах, для бака любого объёма. - Снежинка при +3 °C и ниже, зелёная A, пока Auto Hold держит машину. - Треугольник или полоска рядом со стрелками или в любом другом месте, пока в слепой зоне машина. - Место, размер, яркость и десять цветов, одинаково во всех режимах езды. - Запись лога и передача его на телефон.",
+    "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows the blind spot, frost and Auto Hold.": "Стрелки поворотников на HUD, между ними время, запас хода и топливо. Показывает ещё слепую зону, мороз и Auto Hold.",
     'Fuel': 'Топливо',
     'Log': 'Лог',
     'Show the fuel level': 'Показывать уровень топлива',

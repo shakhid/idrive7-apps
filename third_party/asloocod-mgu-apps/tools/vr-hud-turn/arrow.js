@@ -6,11 +6,13 @@
  * u_cx / u_size place them (px), u_r / u_g / u_b colour them (0-1, the brightness in them), so place and colour change
  * without a new layer. Everything else is transparent (black, which a HUD
  * shows as nothing). The blind spot marks: u_ml / u_mr (0 none, 1 amber, 2 red) at u_mxl / u_mxr, u_my, u_mw wide and
- * u_mh high, a triangle (u_mt 1) or a bar with round ends (0), u_mk their brightness; an arrow over a mark covers it. hit() is the shader's test in JavaScript, for the tests; round(x) is floor(x + 0.5) in both.
+ * u_mh high, a car from above (u_mt 2, config.js CAR), a triangle (1) or a bar with round ends (0), u_mk their brightness; an arrow over a mark covers it. hit() is the shader's test in JavaScript, for the tests; round(x) is floor(x + 0.5) in both.
  *
  * Left arrow, s = size, m = margin: a head [m, y] [m + head, y - s/2] [m + head, y + s/2], head = round(s * 0.55),
  * and a shaft from m + head to m + head + round(s * 0.5), round(s * 0.36) high. The right arrow is its mirror image about the vertical line x = cx (the pair's centre, W / 2 by default).
  */
+
+const { CAR } = require('./config');
 
 const W = 800;
 const H = 480;
@@ -46,6 +48,12 @@ function hit(cfg, which, x, y) {
 function f(n) {
     const r = +Number(n).toFixed(4);
     return Number.isInteger(r) ? r.toFixed(1) : String(r);
+}
+
+/* GLSL: q (in the box of config.js CAR, on its left half) is in one of the convex quads */
+function quads(list) {
+    const v = (p) => 'vec2(' + p.map(f).join(', ') + ')';
+    return list.map((q) => 'quad(q, ' + q.map(v).join(', ') + ')').join(' || ');
 }
 
 /* the shader: place and colour come from the uniforms */
@@ -102,8 +110,21 @@ function shader() {
         '        tri(p, vec2(x0, y0), vec2(x1, y0), vec2(x1, y1)) ||',
         '        tri(p, vec2(x0, y0), vec2(x1, y1), vec2(x0, y1));',
         '}',
+        'bool quad(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {',
+        '    vec4 s = vec4(side(p, a, b), side(p, b, c), side(p, c, d), side(p, d, a));',
+        '    return all(greaterThanEqual(s, vec4(0.0))) || all(lessThanEqual(s, vec4(0.0)));',
+        '}',
+        '/* a car from above at d from its centre; its right half mirrors the left one */',
+        'bool car(vec2 d) {',
+        '    vec2 q = vec2(48.0 - abs(d.x) * 96.0 / u_mw, d.y * 200.0 / u_mh + 100.0);',
+        '    if (q.x < 0.0 || q.y < 0.0 || q.y > 200.0) return false;',
+        '    vec2 e = max(abs(vec2(q.x - 48.0, q.y - 100.0)) - vec2(' + f(CAR.body[0] - CAR.body[2]) + ', ' + f(CAR.body[1] - CAR.body[2]) + '), vec2(0.0));',
+        '    if (dot(e, e) > ' + f(CAR.body[2] * CAR.body[2]) + ') return ' + quads([CAR.mirror]) + ';',
+        '    return !(' + quads(CAR.cuts) + ');',
+        '}',
         '/* a mark at d from its centre */',
         'bool mark(vec2 d) {',
+        '    if (u_mt > 1.5) return car(d);',
         '    if (u_mt > 0.5) return tri(d, vec2(0.0, -u_mh / 2.0), vec2(u_mw / 2.0, u_mh / 2.0), vec2(-u_mw / 2.0, u_mh / 2.0));',
         '    float r = u_mw / 2.0;',
         '    float e = max(abs(d.y) - (u_mh / 2.0 - r), 0.0);',

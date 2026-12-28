@@ -114,6 +114,20 @@ function marksPlace(p, app) {
     return { shape, xl: x(cx - half), xr: x(cx + half), y: Math.round(clamp(y, h / 2, 480 - h / 2)), w, h };
 }
 
+/* the look 'car': a car from above in its own box of 96 x 200, the same for the shader (arrow.js) and the app's picture. body: half
+ * its width, half its length, the radius of its corners; mirror and cuts (not lit): convex quads of the left half, the right one mirrors it */
+const CAR = Object.freeze({
+    body: [36, 97, 24],
+    mirror: [[14, 66], [3, 68], [3, 74], [14, 78]],
+    cuts: [
+        [[18, 64], [49, 57], [49, 84], [27, 88]], // the windscreen
+        [[28, 150], [49, 153], [49, 175], [22, 169]], // the rear window
+        [[18, 76], [24, 95], [24, 143], [18, 158]], // a side window
+        [[18, 28], [21, 16], [31, 10], [30, 16]], // a headlight
+        [[19, 183], [36, 189], [35, 193], [20, 189]], // a tail light
+    ],
+});
+
 /* the app's colours; green is config.json's `color` (the default [0, 0.85, 0.3]) */
 const COLORS = Object.freeze({
     green: null,
@@ -157,4 +171,4 @@ function ghostLook(app) {
     return base.map((v) => Math.round(clamp(v * k, 0, 1) * 1000) / 1000);
 }
 
-module.exports = { DEFAULTS, COLORS, GHOSTS, merge, load, placement, marksPlace, baseColor, look, ghostLook };
+module.exports = { CAR, DEFAULTS, COLORS, GHOSTS, merge, load, placement, marksPlace, baseColor, look, ghostLook };
