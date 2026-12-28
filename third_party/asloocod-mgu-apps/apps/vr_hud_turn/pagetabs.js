@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel", "Blind spot" and "Log". All the settings of a
+ * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel" and "Blind spot". All the settings of a
  * page are on it at once; one that does nothing now (a gauge's length with the fuel level off) is pale.
  */
 const D = require('./draw');
@@ -142,22 +142,4 @@ function blind(cv, p) {
     column(cv, p, C2, 282, 76, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness']);
 }
 
-function log(cv, p) {
-    picture(cv, p);
-    D.panel(cv, PX, 44, PW, 468, tr('Log', 'Лог'));
-    const m = p.menu, s = m.recording();
-    D.text(cv, tr('Recording now', 'Запись сейчас'), C1, 146, 25, C.text);
-    D.text(cv, s === null ? '' : s < 0 ? tr('off', 'не идёт') : tr('on, ' + s + ' min', 'идёт, ' + s + ' мин'), PX + PW - 18, 146, 25, s >= 0 && s !== null ? C.ok : C.dim, { a: 'right' });
-    rule(cv, 172);
-    const button = (x, y, w, name, line, key, on) => { D.pill(cv, x, y, w, 72, t(name), on || p.on(key)); cv.target(x, y, w, 72, () => m.log(line), key, 36); };
-    button(C1, 196, 426, 'Start log recording', 'rec start', 'rec:start', s !== null && s < 0);
-    button(C1 + 438, 196, 426, 'Stop log recording', 'rec stop', 'rec:stop', s !== null && s >= 0);
-    button(C1, 288, 864, 'Send log to phone', 'share', 'rec:share', false);
-    // what came of it, and the address for the phone
-    const st = m.status();
-    const lines = D.wrap(cv, st.text, 23, 864, 2);
-    lines.forEach((l, i) => D.text(cv, l, C1, 402 + i * 32, 23, '#c3cad4'));
-    if (st.url) D.text(cv, st.url, C1, 402 + lines.length * 32 + 8, 32, C.light, { bold: true, max: 864 });
-}
-
-module.exports = { arrows, middle, fuel, blind, log, COLORS, TEXT_COLORS };
+module.exports = { arrows, middle, fuel, blind, COLORS, TEXT_COLORS };

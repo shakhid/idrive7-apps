@@ -82,7 +82,7 @@ function createScreen(o) {
             closing = setTimeout(() => { closing = null; if (!visible) release(); }, CLOSE_MS);
             if (closing.unref) closing.unref();
         }),
-        go: safe('tab', (key) => { state.tab = key; if (key === 'log') o.menu.look(); paint(); }),
+        go: safe('tab', (key) => { state.tab = key; if (key === 'settings' && state.section === 'log') o.menu.look(); paint(); }),
         later, state, pages: () => pages, visible: () => visible,
     };
 

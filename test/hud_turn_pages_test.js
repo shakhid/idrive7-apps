@@ -32,7 +32,7 @@ const { wireMenu } = require(path.join(S, 'menu'));
 const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
 const PAGE_FILES = eval(/const PAGE_FILES = (\[[^\]]*\])/.exec(main)[1]).map((f) => path.join(S, f + '.js'));
 
-const TABS = ['arrows', 'middle', 'fuel', 'blind', 'settings', 'log'];
+const TABS = ['arrows', 'middle', 'fuel', 'blind', 'settings'];
 function make(over, replies) {
     const r = { cfg: {}, warns: [], frames: 0, modes: [], ls: [], opened: [], sent: [], clicks: {}, gcs: 0 };
     spec.settings.forEach((s) => { r.cfg[s.key] = s.default; });
@@ -69,7 +69,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
             lang = l;
             for (const c of choices) {
                 const r = make(c); r.screen.show();
-                TABS.forEach((tab) => (tab === 'settings' ? ['arrows', 'rows', 'text', 'fuel', 'blind', 'about'] : [null]).forEach((section) => {
+                TABS.forEach((tab) => (tab === 'settings' ? ['arrows', 'rows', 'text', 'fuel', 'blind', 'log', 'about'] : [null]).forEach((section) => {
                     r.screen.state.section = section; r.go(tab);
                     const what = l + ' ' + tab + ' ' + section + ' ' + JSON.stringify(c);
                     assert.strictEqual(new Set(r.keys).size, r.keys.length, 'one key, one field ' + what);
@@ -95,7 +95,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
             r.screen.hide();
         });
         const has = Array.from(on);
-        spec.settings.filter((s) => !s.hidden && s.key !== 'lang').forEach((s) => assert.ok(has.some((k) => k === s.key || k === s.key + '1' || k.indexOf(s.key + ':') === 0 || k.indexOf(s.key + '=') === 0), s.key + ' in ' + has.join(' ')));
+        spec.settings.filter((s) => !s.hidden && ['lang', 'language'].indexOf(s.key) < 0).forEach((s) => assert.ok(has.some((k) => k === s.key || k === s.key + '1' || k.indexOf(s.key + ':') === 0 || k.indexOf(s.key + '=') === 0), s.key + ' in ' + has.join(' ')));
     });
 
     await test('the picture follows a change at once: colour, place, size, look', async () => {
@@ -115,7 +115,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         hud.draw = (cv, b, app, o) => { seen.push(JSON.stringify([b, app, o])); return draw(cv, b, app, o); };
         TABS.forEach((t) => r.go(t));
         hud.draw = draw;
-        assert.ok(seen.length >= 5); seen.forEach((x) => assert.strictEqual(x, seen[0]));
+        assert.ok(seen.length >= 4); seen.forEach((x) => assert.strictEqual(x, seen[0]));
         assert.deepStrictEqual(r.warns, []); r.screen.hide();
         const B = { x: 36, y: 100, w: 616, h: 338 }, k = B.w / 800; let frames = 0, none = 0;
         for (const up of [-120, -60, 0, 60, 150]) for (const top_scale of [70, 160]) for (const text_level of ['above', 'both', 'under']) for (const high of [-220, -110, 0, 110, 220]) for (const apart of [60, 300, 760]) {
@@ -146,7 +146,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         const r = make({ up: 50 }, { share: 'share http://1.2.3.4:8471/', toggle: 'ok normal' }); r.screen.show(); r.go('arrows'); await wait(5);
         r.press('show'); await wait(5); assert.ok(r.sent.indexOf('toggle') >= 0 && r.menu.isShown());
         assert.strictEqual(r.menu.showText(), 'Remove from HUD');
-        r.go('log'); r.press('rec:share'); await wait(5); assert.strictEqual(r.menu.status().url, 'http://1.2.3.4:8471/'); assert.strictEqual(r.menu.recording(), -1);
+        r.go('settings'); r.press('sec:log'); r.go('settings'); r.press('rec:share'); await wait(5); assert.strictEqual(r.menu.status().url, 'http://1.2.3.4:8471/'); assert.strictEqual(r.menu.recording(), -1);
         r.screen.state.section = 'about'; r.go('settings');
         r.press('reset'); assert.strictEqual(r.cfg.up, 50); assert.ok(r.menu.armed());
         r.press('reset'); assert.strictEqual(r.cfg.up, 0); assert.ok(!r.menu.armed());

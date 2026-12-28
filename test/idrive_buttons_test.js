@@ -455,7 +455,7 @@ test('"Log": the app\'s log at most 128 KB as in Auto Drive Mode, the service\'s
 test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'s; the service is required; the words and the font', () => {
     assert.strictEqual(spec.id, 'idrive_buttons');
     assert.strictEqual(spec.title, 'iDrive Buttons');
-    assert.strictEqual(spec.version, '0.2.9');
+    assert.strictEqual(spec.version, '0.3.0');
     const png = fs.readFileSync(path.join(APP, 'icon.png'));
     assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
     assert.strictEqual(png.readUInt32BE(20), 140);
@@ -466,8 +466,8 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
         assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(ADM, f), 'utf8'), f + ' = apps/auto_drive_mode/' + f));
     const adm = JSON.parse(fs.readFileSync(path.join(ADM, 'app.json'), 'utf8'));
     const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
-    assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled'].concat(rows));
-    assert.deepStrictEqual(spec.screens[1].settings.filter((x) => typeof x === 'string'), spec.settings.map((x) => x.key), 'every setting is in the menu');
+    assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled'].concat(rows, 'language'));
+    assert.deepStrictEqual(spec.screens[1].settings.filter((x) => typeof x === 'string'), spec.settings.map((x) => x.key).filter((k) => k !== 'language'), 'every setting is in the menu but the language: that menu is in the car\'s');
     assert.deepStrictEqual(spec.screens[1].settings.slice(-2), [['button', 'BTN_RESET_KEYS', 'Reset buttons'], ['button', 'BTN_LOG', 'Log']]);
     spec.settings.slice(1).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset;
         if (x.key === 'navCarplay' || x.key === 'mapCarplay') { assert.strictEqual(x.default, 'carplay', x.key + ': a fresh install, as before'); y.default = 'carplay'; }

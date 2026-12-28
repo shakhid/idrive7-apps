@@ -4,6 +4,7 @@
  * one that does nothing now is not in the list, as in the car's own menu.
  */
 const D = require('./draw');
+const { t } = require('./kit/i18n');
 const { tr } = require('./request');
 
 const C = D.C;
@@ -14,22 +15,41 @@ const SECTIONS = [
     { id: 'fuel', name: () => tr('Fuel', 'Топливо'), keys: ['fuel', 'fuel_look', 'fuel_long', 'fuel_thick', 'fuel_scale', 'tank'], sub: (p) => (p.get('fuel') ? p.name('fuel_look').toLowerCase() : tr('off', 'выключено')) },
     { id: 'blind', name: () => tr('Blind spot', 'Слепая зона'), keys: ['blind', 'blind_look', 'blind_place', 'blind_scale', 'blind_up', 'blind_shift', 'blind_wide', 'blind_high', 'blind_side', 'blind_apart', 'blind_brightness'],
         sub: (p) => (p.get('blind') ? p.name('blind_look').toLowerCase() : tr('off', 'выключена')) },
-    { id: 'about', name: () => tr('About', 'О программе'), keys: ['*version', '*link', '*reset'], sub: () => tr('version, reset', 'версия, сброс') },
+    { id: 'log', name: () => tr('Log', 'Лог'), keys: [], sub: () => tr('recording, to your phone', 'запись, на телефон') },
+    { id: 'about', name: () => tr('Language and version', 'Язык и версия'), keys: ['language', '*version', '*link', '*reset'], sub: (p) => p.name('language') + tr(', reset', ', сброс') },
 ];
 const keysOf = (s, p) => s.keys.filter((k) => k[0] === '*' || p.shown(k));
+
+/* the section "Log": the recording, and sending it to the phone */
+function log(cv, p, x, w) {
+    const m = p.menu, s = m.recording(), x1 = x + 18, W = w - 36, half = (W - 12) / 2;
+    D.text(cv, tr('Recording now', 'Запись сейчас'), x1, 138, 25, C.text);
+    D.text(cv, s === null ? '' : s < 0 ? tr('off', 'не идёт') : tr('on, ' + s + ' min', 'идёт, ' + s + ' мин'), x + w - 18, 138, 25, s >= 0 && s !== null ? C.ok : C.dim, { a: 'right' });
+    cv.fillRect(x1, 162, W, 1, C.line);
+    const button = (bx, y, bw, name, line, key, on) => { D.pill(cv, bx, y, bw, 64, t(name), on || p.on(key)); cv.target(bx, y, bw, 64, () => m.log(line), key, 32); };
+    button(x1, 186, half, 'Start log recording', 'rec start', 'rec:start', s !== null && s < 0);
+    button(x1 + half + 12, 186, half, 'Stop log recording', 'rec stop', 'rec:stop', s !== null && s >= 0);
+    button(x1, 266, W, 'Send log to phone', 'share', 'rec:share', false);
+    // what came of it, and the address for the phone
+    const st = m.status(), lines = D.wrap(cv, st.text, 23, W, 2);
+    lines.forEach((l, i) => D.text(cv, l, x1, 378 + i * 32, 23, '#c3cad4'));
+    if (st.url) D.text(cv, st.url, x1, 378 + lines.length * 32 + 8, 32, C.light, { bold: true, max: W });
+}
 
 function draw(cv, p) {
     const cur = SECTIONS.find((s) => s.id === p.state.section) || SECTIONS[0];
     D.box(cv, 24, 44, 392, 468);
+    const dy = Math.min(77, 462 / SECTIONS.length);                       // seven sections: a little closer
     SECTIONS.forEach((s, i) => {
-        const y = 48 + i * 77, on = s === cur;
-        if (on) { cv.fillRect(24, y, 392, 74, [239, 43, 45, 56]); cv.fillRect(24, y, 5, 74, '#ef2b2d'); }
-        D.text(cv, s.name(), 48, y + 33, 25, on ? '#ffffff' : '#c3cad4', { bold: on, max: 350 });
-        D.text(cv, s.sub(p), 48, y + 60, 19, C.dim, { max: 350 });
-        cv.target(28, y + 2, 384, 70, () => p.open(s.id, 'sec:' + s.id), 'sec:' + s.id, 8);
+        const y = 48 + i * dy, on = s === cur;
+        if (on) { cv.fillRect(24, y, 392, dy - 3, [239, 43, 45, 56]); cv.fillRect(24, y, 5, dy - 3, '#ef2b2d'); }
+        D.text(cv, s.name(), 48, y + dy * 0.43, 25, on ? '#ffffff' : '#c3cad4', { bold: on, max: 350 });
+        D.text(cv, s.sub(p), 48, y + dy * 0.78, 19, C.dim, { max: 350 });
+        cv.target(28, y + 2, 384, dy - 7, () => p.open(s.id, 'sec:' + s.id), 'sec:' + s.id, 8);
     });
     const x = 428, w = 1148, bw = 530, bx = x + w - 18 - bw;
     D.panel(cv, x, 44, w, 468, cur.name());
+    if (cur.id === 'log') { log(cv, p, x, w); return; }
     keysOf(cur, p).forEach((key, i) => {
         const y = 98 + i * 51.5, m = y + 25;
         if (i) cv.fillRect(x + 18, y, w - 36, 1, C.line);
@@ -64,6 +84,7 @@ function draw(cv, p) {
 }
 /* the first row of a section, for the controller that has just opened it */
 function firstRow(p, id) {
+    if (id === 'log') return 'rec:start';
     const s = SECTIONS.find((q) => q.id === id), k = s && keysOf(s, p)[0];
     if (!k) return null;
     return k[0] === '*' ? 'reset' : p.item(k).type === 'number' ? k + '-1' : k;

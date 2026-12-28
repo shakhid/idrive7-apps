@@ -2174,6 +2174,26 @@
         "40": "40",
         "30": "30"
       }
+    },
+    {
+      "key": "language",
+      "label": "Language",
+      "type": "choice",
+      "default": "car",
+      "options": [
+        [
+          "car",
+          "As in the car"
+        ],
+        [
+          "ru",
+          "Русский"
+        ],
+        [
+          "en",
+          "English"
+        ]
+      ]
     }
   ]
 }

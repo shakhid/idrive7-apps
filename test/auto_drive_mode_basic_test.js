@@ -29,11 +29,11 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
     });
 
     await test('app.json: its own id and names, X\'s drive mode settings, no signal of the buttons', () => {
-        assert.deepStrictEqual([spec.id, spec.title, spec.version], ['auto_drive_mode_basic', 'Auto Drive Mode', '0.5.5']);
+        assert.deepStrictEqual([spec.id, spec.title, spec.version], ['auto_drive_mode_basic', 'Auto Drive Mode', '0.5.6']);
         assert.notStrictEqual(spec.loggingId, xspec.loggingId); assert.ok(/^[A-Z0-9]{4}$/.test(spec.loggingId));
         assert.strictEqual(spec.autostart, true);
-        const keys = ['enabled', 'low', 'high', 'up', 'down', 'delay', 'manual', 'atStart'];
-        assert.deepStrictEqual(spec.settings, xspec.settings.filter((s) => keys.indexOf(s.key) >= 0));
+        const keys = ['enabled', 'low', 'high', 'up', 'down', 'delay', 'manual', 'atStart'], own = keys.concat('language');
+        assert.deepStrictEqual(spec.settings, xspec.settings.filter((s) => own.indexOf(s.key) >= 0));
         assert.deepStrictEqual(spec.screens[1].settings, [['header', 'HDR_MODE', 'Drive mode']].concat(keys, [['button', 'BTN_LOG', 'Log']]));
         assert.deepStrictEqual(spec.screens.slice(2), xspec.screens.slice(2), 'the log and its QR codes');
         const sig = ['de.bmw.infotainment.vehicle.Vehicle2', 'de.bmw.infotainment.drivingexcitement.FES', 'de.bmw.infrastructure.VehicleCondition'];
