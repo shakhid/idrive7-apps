@@ -35,7 +35,7 @@
  * ~0.3 s to settle). Apps can use smooth(key, value) for their own drawings.
  */
 const { mix, ramp, withAlpha } = require('./canvas');
-const { makeLayer, dropLayer } = require('./record');
+const { makeLayer, dropLayer, drop: dropRecords } = require('./record');
 const { getLanguage, t: localizeLabel } = require('./i18n');
 const upperText = (value) => localizeLabel(String(value)).toUpperCase();
 
@@ -103,6 +103,8 @@ function layer(key, w, h, draw, textScale) {
     return L;
 }
 function onLayerDrop(fn) { layerDrop = fn; }
+/** idrive7-ru: all layers, glyph atlases and fonts forgotten (record.js, drop) */
+function drop() { layers.clear(); dropRecords(); }
 
 /** Colour of value v: the zone it falls in, else `base` (default accent). */
 function zoneColor(t, g, v, base) {
@@ -861,5 +863,5 @@ function stripes(cv, t, x, y, w) {
 module.exports = {
     BAR_H, TOP, BOTTOM, pageBottom, MARGIN, toMargin, frame, header, layer, onLayerDrop, panel, segBar, radial, needle, ring, bar, stat, readout,
     shiftLights, gear, chart, table, pill, tyres, gmeter, menuBar, stripes, button, onConfirm, smooth, hold, niceStep,
-    fmt, isNum, clamp, mix, zoneColor, withAlpha, ramp,
+    fmt, isNum, clamp, mix, zoneColor, withAlpha, ramp, drop,
 };

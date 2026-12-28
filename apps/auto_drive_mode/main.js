@@ -1,8 +1,12 @@
 'use strict';
 /*
  * auto_drive_mode - "Auto Drive Mode X" (up to 0.5.1 "Auto Drive Mode"; the drive mode alone: apps/auto_drive_mode_basic) for a BMW with an MGU (iDrive 7): the driving mode by speed, for
- * example Comfort (or Hybrid) at low speed and Sport above 30 km/h. The settings are the app's screen; the work is
+ * example Comfort (or Hybrid) at low speed and Sport above 30 km/h. The work is
  * done in the background, started with the car (app.json autostart), with or without the screen opened.
+ *
+ * The screen (0.5.5): drawn pages in the look of BMW M (pages.js: Modes, Buttons, Settings, Log), loaded when it is opened first. Without
+ * the GPU renderer (idrive7-renderd, installed with the app) the same pages are a picture, and its "Settings" button opens
+ * the car's own menu with every setting (MENU, LOG and QR below: the whole app up to 0.5.4).
  *
  * It reads the speed, the driving mode and the car's state, and asks for a mode the way the car's own switch does
  * (de.bmw.infotainment.drivingexcitement.FES fesVehicleDynamicSwitchHMI, as eDrive's Battery Control does). Nothing
@@ -33,7 +37,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-// the one drawn page (qrpage.js) goes to the HMI as a picture: no connection to the GPU renderer, no timer waiting for it
+const v8 = require('v8');
+const vm = require('vm');
+// no connection to the GPU renderer and no timer waiting for it in the background: screen.js turns it on while the screen is open
 process.env.MGU_RENDERER = 'software';
 const mgu = require('./kit/mgu');
 const { createController } = require('./logic');
@@ -43,6 +49,7 @@ const { createButtons, wireReset } = require('./buttons');
 const applog = require('./applog');
 const { createWake } = require('./wake');
 const { createQrPage } = require('./qrpage');
+const { createScreen, forget } = require('./screen');
 
 const LOG_FILE = 'auto_drive_mode.log';           // the kit's, by the app's id
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
@@ -54,6 +61,16 @@ const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 // the settings of the keys and the knob: in the menu only while "keys" is on
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
     'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
+
+/* what pages.js loads; forgotten when the screen is closed */
+const PAGE_FILES = ['pages', 'pagemodes', 'pagebuttons', 'pagesettings', 'pagelog', 'draw'].map((f) => path.join(__dirname, f + '.js'));
+/* the memory of a closed screen given back at once: Node by itself would keep it for hours. One run of a few ms. (The flag stays
+ * on: switched off again, the next collection stops the program on Node 8) */
+function collect() {
+    v8.setFlagsFromString('--expose_gc');
+    const gc = vm.runInNewContext('gc');
+    gc(); gc();
+}
 
 function background(bg) {
     const { settings, signals } = bg;
@@ -148,6 +165,16 @@ mgu.run({
     async start(ctx) {
         const ui = ctx.ui;
         const bgx = ctx.background;
+        const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
+        const screen = createScreen({ ctx, load: () => require('./pages'), failed: () => ui.open('MENU'), gc: collect,
+            pages: { reset: () => { if (bgx) bgx.resetKeys('menu'); }, logFile },
+            unload: () => { forget(PAGE_FILES, require.cache); require('./kit/gauges').drop(); } });
+        ui.onVisible((name, on) => {
+            if (name === 'MAIN') { if (on) screen.show(); else screen.hide(); }
+            // the car's own menu lies over the drawn screen: the kit takes the picture away for its screen "SETTINGS" (display.js)
+            if (name === 'MENU' && typeof ui._setVisible === 'function') ui._setVisible('SETTINGS', on);
+        });
+        ui.onClick('BTN_MENU', () => ui.open('MENU'));
         const showKeys = () => Promise.all(KEY_ROWS.map((k) => ui.visible('SET_' + k.toUpperCase(), ctx.settings.get('keys') === true))
             .concat(ui.visible('BTN_RESET_KEYS', ctx.settings.get('keys') === true)));
         wireReset(ui, () => { if (bgx) bgx.resetKeys('menu'); });
@@ -159,7 +186,7 @@ mgu.run({
         const show = (always) => {
             // not while a drop-down (an HMI popup) covers the menu: the HMI went black once with one open (2026-12-25, cause
             // not known); the lines are written when the menu has the focus again
-            if (!bgx || (always !== true && (!ui.isVisible('MAIN') || (typeof ui.hasFocus === 'function' && !ui.hasFocus('MAIN'))))) return Promise.resolve();
+            if (!bgx || (always !== true && (!ui.isVisible('MENU') || (typeof ui.hasFocus === 'function' && !ui.hasFocus('MENU'))))) return Promise.resolve();
             if (writing) { again = true; return Promise.resolve(); }
             writing = true;
             const lines = statusLines(bgx.ctrl.status()), was = written;
@@ -171,11 +198,10 @@ mgu.run({
                 .then(() => { writing = false; if (again) { again = false; return show(); } return null; });
         };
         show(true);
-        if (bgx) bgx.setListener(() => show());
-        ui.onVisible((name, on) => { if (name === 'MAIN' && on) { written = []; show(); } });
-        if (typeof ui.onFocus === 'function') ui.onFocus((name, on) => { if (name === 'MAIN' && on) show(); });
+        if (bgx) bgx.setListener(show);
+        ui.onVisible((name, on) => { if (name === 'MENU' && on) { written = []; show(); } });
+        if (typeof ui.onFocus === 'function') ui.onFocus((name, on) => { if (name === 'MENU' && on) show(); });
         // the "Log" screen: read when it opens and on its two buttons
-        const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
         const showLog = (start) => {
             const lines = applog.rows(logFile, start);
             return Promise.all(Array.from({ length: applog.ROWS }, (x, i) => Promise.all([ui.text('LOG_' + i, lines[i] || ''), ui.visible('LOG_' + i, i < lines.length)])));
@@ -201,6 +227,7 @@ mgu.run({
         ui.onClick('BTN_QR_PREV', () => { codes.turn(-1); return showCode(); });
         ui.onClick('BTN_QR_SIZE', () => { codes.nextSize(); return showCode(); });
         await showKeys();
+        if (ui.isVisible('MAIN')) screen.show();
     },
 });
 
