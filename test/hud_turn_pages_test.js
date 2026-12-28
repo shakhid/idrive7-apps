@@ -109,6 +109,29 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         assert.deepStrictEqual(r.warns, []); r.screen.hide();
     });
 
+    await test('the picture is the same on every tab; the close-up lies off the arrows and the marks, or is left out', () => {
+        const r = make({ bottom: 'petrol', fuel: true, up: 100, shift: 170 }); r.screen.show(); r.go('arrows');
+        const hud = require(path.join(S, 'hudview')), draw = hud.draw, seen = [];
+        hud.draw = (cv, b, app, o) => { seen.push(JSON.stringify([b, app, o])); return draw(cv, b, app, o); };
+        TABS.forEach((t) => r.go(t));
+        hud.draw = draw;
+        assert.ok(seen.length >= 5); seen.forEach((x) => assert.strictEqual(x, seen[0]));
+        assert.deepStrictEqual(r.warns, []); r.screen.hide();
+        const B = { x: 36, y: 100, w: 616, h: 338 }, k = B.w / 800; let frames = 0, none = 0;
+        for (const up of [-120, -60, 0, 60, 150]) for (const top_scale of [70, 160]) for (const text_level of ['above', 'both', 'under']) for (const high of [-220, -110, 0, 110, 220]) for (const apart of [60, 300, 760]) {
+            const app = Object.assign({}, r.cfg, { up, top_scale, bottom_scale: top_scale, text_level, blind_place: 'free', blind_high: high, blind_apart: apart }), boxes = [], cv = new Recorder(1600, 520, {}), stroke = cv.strokeRoundRect;
+            cv.strokeRoundRect = function (x, y, w, h) { if (w === 340) boxes.push({ x, y, w, h }); return stroke.apply(this, arguments); };
+            hud.draw(cv, B, app, { left: true, marks: true });
+            if (!boxes.length) { none++; continue; }
+            frames++;
+            const q = boxes[0], s = hud.scene(app), m = s.marks, Y = (y) => B.y + B.h / 2 + (y - 240) * k, what = JSON.stringify([up, top_scale, text_level, high, apart, q]);
+            assert.ok(q.y >= B.y && q.y + q.h <= B.y + B.h, what);
+            assert.ok(Y(s.p.y + s.p.size / 2) <= q.y || Y(s.p.y - s.p.size / 2) >= q.y + q.h, 'off the arrows ' + what);
+            [m.xl, m.xr].forEach((x) => assert.ok(Math.abs(B.x + x * k - q.x - q.w / 2) >= (q.w + m.w * k) / 2 || Math.abs(Y(m.y) - q.y - q.h / 2) >= (q.h + m.h * k) / 2, 'off the marks ' + what));
+        }
+        assert.ok(frames > 100 && none > 0, frames + ' ' + none);
+    });
+
     await test('+ and –: one step, "Auto" goes on from the size there is, the ends hold; a list opens and sets', () => {
         const r = make({}); r.screen.show(); r.go('arrows');
         r.press('up1'); assert.strictEqual(r.cfg.up, 10); r.press('up-1'); r.press('up-1'); assert.strictEqual(r.cfg.up, -10);

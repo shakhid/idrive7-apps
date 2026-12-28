@@ -12,9 +12,10 @@ const C = D.C, PX = 676, PW = 900, CW = 410, FW = 200, C1 = PX + 18, C2 = PX + P
 const COLORS = ['green', 'white', 'yellow', 'amber', 'orange', 'pink', 'violet', 'deepblue', 'blue', 'turquoise'];
 const TEXT_COLORS = ['white', 'gray', 'arrows'].concat(COLORS.filter((c) => c !== 'white'));
 
-function picture(cv, p, o) {
+/* the same on every tab: the whole HUD with everything in its place, a turn to the left, a car in both blind spots */
+function picture(cv, p) {
     D.panel(cv, 24, 44, 640, 468, tr('On the HUD', 'Вид на HUD'));
-    hud.draw(cv, { x: 36, y: 100, w: 616, h: 338 }, p.app(), o);
+    hud.draw(cv, { x: 36, y: 100, w: 616, h: 338 }, p.app(), { left: true, right: false, marks: true });
     D.pill(cv, 36, 448, 616, 54, p.menu.showText(), p.menu.isShown() || p.on('show'));
     cv.target(36, 448, 616, 54, () => p.menu.toggle(), 'show', 27);
 }
@@ -81,7 +82,7 @@ function tile(cv, p, key, value, x, y, w, h, name, on, body) {
 const rule = (cv, y) => cv.fillRect(C1, y, PW - 36, 1, C.line);
 
 function arrows(cv, p) {
-    picture(cv, p, { whole: true, left: true, right: false });
+    picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Arrows', 'Стрелки'));
     D.text(cv, p.label('color'), C1, 132, 24, C.text, { max: 72 });
     swatches(cv, p, 'color', COLORS, C1 + 80, 102, 70, 79.3, (x, y, name, c) => arrowAt(cv, x, y, 27, -1, c));
@@ -91,7 +92,7 @@ function arrows(cv, p) {
 }
 
 function middle(cv, p) {
-    picture(cv, p, { left: true, right: true });
+    picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Between the arrows', 'Между стрелками'));
     [['top', 'top_scale'], ['bottom', 'bottom_scale']].forEach((k, i) => {
         const y = 100 + i * 54;
@@ -106,11 +107,11 @@ function middle(cv, p) {
     });
     rule(cv, 272);
     column(cv, p, C1, 284, 56, ['layout', 'text_level', 'middle_when', 'text_brightness']);
-    column(cv, p, C2, 284, 56, ['range_icon', 'frost', 'hold']);
+    column(cv, p, C2, 284, 56, ['range_icon', 'frost', 'hold', 'fuel_room']);
 }
 
 function fuel(cv, p) {
-    picture(cv, p, { left: true, right: true });
+    picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Fuel level', 'Уровень топлива'));
     corner(cv, p, 'fuel', tr('Show it', 'Показывать'));
     const app = p.app();
@@ -125,7 +126,7 @@ function fuel(cv, p) {
 }
 
 function blind(cv, p) {
-    picture(cv, p, { whole: true, left: true, right: true, marks: true });
+    picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Blind spot', 'Слепая зона'));
     corner(cv, p, 'blind', p.label('blind'));
     const app = p.app(), green = hud.colorOf('arrows', app);
@@ -140,7 +141,7 @@ function blind(cv, p) {
 }
 
 function log(cv, p) {
-    picture(cv, p, { left: true, right: true });
+    picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Log', 'Лог'));
     const m = p.menu, s = m.recording();
     D.text(cv, tr('Recording now', 'Запись сейчас'), C1, 146, 25, C.text);
