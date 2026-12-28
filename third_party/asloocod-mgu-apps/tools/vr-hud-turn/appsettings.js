@@ -64,16 +64,19 @@ const KEYS = {
     blind_apart: [isInt(60, 760), 480], // px between the two marks
     blind_scale: [isInt(50, 200), 100],         // %
     blind_brightness: [isInt(10, 100), 100],    // %
+    extra_on: [isBool, true],           // off: the choice is kept, nothing is shown or asked of the car
     extra_1: [(v) => ITEMS.indexOf(v) >= 0, 'off'],     // the group of up to three items at a place of its own (extras.js)
     extra_2: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
     extra_3: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
+    extra_when: [(v) => v === 'always' || v === 'turn', 'always'],
     extra_layout: [(v) => v === 'row' || v === 'column', 'row'],
     extra_marks: [(v) => v === 'icons' || v === 'words' || v === 'none', 'icons'],      // what says which value it is
     extra_room: [(v) => ['touch', 'near', 'middle', 'far'].indexOf(v) >= 0, 'near'],    // between the items
     extra_clear: [isBool, true],        // black behind it: no map there
     extra_up: [isInt(-230, 230), -80],  // px, its middle from the HUD's centre
     extra_shift: [isInt(-380, 380), 0],
-    extra_scale: [isInt(50, 200), 100],         // %
+    extra_scale: [isInt(50, 200), 100],         // %, the values
+    extra_mark_scale: [isInt(50, 200), 100],    // %, the icons or the words
     extra_brightness: [isInt(10, 100), 100],    // %
     extra_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0, 'white'],
 };

@@ -76,9 +76,9 @@ function draw(app, view, w, h, at, arrows) {
         if (p.gauge) {
             const g = p.gauge, k = p.k;
             paint.putGauge(px, { w: g.w * k, h: g.h * k, label: g.label * k, labels: (g.labels || []).map((l) => [l[0], l[1] * k, l[2] * k]), at: (a, b) => g.at(a / k, b / k) }, x, y, col);
-        } else if (p.id === 'hold') paint.putHold(px, x + p.iw / 2, mid, ringR(S), col.hold);
-        else if (p.cold) paint.putFlake(px, x + p.iw / 2, mid, flakeR(S), col.ice);
-        else if (p.id === 'average') paint.putAvg(px, x + p.iw / 2, mid, S, col.text);
+        } else if (p.id === 'hold') paint.putHold(px, x + p.iw / 2, mid, ringR(p.u), col.hold);
+        else if (p.cold) paint.putFlake(px, x + p.iw / 2, mid, flakeR(p.u), col.ice);
+        else if (p.id === 'average') paint.putAvg(px, x + p.iw / 2, mid, p.u, col.text);
         else if (p.id === 'cabin') icon('cabin', col.text, (s, a, b) => putCabin(s, a, b, p.ih, W1));
         else if (p.id === 'gauge' || p.id === 'litres') icon('pump' + p.level, low, (s, a, b) => paint.putIcon(s, iconOf({ look: 'pump', fuel: p.level }, 'petrol'), a, b + p.ih / 2, p.ih, W1));
         else if (SIGNS[p.id]) icon(p.id, col.text, (s, a, b) => paint.putIcon(s, SIGNS[p.id], a, b + p.ih / 2, p.ih, W1));

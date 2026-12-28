@@ -6,7 +6,7 @@
  * sign keeps its room while the car is not held, so that the others do not jump at every stop.
  *
  *   on(app)              -> the items chosen (ids), in their order
- *   viewOf(app, data)    -> { S, parts, box, pad, round, cx, cy, w, h } or null: nothing to show; px. parts: { id, word (under it, with its left edge wx, its line wy and its size ws), x (the left edge), mid (its
+ *   viewOf(app, data)    -> { S, M, parts, box, pad, round, cx, cy, w, h } or null: nothing to show; px. parts: { id, word (under it, with its left edge wx, its line wy and its size ws), x (the left edge), mid (its
  *                           middle), iw, ih (the icon's room), tx (the text's left edge), text, ... } and box { x0, y0, x1, y1 }
  *                           from the group's middle, which is at (cx, cy) of the 800 x 480 canvas; w, h: a picture that holds it
  * data: as layout.js, and cabin (°C), soc and aux (the two batteries, %); null: not known.
@@ -41,7 +41,7 @@ const WORDS = {
 
 const share = (v) => (Number.isInteger(v) ? v : 100) / 100;
 const num = (v) => (Number.isInteger(v) ? v : 0);
-const on = (app) => PLACES.map((k) => app && app[k]).filter((id) => ITEMS.indexOf(id) > 0);
+const on = (app) => (app && app.extra_on === false ? [] : PLACES).map((k) => app && app[k]).filter((id) => ITEMS.indexOf(id) > 0);
 
 /* ---- the icons: in a box 1 high and `w` wide, on(x, y): lit there ---- */
 /* the driver's car from the side (BMW 5 Series G30, traced from its brochure), its nose to the right: its line and the sill's, the
@@ -82,10 +82,11 @@ const SIGN = layout.CAP * 1.3;      // the signs before a range, as in the rows
 const percent = (v) => (typeof v === 'number' && v >= 0 && v <= 100 ? Math.round(v) + ' %' : null);
 const levelOf = (app, litres) => fuel.levelOf(Object.assign({}, app, { fuel: true }), litres);
 
-/* one item at the digits' size S, or null: no value now */
-function partOf(id, app, data, S) {
+/* one item, the digits' size S, the icons' M, or null: no value now. Without icons a sign that stands alone is itself the value: S */
+function partOf(id, app, data, S, M) {
     const p = { id, iw: 0, ih: 0, text: null, cold: false, ghost: false };
-    const icon = (w, h) => { p.ih = h * S; p.iw = w * h * S; };
+    p.u = app.extra_marks === 'words' || app.extra_marks === 'none' ? S : M;
+    const icon = (w, h) => { p.ih = h * p.u; p.iw = w * h * p.u; };
     const cold = typeof data.outside === 'number' && data.outside <= layout.FROST_C;
     if (id === 'hold') { icon(1, 1.04); p.ghost = !data.hold; return p; }
     if (id === 'frost') { icon(1, layout.CAP); p.cold = true; return cold ? p : null; }
@@ -114,41 +115,42 @@ function partOf(id, app, data, S) {
 
 /* without icons (words or nothing): every item is a stack about its own middle line, the value over its word. What has no value of
  * its own keeps its sign: Auto Hold, the snowflake, the fuel level */
-function stack(parts, app, S, column) {
-    const words = app.extra_marks === 'words', room = roomOf(app), beside = words ? room.words : room.row, low = words ? (room.under + layout.CAP * WORD) * S : 0;
+function stack(parts, app, S, M, column) {
+    const words = app.extra_marks === 'words', room = roomOf(app), R = words ? Math.max(S, M) : S, beside = words ? room.words : room.row, low = words ? room.under * R + layout.CAP * WORD * M : 0;
     parts.forEach((p) => {
         if (p.text) { p.iw = 0; p.ih = 0; }
         p.top = Math.max(p.ih, p.text ? layout.CAP * S : 0);
         p.w = p.iw + p.tw; p.half = p.w / 2;
         if (!words) return;
-        p.word = WORDS[p.id][app.lang === 'ru' ? 1 : 0]; p.ws = S * WORD; p.ww = layout.textWidth(p.word, p.ws, 'regular');
+        p.word = WORDS[p.id][app.lang === 'ru' ? 1 : 0]; p.ws = M * WORD; p.ww = layout.textWidth(p.word, p.ws, 'regular');
         p.w = Math.max(p.w, p.ww);
     });
-    const tall = Math.max.apply(null, parts.map((p) => p.top).concat(0)), between = (words ? room.stack : room.line - layout.CAP) * S;
-    let x = -(parts.reduce((a, p) => a + p.w, 0) + (parts.length - 1) * beside * S) / 2;
+    const tall = Math.max.apply(null, parts.map((p) => p.top).concat(0)), between = (words ? room.stack : room.line - layout.CAP) * R;
+    let x = -(parts.reduce((a, p) => a + p.w, 0) + (parts.length - 1) * beside * R) / 2;
     let y = -(parts.reduce((a, p) => a + p.top + low, 0) + (parts.length - 1) * between) / 2;
     parts.forEach((p) => {
         const c = column ? 0 : x + p.w / 2, top = column ? y : -(tall + low) / 2, high = column ? p.top : tall;
         p.x = p.tx = c - p.half; p.mid = top + high / 2;
         if (words) { p.wx = c - p.ww / 2; p.wy = top + high + low; }
         p.box = { x0: c - p.w / 2, x1: c + p.w / 2, y0: p.mid - p.top / 2 - p.over, y1: words ? p.wy + (/[руgyp]/.test(p.word) ? TAIL : 0) * p.ws : p.mid + p.top / 2 };
-        x += p.w + beside * S; y += p.top + low + between;
+        x += p.w + beside * R; y += p.top + low + between;
     });
     return parts;
 }
 
-/* the parts with their places at the size S, from the group's middle */
-function lay(ids, app, data, S, column) {
-    const parts = ids.map((id) => partOf(id, app, data, S)).filter(Boolean);
-    parts.forEach((p) => { p.tw = p.text ? layout.textWidth(p.text, S, 'bold') : 0; p.gap = p.iw && p.text ? GAP * S : 0; p.w = p.iw + p.gap + p.tw; p.h = Math.max(p.ih, p.text ? layout.CAP * S : 0); p.over = /°/.test(p.text || '') ? DEGREE * S : 0; });
-    if (app.extra_marks === 'words' || app.extra_marks === 'none') return stack(parts, app, S, column);
+/* the parts with their places, the digits' size S, the icons' and words' M (all distances go by the larger), from the group's middle */
+function lay(ids, app, data, S, M, column) {
+    const R = Math.max(S, M), room = roomOf(app);
+    const parts = ids.map((id) => partOf(id, app, data, S, M)).filter(Boolean);
+    parts.forEach((p) => { p.tw = p.text ? layout.textWidth(p.text, S, 'bold') : 0; p.gap = p.iw && p.text ? GAP * R : 0; p.w = p.iw + p.gap + p.tw; p.h = Math.max(p.ih, p.text ? layout.CAP * S : 0); p.over = /°/.test(p.text || '') ? DEGREE * S : 0; });
+    if (app.extra_marks === 'words' || app.extra_marks === 'none') return stack(parts, app, S, M, column);
     if (column) {
         // the icons in the middle of their own column, the digits in line; the fuel level across both
         const some = parts.filter((p) => !p.gauge), iw = Math.max.apply(null, some.map((p) => p.iw).concat(0)), tw = Math.max.apply(null, some.map((p) => p.tw).concat(0));
-        const gap = iw && tw ? GAP * S : 0, full = iw + gap + tw;
+        const gap = iw && tw ? GAP * R : 0, full = iw + gap + tw;
         let mid = 0;
         parts.forEach((p, i) => {
-            if (i) mid += Math.max(roomOf(app).line * S, (parts[i - 1].h + p.h) / 2 + roomOf(app).over * S);
+            if (i) mid += Math.max(room.line * S, (parts[i - 1].h + p.h) / 2 + room.over * R);
             p.mid = mid;
             p.x = p.gauge ? -p.iw / 2 : -full / 2 + (iw - p.iw) / 2;
             p.tx = -full / 2 + iw + gap;
@@ -156,8 +158,8 @@ function lay(ids, app, data, S, column) {
         parts.forEach((p) => { p.mid -= mid / 2; });
         return parts;
     }
-    let x = -(parts.reduce((a, p) => a + p.w, 0) + (parts.length - 1) * roomOf(app).row * S) / 2;
-    parts.forEach((p) => { p.x = x; p.tx = x + p.iw + p.gap; p.mid = 0; x += p.w + roomOf(app).row * S; });
+    let x = -(parts.reduce((a, p) => a + p.w, 0) + (parts.length - 1) * room.row * R) / 2;
+    parts.forEach((p) => { p.x = x; p.tx = x + p.iw + p.gap; p.mid = 0; x += p.w + room.row * R; });
     return parts;
 }
 function boxOf(parts, S) {
@@ -174,16 +176,16 @@ const padOf = (S) => Math.max(3, PAD * S);
 function viewOf(app, data) {
     const ids = on(app), column = !!app && app.extra_layout === 'column';
     if (!ids.length) return null;
-    let S = SIZE * share(app.extra_scale), parts = lay(ids, app, data, S, column);
+    let S = SIZE * share(app.extra_scale), M = app.extra_marks === 'none' ? S : SIZE * share(app.extra_mark_scale), parts = lay(ids, app, data, S, M, column);
     if (!parts.some((p) => !p.ghost)) return null;
     // three wide items at a large size: as large as the canvas holds
-    const all = boxOf(parts, S), room = 2 * (padOf(S) + EDGE), f = Math.min(1, W / (all.x1 - all.x0 + room), H / (all.y1 - all.y0 + room));
-    if (f < 1) { S *= f; parts = lay(ids, app, data, S, column); }
+    const all = boxOf(parts, S), room = 2 * (padOf(Math.max(S, M)) + EDGE), f = Math.min(1, W / (all.x1 - all.x0 + room), H / (all.y1 - all.y0 + room));
+    if (f < 1) { S *= f; M *= f; parts = lay(ids, app, data, S, M, column); }
     parts = parts.filter((p) => !p.ghost);
-    const box = boxOf(parts, S), pad = padOf(S), round = Math.min(ROUND * S, (box.y1 - box.y0) / 2 + pad);
+    const box = boxOf(parts, S), pad = padOf(Math.max(S, M)), round = Math.min(ROUND * Math.max(S, M), (box.y1 - box.y0) / 2 + pad);
     const keep = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
     const half = Math.max(-box.x0, box.x1) + pad + 2, high = Math.max(-box.y0, box.y1) + pad + 2;
-    return { S, parts, box, pad, round, cx: Math.round(keep(W / 2 + num(app.extra_shift), pad - box.x0, W - pad - box.x1)), cy: Math.round(keep(H / 2 - num(app.extra_up), pad - box.y0, H - pad - box.y1)),
+    return { S, M, parts, box, pad, round, cx: Math.round(keep(W / 2 + num(app.extra_shift), pad - box.x0, W - pad - box.x1)), cy: Math.round(keep(H / 2 - num(app.extra_up), pad - box.y0, H - pad - box.y1)),
         w: Math.min(W, 2 * Math.ceil(half)), h: Math.min(H, 2 * Math.ceil(high)) };
 }
 

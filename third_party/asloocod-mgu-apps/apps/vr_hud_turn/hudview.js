@@ -206,26 +206,17 @@ function group(cv, t, app, view, dark, arrows) {
         if (p.word) put(cv, t, p.word, p.wx, p.wy, p.ws, mix(rgb, k * extras.PALE), 'left', 'regular');
         if (p.gauge) drawGauge(cv, at(t, p.x, p.mid - p.ih / 2, p.k), app, p.gauge, p.level, col);
         else if (p.id === 'hold') {
-            const r = layout.ringR(S), x = p.x + p.iw / 2, w = Math.max(1.8, r * 0.17), c = mix(HOLD, k);
+            const r = layout.ringR(p.u), x = p.x + p.iw / 2, w = Math.max(1.8, r * 0.17), c = mix(HOLD, k);
             cv.arc(t.x + x * t.k, t.y + p.mid * t.k, (r - w) * t.k, r * t.k, 0, 360, c);
             put(cv, t, 'A', x, p.mid + r * 1.3 * layout.CAP / 2, r * 1.3, c, 'center', 'bold');
         } else if (p.text && !p.iw) return;
-        else if (p.cold) flake(cv, t, p.x + p.iw / 2, p.mid, layout.flakeR(S), ice);
-        else if (p.id === 'average') average(cv, t, p.x + p.iw / 2, p.mid, S, col.text);
+        else if (p.cold) flake(cv, t, p.x + p.iw / 2, p.mid, layout.flakeR(p.u), ice);
+        else if (p.id === 'average') average(cv, t, p.x + p.iw / 2, p.mid, p.u, col.text);
         else if (p.id === 'gauge' || p.id === 'litres') sign(cv, t, 'petrol', p.x, p.mid, p.ih, col.text, low, p.level);
         else if (layout.ICONS[p.id]) sign(cv, t, p.id, p.x, p.mid, p.ih, col.text, col.text, null);
         else if (EXTRA[p.id]) EXTRA[p.id](cv, at(t, p.x, p.mid - p.ih / 2, p.ih), col.text, dark, p.level);
     });
 }
-/* one item alone, as large as it fits, for its place on the page (Auto Hold and the snowflake too, which come and go) */
-function item(cv, b, app, id) {
-    const one = Object.assign({}, app, { extra_1: id, extra_2: 'off', extra_3: 'off', extra_layout: 'row', extra_scale: 150 });
-    const v = extras.viewOf(one, Object.assign(dataOf(app), { hold: true }, id === 'frost' ? { outside: 2 } : {})), p = v.parts[0], S = v.S;
-    // a value and its word: the same lines in all three places, whether or not it has a ° or a letter that reaches lower
-    const q = p.word && p.text ? Object.assign({}, v.box, { y0: p.mid - S * 0.44, y1: p.wy + S * 0.15 }) : v.box, k = Math.min(1, b.w / (q.x1 - q.x0), b.h / (q.y1 - q.y0));
-    group(cv, { x: b.x + b.w / 2 - (q.x0 + q.x1) / 2 * k, y: b.y + b.h / 2 - (q.y0 + q.y1) / 2 * k, k }, one, v, b.dark, config.baseColor(config.DEFAULTS, app));
-}
-
 /* the glass: a dark sky and a road */
 function glass(cv, b) {
     const x = (v) => b.x + v * b.w / 616, y = (v) => b.y + v * b.h / 338;
@@ -279,7 +270,9 @@ function draw(cv, b, app, o) {
         const m = s.marks, mc = mix(AMBER, app.blind_brightness / 100);
         [m.xl, m.xr].forEach((x) => mark(cv, t, x, m.y, m.w, m.h, m.shape, mc));
     }
-    const more = o.near ? null : extras.viewOf(app, dataOf(app));
+    // Auto Hold and the snowflake, which come and go in the car, are shown when chosen
+    const cold = extras.on(app).indexOf('frost') >= 0 ? { outside: 2 } : {};
+    const more = o.near ? null : extras.viewOf(app, Object.assign(dataOf(app), { hold: true }, cold));
     if (more) group(cv, at(t, more.cx, more.cy), app, more, DARK, lit);
     pair(t);
     cv.noclip();
@@ -303,4 +296,4 @@ const css = (rgb) => rgb.map((v) => Math.round(v * 255));
 /* a colour of the settings by its name, 0-255 */
 const colorOf = (name, app) => css(name === 'arrows' ? config.baseColor(config.DEFAULTS, app) : name === 'gray' ? [0.6, 0.63, 0.66] : TEXT[name] || config.COLORS[name] || TEXT.white);
 
-module.exports = { scene, draw, gauge, item, arrow, mark, colorOf, AMBER: css(AMBER), LOOKS, drawGauge };
+module.exports = { scene, draw, gauge, arrow, mark, colorOf, AMBER: css(AMBER), LOOKS, drawGauge };

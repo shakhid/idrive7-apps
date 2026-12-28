@@ -125,12 +125,13 @@ async function run(deps) {
         }
     }
 
-    /* the extra items, all the time (the app's settings) */
+    /* the extra items, all the time, or while a turn signal or "show" is on (the app's settings) */
     function placeExtras(t) {
-        const ids = extras.on(app), view = ids.length ? extras.viewOf(app, middleData(t)) : null;
+        const ids = extras.on(app), now = app.extra_when !== 'turn' || blinker.direction() !== 'none' || showing(t) || cfg.test_pattern;
+        const view = ids.length && now ? extras.viewOf(app, middleData(t)) : null;
         if (view) {
             const arrows = config.baseColor(cfg, app);
-            const key = JSON.stringify([view.S, view.parts.map((p) => [p.id, p.text, p.cold, p.level, p.x, p.mid, p.word]), app.extra_color, app.extra_brightness, app.extra_clear, app.fuel_look, app.fuel_long, app.fuel_thick, arrows]);
+            const key = JSON.stringify([view.S, view.M, view.parts.map((p) => [p.id, p.text, p.cold, p.level, p.x, p.mid, p.word]), app.extra_color, app.extra_brightness, app.extra_clear, app.fuel_look, app.fuel_long, app.fuel_thick, arrows]);
             hud.setExtra({ cx: view.cx, cy: view.cy, w: view.w, h: view.h, key, draw: (w, h, at) => extradraw.draw(app, view, w, h, at, arrows) });
         } else hud.setExtra(null, !ids.length);
         const text = view ? view.parts.map((p) => p.id).join(' ') + ' at ' + view.cx + ',' + view.cy : 'nothing';
@@ -383,7 +384,7 @@ async function run(deps) {
         });
     }
 
-    /* what only the extra items show: subscribed to when it is chosen first, kept until the service ends */
+    /* what only the extra items show: subscribed to when it is chosen first, kept until the service ends (the binding has no unsubscribing); not looked at while it is not shown */
     function watchExtras() {
         extras.on(app).filter((id) => cardata.EXTRA[id] && !watched[id]).forEach((id) => {
             const q = cardata.EXTRA[id];

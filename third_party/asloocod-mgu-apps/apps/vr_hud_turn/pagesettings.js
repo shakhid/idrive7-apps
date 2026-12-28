@@ -16,8 +16,9 @@ const SECTIONS = [
     { id: 'fuel', name: () => tr('Fuel', 'Топливо'), keys: ['fuel', 'fuel_look', 'fuel_long', 'fuel_thick', 'fuel_scale', 'tank'], sub: (p) => (p.get('fuel') ? p.name('fuel_look').toLowerCase() : tr('off', 'выключено')) },
     { id: 'blind', name: () => tr('Blind spot', 'Слепая зона'), keys: ['blind', 'blind_look', 'blind_place', 'blind_scale', 'blind_up', 'blind_shift', 'blind_wide', 'blind_high', 'blind_side', 'blind_apart', 'blind_brightness'],
         sub: (p) => (p.get('blind') ? p.name('blind_look').toLowerCase() : tr('off', 'выключена')) },
-    { id: 'extra', name: () => tr('Extra', 'Дополнительно'), keys: ['extra_1', 'extra_2', 'extra_3', 'extra_layout', 'extra_marks', 'extra_room', 'extra_clear', 'extra_up', 'extra_shift', 'extra_scale', 'extra_brightness', 'extra_color'],
-        sub: (p) => { const n = extras.on(p.app()).length; return n ? tr(n + ' of 3', n + ' из 3') : tr('nothing chosen', 'ничего не выбрано'); } },
+    { id: 'extra', name: () => tr('Extra', 'Дополнительно'), keys: ['extra_on', 'extra_1', 'extra_2', 'extra_3', 'extra_when', 'extra_layout', 'extra_marks', 'extra_room'],
+        sub: (p) => { const n = extras.on(p.app()).length; return !p.get('extra_on') ? tr('off', 'выключено') : n ? tr(n + ' of 3', n + ' из 3') : tr('nothing chosen', 'ничего не выбрано'); } },
+    { id: 'extra_look', name: () => tr('Extra: size and place', 'Дополнительно: вид'), keys: ['extra_scale', 'extra_mark_scale', 'extra_brightness', 'extra_color', 'extra_up', 'extra_shift', 'extra_clear'], sub: () => tr('size, colour, place', 'размер, цвет, место') },
     { id: 'log', name: () => tr('Log', 'Лог'), keys: [], sub: () => tr('recording, to your phone', 'запись, на телефон') },
     { id: 'about', name: () => tr('Language and version', 'Язык и версия'), keys: ['language', '*version', '*link', '*reset'], sub: (p) => p.name('language') + tr(', reset', ', сброс') },
 ];
@@ -42,7 +43,7 @@ function log(cv, p, x, w) {
 function draw(cv, p) {
     const cur = SECTIONS.find((s) => s.id === p.state.section) || SECTIONS[0];
     D.box(cv, 24, 44, 392, 468);
-    const dy = Math.min(77, 462 / SECTIONS.length);                       // eight sections: a little closer
+    const dy = Math.min(77, 462 / SECTIONS.length);                       // nine sections: a little closer
     SECTIONS.forEach((s, i) => {
         const y = 48 + i * dy, on = s === cur;
         if (on) { cv.fillRect(24, y, 392, dy - 3, [239, 43, 45, 56]); cv.fillRect(24, y, 5, dy - 3, '#ef2b2d'); }

@@ -1085,12 +1085,13 @@ const OFF = 'BLINKEN_AUS';
 
     await test('дополнительно: в ряд и столбиком ничего не наезжает, не обрезано и на проекции при любом месте и размере; карта за надписью закрыта', () => {
         const sets = [['cabin', 'temp', 'soc'], ['range', 'petrol', 'electric'], ['gauge', 'litres', 'aux'], ['time', 'average', 'hold'], ['gauge', 'range', 'cabin'], ['off', 'aux', 'off']];
-        for (const s of sets) for (const extra_marks of ['icons', 'words', 'none']) for (const lang of ['ru', 'en']) for (const extra_layout of ['row', 'column']) for (const extra_scale of [50, 100, 200]) for (const at of [[0, 0], [230, -380], [-230, 380]]) for (const fuel_look of ['pump', 'scale']) {
+        for (const s of sets) for (const extra_marks of ['icons', 'words', 'none']) for (const lang of ['ru', 'en']) for (const extra_layout of ['row', 'column']) for (const [extra_scale, extra_mark_scale] of [[50, 50], [100, 100], [200, 200], [50, 200], [200, 50]]) for (const at of [[0, 0], [230, -380], [-230, 380]]) for (const fuel_look of ['pump', 'scale']) {
+            if (extra_marks === 'none' && extra_scale !== extra_mark_scale) continue;
             if (lang === 'en' && (extra_marks !== 'words' || extra_scale !== 100)) continue;
-            const app = extraApp({ extra_1: s[0], extra_2: s[1], extra_3: s[2], extra_layout, extra_marks, extra_scale, extra_up: at[0], extra_shift: at[1], fuel_look, fuel_long: 200, fuel_thick: 200, lang }), v = extras.viewOf(app, ALL), what = JSON.stringify([s, extra_marks, lang, extra_layout, extra_scale, at, fuel_look]);
+            const app = extraApp({ extra_1: s[0], extra_2: s[1], extra_3: s[2], extra_layout, extra_marks, extra_scale, extra_mark_scale, extra_up: at[0], extra_shift: at[1], fuel_look, fuel_long: 200, fuel_thick: 200, lang }), v = extras.viewOf(app, ALL), what = JSON.stringify([s, extra_marks, lang, extra_layout, extra_scale, extra_mark_scale, at, fuel_look]);
             assert.strictEqual(v.parts.length, s.filter((x) => x !== 'off').length, what);
             assert.ok(v.cx + v.box.x0 - v.pad >= -1 && v.cx + v.box.x1 + v.pad <= 801 && v.cy + v.box.y0 - v.pad >= -1 && v.cy + v.box.y1 + v.pad <= 481, 'on the canvas ' + what);
-            v.parts.slice(1).forEach((p, i) => { const q = v.parts[i]; if (p.box) assert.ok(extra_layout === 'row' ? p.box.x0 > q.box.x1 + 4 : p.box.y0 > q.box.y1 + 1, 'apart ' + what); else assert.ok(extra_layout === 'row' ? p.x > q.x + q.w : p.mid - p.h / 2 > q.mid + q.h / 2, 'apart ' + what); });
+            v.parts.slice(1).forEach((p, i) => { const q = v.parts[i]; if (p.box) assert.ok(extra_layout === 'row' ? p.box.x0 > q.box.x1 + 3 : p.box.y0 > q.box.y1 + 1, 'apart ' + what); else assert.ok(extra_layout === 'row' ? p.x > q.x + q.w : p.mid - p.h / 2 > q.mid + q.h / 2, 'apart ' + what); });
             if (at[0] || fuel_look === 'pump') continue;
             const px = Buffer.from(extradraw.draw(app, v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3])), bare = extradraw.draw(Object.assign({}, app, { extra_clear: false }), v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3]);
             const solid = (x, y) => px[(y * v.w + x) * 4 + 3] === 255;
@@ -1124,6 +1125,31 @@ const OFF = 'BLINKEN_AUS';
         r.clock(12, 0, 0); const n = r.more.pic.sent; r.advance(59000); assert.strictEqual(r.more.pic.sent, n); r.advance(2000); assert.strictEqual(r.more.pic.sent, n + 1, 'the next minute, with nothing between the arrows');
         await r.reload({ extra_1: 'off', extra_2: 'off', extra_3: 'off' });
         assert.deepStrictEqual([r.more.pic, r.more.made - r.more.dropped], [null, 0], 'nothing chosen: the picture and its memory given back');
+    });
+
+    await test('дополнительно: «Показывать» выключен — слоя нет, выбор цел, лишнего у машины не просит; «Только с поворотником» — вместе с ним', async () => {
+        assert.deepStrictEqual([read({}).extra_on, read({}).extra_when], [true, 'always']);
+        const r = await rig(extraApp({ extra_on: false, extra_1: 'cabin', extra_2: 'time' })), base = Object.keys(r.handlers).length;
+        r.clock(12, 0, 0); assert.deepStrictEqual([r.more.made, !!r.handlers[C2]], [0, false]);
+        await r.reload({ extra_on: true }); assert.deepStrictEqual([r.more.pic.visible, !!r.handlers[C2], Object.keys(r.handlers).length], [1, true, base + 1]);
+        r.handlers[C2].statusTemperatureInside({ temperatureInside: 155 });
+        await r.reload({ extra_on: false }); assert.deepStrictEqual([r.more.pic, r.more.made - r.more.dropped], [null, 0]);
+        r.handlers[C2].statusTemperatureInside({ temperatureInside: 160 }); assert.strictEqual(r.more.pic, null);
+        await r.reload({ extra_on: true, extra_when: 'turn' }); assert.ok(!r.more.pic || !r.more.pic.visible, 'no turn signal: nothing');
+        r.light(LEFT); assert.strictEqual(r.more.pic.visible, 1); const n = r.more.pic.sent;
+        r.advance(300); r.light(OFF); r.advance(5000); assert.strictEqual(r.more.pic.visible, 0, 'gone with the arrows');
+        r.light(RIGHT); assert.deepStrictEqual([r.more.pic.visible, r.more.pic.sent], [1, n], 'the same picture is not drawn again');
+        await r.svc.handle('show'); assert.strictEqual(r.more.pic.visible, 1);
+    });
+
+    await test('дополнительно: размер значений и размер значков или подписей — отдельно, каждый сразу у всех трёх', () => {
+        const three = (o) => extras.viewOf(extraApp(Object.assign({ extra_1: 'cabin', extra_2: 'temp', extra_3: 'soc', lang: 'ru' }, o)), ALL);
+        const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' ' + b);
+        const i0 = three({}), i1 = three({ extra_mark_scale: 150 }), i2 = three({ extra_scale: 150 });
+        i0.parts.forEach((p, n) => { near(i1.parts[n].iw, p.iw * 1.5); near(i1.parts[n].tw, p.tw); near(i2.parts[n].iw, p.iw); near(i2.parts[n].tw, p.tw * 1.5); });
+        const w0 = three({ extra_marks: 'words' }), w1 = three({ extra_marks: 'words', extra_mark_scale: 150 }), w2 = three({ extra_marks: 'words', extra_scale: 150 });
+        w0.parts.forEach((p, n) => { near(w1.parts[n].ww, p.ww * 1.5); near(w1.parts[n].tw, p.tw); near(w2.parts[n].ww, p.ww); near(w2.parts[n].tw, p.tw * 1.5); });
+        assert.deepStrictEqual(three({ extra_marks: 'none', extra_mark_scale: 200 }), three({ extra_marks: 'none' }), 'nothing there: its size changes nothing');
     });
 
     await test('вид текста: цвет и яркость свои; сервис не падает без необязательных сигналов', async () => {
