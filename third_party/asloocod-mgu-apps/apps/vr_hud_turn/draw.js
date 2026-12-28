@@ -46,7 +46,7 @@ function panel(cv, x, y, w, h, title) {
 const box = (cv, x, y, w, h) => cv.fillRect(x, y, w, h, C.panel);
 
 function toggle(cv, x, y, on) {
-    cv.roundRect(x, y, 64, 34, 17, on ? C.red : C.track);
+    cv.roundRect(x, y, 64, 34, 17, on ? C.ok : C.track);
     cv.circle(on ? x + 47 : x + 17, y + 17, 12.5, on ? '#ffffff' : C.dim);
 }
 
