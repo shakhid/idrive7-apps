@@ -198,7 +198,7 @@ function widthOf(app, data) {
 
 /* where the arrows stand against two rows: `lift` px under the top one's middle */
 const LEVELS = ['above', 'time', 'below', 'both', 'bottom', 'under'];
-const FUEL_ROOM = 8;
+const FUEL_ROOM = 4;           // px between the fuel level and the rows above and under it (more with larger rows)
 
 function place(app, view) {
     const sizes = scalesOf(app), lines = linesOf(view, sizes), bar = fuelOf(view, app);
