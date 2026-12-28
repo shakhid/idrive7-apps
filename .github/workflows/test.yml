@@ -58,6 +58,7 @@ jobs:
         run: |
           node test/auto_drive_mode_test.js
           node test/auto_drive_mode_basic_test.js
+          node test/auto_drive_mode_pages_test.js
 
       - name: CarPlay Turn Widget test
         run: node test/carplay_turn_test.js
