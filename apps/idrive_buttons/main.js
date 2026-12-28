@@ -10,7 +10,9 @@
  */
 const os = require('os');
 const path = require('path');
-// the one drawn page (qrpage.js) goes to the HMI as a picture: no connection to the GPU renderer, no timer waiting for it
+const v8 = require('v8');
+const vm = require('vm');
+// no connection to the GPU renderer and no timer waiting for it in the background: screen.js turns it on while the screen is open
 process.env.MGU_RENDERER = 'software';
 const mgu = require('./kit/mgu');
 const { createButtons, wireReset } = require('./buttons');
@@ -18,6 +20,7 @@ const { statusLines, tr } = require('./view');
 const applog = require('./applog');
 const svclog = require('./svclog');
 const { createQrPage } = require('./qrpage');
+const { createScreen, forget } = require('./screen');
 
 const LOG_FILE = 'idrive_buttons.log';            // the kit's, by the app's id
 const SERVICE_QR = 100;                           // the service's newest lines in the QR codes
@@ -43,6 +46,16 @@ function upgrade(settings) {
         settings.set(k, null);
     });
     if (typeof settings.get('second') === 'boolean') { settings.set('carplaySecond', settings.get('second')); settings.set('second', null); }
+}
+
+/* what pages.js loads; forgotten when the screen is closed */
+const PAGE_FILES = ['pages', 'pagebuttons', 'pagesettings', 'pagelog', 'draw'].map((f) => path.join(__dirname, f + '.js'));
+/* the memory of a closed screen given back at once: Node by itself would keep it for hours. One run of a few ms. (The flag stays
+ * on: switched off again, the next collection stops the program on Node 8) */
+function collect() {
+    v8.setFlagsFromString('--expose_gc');
+    const gc = vm.runInNewContext('gc');
+    gc(); gc();
 }
 
 function background(bg) {
@@ -84,19 +97,31 @@ mgu.run({
     background,
     async start(ctx) {
         const ui = ctx.ui, bgx = ctx.background;
+        const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
+        const serviceQr = () => { const l = svclog.lines(SERVICE_QR); return l.length ? ['== service log (UTC)'].concat(l) : []; };
+        // the drawn pages: loaded while the screen is open
+        const screen = createScreen({ ctx, load: () => require('./pages'), failed: () => ui.open('MENU'), gc: collect,
+            pages: { reset: () => { if (bgx) bgx.buttons.resetKeys('menu'); }, logFile,
+                service: { rows: () => svclog.lines(applog.ROWS), qr: serviceQr } },
+            unload: () => { forget(PAGE_FILES, require.cache); require('./kit/gauges').drop(); } });
+        ui.onVisible((name, on) => {
+            if (name === 'MAIN') { if (on) screen.show(); else screen.hide(); }
+            // the car's own menu lies over the drawn screen: the kit takes the picture away for its screen "SETTINGS" (display.js)
+            if (name === 'MENU' && typeof ui._setVisible === 'function') ui._setVisible('SETTINGS', on);
+        });
+        ui.onClick('BTN_MENU', () => ui.open('MENU'));
         // written only while the menu is on the screen (and once at the start), and not while a drop-down covers it: as in
         // Auto Drive Mode (the HMI went black once with one open, 2026-12-25)
         const show = (always) => {
-            if (!bgx || (always !== true && (!ui.isVisible('MAIN') || (typeof ui.hasFocus === 'function' && !ui.hasFocus('MAIN'))))) return Promise.resolve();
+            if (!bgx || (always !== true && (!ui.isVisible('MENU') || (typeof ui.hasFocus === 'function' && !ui.hasFocus('MENU'))))) return Promise.resolve();
             return ui.text('STATUS', statusLines(Object.assign({ on: bgx.on() }, bgx.buttons.assigned()))[0]);
         };
         show(true);
-        ui.onVisible((name, on) => { if (name === 'MAIN' && on) show(); });
-        if (typeof ui.onFocus === 'function') ui.onFocus((name, on) => { if (name === 'MAIN' && on) show(); });
+        ui.onVisible((name, on) => { if (name === 'MENU' && on) show(); });
+        if (typeof ui.onFocus === 'function') ui.onFocus((name, on) => { if (name === 'MENU' && on) show(); });
         ctx.settings.onChange(() => show());
         wireReset(ui, () => { if (bgx) bgx.buttons.resetKeys('menu'); });
         // the "Log" screen: read when it opens and on its buttons; the service's log there too (svclog.js)
-        const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
         const fill = (lines) => Promise.all(Array.from({ length: applog.ROWS }, (x, i) => Promise.all([ui.text('LOG_' + i, lines[i] || ''), ui.visible('LOG_' + i, i < lines.length)])));
         const showLog = (start) => fill(applog.rows(logFile, start));
         const showService = () => {
@@ -110,7 +135,7 @@ mgu.run({
         // the log as QR codes for a phone's camera (qrpage.js, as in Auto Drive Mode)
         const codes = createQrPage({
             file: logFile, version: ctx.spec.version, name: 'idrive_buttons',
-            extra: () => { const l = svclog.lines(SERVICE_QR); return l.length ? ['== service log (UTC)'].concat(l) : []; },
+            extra: serviceQr,
         });
         const showCode = () => { const cv = ctx.canvas(codes.W, codes.H); codes.draw(cv, ctx.theme()); return ui.image('QR_GFX', cv); };
         // a drawn screen that is not the app's first opens empty without this (Auto Drive Mode 0.3.7)
@@ -125,5 +150,6 @@ mgu.run({
         ui.onClick('BTN_QR_NEXT', () => { codes.turn(1); return showCode(); });
         ui.onClick('BTN_QR_PREV', () => { codes.turn(-1); return showCode(); });
         ui.onClick('BTN_QR_SIZE', () => { codes.nextSize(); return showCode(); });
+        if (ui.isVisible('MAIN')) screen.show();
     },
 });

@@ -9,21 +9,21 @@ const { tr } = require('./view');
 const C = D.C;
 const SECTIONS = [
     { id: 'mode', name: () => tr('Drive mode', 'Режим движения'), keys: ['enabled', 'low', 'high', 'up', 'down', 'delay', 'manual', 'atStart'] },
-    { id: 'keys', name: () => tr('iDrive buttons', 'Кнопки iDrive'), keys: ['keys', 'navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond'] },
+    { id: 'keys', name: () => tr('iDrive buttons', 'Кнопки iDrive'), keys: ['*switch', 'navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond'] },
     { id: 'hold', name: () => tr('Holding the buttons', 'Удержание кнопок'), keys: ['navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold'], buttons: true },
     { id: 'knob', name: () => tr('Joystick', 'Джойстик'), keys: ['knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold'], buttons: true },
     { id: 'phone', name: () => tr('Voice key and iPhone', 'Микрофон и iPhone'), keys: ['voiceKey', 'noPhone', 'noPhoneWhen', '*reset'], buttons: true },
     { id: 'about', name: () => tr('About', 'О программе'), keys: ['*version', '*link'] },
 ];
-/* the sections there are now; those without a setting of this app (the plain Auto Drive Mode, iDrive Buttons) are left out */
+/* the sections there are now: those of the settings this app has ("*switch": the switch of the buttons, pages.js) */
 function sections(p) {
-    const on = p.get('keys') === true;
-    return SECTIONS.filter((s) => (on || !s.buttons) && s.keys.some((k) => k[0] === '*' && s.id === 'about' || p.item(k)))
-        .map((s) => (s.id === 'keys' && !on ? { id: s.id, name: s.name, keys: ['keys'] } : s));
+    const on = p.get(p.sw) === true, has = { mode: p.item('low'), about: true }, buttons = p.item('navCarplay');
+    return SECTIONS.filter((s) => (s.id in has ? has[s.id] : buttons) && (on || !s.buttons))
+        .map((s) => ({ id: s.id, name: s.name, keys: s.id === 'keys' ? [p.sw].concat(on ? s.keys.slice(1) : []) : s.keys }));
 }
 function sub(s, p) {
     if (s.id === 'mode') return p.name('low') + ' / ' + p.name('high');
-    if (s.id === 'keys') return p.get('keys') === true ? tr('on', 'включены') : tr('off, as BMW made them', 'выключены, как у BMW');
+    if (s.id === 'keys') return p.get(p.sw) === true ? tr('on', 'включены') : tr('off, as BMW made them', 'выключены, как у BMW');
     if (s.id === 'hold') return tr('MENU and four more', 'MENU и ещё 4 кнопки');
     if (s.id === 'knob') return tr('four ways, fast-forward', '4 направления, перемотка');
     if (s.id === 'phone') return tr('Siri, no iPhone, reset', 'Siri, без iPhone, сброс');

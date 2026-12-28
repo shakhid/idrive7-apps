@@ -10,7 +10,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..'), APP = path.join(ROOT, 'apps', 'auto_drive_mode');
 const KIT = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'runtime');
-const spec = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
+const xspec = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
 const FILES = ['screen.js', 'draw.js', 'pages.js', 'pagemodes.js', 'pagebuttons.js', 'pagesettings.js', 'pagelog.js'];
 const S = fs.mkdtempSync(path.join(os.tmpdir(), 'admx_pages_'));
 process.on('exit', () => fs.rmSync(S, { recursive: true, force: true }));
@@ -31,7 +31,8 @@ const PAGE_FILES = ['pages', 'pagemodes', 'pagebuttons', 'pagesettings', 'pagelo
 const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
 const inside = () => PAGE_FILES.filter((f) => require.cache[f]).length;
 
-function make(over) {
+function make(over, own, service) {
+    const spec = own || xspec;
     const r = { cfg: {}, warns: [], frames: 0, resets: 0, gcs: 0, opened: [], invalid: false, modes: [], ls: [] };
     spec.settings.forEach((s) => { r.cfg[s.key] = s.default; });
     Object.assign(r.cfg, over);
@@ -43,7 +44,7 @@ function make(over) {
         log: { info() {}, warn: (m) => r.warns.push(m), error: (m) => r.warns.push(m) },
         onTab(f) { r.tab = f; }, onTap(f) { r.tap = f; }, onScroll(f) { r.scroll = f; }, onLayout(f) { r.layout = f; }, hideButton() {}, canvas: () => new Recorder(1600, 520, {}) };
     r.screen = createScreen({ ctx, load: () => { if (r.broken) throw new Error('no pages'); return require(path.join(S, 'pages')); }, failed: () => r.opened.push('MENU'),
-        pages: { reset: () => { r.resets++; }, logFile: path.join(S, 'none.log') }, gc: () => { r.gcs++; },
+        pages: { reset: () => { r.resets++; }, logFile: path.join(S, 'none.log'), service }, gc: () => { r.gcs++; },
         unload: () => { forget(PAGE_FILES, require.cache); require(path.join(S, 'kit', 'gauges')).drop(); } });
     r.state = r.screen.state;
     r.draw = (tab) => { if (!r.pages) { r.screen.show(); r.pages = r.screen.pages(); } if (tab) r.pages.go(tab); r.cv = new Recorder(1600, 520, {}); r.pages.draw(r.cv); r.keys = r.cv.targets.map((t) => t.key); r.targets = r.cv.targets; return r.keys; };
@@ -52,6 +53,7 @@ function make(over) {
     return r;
 }
 
+const spec = xspec;
 (async () => {
     await test('every page is drawn in any state, in English and in Russian, and inside the picture', () => {
         ['en', 'ru'].forEach((l) => {
@@ -70,7 +72,7 @@ function make(over) {
 
     await test('the Settings page has every setting of the menu, each once; with the buttons off only their switch', () => {
         const r = make({ keys: true }); r.draw('settings'); const { SECTIONS, sections } = require(path.join(S, 'pagesettings'));
-        assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').sort(), spec.settings.map((s) => s.key).sort());
+        assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').concat('keys').sort(), spec.settings.map((s) => s.key).sort());
         assert.deepStrictEqual(sections(r.pages.helpers).map((s) => s.id), SECTIONS.map((s) => s.id));
         r.cfg.keys = false;
         assert.deepStrictEqual(sections(r.pages.helpers).map((s) => [s.id, s.keys.length]), [['mode', 8], ['keys', 1], ['about', 2]]); r.screen.hide();
@@ -169,6 +171,33 @@ function make(over) {
             [/\?\.[a-z([]/i, /\?\?/, /catch \{/, /\{ ?\.\.\.(?!args)/, /\.flat(Map)?\(/, /fromEntries|matchAll|replaceAll|\.at\(/, /[^\w.]\d[\d_]*n\b/].forEach((re) => assert.ok(!re.test(s), f + ' ' + re));
         });
     });
+    await test('the plain Auto Drive Mode and iDrive Buttons have the same page files and the tabs of their own settings; the switch of iDrive Buttons is "enabled"', () => {
+        [['auto_drive_mode_basic', ['modes', 'settings', 'log'], ['mode', 'about'], 'pagebuttons.js'], ['idrive_buttons', ['buttons', 'settings', 'log'], ['keys', 'hold', 'knob', 'phone', 'about'], 'pagemodes.js']].forEach((a) => {
+            const dir = path.join(ROOT, 'apps', a[0]), own = JSON.parse(fs.readFileSync(path.join(dir, 'app.json'), 'utf8')), m = fs.readFileSync(path.join(dir, 'main.js'), 'utf8');
+            FILES.filter((f) => f !== a[3]).forEach((f) => assert.strictEqual(fs.readFileSync(path.join(dir, f), 'utf8'), fs.readFileSync(path.join(APP, f), 'utf8'), a[0] + '/' + f));
+            assert.ok(!fs.existsSync(path.join(dir, a[3])));
+            assert.deepStrictEqual(m.match(/const PAGE_FILES = \[(.*?)\]/)[1].replace(/['\s]/g, '').split(',').sort(), FILES.filter((f) => f !== a[3] && f !== 'screen.js').map((f) => f.slice(0, -3)).sort());
+            assert.ok(m.indexOf("process.env.MGU_RENDERER = 'software'") < m.indexOf("require('./kit/mgu')")); assert.ok(!/'MAIN'\) \{ written|isVisible\('MAIN'\) \|\|/.test(m));
+            assert.deepStrictEqual(own.screens.map((s) => s.name), ['MAIN', 'MENU', 'LOG', 'QR']);
+            ['en', 'ru'].forEach((l) => {
+                lang = l;
+                const service = a[0] === 'idrive_buttons' ? { rows: () => ['27.12 10:00:00 start 1', '28.12 11:00:00 nav hidden'], qr: () => ['x'] } : undefined;
+                const r = make({}, own, service); r.draw(a[1][0]);
+                const { sections } = require(path.join(S, 'pagesettings'));
+                assert.deepStrictEqual(r.pages.tabs(), a[1]); assert.deepStrictEqual(sections(r.pages.helpers).map((s) => s.id), a[2]);
+                assert.deepStrictEqual([].concat(...sections(r.pages.helpers).map((s) => s.keys)).filter((k) => k[0] !== '*').sort(), own.settings.map((s) => s.key).sort());
+                a[1].forEach((tab) => { r.draw(tab); r.targets.forEach((q) => assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= 1600 && q.y + q.h <= 520, tab + ' ' + q.key)); });
+                if (service) {
+                    r.press('log:service'); r.draw(); assert.deepStrictEqual([r.pages.log.state().svc, r.pages.log.state().rows], [true, 3]); r.press('log:qr'); r.draw(); assert.ok(r.pages.log.state().qr);
+                    r.draw('buttons'); r.press('enabled'); assert.strictEqual(r.cfg.enabled, false); assert.strictEqual(r.state.tab, 'settings'); assert.deepStrictEqual(r.pages.tabs(), ['settings', 'log']);
+                    r.draw(); assert.ok(r.keys.indexOf('enabled') >= 0 && r.keys.indexOf('navHold') < 0);
+                } else { assert.ok(!r.keys.some((k) => k === 'log:service')); r.cfg.enabled = false; r.ls.forEach((f) => f('enabled', false)); assert.strictEqual(r.state.tab, 'log', 'nothing goes'); }
+                assert.deepStrictEqual(r.warns, []);
+            });
+            lang = 'en';
+        });
+    });
+
     console.log(passed + ' passed' + (process.exitCode ? ', FAILED' : ''));
     process.exit(process.exitCode || 0);
 })();

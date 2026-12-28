@@ -190,6 +190,10 @@
     },
     {
       "id": "auto_drive_mode_basic",
+      "requires": {
+        "idrive7-renderd": "2.1.7",
+        "mgu-inputgate": "1.0.0"
+      },
       "title": "Auto Drive Mode",
       "build": {
         "python": "ru/build_auto.py",
@@ -228,7 +232,9 @@
     {
       "id": "idrive_buttons",
       "requires": {
-        "nav-buttongate": "0.2.5"
+        "nav-buttongate": "0.2.5",
+        "idrive7-renderd": "2.1.7",
+        "mgu-inputgate": "1.0.0"
       },
       "title": "iDrive Buttons",
       "build": {

@@ -13,13 +13,13 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 
 <img src="docs/screenshots/which_app_en.png" alt="Which app to install: Auto Drive Mode, Auto Drive Mode X or iDrive Buttons" width="640">
 
-## Auto Drive Mode (app 0.5.3)
+## Auto Drive Mode (app 0.5.4)
 
 **Switches the drive mode by speed**, for example Comfort or Hybrid when slow and Sport when faster. Tested on a BMW 530e.
 
-<img src="docs/screenshots/auto_drive_mode_en.jpg" alt="Auto Drive Mode: the app menu, Drive mode section" width="640">
+<img src="docs/screenshots/auto_drive_mode_screen_en.png" alt="Auto Drive Mode: the first screen, which mode is on at which speed" width="640">
 
-*App menu*
+*First screen*
 
 * **Two modes**: one for low speed, one for high speed: Comfort, Comfort Plus, Comfort Individual, Adaptive, Eco Pro, Sport, Sport Individual, Sport Plus, Hybrid, Electric. Pick the ones your car has.
 * **Your own speeds** for switching up and down, up to 40 km/h, and a delay of up to 5 s.
@@ -33,15 +33,13 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 
 <a id="idrive-buttons"></a>
 
-## iDrive Buttons (app 0.2.7 + service 0.2.5)
+## iDrive Buttons (app 0.2.8 + service 0.2.5)
 
 **Reassigns the iDrive controller's buttons**: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track.
 
-<img src="docs/screenshots/idrive_buttons_press_en.jpg" alt="iDrive Buttons: the app menu, what a press of each button opens" width="640">
+<img src="docs/screenshots/idrive_buttons_screen_en.png" alt="iDrive Buttons: the first screen, what each button and the joystick open" width="640">
 
-<img src="docs/screenshots/idrive_buttons_hold_en.jpg" alt="iDrive Buttons: the app menu, what holding each button opens" width="640">
-
-*App menu*
+*First screen*
 
 * **Press** NAV, MAP, COM or MEDIA: opens CarPlay, Apps or a BMW screen, or changes the track. Each button has its own setting.
 * **Hold** the same buttons, MENU or the joystick in any direction: the same choices, and you set the hold time.
@@ -93,9 +91,9 @@ Screenshots from the app's demo mode (not photos from the car):
 
 | App | Version | Based on |
 |---|---|---|
-| **Auto Drive Mode**: switches the drive mode by speed (my own app) | 0.5.3 | my own app |
+| **Auto Drive Mode**: switches the drive mode by speed (my own app) | 0.5.4 | my own app |
 | **Auto Drive Mode X**: Auto Drive Mode and iDrive Buttons in one app (my own app) | 0.5.7, service 0.2.5 | my own app |
-| **iDrive Buttons**: reassigns the controller buttons and the joystick: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track (my own app) | 0.2.7, service 0.2.5 | my own app |
+| **iDrive Buttons**: reassigns the controller buttons and the joystick: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track (my own app) | 0.2.8, service 0.2.5 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes**: cluster themes (GT3, M, Track, Rally and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets**: gear, shift lights, boost, temperatures, g-forces and song on the head-up display | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
@@ -132,13 +130,13 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 <img src="docs/screenshots/which_app_ru.png" alt="Какую программу ставить: Auto Drive Mode, Auto Drive Mode X или iDrive Buttons" width="640">
 
-## Auto Drive Mode (приложение 0.5.3)
+## Auto Drive Mode (приложение 0.5.4)
 
 **Переключает режим движения по скорости**, например Comfort или Hybrid на малой скорости и Sport на большой. Проверено на BMW 530e.
 
-<img src="docs/screenshots/auto_drive_mode_ru.jpg" alt="Auto Drive Mode: меню программы, раздел «Режим движения»" width="640">
+<img src="docs/screenshots/auto_drive_mode_screen_ru.png" alt="Auto Drive Mode: первый экран, какой режим на какой скорости" width="640">
 
-*Меню программы*
+*Первый экран*
 
 * **Два режима**: для малой и для большой скорости: Comfort, Comfort Plus, Comfort Individual, Adaptive, Eco Pro, Sport, Sport Individual, Sport Plus, Hybrid, Electric. Выбирайте те, что есть в вашей машине.
 * **Свои скорости** переключения вверх и вниз, до 40 км/ч, и задержка до 5 с.
@@ -152,15 +150,13 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 <a id="idrive-buttons-ru"></a>
 
-## iDrive Buttons (приложение 0.2.7 + сервис 0.2.5)
+## iDrive Buttons (приложение 0.2.8 + сервис 0.2.5)
 
 **Переназначает кнопки контроллера iDrive**: они открывают CarPlay, карты CarPlay, Apps или экран BMW либо переключают трек.
 
-<img src="docs/screenshots/idrive_buttons_press_ru.jpg" alt="iDrive Buttons: меню программы, что открывает нажатие каждой кнопки" width="640">
+<img src="docs/screenshots/idrive_buttons_screen_ru.png" alt="iDrive Buttons: первый экран, что открывают кнопки и джойстик" width="640">
 
-<img src="docs/screenshots/idrive_buttons_hold_ru.jpg" alt="iDrive Buttons: меню программы, что открывает удержание каждой кнопки" width="640">
-
-*Меню программы*
+*Первый экран*
 
 * **Нажатие** NAV, MAP, COM или MEDIA: открывает CarPlay, Apps или экран BMW либо переключает трек. Каждая кнопка настраивается отдельно.
 * **Удержание** этих же кнопок, MENU или джойстика в любую сторону: тот же выбор, время удержания настраивается.
@@ -212,9 +208,9 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 
 | Приложение | Версия | Основа |
 |---|---|---|
-| **Auto Drive Mode** — режим движения переключается по скорости (моё приложение) | 0.5.3 | моё приложение |
+| **Auto Drive Mode** — режим движения переключается по скорости (моё приложение) | 0.5.4 | моё приложение |
 | **Auto Drive Mode X** — Auto Drive Mode и iDrive Buttons в одной программе (моё приложение) | 0.5.7, сервис 0.2.5 | моё приложение |
-| **iDrive Buttons** — переназначает кнопки контроллера и джойстик: открывают CarPlay, карты CarPlay, Apps или экран BMW либо переключают трек (моё приложение) | 0.2.7, сервис 0.2.5 | моё приложение |
+| **iDrive Buttons** — переназначает кнопки контроллера и джойстик: открывают CarPlay, карты CarPlay, Apps или экран BMW либо переключают трек (моё приложение) | 0.2.8, сервис 0.2.5 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes** — темы приборной панели (GT3, M, Трек, Ралли и другие) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
