@@ -1,7 +1,7 @@
 'use strict';
 /*
  * middle.js - what stands between the arrows: a top and a bottom row, each the time, the outside temperature, a
- * range (petrol and electricity together, or one of them), the average or the present consumption, or
+ * range (petrol and electricity together, or one of them), the average consumption, or
  * nothing. The top row is level with the arrows, the bottom one under it, smaller and thinner; or both side by side; a row alone is level with the arrows. When it is cold a snowflake stands before the temperature (in ice blue), or
  * at the bottom row where no temperature is shown. Before a range stands its sign: a pump, a plug, or both for the total. While Auto Hold holds the car an "A" in a ring takes the bottom row.
  * The fuel level (fuel.js) stands between the two rows, under the only one, or alone level with the arrows; with no petrol
