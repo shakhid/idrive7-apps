@@ -243,7 +243,7 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.3.2');
+        assert.strictEqual(app.version, '0.3.3');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');

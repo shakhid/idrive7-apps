@@ -105,11 +105,12 @@ function createLogPage(o) {
         D.panel(cv, 1176, 44, 400, 468, tr('Show', 'Показать'));
         const list = [['log:new', () => tr('Newest lines', 'Последние события'), false, false], ['log:start', () => tr('Last start', 'Последний запуск'), true, false]]
             .concat(o.service ? [['log:service', () => tr('Service log', 'Лог сервиса'), false, true]] : []);
-        list.forEach((b, i) => button(cv, p, b[0], 116 + i * (o.service ? 68 : 76), b[1](), () => { start = b[2]; svc = b[3]; load(); }, start === b[2] && svc === b[3]));
-        const y = o.service ? 334 : 282;
+        list.forEach((b, i) => button(cv, p, b[0], 116 + i * (o.service ? 62 : 76), b[1](), () => { start = b[2]; svc = b[3]; load(); }, start === b[2] && svc === b[3]));
+        const y = o.service ? 310 : 282;
         cv.fillRect(1194, y, 364, 1, C.line);
-        D.text(cv, tr('Send to the developer', 'Отправить разработчику'), 1194, y + 42, 23, C.text, { max: 364 });
-        button(cv, p, 'log:qr', y + 64, tr('To your phone (QR codes)', 'На телефон (QR-коды)'), () => { qr = { page: 0, size: 1 }; makeCodes(); }, false);
+        D.text(cv, tr('Send to the developer', 'Отправить разработчику'), 1194, y + (o.service ? 34 : 42), 23, C.text, { max: 364 });
+        button(cv, p, 'log:qr', y + (o.service ? 48 : 64), tr('To your phone (QR codes)', 'На телефон (QR-коды)'), () => { qr = { page: 0, size: 1 }; makeCodes(); }, false);
+        button(cv, p, 'log:back', 436, tr('Back to Settings', 'Назад в настройки'), () => p.closeLog('log:back'), false);
     }
     function drawCode(cv, p) {
         if (!qr.code) qr.code = require('./kit/qr').encode(qr.list[qr.page], { version: qr.version, ecl: 'L' });

@@ -13,7 +13,7 @@ const SECTIONS = [
     { id: 'hold', name: () => tr('Holding the buttons', 'Удержание кнопок'), keys: ['navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold'], buttons: true },
     { id: 'knob', name: () => tr('Joystick', 'Джойстик'), keys: ['knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold'], buttons: true },
     { id: 'phone', name: () => tr('Voice key and iPhone', 'Микрофон и iPhone'), keys: ['voiceKey', 'noPhone', 'noPhoneWhen', '*reset'], buttons: true },
-    { id: 'about', name: () => tr('About', 'О программе'), keys: ['*version', '*link'] },
+    { id: 'about', name: () => tr('About', 'О программе'), keys: ['*version', '*link', '*log'] },
 ];
 /* the sections there are now: those of the settings this app has ("*switch": the switch of the buttons, pages.js) */
 function sections(p) {
@@ -48,6 +48,12 @@ function draw(cv, p) {
         const label = (s, max, c) => D.text(cv, s, x + 18, m + 9, 24, c || C.text, { max });
         if (key === '*version') { label(tr('Version', 'Версия'), 400); D.text(cv, p.version, x + w - 18, m + 9, 24, C.dim, { a: 'right' }); return; }
         if (key === '*link') { label('GitHub', 400); D.text(cv, 'github.com/shakhid/idrive7-apps', x + w - 18, m + 9, 24, C.dim, { a: 'right' }); return; }
+        if (key === '*log') {
+            label(tr('Log', 'Лог'), 400);
+            D.field(cv, { x: x + w - 258, y: m - 20, w: 240, h: 42, value: tr('Open', 'Открыть'), on: p.on('log'), size: 23 });
+            cv.target(x + w - 258, m - 20, 240, 42, () => p.openLog('log'), 'log', 6);
+            return;
+        }
         if (key === '*reset') {
             label(tr('All buttons as BMW made them', 'Все кнопки как у BMW'), 540);
             D.pill(cv, bx, m - 20, bw, 42, p.armed() ? tr('Press again to reset', 'Нажмите ещё раз для сброса') : tr('Reset buttons', 'Сбросить кнопки'), p.armed() || p.on('reset'));
@@ -76,7 +82,8 @@ function draw(cv, p) {
 /* the first row of a section, for the controller that has just opened it */
 function firstRow(p, id) {
     const s = sections(p).find((q) => q.id === id), k = s && s.keys[0];
-    if (!k || k === '*version') return null;
+    if (!k) return null;
+    if (k === '*version') return 'log';
     return k[0] === '*' ? k.slice(1) : p.numeric(k) ? k + '-1' : k;
 }
 

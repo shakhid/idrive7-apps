@@ -1,10 +1,11 @@
 'use strict';
 /*
- * pages.js - what is on the drawn screen: the tabs "Modes", "Buttons", "Settings" and "Log" in the look of BMW M (the kit's theme
+ * pages.js - what is on the drawn screen: the tabs "Modes", "Buttons" and "Settings" in the look of BMW M (the kit's theme
  * M Tricolour), worked by touch and by the iDrive controller. Every value is a setting of app.json: the same one on every page and
  * in the car's own menu (the MENU screen, which is what opens without the GPU renderer). Nothing of the car (speed, mode) is on it.
  * The same file in Auto Drive Mode X, the plain Auto Drive Mode and iDrive Buttons (a test looks): an app has the tabs whose
  * settings it has.
+ * The log is no tab: it opens from "Settings", "About", and its page has a way back there.
  * screen.js loads this when the screen opens and throws it away when it is closed: nothing here may outlive that.
  */
 const G = require('./kit/gauges');
@@ -13,7 +14,7 @@ const D = require('./draw');
 const { tr } = require('./view');
 
 const ARM_MS = 5000;
-const TABS = { modes: () => tr('Modes', 'Режимы'), buttons: () => tr('Buttons', 'Кнопки'), settings: () => tr('Settings', 'Настройки'), log: () => tr('Log', 'Лог') };
+const TABS = { modes: () => tr('Modes', 'Режимы'), buttons: () => tr('Buttons', 'Кнопки'), settings: () => tr('Settings', 'Настройки') };
 
 /* o: { ctx, state { tab, section } (kept from one opening to the next), later() (draw again), reset() (every button setting back),
  *      logFile, service (optional, pagelog.js) } */
@@ -22,8 +23,8 @@ function createPages(o) {
     const item = (key) => (ctx.spec.settings || []).find((s) => s.key === key);
     // the switch of the buttons: "keys" in X, in iDrive Buttons the app's own "enabled"
     const SW = item('keys') ? 'keys' : 'enabled';
-    const all = [].concat(item('low') ? 'modes' : [], item('navCarplay') ? 'buttons' : [], 'settings', 'log');
-    if (all.indexOf(state.tab) < 0) state.tab = all[0];
+    const all = [].concat(item('low') ? 'modes' : [], item('navCarplay') ? 'buttons' : [], 'settings');
+    if (all.indexOf(state.tab) < 0 && state.tab !== 'log') state.tab = all[0];
     let armed = null, taps = [];
     const logPage = require('./pagelog').createLogPage({ file: o.logFile, name: ctx.spec.id + ' ' + ctx.spec.version, service: o.service });
     const keysOn = () => settings.get(SW) === true;
@@ -71,6 +72,9 @@ function createPages(o) {
             if (row) d.focusKey = 'tgt:' + row;
             later();
         },
+        /* the log, and back to the row it was opened from; key: the field pressed */
+        openLog(key) { const by = d.focusKey === 'tgt:' + key; go('log'); if (by) d.focusKey = 'tgt:log:new'; later(); },
+        closeLog(key) { const by = d.focusKey === 'tgt:' + key; state.section = 'about'; go('settings'); if (by) d.focusKey = 'tgt:log'; later(); },
         armed: () => !!armed,
         /* the first press asks, a second one within 5 s resets */
         reset() {
@@ -94,7 +98,7 @@ function createPages(o) {
         close() { if (armed) { clearTimeout(armed); armed = null; } },
         draw(cv) {
             const th = ctx.theme(), list = tabs();
-            if (list.indexOf(state.tab) < 0) state.tab = 'settings';
+            if (list.indexOf(state.tab) < 0 && state.tab !== 'log') state.tab = 'settings';
             const tab = state.tab;
             taps = [];
             cv.clear(th.bg);
@@ -103,8 +107,9 @@ function createPages(o) {
             else if (tab === 'modes') require('./pagemodes').draw(cv, p);
             else if (tab === 'buttons') require('./pagebuttons').draw(cv, p);
             else require('./pagesettings').draw(cv, p);
-            const on = settings.get('enabled') !== false;
-            G.frame(cv, th, list.map((k) => TABS[k]()), list.indexOf(tab), [{ text: on ? tr('ON', 'ВКЛЮЧЕНО') : tr('OFF', 'ВЫКЛЮЧЕНО'), color: on ? D.C.ok : D.C.dim }]);
+            // only when the app is switched off: that is easily forgotten and looks like a fault
+            const off = settings.get('enabled') === false;
+            G.frame(cv, th, list.map((k) => TABS[k]()), list.indexOf(tab === 'log' ? 'settings' : tab), off ? [{ text: tr('OFF', 'ВЫКЛЮЧЕНО'), color: D.C.dim }] : []);
         },
         tap(x, y) { const q = taps.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h); if (q) q.run(); },
         scroll: (dy) => state.tab === 'log' && logPage.scroll(dy),

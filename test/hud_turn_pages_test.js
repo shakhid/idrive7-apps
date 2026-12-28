@@ -153,6 +153,15 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         r.screen.hide();
     });
 
+    await test('the log is no tab: it opens from "Settings", "About", and goes back there; "Settings" stays lit', () => {
+        const r = make({}); r.screen.show(); assert.deepStrictEqual(r.screen.pages().tabs, TABS.slice(0, -1));
+        r.screen.state.section = 'about'; r.go('settings'); r.d.focusKey = 'tgt:log'; r.press('log');
+        assert.deepStrictEqual([r.screen.state.tab, r.d.focusKey], ['log', 'tgt:rec:start']);
+        r.go('log'); r.d.focusKey = 'tgt:rec:back'; r.press('rec:back');
+        assert.deepStrictEqual([r.screen.state.tab, r.screen.state.section, r.d.focusKey], ['settings', 'about', 'tgt:log']);
+        assert.deepStrictEqual(r.warns, []); r.screen.hide();
+    });
+
     await test('closed: no renderer, no frame, no timer, and the pages, fonts and pictures are let go; it opens again where it was', async () => {
         await wait(CLOSE_MS + 100);                                          // the screens of the tests above
         process.env.MGU_RENDERER = 'software';

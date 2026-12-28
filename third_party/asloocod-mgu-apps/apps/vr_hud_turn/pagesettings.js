@@ -14,7 +14,7 @@ const SECTIONS = [
     { id: 'fuel', name: () => tr('Fuel', 'Топливо'), keys: ['fuel', 'fuel_look', 'fuel_long', 'fuel_thick', 'fuel_scale', 'tank'], sub: (p) => (p.get('fuel') ? p.name('fuel_look').toLowerCase() : tr('off', 'выключено')) },
     { id: 'blind', name: () => tr('Blind spot', 'Слепая зона'), keys: ['blind', 'blind_look', 'blind_place', 'blind_scale', 'blind_up', 'blind_shift', 'blind_wide', 'blind_high', 'blind_side', 'blind_apart', 'blind_brightness'],
         sub: (p) => (p.get('blind') ? p.name('blind_look').toLowerCase() : tr('off', 'выключена')) },
-    { id: 'about', name: () => tr('About', 'О программе'), keys: ['*version', '*link', '*reset'], sub: () => tr('version, reset', 'версия, сброс') },
+    { id: 'about', name: () => tr('About', 'О программе'), keys: ['*version', '*link', '*log', '*reset'], sub: () => tr('version, log, reset', 'версия, лог, сброс') },
 ];
 const keysOf = (s, p) => s.keys.filter((k) => k[0] === '*' || p.shown(k));
 
@@ -36,6 +36,12 @@ function draw(cv, p) {
         const label = (s, max) => D.text(cv, s, x + 18, m + 9, 24, C.text, { max });
         if (key === '*version') { label(tr('Version', 'Версия'), 400); D.text(cv, p.version, x + w - 18, m + 9, 24, C.dim, { a: 'right' }); return; }
         if (key === '*link') { label('GitHub', 400); D.text(cv, 'github.com/shakhid/idrive7-apps', x + w - 18, m + 9, 24, C.dim, { a: 'right' }); return; }
+        if (key === '*log') {
+            label(tr('Log', 'Лог'), 400);
+            D.field(cv, { x: x + w - 258, y: m - 20, w: 240, h: 42, value: tr('Open', 'Открыть'), on: p.on('log'), size: 23 });
+            cv.target(x + w - 258, m - 20, 240, 42, () => p.openLog('log'), 'log', 6);
+            return;
+        }
         if (key === '*reset') {
             label(tr('All settings', 'Все настройки'), 540);
             D.pill(cv, bx, m - 20, bw, 42, p.menu.resetText(), p.menu.armed() || p.on('reset'));
@@ -66,7 +72,7 @@ function draw(cv, p) {
 function firstRow(p, id) {
     const s = SECTIONS.find((q) => q.id === id), k = s && keysOf(s, p)[0];
     if (!k) return null;
-    return k[0] === '*' ? 'reset' : p.item(k).type === 'number' ? k + '-1' : k;
+    return k[0] === '*' ? 'log' : p.item(k).type === 'number' ? k + '-1' : k;
 }
 
 module.exports = { draw, firstRow, SECTIONS };

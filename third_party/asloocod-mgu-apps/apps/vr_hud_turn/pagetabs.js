@@ -152,7 +152,9 @@ function log(cv, p) {
     const button = (x, y, w, name, line, key, on) => { D.pill(cv, x, y, w, 72, t(name), on || p.on(key)); cv.target(x, y, w, 72, () => m.log(line), key, 36); };
     button(C1, 196, 426, 'Start log recording', 'rec start', 'rec:start', s !== null && s < 0);
     button(C1 + 438, 196, 426, 'Stop log recording', 'rec stop', 'rec:stop', s !== null && s >= 0);
-    button(C1, 288, 864, 'Send log to phone', 'share', 'rec:share', false);
+    button(C1, 288, 426, 'Send log to phone', 'share', 'rec:share', false);
+    D.pill(cv, C1 + 438, 288, 426, 72, tr('Back to Settings', 'Назад в настройки'), p.on('rec:back'));
+    cv.target(C1 + 438, 288, 426, 72, () => p.closeLog('rec:back'), 'rec:back', 36);
     // what came of it, and the address for the phone
     const st = m.status();
     const lines = D.wrap(cv, st.text, 23, 864, 2);

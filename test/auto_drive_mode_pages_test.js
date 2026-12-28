@@ -75,7 +75,7 @@ const spec = xspec;
         assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').concat('keys').sort(), spec.settings.map((s) => s.key).sort());
         assert.deepStrictEqual(sections(r.pages.helpers).map((s) => s.id), SECTIONS.map((s) => s.id));
         r.cfg.keys = false;
-        assert.deepStrictEqual(sections(r.pages.helpers).map((s) => [s.id, s.keys.length]), [['mode', 8], ['keys', 1], ['about', 2]]); r.screen.hide();
+        assert.deepStrictEqual(sections(r.pages.helpers).map((s) => [s.id, s.keys.length]), [['mode', 8], ['keys', 1], ['about', 3]]); r.screen.hide();
     });
 
     await test('the buttons switched off on their own page: the tab goes, the app is in Settings beside the switch, the choices stay', () => {
@@ -104,6 +104,17 @@ const spec = xspec;
         assert.ok(steps('up').indexOf(r.cfg.up) >= 0 && steps('down').indexOf(r.cfg.down) >= 0);
         const { flags } = require(path.join(S, 'pagemodes'));
         assert.ok(flags(10, 15) && flags(150, 160));
+    });
+
+    await test('the log is no tab: it opens from "Settings", "About", and goes back there; at the top only OFF is shown', () => {
+        const r = make({ keys: true }); r.state.section = 'about'; r.draw('settings');
+        assert.deepStrictEqual(r.pages.tabs(), ['modes', 'buttons', 'settings']);
+        const top = () => { r.cv = new Recorder(1600, 520, {}); r.cv.chrome = {}; r.pages.draw(r.cv); return r.cv.chrome.tabs; };
+        r.d.focusKey = 'tgt:log'; r.press('log'); r.draw(); assert.deepStrictEqual([r.state.tab, r.d.focusKey], ['log', 'tgt:log:new']);
+        assert.deepStrictEqual([top().sel, top().badges], [2, []]);
+        r.d.focusKey = 'tgt:log:back'; r.press('log:back'); r.draw(); assert.deepStrictEqual([r.state.tab, r.state.section, r.d.focusKey], ['settings', 'about', 'tgt:log']);
+        r.cfg.enabled = false; assert.deepStrictEqual(top().badges.map((b) => b.text), ['OFF']);
+        assert.deepStrictEqual(r.warns, []); r.screen.hide();
     });
 
     await test('the reset asks first', () => {
@@ -172,7 +183,7 @@ const spec = xspec;
         });
     });
     await test('the plain Auto Drive Mode and iDrive Buttons have the same page files and the tabs of their own settings; the switch of iDrive Buttons is "enabled"', () => {
-        [['auto_drive_mode_basic', ['modes', 'settings', 'log'], ['mode', 'about'], 'pagebuttons.js'], ['idrive_buttons', ['buttons', 'settings', 'log'], ['keys', 'hold', 'knob', 'phone', 'about'], 'pagemodes.js']].forEach((a) => {
+        [['auto_drive_mode_basic', ['modes', 'settings'], ['mode', 'about'], 'pagebuttons.js'], ['idrive_buttons', ['buttons', 'settings'], ['keys', 'hold', 'knob', 'phone', 'about'], 'pagemodes.js']].forEach((a) => {
             const dir = path.join(ROOT, 'apps', a[0]), own = JSON.parse(fs.readFileSync(path.join(dir, 'app.json'), 'utf8')), m = fs.readFileSync(path.join(dir, 'main.js'), 'utf8');
             FILES.filter((f) => f !== a[3]).forEach((f) => assert.strictEqual(fs.readFileSync(path.join(dir, f), 'utf8'), fs.readFileSync(path.join(APP, f), 'utf8'), a[0] + '/' + f));
             assert.ok(!fs.existsSync(path.join(dir, a[3])));
@@ -186,10 +197,10 @@ const spec = xspec;
                 const { sections } = require(path.join(S, 'pagesettings'));
                 assert.deepStrictEqual(r.pages.tabs(), a[1]); assert.deepStrictEqual(sections(r.pages.helpers).map((s) => s.id), a[2]);
                 assert.deepStrictEqual([].concat(...sections(r.pages.helpers).map((s) => s.keys)).filter((k) => k[0] !== '*').sort(), own.settings.map((s) => s.key).sort());
-                a[1].forEach((tab) => { r.draw(tab); r.targets.forEach((q) => assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= 1600 && q.y + q.h <= 520, tab + ' ' + q.key)); });
+                a[1].concat('log').forEach((tab) => { r.draw(tab); r.targets.forEach((q) => assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= 1600 && q.y + q.h <= 520, tab + ' ' + q.key)); });
                 if (service) {
                     r.press('log:service'); r.draw(); assert.deepStrictEqual([r.pages.log.state().svc, r.pages.log.state().rows], [true, 3]); r.press('log:qr'); r.draw(); assert.ok(r.pages.log.state().qr);
-                    r.draw('buttons'); r.press('enabled'); assert.strictEqual(r.cfg.enabled, false); assert.strictEqual(r.state.tab, 'settings'); assert.deepStrictEqual(r.pages.tabs(), ['settings', 'log']);
+                    r.draw('buttons'); r.press('enabled'); assert.strictEqual(r.cfg.enabled, false); assert.strictEqual(r.state.tab, 'settings'); assert.deepStrictEqual(r.pages.tabs(), ['settings']);
                     r.draw(); assert.ok(r.keys.indexOf('enabled') >= 0 && r.keys.indexOf('navHold') < 0);
                 } else { assert.ok(!r.keys.some((k) => k === 'log:service')); r.cfg.enabled = false; r.ls.forEach((f) => f('enabled', false)); assert.strictEqual(r.state.tab, 'log', 'nothing goes'); }
                 assert.deepStrictEqual(r.warns, []);

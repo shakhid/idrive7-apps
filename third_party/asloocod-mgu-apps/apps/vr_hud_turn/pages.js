@@ -1,7 +1,7 @@
 'use strict';
 /*
- * pages.js - what is on the drawn screen: the tabs "Arrows", "Between the arrows", "Fuel", "Blind spot", "Settings" and "Log" in the look of
- * BMW M. Every value is a setting of app.json: the same one on every page and in the car's own menu (the MENU screen).
+ * pages.js - what is on the drawn screen: the tabs "Arrows", "Between the arrows", "Fuel", "Blind spot" and "Settings" in the look of
+ * BMW M. The log is no tab: it opens from "Settings", "About". Every value is a setting of app.json: the same one on every page and in the car's own menu (the MENU screen).
  * screen.js loads this when the screen opens and throws it away when it is closed: nothing here may outlive that.
  */
 const G = require('./kit/gauges');
@@ -13,7 +13,7 @@ const pageSettings = require('./pagesettings');
 const { tr } = require('./request');
 
 const TABS = [['arrows', () => tr('Arrows', 'Стрелки')], ['middle', () => tr('Between the arrows', 'Между стрелками')], ['fuel', () => tr('Fuel', 'Топливо')],
-    ['blind', () => tr('Blind spot', 'Слепая зона')], ['settings', () => tr('Settings', 'Настройки')], ['log', () => tr('Log', 'Лог')]];
+    ['blind', () => tr('Blind spot', 'Слепая зона')], ['settings', () => tr('Settings', 'Настройки')]];
 /* choices with less room on their page than in a list */
 const SHORT = {
     text_level: { above: () => tr('Just above top', 'Чуть выше верхней'), time: () => tr('Top row', 'Верхней строки'), below: () => tr('Just below top', 'Чуть ниже верхней'),
@@ -25,7 +25,7 @@ const SHORT = {
 /* o: { ctx, menu (menu.js), state { tab, section } (kept from one opening to the next), later() (draw again) } */
 function createPages(o) {
     const ctx = o.ctx, settings = ctx.settings, d = ctx.display, menu = o.menu, state = o.state;
-    if (!TABS.some((k) => k[0] === state.tab)) state.tab = TABS[0][0];
+    if (state.tab !== 'log' && !TABS.some((k) => k[0] === state.tab)) state.tab = TABS[0][0];
     let taps = [];
 
     const item = (key) => (ctx.spec.settings || []).find((s) => s.key === key);
@@ -74,6 +74,9 @@ function createPages(o) {
             if (by) { const row = pageSettings.firstRow(p, id); if (row) d.focusKey = 'tgt:' + row; }
             o.later();
         },
+        /* the log, and back to the row it was opened from; key: the field pressed */
+        openLog(key) { const by = d.focusKey === 'tgt:' + key; state.tab = 'log'; menu.look(); if (by) d.focusKey = 'tgt:rec:start'; o.later(); },
+        closeLog(key) { const by = d.focusKey === 'tgt:' + key; state.tab = 'settings'; state.section = 'about'; if (by) d.focusKey = 'tgt:log'; o.later(); },
         /* a place that only touch reaches */
         tap: (x, y, w, h, run) => taps.push({ x, y, w, h, run }),
     };
@@ -81,7 +84,7 @@ function createPages(o) {
     return {
         helpers: p, tabs: TABS.map((k) => k[0]),
         draw(cv) {
-            const th = ctx.theme(), i = TABS.findIndex((k) => k[0] === state.tab);
+            const th = ctx.theme(), i = TABS.findIndex((k) => k[0] === (state.tab === 'log' ? 'settings' : state.tab));
             taps = [];
             cv.clear(th.bg);
             if (state.tab === 'settings') pageSettings.draw(cv, p); else tabsOf[state.tab](cv, p);
