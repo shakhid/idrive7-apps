@@ -1051,19 +1051,53 @@ const OFF = 'BLINKEN_AUS';
         });
     });
 
+    await test('дополнительно: значки, подписи или без ничего; у Auto Hold, снежинки и шкалы знак остаётся; подписи на языке программы', () => {
+        const D = Object.assign({}, ALL, { outside: 2, hold: true });
+        const all = (o) => extras.ITEMS.slice(1).map((id) => extras.viewOf(extraApp(Object.assign({ extra_1: id, fuel_look: 'scale' }, o)), D).parts[0]);
+        assert.strictEqual(read({}).extra_marks, 'icons');
+        assert.ok(all({}).every((p) => !p.word));
+        ['words', 'none'].forEach((extra_marks) => assert.deepStrictEqual(all({ extra_marks }).filter((p) => p.iw).map((p) => p.id), ['gauge', 'frost', 'hold']));
+        assert.ok(all({ extra_marks: 'none' }).every((p) => !p.word));
+        assert.deepStrictEqual(all({ extra_marks: 'words', lang: 'ru' }).map((p) => p.word), ['Салон', 'Снаружи', 'Время', 'Запас', 'Бензин', 'Электро', 'Средний', 'Топливо', 'В баке', 'Батарея', '12 В', 'Лёд', 'Auto Hold']);
+        assert.deepStrictEqual(all({ extra_marks: 'words', lang: 'en' }).map((p) => p.word), ['Cabin', 'Outside', 'Time', 'Range', 'Petrol', 'Electric', 'Average', 'Fuel', 'In tank', 'Battery', '12 V', 'Ice', 'Auto Hold']);
+        // one small item reaches every edge
+        ['icons', 'words', 'none'].forEach((extra_marks) => [-1, 1].forEach((d) => {
+            const v = extras.viewOf(extraApp({ extra_1: 'soc', extra_marks, extra_shift: d * 380, extra_up: d * 230 }), D);
+            assert.ok(d < 0 ? v.cx + v.box.x0 - v.pad < 2 && v.cy + v.box.y1 + v.pad > 478 : v.cx + v.box.x1 + v.pad > 798 && v.cy + v.box.y0 - v.pad < 2, extra_marks);
+        }));
+    });
+
+    await test('дополнительно: четыре расстояния между ними, каждое шире прежнего; подпись всегда ближе к своему значению, соседние не сливаются', () => {
+        const sets = [['cabin', 'temp', 'soc'], ['electric', 'average', 'hold'], ['range', 'hold', 'gauge'], ['litres', 'frost', 'petrol']], D = Object.assign({}, ALL, { outside: 2, hold: true });
+        assert.strictEqual(read({}).extra_room, 'near');
+        for (const s of sets) for (const lang of ['ru', 'en']) for (const extra_marks of ['icons', 'words', 'none']) for (const extra_layout of ['row', 'column']) {
+            const what = JSON.stringify([s, lang, extra_marks, extra_layout]);
+            const views = ['touch', 'near', 'middle', 'far'].map((extra_room) => extras.viewOf(extraApp({ extra_1: s[0], extra_2: s[1], extra_3: s[2], lang, extra_marks, extra_layout, extra_room, fuel_look: 'scale' }), D));
+            const long = views.map((v) => (extra_layout === 'row' ? v.box.x1 - v.box.x0 : v.box.y1 - v.box.y0));
+            long.slice(1).forEach((l, i) => assert.ok(l > long[i] + 3, what + long));
+            views.forEach((v) => v.parts.slice(1).forEach((p, i) => {
+                const q = v.parts[i];
+                if (extra_layout === 'row') { if (p.box) assert.ok(p.box.x0 - q.box.x1 >= 0.29 * v.S, what); else assert.ok(p.x - q.x - q.w >= 1.4 * 0.3 * v.S, what); return; }
+                if (extra_marks === 'words') { const own = q.wy - 0.703 * q.ws - (q.mid + q.top / 2), next = p.mid - p.top / 2 - q.wy; assert.ok(next > 2 * own, what + own + ' ' + next); assert.ok(p.box.y0 > q.box.y1 + 1, what); }
+            }));
+        }
+    });
+
     await test('дополнительно: в ряд и столбиком ничего не наезжает, не обрезано и на проекции при любом месте и размере; карта за надписью закрыта', () => {
         const sets = [['cabin', 'temp', 'soc'], ['range', 'petrol', 'electric'], ['gauge', 'litres', 'aux'], ['time', 'average', 'hold'], ['gauge', 'range', 'cabin'], ['off', 'aux', 'off']];
-        for (const s of sets) for (const extra_layout of ['row', 'column']) for (const extra_scale of [50, 100, 200]) for (const at of [[0, 0], [220, -340], [-220, 340]]) for (const fuel_look of ['pump', 'scale']) {
-            const app = extraApp({ extra_1: s[0], extra_2: s[1], extra_3: s[2], extra_layout, extra_scale, extra_up: at[0], extra_shift: at[1], fuel_look, fuel_long: 200, fuel_thick: 200, lang: 'ru' }), v = extras.viewOf(app, ALL), what = JSON.stringify([s, extra_layout, extra_scale, at, fuel_look]);
+        for (const s of sets) for (const extra_marks of ['icons', 'words', 'none']) for (const lang of ['ru', 'en']) for (const extra_layout of ['row', 'column']) for (const extra_scale of [50, 100, 200]) for (const at of [[0, 0], [230, -380], [-230, 380]]) for (const fuel_look of ['pump', 'scale']) {
+            if (lang === 'en' && (extra_marks !== 'words' || extra_scale !== 100)) continue;
+            const app = extraApp({ extra_1: s[0], extra_2: s[1], extra_3: s[2], extra_layout, extra_marks, extra_scale, extra_up: at[0], extra_shift: at[1], fuel_look, fuel_long: 200, fuel_thick: 200, lang }), v = extras.viewOf(app, ALL), what = JSON.stringify([s, extra_marks, lang, extra_layout, extra_scale, at, fuel_look]);
             assert.strictEqual(v.parts.length, s.filter((x) => x !== 'off').length, what);
             assert.ok(v.cx + v.box.x0 - v.pad >= -1 && v.cx + v.box.x1 + v.pad <= 801 && v.cy + v.box.y0 - v.pad >= -1 && v.cy + v.box.y1 + v.pad <= 481, 'on the canvas ' + what);
-            v.parts.slice(1).forEach((p, i) => { const q = v.parts[i]; assert.ok(extra_layout === 'row' ? p.x > q.x + q.w : p.mid - p.h / 2 > q.mid + q.h / 2, 'apart ' + what); });
+            v.parts.slice(1).forEach((p, i) => { const q = v.parts[i]; if (p.box) assert.ok(extra_layout === 'row' ? p.box.x0 > q.box.x1 + 4 : p.box.y0 > q.box.y1 + 1, 'apart ' + what); else assert.ok(extra_layout === 'row' ? p.x > q.x + q.w : p.mid - p.h / 2 > q.mid + q.h / 2, 'apart ' + what); });
             if (at[0] || fuel_look === 'pump') continue;
             const px = Buffer.from(extradraw.draw(app, v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3])), bare = extradraw.draw(Object.assign({}, app, { extra_clear: false }), v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3]);
+            const solid = (x, y) => px[(y * v.w + x) * 4 + 3] === 255;
             let holes = 0, out = 0, lit = 0;
             for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) {
-                const i = (y * v.w + x) * 4, X = x + 0.5 - v.w / 2, Y = y + 0.5 - v.h / 2, inside = X > v.box.x0 && X < v.box.x1 && Y > v.box.y0 && Y < v.box.y1;
-                if (inside && px[i + 3] !== 255) holes++;
+                const i = (y * v.w + x) * 4, X = x + 0.5 - v.w / 2, Y = y + 0.5 - v.h / 2;
+                if (bare[i + 3] > 60 && ![[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]].every((q) => solid(x + q[0], y + q[1]))) holes++;      // black round every lit pixel, in the rounded corners too
                 if (bare[i + 3] > 60) { lit++; if (X < v.box.x0 - 2.5 || X > v.box.x1 + 2.5 || Y < v.box.y0 - 2.5 || Y > v.box.y1 + 2.5) out++; }
             }
             assert.deepStrictEqual([holes, out], [0, 0], what); assert.ok(lit > 50, what);

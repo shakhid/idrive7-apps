@@ -68,9 +68,11 @@ const KEYS = {
     extra_2: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
     extra_3: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
     extra_layout: [(v) => v === 'row' || v === 'column', 'row'],
+    extra_marks: [(v) => v === 'icons' || v === 'words' || v === 'none', 'icons'],      // what says which value it is
+    extra_room: [(v) => ['touch', 'near', 'middle', 'far'].indexOf(v) >= 0, 'near'],    // between the items
     extra_clear: [isBool, true],        // black behind it: no map there
-    extra_up: [isInt(-220, 220), -80],  // px, its middle from the HUD's centre
-    extra_shift: [isInt(-340, 340), 0],
+    extra_up: [isInt(-230, 230), -80],  // px, its middle from the HUD's centre
+    extra_shift: [isInt(-380, 380), 0],
     extra_scale: [isInt(50, 200), 100],         // %
     extra_brightness: [isInt(10, 100), 100],    // %
     extra_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0, 'white'],

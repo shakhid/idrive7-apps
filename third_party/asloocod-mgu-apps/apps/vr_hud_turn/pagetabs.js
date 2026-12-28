@@ -160,7 +160,7 @@ function extra(cv, p) {
     textColors(cv, p, 'extra_color', 223);
     rule(cv, 277);
     column(cv, p, C1, 287, 56, ['extra_layout', 'extra_marks', 'extra_up', 'extra_shift']);
-    column(cv, p, C2, 287, 56, ['extra_clear', 'extra_scale', 'extra_brightness']);
+    column(cv, p, C2, 287, 56, ['extra_room', 'extra_clear', 'extra_scale', 'extra_brightness'], { extra_room: tr('Distance', 'Расстояние') });
 }
 
 module.exports = { extra, arrows, middle, fuel, blind, COLORS, TEXT_COLORS };

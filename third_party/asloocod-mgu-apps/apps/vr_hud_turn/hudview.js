@@ -203,13 +203,13 @@ function group(cv, t, app, view, dark, arrows) {
     view.parts.forEach((p) => {
         const low = p.level <= fuel.LOW ? col.red : col.text;
         if (p.text) put(cv, t, p.text, p.tx, p.mid + S * layout.CAP / 2, S, p.cold ? ice : col.text, 'left', 'bold');
-        if (p.word) put(cv, t, p.word, p.wx, p.wy, p.ws, mix(rgb, k * 0.72), 'left', 'bold');
+        if (p.word) put(cv, t, p.word, p.wx, p.wy, p.ws, mix(rgb, k * extras.PALE), 'left', 'regular');
         if (p.gauge) drawGauge(cv, at(t, p.x, p.mid - p.ih / 2, p.k), app, p.gauge, p.level, col);
         else if (p.id === 'hold') {
             const r = layout.ringR(S), x = p.x + p.iw / 2, w = Math.max(1.8, r * 0.17), c = mix(HOLD, k);
             cv.arc(t.x + x * t.k, t.y + p.mid * t.k, (r - w) * t.k, r * t.k, 0, 360, c);
             put(cv, t, 'A', x, p.mid + r * 1.3 * layout.CAP / 2, r * 1.3, c, 'center', 'bold');
-        } else if (p.word && p.text) return;
+        } else if (p.text && !p.iw) return;
         else if (p.cold) flake(cv, t, p.x + p.iw / 2, p.mid, layout.flakeR(S), ice);
         else if (p.id === 'average') average(cv, t, p.x + p.iw / 2, p.mid, S, col.text);
         else if (p.id === 'gauge' || p.id === 'litres') sign(cv, t, 'petrol', p.x, p.mid, p.ih, col.text, low, p.level);
@@ -220,7 +220,9 @@ function group(cv, t, app, view, dark, arrows) {
 /* one item alone, as large as it fits, for its place on the page (Auto Hold and the snowflake too, which come and go) */
 function item(cv, b, app, id) {
     const one = Object.assign({}, app, { extra_1: id, extra_2: 'off', extra_3: 'off', extra_layout: 'row', extra_scale: 150 });
-    const v = extras.viewOf(one, Object.assign(dataOf(app), { hold: true }, id === 'frost' ? { outside: 2 } : {})), q = v.box, k = Math.min(1, b.w / (q.x1 - q.x0), b.h / (q.y1 - q.y0));
+    const v = extras.viewOf(one, Object.assign(dataOf(app), { hold: true }, id === 'frost' ? { outside: 2 } : {})), p = v.parts[0], S = v.S;
+    // a value and its word: the same lines in all three places, whether or not it has a ° or a letter that reaches lower
+    const q = p.word && p.text ? Object.assign({}, v.box, { y0: p.mid - S * 0.44, y1: p.wy + S * 0.15 }) : v.box, k = Math.min(1, b.w / (q.x1 - q.x0), b.h / (q.y1 - q.y0));
     group(cv, { x: b.x + b.w / 2 - (q.x0 + q.x1) / 2 * k, y: b.y + b.h / 2 - (q.y0 + q.y1) / 2 * k, k }, one, v, b.dark, config.baseColor(config.DEFAULTS, app));
 }
 

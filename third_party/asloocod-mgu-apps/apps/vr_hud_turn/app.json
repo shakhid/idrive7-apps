@@ -1978,6 +1978,34 @@
         [
           "words",
           "Words"
+        ],
+        [
+          "none",
+          "None"
+        ]
+      ]
+    },
+    {
+      "key": "extra_room",
+      "label": "Distance between them",
+      "type": "choice",
+      "default": "near",
+      "options": [
+        [
+          "touch",
+          "Tight"
+        ],
+        [
+          "near",
+          "Near"
+        ],
+        [
+          "middle",
+          "Medium"
+        ],
+        [
+          "far",
+          "Far"
         ]
       ]
     },
@@ -1993,6 +2021,7 @@
       "type": "number",
       "default": -80,
       "steps": [
+        230,
         220,
         210,
         200,
@@ -2037,7 +2066,8 @@
         -190,
         -200,
         -210,
-        -220
+        -220,
+        -230
       ],
       "labels": {
         "220": "+220",
@@ -2093,6 +2123,10 @@
       "type": "number",
       "default": 0,
       "steps": [
+        380,
+        370,
+        360,
+        350,
         340,
         330,
         320,
@@ -2161,7 +2195,11 @@
         -310,
         -320,
         -330,
-        -340
+        -340,
+        -350,
+        -360,
+        -370,
+        -380
       ],
       "labels": {
         "340": "+340",
