@@ -43,9 +43,20 @@ function arrow(cv, t, x, y, s, d, c) {
     const o = c.length > 3 && c[3] < 255 ? 0 : 0.8;               // into the head, so that no line is left between them
     rect(cv, t, d < 0 ? b - o : b - shaft, y - sh / 2, shaft + o, sh, c);
 }
-/* a blind spot mark centred on (x, y) */
-function mark(cv, t, x, y, w, h, triangle, c) {
-    if (triangle) quad(cv, t, [[x - 0.3, y - h / 2], [x + 0.3, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], c);
+/* a car from above, in its own box of 96 x 200: what is cut out of the body is dark, on the HUD nothing is lit there (config.js CAR) */
+const DARK = '#0b0f16';
+function car(cv, t, x, y, w, h, c) {
+    const B = config.CAR.body;
+    const kx = w * t.k / 96, ky = h * t.k / 200, x0 = t.x + (x - w / 2) * t.k, y0 = t.y + (y - h / 2) * t.k;
+    const shape = (pts, col) => [0, 1].forEach((r) => cv.quad(pts.map((q) => [x0 + (r ? 96 - q[0] : q[0]) * kx, y0 + q[1] * ky]), col));
+    shape(config.CAR.mirror, c);
+    cv.roundRect(x0 + (48 - B[0]) * kx, y0 + (100 - B[1]) * ky, 2 * B[0] * kx, 2 * B[1] * ky, B[2] * kx, c);
+    config.CAR.cuts.forEach((pts) => shape(pts, DARK));
+}
+/* a blind spot mark centred on (x, y); shape: config.js marksPlace */
+function mark(cv, t, x, y, w, h, shape, c) {
+    if (shape === 2) car(cv, t, x, y, w, h, c);
+    else if (shape === 1) quad(cv, t, [[x - 0.3, y - h / 2], [x + 0.3, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], c);
     else cv.roundRect(t.x + (x - w / 2) * t.k, t.y + (y - h / 2) * t.k, w * t.k, h * t.k, w * t.k / 2, c);
 }
 
@@ -207,7 +218,7 @@ function draw(cv, b, app, o) {
     cv.clip(b.x, b.y, b.w, b.h);
     if (o.marks && app.blind) {
         const m = s.marks, mc = mix(AMBER, app.blind_brightness / 100);
-        [m.xl, m.xr].forEach((x) => mark(cv, t, x, m.y, m.w, m.h, m.shape === 1, mc));
+        [m.xl, m.xr].forEach((x) => mark(cv, t, x, m.y, m.w, m.h, m.shape, mc));
     }
     pair(t);
     cv.noclip();

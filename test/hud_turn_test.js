@@ -238,14 +238,14 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.4.2');
+        assert.strictEqual(comp.version, '0.4.3');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.3.1');
+        assert.strictEqual(app.version, '0.3.2');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
-        [app.description, comp.description].forEach((t) => assert.ok(/Needs Cluster renderer/.test(t)));
+        [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
         assert.ok(!/ • /.test(app.description), 'в описании нет «•» (в Store он показывается как «?»)');
         assert.ok(/\/run\/vr-hud-turn\/ctl\.sock/.test(fs.readFileSync(path.join(APP, 'request.js'), 'utf8')));
@@ -503,10 +503,14 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual([b.shape, b.w, b.h, b.y], [0, 16, 112, p.y - 50]);
         assert.ok(Math.abs((b.xl + b.xr) / 2 - p.cx - 30) <= 1);
         assert.strictEqual(place({ up: 40, shift: 50 })[0].xl - a.xl, 50, 'with the arrows');
-        for (const shift of [-250, 0, 250]) for (const up of [-120, 150]) for (const blind_shift of [-250, 250]) for (const blind_up of [-150, 150]) for (const blind_wide of [-200, 200]) for (const blind_scale of [50, 200]) for (const blind_look of ['triangle', 'bar']) {
+        for (const shift of [-250, 0, 250]) for (const up of [-120, 150]) for (const blind_shift of [-250, 250]) for (const blind_up of [-150, 150]) for (const blind_wide of [-200, 200]) for (const blind_scale of [50, 200]) for (const blind_look of ['triangle', 'bar', 'car']) {
             const [m] = place({ shift, up, blind_shift, blind_up, blind_wide, blind_scale, blind_look });
             assert.ok(m.xl - m.w / 2 >= -1 && m.xr + m.w / 2 <= 801 && m.y - m.h / 2 >= -1 && m.y + m.h / 2 <= 481, JSON.stringify(m));
         }
+        const [c] = place({ blind_look: 'car', blind_scale: 200 });
+        assert.deepStrictEqual([c.shape, c.w, c.h], [2, 54, 112]);
+        assert.strictEqual(place({ blind_look: 'boat' })[0].shape, 1, 'an unknown look: the triangle');
+        assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')).settings.find((s) => s.key === 'blind_look').options.map((o) => o[0]), ['triangle', 'bar', 'car']);
         const r = await mirrors({ blind_brightness: 50 }, { data: [0, 0] });
         await r.svc.handle('show normal');
         assert.deepStrictEqual([r.marks(), r.uniforms.u_mk, r.uniforms.u_mt], [[1, 1, 1], 0.5, 1]);
@@ -1036,6 +1040,7 @@ const OFF = 'BLINKEN_AUS';
         const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
         assert.strictEqual(store.find((c) => c.id === 'vr_hud_turn').requires['vr-hud-turn'], comp.version);
         assert.strictEqual(store.find((c) => c.id === 'vr-hud-turn').description, comp.description);
+        assert.strictEqual(store.find((c) => c.id === 'vr_hud_turn').description, app.description);
     });
 
     console.log(passed + ' passed' + (process.exitCode ? ', FAILED' : ''));
