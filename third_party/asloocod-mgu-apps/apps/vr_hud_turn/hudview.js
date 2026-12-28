@@ -15,7 +15,7 @@ const config = require('./config');
 
 /* an example: the car's own values are with the service */
 const DATA = { clock: '14:46', outside: 9, range: { n: 458, unit: 'km' }, petrol: { n: 430, unit: 'km' }, electric: { n: 28, unit: 'km' },
-    average: { n: 7.2, litres: true }, current: { n: 5.8, litres: true }, hold: false };
+    average: { n: 7.2, litres: true }, hold: false };
 const LEVEL = 0.62;
 const SKY = [16, 24, 36], RED = [1, 0.23, 0.15], AMBER = [1, 0.69, 0.125], ICE = [0.7, 0.89, 1];
 const TEXT = { white: [1, 1, 1], gray: [0.45, 0.47, 0.48], green: [0, 0.85, 0.3] };

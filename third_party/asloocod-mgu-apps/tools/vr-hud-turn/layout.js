@@ -12,7 +12,7 @@ const fuel = require('./fuel');
 
 /* the picture, px */
 const IW = 400, IH = 256;
-const RANGES = ['range', 'petrol', 'electric'], USES = ['average', 'current'];
+const RANGES = ['range', 'petrol', 'electric'], USES = ['average'];
 const ROWS = ['time', 'temp'].concat(RANGES, USES, 'off');
 const FROST_C = 3;
 /* px at 100 %: the letters' size (the top row; the bottom one under it; both in one line; the temperature or the
@@ -58,7 +58,7 @@ const scalesOf = (app) => [share(app && app.top_scale), share(app && app.bottom_
 const stepOf = (k) => (TOP * k[0] + UNDER * k[1]) * CAP / 2 + (LINE_STEP - (TOP + UNDER) * CAP / 2) * (k[0] + k[1]) / 2;
 
 /* data: { clock: 'HH:MM' | null, outside: °C | null, range, petrol, electric: { n, unit } | null, hold: true while Auto Hold holds the car,
- * litres: in the tank | null, average, current: { n, litres: true for l/100 km } | null } */
+ * litres: in the tank | null, average: { n, litres: true for l/100 km } | null } */
 function viewOf(app, data) {
     const what = rowsOf(app), text = { time: data.clock || null, temp: tempText(data.outside), off: false };
     RANGES.forEach((r) => { text[r] = rangeText(data[r], app); });
@@ -187,7 +187,7 @@ function widthOf(app, data) {
         // (the consumption: room for two digits before the point, known or not)
         USES.forEach((u) => { ranges[u] = { n: Math.max(10, data[u] ? data[u].n : 0), litres: !data[u] || data[u].litres }; });
         const full = Object.assign({}, data, { clock: '00:00', litres: 30 }, ranges);
-        views.push(viewOf(app, Object.assign({}, full, { hold: false })) || viewOf(app, Object.assign({ clock: '00:00', outside: 10, litres: 30 }, some, { average: ranges.average, current: ranges.current })));
+        views.push(viewOf(app, Object.assign({}, full, { hold: false })) || viewOf(app, Object.assign({ clock: '00:00', outside: 10, litres: 30 }, some, { average: ranges.average })));
         // the sign alone in the bottom row can be wider than the row above it
         if (what[1] === 'off' && hold) views.push(viewOf(app, Object.assign({}, full, { hold: true })));
         // (what is shown now too: Auto Hold beside the time with no temperature known is wider)

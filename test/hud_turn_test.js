@@ -28,7 +28,7 @@ async function test(name, fn) {
 }
 
 /* the service on a fake clock; app: what the iDrive app set */
-async function rig(app, readDid, more) {
+async function rig(app, readDid) {
     let now = 0;
     const timers = [];
     const uniforms = {};
@@ -54,7 +54,6 @@ async function rig(app, readDid, more) {
         clearTimeout: (t) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
         appSettings: () => app, readDid,
     };
-    if (more) { deps.recorder = more.recorder; someip.reader = more.reader; }
     const svc = await main.run(deps);
     const advance = (ms) => {
         const end = now + ms;
@@ -277,7 +276,7 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/const LIGHT = 'de\.bmw\.body\.Light'/.test(mj) && /const V2 = /.test(mj));
         assert.ok(!/FES|drivingexcitement|require\('\.\/mode'\)/.test(mj), 'режим езды не читается');
         assert.strictEqual((mj.match(/await watch\(/g) || []).length, 2);
-        assert.deepStrictEqual(mj.match(/await watchOptional\(\w+/g).map((x) => x.split('(')[1]), ['KOMBI', 'TRIP', 'ENVIRONMENT', 'STABILITY', 'LANE']);
+        assert.deepStrictEqual(mj.match(/await watchOptional\(\w+/g).map((x) => x.split('(')[1]), ['KOMBI', 'ENVIRONMENT', 'STABILITY', 'LANE']);
     });
 
     await test('без Sport: одно место стрелок во всех режимах, «Выше / ниже в Sport» убрана', async () => {
@@ -640,7 +639,7 @@ const OFF = 'BLINKEN_AUS';
 
     await test('две строки с любым выбором и размерами: ничего не наезжает и не обрезается', () => {
         const heights = {}, W = 800, H = 480, R = middle.ROWS;
-        const datas = [{ outside: 15, range: { n: 480, unit: 'km' }, petrol: { n: 450, unit: 'km' }, electric: { n: 30, unit: 'km' }, average: { n: 7.2, litres: true }, current: { n: 5.8, litres: true } }, { outside: -28, range: { n: 1088, unit: 'km' }, petrol: { n: 1048, unit: 'km' }, electric: { n: 0, unit: 'km' }, average: { n: 12.4, litres: false }, current: null }, { outside: null, range: null }];
+        const datas = [{ outside: 15, range: { n: 480, unit: 'km' }, petrol: { n: 450, unit: 'km' }, electric: { n: 30, unit: 'km' }, average: { n: 7.2, litres: true } }, { outside: -28, range: { n: 1088, unit: 'km' }, petrol: { n: 1048, unit: 'km' }, electric: { n: 0, unit: 'km' }, average: { n: 12.4, litres: false } }, { outside: null, range: null }];
         for (const top of R) for (const bottom of R) for (const [top_scale, bottom_scale] of [[70, 70], [70, 160], [100, 100], [160, 70], [160, 160]]) for (const t of datas) for (const hold of [false, true]) {
             for (const more of [{}, { layout: 'one' }, { text_level: 'both' }, { shift: 250, up: 150 }, { shift: -250, up: -120 }]) {
                 if ((more.text_level || more.layout) && (top === 'off' || bottom === 'off')) continue;
@@ -824,45 +823,25 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(h(box(r.pic)), h0);
     });
 
-    await test('расход: средний и сейчас, «л» и «км» по языку, не чаще раза в секунду; нет данных — пусто', async () => {
-        const T = { clock: '20:08', outside: 15, petrol: { n: 430, unit: 'km' }, average: { n: 7.2, litres: true }, current: { n: 0, litres: true } };
-        assert.deepStrictEqual(lines({ top: 'average', bottom: 'current' }, T), ['avg7.2 l', '0.0 l']);
-        assert.deepStrictEqual(lines({ top: 'average', bottom: 'current', lang: 'ru' }, T), ['avg7.2 л', '0.0 л']);
+    await test('расход: средний, «л» и «км» по языку; «Расход сейчас» из старых настроек — средний', async () => {
+        const T = { clock: '20:08', outside: 15, petrol: { n: 430, unit: 'km' }, average: { n: 7.2, litres: true } };
+        assert.deepStrictEqual(lines({ top: 'time', bottom: 'average' }, T), ['20:08', 'avg7.2 l']);
+        assert.deepStrictEqual(lines({ top: 'time', bottom: 'average', lang: 'ru' }, T), ['20:08', 'avg7.2 л']);
         assert.deepStrictEqual(lines({ top: 'petrol', bottom: 'average', lang: 'ru' }, Object.assign({}, T, { average: { n: 32.6, litres: false } })), ['icon430 км', 'avg32.6']);
         assert.deepStrictEqual(lines({ top: 'petrol', bottom: 'off', lang: 'ru' }, Object.assign({}, T, { petrol: { n: 280, unit: 'mi' } })), ['icon280 mi']);
         const L = 'VERBRAUCH_IN_L_S_100KM';
         assert.deepStrictEqual(cardata.averageOf({ consumptionAverage1BC1: 94, statusUnitOfMeasurementConsumptionBC: L }), { n: 9.4, litres: true });
         assert.deepStrictEqual([0, 4095, 65535].map((n) => cardata.averageOf({ consumptionAverage1BC1: n, statusUnitOfMeasurementConsumptionBC: L })), [null, null, null]);
         ['VERBRAUCH_IN_MPG_UK', 'VERBRAUCH_IN_MPG_US', 'VERBRAUCH_IN_KM_S_L', 'CONSUMPTION_KML', 2, 3, 4].forEach((u) => assert.strictEqual(cardata.averageOf({ consumptionAverage1BC1: 94, statusUnitOfMeasurementConsumptionBC: u }).litres, false, String(u)));
-        assert.deepStrictEqual([undefined, 0, 1, 'DEFAULT', 'CONSUMPTION_KM'].map((u) => cardata.currentOf({ consumptionCombustionCurrentDigit: 58, combustionUnit: u })), Array(5).fill({ n: 5.8, litres: true }));
-        assert.deepStrictEqual([cardata.currentOf({ consumptionCombustionCurrentDigit: 0 }), cardata.currentOf({ consumptionElectricCurrentDigit: 120 }), cardata.currentOf(null)], [{ n: 0, litres: true }, null, null]);
-        const r = await rig(read({ top: 'time', bottom: 'current' })), on = (n) => r.handlers['de.bmw.infotainment.resetlogic.ResetLogic'].currentConsumption({ consumptionCombustionCurrentDigit: n });
-        r.clock(20, 8); r.advance(5000);
-        const x = r.uniforms.u_margin, n = r.pic.sent;
-        on(58); assert.strictEqual(r.pic.sent, n + 1);
-        for (let i = 0; i < 9; i++) { r.advance(100); on(60 + i); }
-        assert.strictEqual(r.pic.sent, n + 1);
-        r.advance(100); assert.strictEqual(r.pic.sent, n + 2, 'the last one of the second');
-        on(4095); r.advance(1000);
-        assert.strictEqual(r.uniforms.u_margin, x, 'the arrows stay');
-        assert.strictEqual(r.log.filter((l) => /^consumption now: /.test(l)).length, 1);
-        // машина может не присылать: пока строка выбрана, сервис читает сам раз в 2 с; не выбрана — не читает
-        const was = r.refreshed(); r.advance(10000); assert.ok(r.refreshed() - was >= 5 && r.refreshed() - was <= 6, String(r.refreshed() - was));
-        const q = await rig(read({ top: 'time', bottom: 'average' })); q.clock(20, 8); q.advance(5000);
-        const w = q.refreshed(); q.advance(10000); assert.strictEqual(q.refreshed(), w);
-        // запись лога: исходные значения расхода, обороты и счётчик топлива; одинаковое подряд не повторяется; без записи не читаются
-        const got = [], asked = []; let on2 = false, fuel = 100;
-        const z = await rig(read({ top: 'time', bottom: 'average' }), undefined, { recorder: { write: (l) => { if (on2) got.push(l); }, status: () => ({ on: on2 }) },
-            reader: async (i) => async (f) => { asked.push(f); if (f === 'statusEngineSpeed2') throw new Error('timeout'); return { injectionVolumeFuelEngine: fuel }; } });
-        const settle = async () => { for (let i = 0; i < 20; i++) await null; }, use = (v) => z.handlers['de.bmw.infotainment.resetlogic.ResetLogic'].currentConsumption(v);
-        z.advance(10000); await settle(); assert.deepStrictEqual([asked.length, z.refreshed()], [0, 0]);
-        on2 = true; use({ consumptionCombustionCurrentDigit: 0 });
-        for (let i = 0; i < 3; i++) { z.advance(2000); await settle(); }
-        fuel = 250; use({ consumptionCombustionCurrentDigit: 61 }); z.advance(2000); await settle();
-        const kept = got.filter((l) => /raw|statusE|statusI/.test(l));
-        assert.deepStrictEqual(kept.slice().sort(), ['consumption now raw: {"consumptionCombustionCurrentDigit":0}', 'consumption now raw: {"consumptionCombustionCurrentDigit":61}',
-            'statusEngineSpeed2 none: Error: timeout', 'statusInjectionVolume {"injectionVolumeFuelEngine":100}', 'statusInjectionVolume {"injectionVolumeFuelEngine":250}']);
-        assert.deepStrictEqual(cardata.currentOf({ currentConsumption: { consumptionCombustionCurrentDigit: 64, combustionUnit: 1 } }), { n: 6.4, litres: true }, 'a level down');
+        const OLD = [['time', 'current', 'time', 'average'], ['current', 'petrol', 'average', 'petrol'], ['average', 'current', 'average', 'off'], ['current', 'average', 'off', 'average'], ['current', 'current', 'average', 'off'], ['time', 'petrol', 'time', 'petrol']];
+        const old = require(path.join(APP, 'oldsettings.js'));
+        OLD.forEach(([top, bottom, t, b]) => {
+            const app = read({ top, bottom }); assert.deepStrictEqual([app.top, app.bottom], [t, b]);
+            let file = JSON.stringify({ top, bottom, gap: 100, color: 'blue' });
+            old.moveOldSettings('f', { readFileSync: () => file, writeFileSync: (f, x) => { file = x; } });
+            assert.deepStrictEqual(JSON.parse(file), { top: t, bottom: b, gap: 100, color: 'blue' });
+        });
+        const r = await rig(read({ top: 'time', bottom: 'average' }));
         assert.strictEqual(await r.svc.handle('reload'), 'ok');
         assert.strictEqual(r.seen().visible, 0, 'nothing is lit by reload');
     });
@@ -872,7 +851,7 @@ const OFF = 'BLINKEN_AUS';
         const has = (k) => k !== 'displayRangeElectricVehicle';
         const generator = { generate: (db, m) => { const i = Object.keys(m.proxies)[0], a = Object.keys(m.proxies[i].attributes || {}); if (!a.every(has)) throw new Error('unknown attribute'); return { [i]: { fields: a } }; } };
         const n = oapgen.generate('c', 'd', { generator, readFileSync: () => '{}', existsSync: () => true, writeFileSync: (f, t) => { out[f] = JSON.parse(t); }, log: (l) => log.push(l) });
-        assert.strictEqual(n, 11);
+        assert.strictEqual(n, 8);
         assert.deepStrictEqual(out[path.join('d', 'de_bmw_infotainment_KombiIF.json')].fields, ['statusShowTimeDate', 'statusRangeTankStatus', 'statusBordcomputerAverage']);
         assert.strictEqual(log.length, 1);
     });
@@ -1037,7 +1016,7 @@ const OFF = 'BLINKEN_AUS';
         await main.run({ cfg: config.merge(config.DEFAULTS, {}), log: (l) => log.push(l), now: () => 0, setTimeout: () => 1, clearTimeout() {}, appSettings: () => read({}),
             client: { effect: () => 1, image: () => 2, uniform() {}, set() {}, pixels() {}, on() {}, connect() {} },
             someip: { watch: async (i) => ({ available: false, error: /Light|Vehicle2/.test(i) ? null : 'no config' }) } });
-        assert.strictEqual(log.filter((l) => /\(optional\)$/.test(l)).length, 5);
+        assert.strictEqual(log.filter((l) => /\(optional\)$/.test(l)).length, 4);
     });
 
     await test('настройки программы и сервиса согласованы; файлы сервиса в component.json', () => {

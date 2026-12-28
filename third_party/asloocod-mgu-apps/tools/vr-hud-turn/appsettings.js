@@ -16,7 +16,7 @@ const OAP_ROOT = '/var/opt/public/oap';
 const isInt = (lo, hi) => (v) => Number.isInteger(v) && v >= lo && v <= hi;
 const COLOR_NAMES = ['green', 'white', 'yellow', 'amber', 'orange', 'pink', 'violet', 'deepblue', 'blue', 'turquoise'];     // config.js COLORS
 const GHOST_NAMES = ['gray', 'white', 'off'];                          // config.js GHOSTS
-const ROWS = ['time', 'temp', 'range', 'petrol', 'electric', 'average', 'current', 'off'];   // middle.js ROWS
+const ROWS = ['time', 'temp', 'range', 'petrol', 'electric', 'average', 'off'];   // middle.js ROWS
 const isBool = (v) => typeof v === 'boolean';
 const KEYS = {
     up: [isInt(-200, 200), 0],          // px higher on the HUD
@@ -100,6 +100,15 @@ function fromOld(s) {
     return out;
 }
 
+/* "Consumption now" was there up to 0.4.1: the average instead, or nothing where the other row shows that (the app does the
+ * same to its file) */
+function noCurrent(s) {
+    const out = {};
+    if (s.top === 'current') out.top = s.bottom === 'average' ? 'off' : 'average';
+    if (s.bottom === 'current') out.bottom = s.top === 'average' || out.top === 'average' ? 'off' : 'average';
+    return out;
+}
+
 /* every key of KEYS from the app's settings; no app: nothing in the middle and no blind spot marks (they could not be
  * switched off) */
 function read(appDir, fs) {
@@ -107,7 +116,7 @@ function read(appDir, fs) {
     if (appDir) {
         try { s = JSON.parse(fs.readFileSync(path.join(appDir, 'data', 'settings.json'), 'utf8')); } catch (e) { s = null; }
     }
-    s = s && typeof s === 'object' ? Object.assign({}, s, fromOld(s)) : null;
+    s = s && typeof s === 'object' ? Object.assign({}, s, fromOld(s), noCurrent(s)) : null;
     const out = {};
     Object.keys(KEYS).forEach((k) => {
         const v = s ? s[k] : undefined;
