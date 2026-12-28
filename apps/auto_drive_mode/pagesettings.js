@@ -1,7 +1,7 @@
 'use strict';
 /*
  * pagesettings.js - the "Settings" page: every setting of the app in sections. The same settings as on the other pages.
- * With the buttons switched off only their switch is left.
+ * With the buttons switched off only their switch is left. The section "Log" is a page of its own (pagelog.js).
  */
 const D = require('./draw');
 const { tr } = require('./view');
@@ -13,11 +13,12 @@ const SECTIONS = [
     { id: 'hold', name: () => tr('Holding the buttons', 'Удержание кнопок'), keys: ['navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold'], buttons: true },
     { id: 'knob', name: () => tr('Joystick', 'Джойстик'), keys: ['knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold'], buttons: true },
     { id: 'phone', name: () => tr('Voice key and iPhone', 'Микрофон и iPhone'), keys: ['voiceKey', 'noPhone', 'noPhoneWhen', '*reset'], buttons: true },
+    { id: 'log', name: () => tr('Log', 'Лог'), keys: [] },
     { id: 'about', name: () => tr('About', 'О программе'), keys: ['*version', '*link'] },
 ];
 /* the sections there are now: those of the settings this app has ("*switch": the switch of the buttons, pages.js) */
 function sections(p) {
-    const on = p.get(p.sw) === true, has = { mode: p.item('low'), about: true }, buttons = p.item('navCarplay');
+    const on = p.get(p.sw) === true, has = { mode: p.item('low'), log: true, about: true }, buttons = p.item('navCarplay');
     return SECTIONS.filter((s) => (s.id in has ? has[s.id] : buttons) && (on || !s.buttons))
         .map((s) => ({ id: s.id, name: s.name, keys: s.id === 'keys' ? [p.sw].concat(on ? s.keys.slice(1) : []) : s.keys }));
 }
@@ -27,19 +28,22 @@ function sub(s, p) {
     if (s.id === 'hold') return tr('MENU and four more', 'MENU и ещё 4 кнопки');
     if (s.id === 'knob') return tr('four ways, fast-forward', '4 направления, перемотка');
     if (s.id === 'phone') return tr('Siri, no iPhone, reset', 'Siri, без iPhone, сброс');
+    if (s.id === 'log') return tr('events, to your phone', 'события, на телефон');
     return tr('version ', 'версия ') + p.version;
 }
 
 function draw(cv, p) {
     const all = sections(p), cur = all.find((s) => s.id === p.section()) || all[0];
     D.box(cv, 24, 44, 392, 468);
+    const dy = Math.min(77, 462 / all.length);                       // seven sections: a little closer
     all.forEach((s, i) => {
-        const y = 48 + i * 77, on = s === cur;
-        if (on) { cv.fillRect(24, y, 392, 74, [239, 43, 45, 56]); cv.fillRect(24, y, 5, 74, '#ef2b2d'); }
-        D.text(cv, s.name(), 48, y + 33, 25, on ? '#ffffff' : '#c3cad4', { bold: on, max: 350 });
-        D.text(cv, sub(s, p), 48, y + 60, 19, C.dim, { max: 350 });
-        cv.target(28, y + 2, 384, 70, () => p.open(s.id, 'sec:' + s.id), 'sec:' + s.id, 8);
+        const y = 48 + i * dy, on = s === cur;
+        if (on) { cv.fillRect(24, y, 392, dy - 3, [239, 43, 45, 56]); cv.fillRect(24, y, 5, dy - 3, '#ef2b2d'); }
+        D.text(cv, s.name(), 48, y + dy * 0.43, 25, on ? '#ffffff' : '#c3cad4', { bold: on, max: 350 });
+        D.text(cv, sub(s, p), 48, y + dy * 0.78, 19, C.dim, { max: 350 });
+        cv.target(28, y + 2, 384, dy - 7, () => p.open(s.id, 'sec:' + s.id), 'sec:' + s.id, 8);
     });
+    if (cur.id === 'log') { p.log.draw(cv, p); return; }
     const x = 428, w = 1148, bw = 548, bx = x + w - 18 - bw;
     D.panel(cv, x, 44, w, 468, cur.name());
     cur.keys.forEach((key, i) => {
@@ -76,6 +80,7 @@ function draw(cv, p) {
 /* the first row of a section, for the controller that has just opened it */
 function firstRow(p, id) {
     const s = sections(p).find((q) => q.id === id), k = s && s.keys[0];
+    if (id === 'log') return 'log:new';
     if (!k || k === '*version') return null;
     return k[0] === '*' ? k.slice(1) : p.numeric(k) ? k + '-1' : k;
 }

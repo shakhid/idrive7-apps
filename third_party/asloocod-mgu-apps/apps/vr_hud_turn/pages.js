@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pages.js - what is on the drawn screen: the tabs "Arrows", "Between the arrows", "Fuel", "Blind spot", "Settings" and "Log" in the look of
+ * pages.js - what is on the drawn screen: the tabs "Arrows", "Between the arrows", "Fuel", "Blind spot" and "Settings" (the log is a section of it) in the look of
  * BMW M. Every value is a setting of app.json: the same one on every page and in the car's own menu (the MENU screen).
  * screen.js loads this when the screen opens and throws it away when it is closed: nothing here may outlive that.
  */
@@ -13,7 +13,7 @@ const pageSettings = require('./pagesettings');
 const { tr } = require('./request');
 
 const TABS = [['arrows', () => tr('Arrows', 'Стрелки')], ['middle', () => tr('Between the arrows', 'Между стрелками')], ['fuel', () => tr('Fuel', 'Топливо')],
-    ['blind', () => tr('Blind spot', 'Слепая зона')], ['settings', () => tr('Settings', 'Настройки')], ['log', () => tr('Log', 'Лог')]];
+    ['blind', () => tr('Blind spot', 'Слепая зона')], ['settings', () => tr('Settings', 'Настройки')]];
 /* choices with less room on their page than in a list */
 const SHORT = {
     text_level: { above: () => tr('Just above top', 'Чуть выше верхней'), time: () => tr('Top row', 'Верхней строки'), below: () => tr('Just below top', 'Чуть ниже верхней'),
@@ -71,6 +71,7 @@ function createPages(o) {
         open(id, key) {
             const by = d.focusKey === 'tgt:' + key;
             state.section = id;
+            if (id === 'log') menu.look();
             if (by) { const row = pageSettings.firstRow(p, id); if (row) d.focusKey = 'tgt:' + row; }
             o.later();
         },
