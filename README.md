@@ -59,9 +59,9 @@ After installation NAV and MAP open CarPlay, and holding them opens the BMW map;
 
 Turn signal arrows on the head-up display, flashing with the car. Original by [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT); I added:
 
-* **Placement**: move the pair anywhere on the projection and set the distance between the arrows; with two rows the arrows stand at one of six heights, from just above the top row to just below the bottom one;
+* **Placement**: move the pair anywhere on the projection and set the distance between the arrows; with two rows the arrows stand at one of six heights, from just above the top row to just below the bottom one, and the rows stand at one of four distances from the fuel level;
 * **a gray or white arrow** that does not flash while a signal is on;
-* **two rows between the arrows**: time, outside temperature, range (total, petrol / diesel or electric), average consumption or consumption now in each, every row with its own size, a pump or plug icon before the range that can be switched off, with a snowflake at +3 °C and colder and a green A for Auto Hold (the range, the consumption and Auto Hold are not yet confirmed in a car);
+* **two rows between the arrows**: time, outside temperature, range (total, petrol / diesel or electric), average consumption in each, every row with its own size, a pump or plug icon before the range that can be switched off, with a snowflake at +3 °C and colder and a green A for Auto Hold (the range, the consumption and Auto Hold are not yet confirmed in a car);
 * **the fuel level** between the rows, off by default: six looks, length and thickness, the tank size in litres (the car only tells the litres left); red at 12 % and less (not yet confirmed in a car);
 * **ten colours** for the arrows and for the text;
 * **blind spot marks** beside the arrows or apart from them, on a car with BMW's lane change warning: a triangle or a bar, amber while a car is there, red when you signal towards it, with their own size; they move with the arrows or stand on their own anywhere on the projection. The signal comes from the car itself: it is the one of the blind spot lamps in the side mirrors, so the car must have that system. The marks light up a little later than the lamps and do not replace them;
@@ -178,9 +178,9 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 Стрелки поворотников на проекции, мигают в такт машине. Оригинал [asloocod](https://github.com/asloocod/bmw-mgu-apps-public) (MIT), я добавил:
 
-* **Положение**: пару стрелок можно поставить в любое место проекции и выбрать расстояние между ними; при двух строках стрелки стоят на одной из шести высот, от чуть выше верхней строки до чуть ниже нижней;
+* **Положение**: пару стрелок можно поставить в любое место проекции и выбрать расстояние между ними; при двух строках стрелки стоят на одной из шести высот, от чуть выше верхней строки до чуть ниже нижней, а отступ строк от шкалы топлива выбирается из четырёх;
 * **серую или белую не мигающую стрелку**, пока горит поворотник;
-* **две строки между стрелками**: в каждой время, температура снаружи, запас хода (общий, бензин / дизель или электричество), средний расход или расход сейчас, размер у каждой свой, перед запасом хода значок колонки или вилки, его можно выключить, со снежинкой при +3 °C и ниже и зелёной A для Auto Hold (запас хода, расход и Auto Hold в машине ещё не проверены);
+* **две строки между стрелками**: в каждой время, температура снаружи, запас хода (общий, бензин / дизель или электричество), средний расход, размер у каждой свой, перед запасом хода значок колонки или вилки, его можно выключить, со снежинкой при +3 °C и ниже и зелёной A для Auto Hold (запас хода, расход и Auto Hold в машине ещё не проверены);
 * **уровень топлива** между строками, по умолчанию выключен: шесть видов, длина и толщина, объём бака в литрах (машина передаёт только остаток в литрах); красный при 12 % и меньше (в машине ещё не проверено);
 * **десять цветов** для стрелок и для текста;
 * **метки слепой зоны** рядом со стрелками или отдельно от них, если в машине есть предупреждение о смене полосы: треугольник или полоска, жёлтые, пока рядом машина, красные при поворотнике в её сторону, размер у них свой; двигаются вместе со стрелками или стоят отдельно в любом месте проекции. Сигнал берётся у самой машины: это тот же сигнал, по которому горят лампы слепой зоны в боковых зеркалах, поэтому такая система в машине должна быть. Метки загораются чуть позже ламп и не заменяют их;

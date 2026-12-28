@@ -106,7 +106,7 @@ function middle(cv, p) {
     });
     rule(cv, 272);
     column(cv, p, C1, 284, 56, ['layout', 'text_level', 'middle_when', 'text_brightness']);
-    column(cv, p, C2, 284, 56, ['range_icon', 'frost', 'hold']);
+    column(cv, p, C2, 284, 56, ['range_icon', 'frost', 'hold', 'fuel_room']);
 }
 
 function fuel(cv, p) {
