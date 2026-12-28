@@ -245,12 +245,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.4.3');
+        assert.strictEqual(comp.version, '0.4.4');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.3.2');
+        assert.strictEqual(app.version, '0.3.3');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -1125,6 +1125,18 @@ const OFF = 'BLINKEN_AUS';
         r.clock(12, 0, 0); const n = r.more.pic.sent; r.advance(59000); assert.strictEqual(r.more.pic.sent, n); r.advance(2000); assert.strictEqual(r.more.pic.sent, n + 1, 'the next minute, with nothing between the arrows');
         await r.reload({ extra_1: 'off', extra_2: 'off', extra_3: 'off' });
         assert.deepStrictEqual([r.more.pic, r.more.made - r.more.dropped], [null, 0], 'nothing chosen: the picture and its memory given back');
+    });
+
+    await test('дополнительно: после установки и после обновления с 0.3.2 на проекции ничего нового', async () => {
+        // the settings file 0.3.2 saved: no extra_* in it, everything else kept
+        const saved = {}; JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')).settings.filter((s) => !/^(extra_|language$)/.test(s.key)).forEach((s) => { saved[s.key] = s.default; });
+        Object.assign(saved, { up: 100, shift: 170, fuel: true, bottom: 'petrol', blind_look: 'car' });
+        for (const file of [{}, saved]) {
+            const app = read(file); extras.PLACES.forEach((k) => assert.strictEqual(app[k], 'off'));
+            const r = await rig(app); r.clock(12, 0, 0); r.temp(98); r.hold(1); r.light(LEFT); r.advance(3000); r.light(OFF); await r.svc.handle('show'); r.advance(60000);
+            assert.deepStrictEqual([r.more.made, r.handlers[C2], r.handlers[EF], r.handlers[CDS], r.log.some((l) => /^extra/.test(l))], [0, undefined, undefined, undefined, false]);
+        }
+        assert.strictEqual(read(saved).up, 100);
     });
 
     await test('дополнительно: «Показывать» выключен — слоя нет, выбор цел, лишнего у машины не просит; «Только с поворотником» — вместе с ним', async () => {
