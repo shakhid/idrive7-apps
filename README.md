@@ -64,7 +64,7 @@ Turn signal arrows on the head-up display, flashing with the car. Original by [a
 * **two rows between the arrows**: time, outside temperature, range (total, petrol / diesel or electric), average consumption or consumption now in each, every row with its own size, a pump or plug icon before the range that can be switched off, with a snowflake at +3 °C and colder and a green A for Auto Hold (the range, the consumption and Auto Hold are not yet confirmed in a car);
 * **the fuel level** between the rows, off by default: six looks, length and thickness, the tank size in litres (the car only tells the litres left); red at 12 % and less (not yet confirmed in a car);
 * **ten colours** for the arrows and for the text;
-* **blind spot marks** beside the arrows, on a car with BMW's lane change warning: a triangle or a bar, amber while a car is there, red when you signal towards it, with their own place and size. They repeat the lamps in the mirrors a little later and do not replace them (not yet confirmed in a car);
+* **blind spot marks** beside the arrows, on a car with BMW's lane change warning: a triangle or a bar, amber while a car is there, red when you signal towards it, with their own place and size. The signal comes from the car itself: it is the one of the blind spot lamps in the side mirrors, so the car must have that system. The marks light up a little later than the lamps and do not replace them (not yet confirmed in a car);
 * an **English interface**.
 
 <img src="docs/screenshots/hud_turn_signals.jpg" alt="HUD Signals: both arrows shifted to the top right of the projection" width="420">
@@ -183,7 +183,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 * **две строки между стрелками**: в каждой время, температура снаружи, запас хода (общий, бензин / дизель или электричество), средний расход или расход сейчас, размер у каждой свой, перед запасом хода значок колонки или вилки, его можно выключить, со снежинкой при +3 °C и ниже и зелёной A для Auto Hold (запас хода, расход и Auto Hold в машине ещё не проверены);
 * **уровень топлива** между строками, по умолчанию выключен: шесть видов, длина и толщина, объём бака в литрах (машина передаёт только остаток в литрах); красный при 12 % и меньше (в машине ещё не проверено);
 * **десять цветов** для стрелок и для текста;
-* **метки слепой зоны** рядом со стрелками, если в машине есть предупреждение о смене полосы: треугольник или полоска, жёлтые, пока рядом машина, красные при поворотнике в её сторону, место и размер у них свои. Они повторяют лампы в зеркалах с небольшой задержкой и не заменяют их (в машине ещё не проверено);
+* **метки слепой зоны** рядом со стрелками, если в машине есть предупреждение о смене полосы: треугольник или полоска, жёлтые, пока рядом машина, красные при поворотнике в её сторону, место и размер у них свои. Сигнал берётся у самой машины: это тот же сигнал, по которому горят лампы слепой зоны в боковых зеркалах, поэтому такая система в машине должна быть. Метки загораются чуть позже ламп и не заменяют их (в машине ещё не проверено);
 * **английский интерфейс**.
 
 <img src="docs/screenshots/hud_turn_signals.jpg" alt="HUD Signals: обе стрелки сдвинуты в верхний правый угол проекции" width="420">
