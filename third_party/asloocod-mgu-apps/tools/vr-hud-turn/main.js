@@ -296,7 +296,7 @@ async function run(deps) {
     };
     const onAverage = onRange('statusBordcomputerAverage', (v) => { range.setUnit(v); average = cardata.averageOf(v); });
     /* the first value is logged as it is: which fields it has differs by car */
-    let useSeen = false, useRaw = null, useLog = '', useLogAt = -USE_MS, trip = null;
+    let useSeen = false, useRaw = null, useLog = '', useLogAt = -USE_MS, useFailed = '', trip = null;
     const useShown = () => app.top === 'current' || app.bottom === 'current';
     /* in a recording: each new value as the car sends it, at most one a second */
     function logUse() {
@@ -307,9 +307,25 @@ async function run(deps) {
         useLogAt = now();
         trace(line);
     }
+    /* beside it in a recording, to see what the car does then: the engine's speed and the fuel counter, as the car sends them */
+    const engine = [['de.bmw.infotainment.vehicle.CDS', 'statusEngineSpeed2'], ['de.bmw.infotainment.vehicle.CDS2', 'statusInjectionVolume']]
+        .map(([iface, field]) => ({ iface, field, get: null, said: '' }));
+    function logEngine() {
+        if (useFailed) { trace('consumption now: read failed: ' + useFailed); useFailed = ''; }
+        if (!deps.someip.reader) return;
+        engine.forEach((x) => {
+            if (!x.get) x.get = deps.someip.reader(x.iface, '1');
+            x.get.then((get) => get(x.field)).then((v) => String(JSON.stringify(v)).slice(0, 200), (e) => 'none: ' + String(e).slice(0, 100)).then((line) => {
+                if (line !== x.said) trace(x.field + ' ' + line);
+                x.said = line;
+            });
+        });
+    }
     function readUse() {
-        if (trip && (useShown() || (recorder && recorder.status().on))) trip.refresh(true);
+        const rec = !!recorder && recorder.status().on;
+        if (trip && (useShown() || rec)) trip.refresh((e) => { useFailed = String(e).slice(0, 100); });
         logUse();
+        if (rec) logEngine();
         deps.setTimeout(readUse, USE_READ_MS);
     }
     function onCurrent(v) {

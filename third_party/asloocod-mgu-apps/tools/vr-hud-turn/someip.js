@@ -26,7 +26,7 @@ function createSomeip(binding, configDir, readFileSync, log) {
 
     /* handlers = { field: fn(value) }; onAvailability(bool), optional, on every change of the provider; resolves
      * { available, error, refresh() } (error: null or a string). Fields with a getter are read whenever the provider
-     * comes, and by refresh(); refresh(true): a failed read is not logged. */
+     * comes, and by refresh(); refresh(fn): a failed read goes to fn, not to the log. */
     async function watch(iface, instance, handlers, onAvailability) {
         const res = { iface, available: false, error: null, refresh() {} };
         if (!binding) { res.error = 'someip native binding not available'; return res; }
@@ -37,12 +37,12 @@ function createSomeip(binding, configDir, readFileSync, log) {
         try {
             const cfg = loadConfig(iface);
             const p = await nativeTick(() => binding.buildProxy(cfg, String(instance)).then((px) => px.init().then(() => px)));
-            const fetchAll = (quiet) => fields.forEach((f) => {
+            const fetchAll = (failed) => fields.forEach((f) => {
                 if (cfg.fields && cfg.fields[f] && cfg.fields[f].getter) {
-                    p.getValue(f, 3000).then((v) => call(f, v)).catch((e) => { if (!quiet) log(iface + '.' + f + ' get: ' + e); });
+                    p.getValue(f, 3000).then((v) => call(f, v)).catch((e) => { if (failed) failed(e); else log(iface + '.' + f + ' get: ' + e); });
                 }
             });
-            res.refresh = (quiet) => { setImmediate(() => { if (res.available) fetchAll(quiet); }); };
+            res.refresh = (failed) => { setImmediate(() => { if (res.available) fetchAll(failed); }); };
             await nativeTick(() => {
                 try {
                     return p.subscribeToAvailability((a) => {
@@ -79,7 +79,14 @@ function createSomeip(binding, configDir, readFileSync, log) {
             } }))), Promise.resolve()).then(() => ({ call: (method, params, ms) => nativeTick(() => p.callMethod(method, params, ms)) })));
     }
 
-    return { watch, open };
+    /* resolves get(field): one read, no subscription; rejects when the interface cannot be had */
+    function reader(iface, instance) {
+        if (!binding) return Promise.reject(new Error('someip native binding not available'));
+        return Promise.resolve().then(() => loadConfig(iface)).then((cfg) =>
+            nativeTick(() => binding.buildProxy(cfg, String(instance)).then((px) => px.init().then(() => px)))).then((p) => (field) => p.getValue(field, 3000));
+    }
+
+    return { watch, open, reader };
 }
 
 module.exports = { createSomeip };

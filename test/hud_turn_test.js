@@ -28,7 +28,7 @@ async function test(name, fn) {
 }
 
 /* the service on a fake clock; app: what the iDrive app set */
-async function rig(app, readDid) {
+async function rig(app, readDid, more) {
     let now = 0;
     const timers = [];
     const uniforms = {};
@@ -54,6 +54,7 @@ async function rig(app, readDid) {
         clearTimeout: (t) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
         appSettings: () => app, readDid,
     };
+    if (more) { deps.recorder = more.recorder; someip.reader = more.reader; }
     const svc = await main.run(deps);
     const advance = (ms) => {
         const end = now + ms;
@@ -849,6 +850,18 @@ const OFF = 'BLINKEN_AUS';
         const was = r.refreshed(); r.advance(10000); assert.ok(r.refreshed() - was >= 5 && r.refreshed() - was <= 6, String(r.refreshed() - was));
         const q = await rig(read({ top: 'time', bottom: 'average' })); q.clock(20, 8); q.advance(5000);
         const w = q.refreshed(); q.advance(10000); assert.strictEqual(q.refreshed(), w);
+        // запись лога: исходные значения расхода, обороты и счётчик топлива; одинаковое подряд не повторяется; без записи не читаются
+        const got = [], asked = []; let on2 = false, fuel = 100;
+        const z = await rig(read({ top: 'time', bottom: 'average' }), undefined, { recorder: { write: (l) => { if (on2) got.push(l); }, status: () => ({ on: on2 }) },
+            reader: async (i) => async (f) => { asked.push(f); if (f === 'statusEngineSpeed2') throw new Error('timeout'); return { injectionVolumeFuelEngine: fuel }; } });
+        const settle = async () => { for (let i = 0; i < 20; i++) await null; }, use = (v) => z.handlers['de.bmw.infotainment.resetlogic.ResetLogic'].currentConsumption(v);
+        z.advance(10000); await settle(); assert.deepStrictEqual([asked.length, z.refreshed()], [0, 0]);
+        on2 = true; use({ consumptionCombustionCurrentDigit: 0 });
+        for (let i = 0; i < 3; i++) { z.advance(2000); await settle(); }
+        fuel = 250; use({ consumptionCombustionCurrentDigit: 61 }); z.advance(2000); await settle();
+        const kept = got.filter((l) => /raw|statusE|statusI/.test(l));
+        assert.deepStrictEqual(kept.slice().sort(), ['consumption now raw: {"consumptionCombustionCurrentDigit":0}', 'consumption now raw: {"consumptionCombustionCurrentDigit":61}',
+            'statusEngineSpeed2 none: Error: timeout', 'statusInjectionVolume {"injectionVolumeFuelEngine":100}', 'statusInjectionVolume {"injectionVolumeFuelEngine":250}']);
         assert.deepStrictEqual(cardata.currentOf({ currentConsumption: { consumptionCombustionCurrentDigit: 64, combustionUnit: 1 } }), { n: 6.4, litres: true }, 'a level down');
         assert.strictEqual(await r.svc.handle('reload'), 'ok');
         assert.strictEqual(r.seen().visible, 0, 'nothing is lit by reload');
@@ -859,7 +872,7 @@ const OFF = 'BLINKEN_AUS';
         const has = (k) => k !== 'displayRangeElectricVehicle';
         const generator = { generate: (db, m) => { const i = Object.keys(m.proxies)[0], a = Object.keys(m.proxies[i].attributes || {}); if (!a.every(has)) throw new Error('unknown attribute'); return { [i]: { fields: a } }; } };
         const n = oapgen.generate('c', 'd', { generator, readFileSync: () => '{}', existsSync: () => true, writeFileSync: (f, t) => { out[f] = JSON.parse(t); }, log: (l) => log.push(l) });
-        assert.strictEqual(n, 9);
+        assert.strictEqual(n, 11);
         assert.deepStrictEqual(out[path.join('d', 'de_bmw_infotainment_KombiIF.json')].fields, ['statusShowTimeDate', 'statusRangeTankStatus', 'statusBordcomputerAverage']);
         assert.strictEqual(log.length, 1);
     });
