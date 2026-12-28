@@ -463,7 +463,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.5.5');
+    assert.strictEqual(spec.version, '0.5.6');
     assert.strictEqual(spec.title, 'Auto Drive Mode X', 'the id stays, so the installed app updates');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
@@ -482,10 +482,10 @@ test('app.json: version, signals (one setter), settings and their defaults', () 
 });
 
 test('the menu: the drive mode section, then then the switch of the buttons with their settings under it', () => {
-    const list = spec.screens.find((x) => x.name === 'MENU').settings, heads = list.filter((x) => Array.isArray(x) && x[0] === 'header');
+    const list = spec.screens[0].settings, heads = list.filter((x) => Array.isArray(x) && x[0] === 'header');
     assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), spec.settings.map((s) => s.key).sort());
     assert.deepStrictEqual(heads.map((h) => [h[0], h[2]]), [['header', 'Drive mode']]);
-    assert.strictEqual(spec.screens.find((x) => x.name === 'MENU').repoLink, true, 'the link row stays');
+    assert.strictEqual(spec.screens[0].repoLink, true, 'the link row stays');
     const at = list.indexOf('keys');
     assert.strictEqual(list[at - 1], 'atStart', 'no empty row');
     const rows = fs.readFileSync(path.join(APP, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
@@ -506,7 +506,7 @@ test('release: the component is registered with its version and its short Englis
     assert.ok(c, 'in extra_components.json');
     assert.strictEqual(c.description, spec.description, 'the owner (2026-12-25): a short description, in English only');
     assert.ok(c.description.length < 420);
-    assert.deepStrictEqual(c.requires, { 'nav-buttongate': '0.2.5', 'idrive7-renderd': '2.1.7', 'mgu-inputgate': '1.0.0' }, 'the service, and for the drawn screen (0.5.5) the renderer and its controller input');
+    assert.deepStrictEqual(c.requires, { 'nav-buttongate': '0.2.5' }, 'the service comes with the app');
     const words = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
     assert.ok(words.indexOf(spec.description) >= 0, 'the description has its Russian line');
     spec.settings.forEach((s) => assert.ok(words.indexOf("'" + s.label + "'") >= 0, 'ru: ' + s.label));
@@ -1218,7 +1218,7 @@ testAsync('trace.js: the rows of the check screen; CarPlay\'s screen by its numb
         assert.deepStrictEqual(r.shows, [], JSON.stringify([over, then]));
     }
     // the check screen left the menu in 0.3.4
-    assert.deepStrictEqual(spec.screens.map((x) => x.name), ['MAIN', 'MENU', 'LOG', 'QR']);
+    assert.deepStrictEqual(spec.screens.map((x) => x.name), ['MAIN', 'LOG', 'QR']);
     assert.ok(!/BTN_CHECK|CHECK_0/.test(JSON.stringify(spec) + fs.readFileSync(path.join(APP, 'main.js'), 'utf8')));
 });
 
@@ -1299,7 +1299,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     assert.deepStrictEqual(r.calls, ['requestGraphicalContext'], 'on again: the old choice works at once, without a restart');
 
     // each button setting alone is enough
-    const list = spec.screens.find((x) => x.name === 'MENU').settings;
+    const list = spec.screens[0].settings;
     for (const k of list.slice(list.indexOf('keys') + 1, -2).filter((x) => typeof x === 'string')) {
         const s = spec.settings.find((x) => x.key === k), other = s.type === 'bool' ? true : (s.options ? s.options.map((x) => x[0]) : s.steps).find((x) => x !== s.default);
         assert.strictEqual((await boot(saved(Object.assign({ _reset_knobHold: 1 }, defaults, { [k]: other })))).settings.get('keys'), true, k);
@@ -1558,7 +1558,7 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     const loops = {};
     const writes = [], onVis = []; let menuOpen = false;
     { const put = ui.text; ui.text = (n, x) => { if (n === 'STATUS' || n === 'LAST') writes.push(n); return put(n, x); }; }
-    ui.isVisible = (n) => n === 'MENU' && menuOpen; ui.onVisible = (fn) => onVis.push(fn);
+    ui.isVisible = (n) => n === 'MAIN' && menuOpen; ui.onVisible = (fn) => onVis.push(fn);
     let focus = true; const onFoc = []; ui.hasFocus = () => focus; ui.onFocus = (fn) => onFoc.push(fn);
     const cv = { clear() { drawn.length = 0; }, fillRect() {}, text: (s) => drawn.push(s) };
     await app.start({ settings, background: bg, ui, dataDir: S, spec, canvas: () => cv, theme: () => ({}), loop: (n, fps, fn) => { loops[n] = fn; } });
@@ -1566,20 +1566,20 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     await wait(5); assert.deepStrictEqual(writes.splice(0), ['STATUS', 'LAST']);
     for (let i = 1; i < 60; i++) h.statusCarSpeed2({ speedVehicleCentreOfGravity: 64 * (i % 14) });
     await wait(5); assert.strictEqual(writes.length, 0, 'the menu is closed: nothing goes to the HMI');
-    menuOpen = true; onVis.forEach((fn) => fn('MENU', true)); await wait(5);
+    menuOpen = true; onVis.forEach((fn) => fn('MAIN', true)); await wait(5);
     assert.deepStrictEqual(writes.splice(0), ['STATUS', 'LAST']);
     for (let i = 1; i < 60; i++) h.statusCarSpeed2({ speedVehicleCentreOfGravity: 64 * (i % 14) });
     await wait(5); assert.ok(writes.length > 0 && writes.length <= 4, 'one write at a time, the newest last: ' + writes.length);
     assert.strictEqual(vis.LAST, !!shown.LAST, 'the second line only with a text: ' + shown.LAST);
     // a drop-down open (the menu lost its focus): nothing goes to the HMI; written when the focus is back
     await wait(5); writes.length = 0;
-    focus = false; onFoc.forEach((fn) => fn('MENU', false));
+    focus = false; onFoc.forEach((fn) => fn('MAIN', false));
     for (let i = 1; i < 30; i++) h.statusCarSpeed2({ speedVehicleCentreOfGravity: 64 * (i % 14) });
     await wait(5); assert.strictEqual(writes.length, 0, 'a drop-down open: nothing goes to the HMI');
-    focus = true; onFoc.forEach((fn) => fn('MENU', true)); await wait(5);
+    focus = true; onFoc.forEach((fn) => fn('MAIN', true)); await wait(5);
     assert.ok(writes.length > 0, 'the focus back: the lines are written');
     menuOpen = false;
-    const names = spec.screens.find((x) => x.name === 'LOG').items.map((x) => x[1]);
+    const names = spec.screens[1].items.map((x) => x[1]);
     assert.deepStrictEqual(names, ['BTN_LOG_REFRESH', 'BTN_LOG_START', 'BTN_LOG_QR'].concat(Array.from({ length: applog.ROWS }, (x, i) => 'LOG_' + i)));
     global.__admoLang = 'ru';
     await clicks.BTN_LOG();
@@ -1608,7 +1608,7 @@ testAsync('the log: each step of the start with its time, a missing or failing s
     const code = pg.codes()[0], nl = code.indexOf(10);
     assert.ok(/^MGULOG2 d1 auto_drive_mode 0\.3\.7 1\/1$/.test(code.slice(0, nl)));
     assert.ok(/hold: apps failed/.test(require('zlib').inflateRawSync(code.slice(nl + 1), { dictionary: fs.readFileSync(path.join(S, 'kit', 'qrlog-dict-1.txt')) }).toString()));
-    for (const b of spec.screens.find((x) => x.name === 'QR').buttons) await clicks[b[0]]();
+    for (const b of spec.screens[2].buttons) await clicks[b[0]]();
     assert.strictEqual(images.length, 4);
     // no file; a crash with its stack; BMW's own chatter left out; more lines than rows
     const none = require(path.join(S, 'applog.js')).rows(path.join(S, 'none.log'));

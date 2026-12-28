@@ -205,9 +205,7 @@
     {
       "id": "auto_drive_mode",
       "requires": {
-        "nav-buttongate": "0.2.5",
-        "idrive7-renderd": "2.1.7",
-        "mgu-inputgate": "1.0.0"
+        "nav-buttongate": "0.2.5"
       },
       "title": "Auto Drive Mode X",
       "build": {

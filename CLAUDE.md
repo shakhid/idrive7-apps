@@ -22,7 +22,7 @@
 ## Версии
 
 * **Переводы оригиналов:** номер версии всегда как у оригинала. Мы только переводим, версию не меняем. Если что-то переиздаём без изменения версии оригинала (например, поменяли название в Store), версия остаётся той же.
-* **Собственные приложения** (HUD Signals (`vr_hud_turn`) и его сервис, Auto Drive Mode, Auto Drive Mode X, iDrive Buttons, Best IPTV): версия растёт. Следующая версия Auto Drive Mode (`auto_drive_mode_basic`) 0.5.4, Auto Drive Mode X (`auto_drive_mode`, id прежний, чтобы обновлялась) 0.5.6; правку `logic.js` и других общих файлов выпускать сразу в обеих. Следующая iDrive Buttons 0.2.8, iDrive Buttons Service (`nav-buttongate`) 0.2.6. После 9 повышается средний номер, а не последний: после 0.3.9 идёт 0.4.0 (правило владельца).
+* **Собственные приложения** (HUD Signals (`vr_hud_turn`) и его сервис, Auto Drive Mode, Auto Drive Mode X, iDrive Buttons, Best IPTV): версия растёт. Следующая версия Auto Drive Mode (`auto_drive_mode_basic`) 0.5.4, Auto Drive Mode X (`auto_drive_mode`, id прежний, чтобы обновлялась) 0.5.7; правку `logic.js` и других общих файлов выпускать сразу в обеих. Следующая iDrive Buttons 0.2.8, iDrive Buttons Service (`nav-buttongate`) 0.2.6. После 9 повышается средний номер, а не последний: после 0.3.9 идёт 0.4.0 (правило владельца).
 * Версия в теге и в `app.json` должна совпадать.
 
 ## MGU Store
@@ -52,7 +52,7 @@ gh api -X PUT repos/shakhid/idrive7-apps/pulls/<N>/merge -f merge_method=squash
 
 * Наборы cauliflowermossgrape (Ambient config, Live Data, Redline, Engine Config): `python3 ru/apply_cmg.py` (идемпотентно, `--check` только проверяет), потом `python3 ru/build_auto.py third_party/cauliflowermossgrape-apps <id> --no-sdk`. Переводы: `ru/cmg_translations.py`. Фразы с числом внутри («{n} flashes») переводятся шаблоном, а не по частям.
 * Остальные приложения: `ru/build_source.py`, `ru/apply_*.py`, словари `ru/app_words.py`, `ru/source_words.py` (см. `docs/MAINTAINING.md`).
-* Тесты: `node test/run_tests.js` (нужна предварительная сборка Cluster+: `python3 scripts/mgu_build.py --stub-sdk cluster_metrics`), отдельные: `node test/hud_turn_test.js`, `auto_drive_mode_test.js`, `auto_drive_mode_basic_test.js`, `auto_drive_mode_pages_test.js`, `carplay_turn_test.js`. Без `dist/` `run_tests.js` падает на сборке `cluster_metrics`, это не ошибка кода; в CI он проходит.
+* Тесты: `node test/run_tests.js` (нужна предварительная сборка Cluster+: `python3 scripts/mgu_build.py --stub-sdk cluster_metrics`), отдельные: `node test/hud_turn_test.js`, `auto_drive_mode_test.js`, `auto_drive_mode_basic_test.js`, `carplay_turn_test.js`. Без `dist/` `run_tests.js` падает на сборке `cluster_metrics`, это не ошибка кода; в CI он проходит.
 * GitHub Actions: бесплатный тариф, лимит хранилища 0,5 ГБ, бюджеты $0, релизы в него не входят.
 
 ## Правки поверх оригиналов
