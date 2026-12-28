@@ -27,7 +27,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 * **Manual choice wins**: if you pick another mode yourself, the app leaves it alone.
 * **Log** in the menu, can be sent to a phone as QR codes.
 
-> **Auto Drive Mode X** (app 0.5.5 + service 0.2.5) is Auto Drive Mode and [iDrive Buttons](#idrive-buttons) in one app with its own drawn screen; the buttons are turned on with a tick. **Want 2 in 1? Install X.** If not, you can install the two separately. X and a separate app at the same time get in each other's way.
+> **Auto Drive Mode X** (app 0.5.5 + service 0.2.5) is Auto Drive Mode and [iDrive Buttons](#idrive-buttons) in one app; the buttons are turned on with a tick. **Want 2 in 1? Install X.** If not, you can install the two separately. X and a separate app at the same time get in each other's way.
 >
 > Auto Drive Mode 0.5.1 and older becomes X with the update and keeps its settings. Don't need the buttons? Remove X and install Auto Drive Mode.
 
@@ -146,7 +146,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 * **Ручной выбор главнее**: если выбрать другой режим самому, программа его не трогает.
 * **Лог** в меню, можно передать на телефон QR-кодами.
 
-> **Auto Drive Mode X** (приложение 0.5.5 + сервис 0.2.5): Auto Drive Mode и [iDrive Buttons](#idrive-buttons-ru) в одной программе со своим нарисованным экраном, кнопки включаются галочкой. **Хотите 2 в 1? Ставьте X.** Если нет, можно поставить обе отдельно. X и отдельная программа одновременно мешают друг другу.
+> **Auto Drive Mode X** (приложение 0.5.5 + сервис 0.2.5): Auto Drive Mode и [iDrive Buttons](#idrive-buttons-ru) в одной программе, кнопки включаются галочкой. **Хотите 2 в 1? Ставьте X.** Если нет, можно поставить обе отдельно. X и отдельная программа одновременно мешают друг другу.
 >
 > Auto Drive Mode 0.5.1 и старше после обновления станет X, настройки сохранятся. Кнопки не нужны? Удалите X и поставьте Auto Drive Mode.
 
