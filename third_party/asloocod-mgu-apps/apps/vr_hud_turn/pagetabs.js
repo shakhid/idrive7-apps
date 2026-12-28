@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel" and "Blind spot". All the settings of a
+ * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel", "Blind spot" and "Extra". All the settings of a
  * page are on it at once; one that does nothing now (a gauge's length with the fuel level off) is pale.
  */
 const D = require('./draw');
@@ -53,13 +53,13 @@ function column(cv, p, x, y, dy, keys, labels) {
     }));
 }
 /* the colours, all in sight; draw(x, y, colour) puts what is coloured into a field */
-function swatches(cv, p, key, names, x, y, w, dx, body) {
+function swatches(cv, p, key, names, x, y, w, dx, body, off) {
     names.forEach((name, i) => {
         const xx = x + i * dx, on = p.get(key) === name, k = key + ':' + name;
         cv.roundRect(xx, y, w, 44, 6, p.on(k) ? C.sel : on ? '#3a4250' : C.box);
         cv.strokeRoundRect(xx, y, w, 44, 6, on ? 2.5 : 1, on ? '#ffffff' : [255, 255, 255, 48]);
         body(xx + w / 2, y + 22, name, hud.colorOf(name, p.app()));
-        cv.target(xx, y, w, 44, () => p.set(key, name), k, 6);
+        if (!off) cv.target(xx, y, w, 44, () => p.set(key, name), k, 6);
     });
 }
 const arrowAt = (cv, x, y, s, d, c) => { const len = Math.round(s * 0.55) + Math.round(s * 0.5); hud.arrow(cv, { x: 0, y: 0, k: 1 }, x + d * len / 2, y, s, d, c); };
@@ -79,6 +79,9 @@ function tile(cv, p, key, value, x, y, w, h, name, on, body) {
     D.text(cv, name, x + w / 2, y + h - 12, 22, sel ? '#ffffff' : '#c3cad4', { a: 'center', max: w - 20 });
     if (on) cv.target(x, y, w, h, () => p.set(key, value), k, 6);
 }
+const textColors = (cv, p, key, y0, on) => swatches(cv, p, key, TEXT_COLORS, C1 + 140, y0, 52, 56, (x, y, name, c) => {
+    if (name === 'arrows') { arrowAt(cv, x - 11, y, 17, -1, c); arrowAt(cv, x + 11, y, 17, 1, c); } else D.text(cv, '12', x, y + 9, 26, c, { a: 'center', bold: true });
+}, on === false);
 const rule = (cv, y) => cv.fillRect(C1, y, PW - 36, 1, C.line);
 
 function arrows(cv, p) {
@@ -102,9 +105,7 @@ function middle(cv, p) {
     });
     rule(cv, 206);
     D.text(cv, p.label('text_color'), C1, 248, 24, C.text, { max: 132 });
-    swatches(cv, p, 'text_color', TEXT_COLORS, C1 + 140, 217, 52, 56, (x, y, name, c) => {
-        if (name === 'arrows') { arrowAt(cv, x - 11, y, 17, -1, c); arrowAt(cv, x + 11, y, 17, 1, c); } else D.text(cv, '12', x, y + 9, 26, c, { a: 'center', bold: true });
-    });
+    textColors(cv, p, 'text_color', 217);
     rule(cv, 272);
     column(cv, p, C1, 284, 56, ['layout', 'text_level', 'middle_when', 'text_brightness']);
     column(cv, p, C2, 284, 56, ['range_icon', 'frost', 'hold', 'fuel_room']);
@@ -142,4 +143,25 @@ function blind(cv, p) {
     column(cv, p, C2, 282, 76, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness']);
 }
 
-module.exports = { arrows, middle, fuel, blind, COLORS, TEXT_COLORS };
+/* three places, how the group looks and where it is; what stands there is in the picture */
+function extra(cv, p) {
+    picture(cv, p);
+    D.panel(cv, PX, 44, PW, 468, tr('Extra', 'Дополнительно'));
+    corner(cv, p, 'extra_on', tr('Show it', 'Показывать'));
+    ['extra_1', 'extra_2', 'extra_3'].forEach((key, i) => pale(cv, p, key, (on) => {
+        const x = C1 + i * 292;
+        D.field(cv, { x, y: 106, w: 280, h: 48, value: p.name(key), on: p.on(key), none: p.get(key) === 'off', size: 23 });
+        if (on) cv.target(x, 106, 280, 48, () => p.choose(key), key, 6);
+    }));
+    pale(cv, p, 'extra_color', (on) => {
+        D.text(cv, p.label('extra_color'), C1, 200, 24, C.text, { max: 132 });
+        textColors(cv, p, 'extra_color', 169, on);
+    });
+    rule(cv, 224);
+    const words = p.get('extra_marks') === 'words';
+    column(cv, p, C1, 234, 55, ['extra_layout', 'extra_marks', 'extra_scale', 'extra_up', 'extra_shift'], { extra_scale: tr('Size of values', 'Размер значений') });
+    column(cv, p, C2, 234, 55, ['extra_when', 'extra_room', 'extra_mark_scale', 'extra_brightness', 'extra_clear'],
+        { extra_room: tr('Distance', 'Расстояние'), extra_mark_scale: words ? tr('Size of words', 'Размер подписей') : tr('Size of icons', 'Размер значков') });
+}
+
+module.exports = { extra, arrows, middle, fuel, blind, COLORS, TEXT_COLORS };

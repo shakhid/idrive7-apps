@@ -2,7 +2,7 @@
   "id": "vr_hud_turn",
   "title": "HUD Signals",
   "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows the blind spot, frost and Auto Hold.",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "vendor": "custom",
   "loggingId": "VRHT",
@@ -1753,6 +1753,784 @@
       },
       "when": {
         "blind": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_on",
+      "label": "Show them",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "extra_1",
+      "label": "Place 1",
+      "type": "choice",
+      "default": "off",
+      "options": [
+        [
+          "off",
+          "Nothing"
+        ],
+        [
+          "cabin",
+          "Cabin temperature"
+        ],
+        [
+          "temp",
+          "Outside temperature"
+        ],
+        [
+          "time",
+          "Time"
+        ],
+        [
+          "range",
+          "Range, petrol + electric"
+        ],
+        [
+          "petrol",
+          "Range, petrol / diesel"
+        ],
+        [
+          "electric",
+          "Range, electric"
+        ],
+        [
+          "average",
+          "Average consumption"
+        ],
+        [
+          "gauge",
+          "Fuel level"
+        ],
+        [
+          "litres",
+          "Fuel in the tank"
+        ],
+        [
+          "soc",
+          "High-voltage battery"
+        ],
+        [
+          "aux",
+          "12 V battery"
+        ],
+        [
+          "frost",
+          "Snowflake at +3 °C and colder"
+        ],
+        [
+          "hold",
+          "Auto Hold"
+        ]
+      ],
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_2",
+      "label": "Place 2",
+      "type": "choice",
+      "default": "off",
+      "options": [
+        [
+          "off",
+          "Nothing"
+        ],
+        [
+          "cabin",
+          "Cabin temperature"
+        ],
+        [
+          "temp",
+          "Outside temperature"
+        ],
+        [
+          "time",
+          "Time"
+        ],
+        [
+          "range",
+          "Range, petrol + electric"
+        ],
+        [
+          "petrol",
+          "Range, petrol / diesel"
+        ],
+        [
+          "electric",
+          "Range, electric"
+        ],
+        [
+          "average",
+          "Average consumption"
+        ],
+        [
+          "gauge",
+          "Fuel level"
+        ],
+        [
+          "litres",
+          "Fuel in the tank"
+        ],
+        [
+          "soc",
+          "High-voltage battery"
+        ],
+        [
+          "aux",
+          "12 V battery"
+        ],
+        [
+          "frost",
+          "Snowflake at +3 °C and colder"
+        ],
+        [
+          "hold",
+          "Auto Hold"
+        ]
+      ],
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_3",
+      "label": "Place 3",
+      "type": "choice",
+      "default": "off",
+      "options": [
+        [
+          "off",
+          "Nothing"
+        ],
+        [
+          "cabin",
+          "Cabin temperature"
+        ],
+        [
+          "temp",
+          "Outside temperature"
+        ],
+        [
+          "time",
+          "Time"
+        ],
+        [
+          "range",
+          "Range, petrol + electric"
+        ],
+        [
+          "petrol",
+          "Range, petrol / diesel"
+        ],
+        [
+          "electric",
+          "Range, electric"
+        ],
+        [
+          "average",
+          "Average consumption"
+        ],
+        [
+          "gauge",
+          "Fuel level"
+        ],
+        [
+          "litres",
+          "Fuel in the tank"
+        ],
+        [
+          "soc",
+          "High-voltage battery"
+        ],
+        [
+          "aux",
+          "12 V battery"
+        ],
+        [
+          "frost",
+          "Snowflake at +3 °C and colder"
+        ],
+        [
+          "hold",
+          "Auto Hold"
+        ]
+      ],
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_when",
+      "label": "When to show it",
+      "type": "choice",
+      "default": "always",
+      "options": [
+        [
+          "always",
+          "Always"
+        ],
+        [
+          "turn",
+          "Only while flashing"
+        ]
+      ],
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_layout",
+      "label": "Layout",
+      "type": "choice",
+      "default": "row",
+      "options": [
+        [
+          "row",
+          "In a row"
+        ],
+        [
+          "column",
+          "In a column"
+        ]
+      ],
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_marks",
+      "label": "Marks",
+      "type": "choice",
+      "default": "icons",
+      "options": [
+        [
+          "icons",
+          "Icons"
+        ],
+        [
+          "words",
+          "Words"
+        ],
+        [
+          "none",
+          "None"
+        ]
+      ],
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_room",
+      "label": "Distance between them",
+      "type": "choice",
+      "default": "near",
+      "options": [
+        [
+          "touch",
+          "Tight"
+        ],
+        [
+          "near",
+          "Near"
+        ],
+        [
+          "middle",
+          "Medium"
+        ],
+        [
+          "far",
+          "Far"
+        ]
+      ],
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_clear",
+      "label": "Clear the map behind",
+      "type": "bool",
+      "default": true,
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_up",
+      "label": "Higher / lower, px",
+      "type": "number",
+      "default": -80,
+      "steps": [
+        230,
+        220,
+        210,
+        200,
+        190,
+        180,
+        170,
+        160,
+        150,
+        140,
+        130,
+        120,
+        110,
+        100,
+        90,
+        80,
+        70,
+        60,
+        50,
+        40,
+        30,
+        20,
+        10,
+        0,
+        -10,
+        -20,
+        -30,
+        -40,
+        -50,
+        -60,
+        -70,
+        -80,
+        -90,
+        -100,
+        -110,
+        -120,
+        -130,
+        -140,
+        -150,
+        -160,
+        -170,
+        -180,
+        -190,
+        -200,
+        -210,
+        -220,
+        -230
+      ],
+      "labels": {
+        "220": "+220",
+        "210": "+210",
+        "200": "+200",
+        "190": "+190",
+        "180": "+180",
+        "170": "+170",
+        "160": "+160",
+        "150": "+150",
+        "140": "+140",
+        "130": "+130",
+        "120": "+120",
+        "110": "+110",
+        "100": "+100",
+        "90": "+90",
+        "80": "+80",
+        "70": "+70",
+        "60": "+60",
+        "50": "+50",
+        "40": "+40",
+        "30": "+30",
+        "20": "+20",
+        "10": "+10",
+        "0": "0",
+        "-10": "−10",
+        "-20": "−20",
+        "-30": "−30",
+        "-40": "−40",
+        "-50": "−50",
+        "-60": "−60",
+        "-70": "−70",
+        "-80": "−80",
+        "-90": "−90",
+        "-100": "−100",
+        "-110": "−110",
+        "-120": "−120",
+        "-130": "−130",
+        "-140": "−140",
+        "-150": "−150",
+        "-160": "−160",
+        "-170": "−170",
+        "-180": "−180",
+        "-190": "−190",
+        "-200": "−200",
+        "-210": "−210",
+        "-220": "−220"
+      },
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_shift",
+      "label": "Left / right, px",
+      "type": "number",
+      "default": 0,
+      "steps": [
+        380,
+        370,
+        360,
+        350,
+        340,
+        330,
+        320,
+        310,
+        300,
+        290,
+        280,
+        270,
+        260,
+        250,
+        240,
+        230,
+        220,
+        210,
+        200,
+        190,
+        180,
+        170,
+        160,
+        150,
+        140,
+        130,
+        120,
+        110,
+        100,
+        90,
+        80,
+        70,
+        60,
+        50,
+        40,
+        30,
+        20,
+        10,
+        0,
+        -10,
+        -20,
+        -30,
+        -40,
+        -50,
+        -60,
+        -70,
+        -80,
+        -90,
+        -100,
+        -110,
+        -120,
+        -130,
+        -140,
+        -150,
+        -160,
+        -170,
+        -180,
+        -190,
+        -200,
+        -210,
+        -220,
+        -230,
+        -240,
+        -250,
+        -260,
+        -270,
+        -280,
+        -290,
+        -300,
+        -310,
+        -320,
+        -330,
+        -340,
+        -350,
+        -360,
+        -370,
+        -380
+      ],
+      "labels": {
+        "340": "+340",
+        "330": "+330",
+        "320": "+320",
+        "310": "+310",
+        "300": "+300",
+        "290": "+290",
+        "280": "+280",
+        "270": "+270",
+        "260": "+260",
+        "250": "+250",
+        "240": "+240",
+        "230": "+230",
+        "220": "+220",
+        "210": "+210",
+        "200": "+200",
+        "190": "+190",
+        "180": "+180",
+        "170": "+170",
+        "160": "+160",
+        "150": "+150",
+        "140": "+140",
+        "130": "+130",
+        "120": "+120",
+        "110": "+110",
+        "100": "+100",
+        "90": "+90",
+        "80": "+80",
+        "70": "+70",
+        "60": "+60",
+        "50": "+50",
+        "40": "+40",
+        "30": "+30",
+        "20": "+20",
+        "10": "+10",
+        "0": "0",
+        "-10": "−10",
+        "-20": "−20",
+        "-30": "−30",
+        "-40": "−40",
+        "-50": "−50",
+        "-60": "−60",
+        "-70": "−70",
+        "-80": "−80",
+        "-90": "−90",
+        "-100": "−100",
+        "-110": "−110",
+        "-120": "−120",
+        "-130": "−130",
+        "-140": "−140",
+        "-150": "−150",
+        "-160": "−160",
+        "-170": "−170",
+        "-180": "−180",
+        "-190": "−190",
+        "-200": "−200",
+        "-210": "−210",
+        "-220": "−220",
+        "-230": "−230",
+        "-240": "−240",
+        "-250": "−250",
+        "-260": "−260",
+        "-270": "−270",
+        "-280": "−280",
+        "-290": "−290",
+        "-300": "−300",
+        "-310": "−310",
+        "-320": "−320",
+        "-330": "−330",
+        "-340": "−340"
+      },
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_scale",
+      "label": "Size of the values, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        50,
+        60,
+        70,
+        80,
+        90,
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160,
+        170,
+        180,
+        190,
+        200
+      ],
+      "labels": {
+        "50": "50",
+        "60": "60",
+        "70": "70",
+        "80": "80",
+        "90": "90",
+        "100": "100",
+        "110": "110",
+        "120": "120",
+        "130": "130",
+        "140": "140",
+        "150": "150",
+        "160": "160",
+        "170": "170",
+        "180": "180",
+        "190": "190",
+        "200": "200"
+      },
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_mark_scale",
+      "label": "Size of the icons and words, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        50,
+        60,
+        70,
+        80,
+        90,
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160,
+        170,
+        180,
+        190,
+        200
+      ],
+      "labels": {
+        "50": "50",
+        "60": "60",
+        "70": "70",
+        "80": "80",
+        "90": "90",
+        "100": "100",
+        "110": "110",
+        "120": "120",
+        "130": "130",
+        "140": "140",
+        "150": "150",
+        "160": "160",
+        "170": "170",
+        "180": "180",
+        "190": "190",
+        "200": "200"
+      },
+      "when": {
+        "extra_on": [
+          true
+        ],
+        "extra_marks": [
+          "icons",
+          "words"
+        ]
+      }
+    },
+    {
+      "key": "extra_brightness",
+      "label": "Brightness, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        100,
+        90,
+        80,
+        70,
+        60,
+        50,
+        40,
+        30
+      ],
+      "labels": {
+        "100": "100",
+        "90": "90",
+        "80": "80",
+        "70": "70",
+        "60": "60",
+        "50": "50",
+        "40": "40",
+        "30": "30"
+      },
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_color",
+      "label": "Text colour",
+      "type": "choice",
+      "default": "white",
+      "options": [
+        [
+          "white",
+          "White"
+        ],
+        [
+          "gray",
+          "Gray"
+        ],
+        [
+          "arrows",
+          "As the arrows"
+        ],
+        [
+          "green",
+          "Green"
+        ],
+        [
+          "yellow",
+          "Yellow"
+        ],
+        [
+          "amber",
+          "Amber"
+        ],
+        [
+          "orange",
+          "Orange"
+        ],
+        [
+          "pink",
+          "Pink"
+        ],
+        [
+          "violet",
+          "Violet"
+        ],
+        [
+          "deepblue",
+          "Blue"
+        ],
+        [
+          "blue",
+          "Light blue"
+        ],
+        [
+          "turquoise",
+          "Turquoise"
+        ]
+      ],
+      "when": {
+        "extra_on": [
           true
         ]
       }

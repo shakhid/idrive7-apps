@@ -30,9 +30,11 @@ const TEXT_COLORS = Object.assign({}, require('./config').COLORS, COLORS, { gree
 const alpha = {};
 
 /* ---- drawing ---- */
+/* px: RGBA, IW x IH, or px.w x px.h (extradraw.js) */
 function put(px, x, y, rgb, a) {
-    if (x < 0 || y < 0 || x >= IW || y >= IH || a <= 0) return;
-    const i = (y * IW + x) * 4, v = Math.round(a * 255);
+    const w = px.w || IW;
+    if (x < 0 || y < 0 || x >= w || y >= (px.h || IH) || a <= 0) return;
+    const i = (y * w + x) * 4, v = Math.round(a * 255);
     if (v <= px[i + 3]) return;
     for (let c = 0; c < 3; c++) px[i + c] = Math.round(rgb[c] * 255);
     px[i + 3] = v;
@@ -150,24 +152,28 @@ function putGauge(px, g, x0, y0, rgb) {
     });
 }
 
+/* the colours at a brightness (%): name: the setting's; arrows: the arrows' own */
+function palette(name, brightness, arrows) {
+    const k = (Number.isInteger(brightness) ? brightness : 100) / 100, lit = (c) => c.map((v) => v * k);
+    const text = lit(name === 'arrows' && arrows ? arrows : TEXT_COLORS[name] || COLORS.white);
+    return { text, dim: text.map((v) => v * 0.38), red: lit(RED), ice: lit(ICE), hold: lit(HOLD) };
+}
+
 /* arrows: the arrows' colour without their brightness, [r, g, b] 0-1 */
 function draw(app, view, at, arrows) {
     const px = Buffer.alloc(IW * IH * 4);
     if (!view) return px;
-    const k = (Number.isInteger(app.text_brightness) ? app.text_brightness : 100) / 100;
-    const lit = (c) => c.map((v) => v * k);
-    const text = lit(app.text_color === 'arrows' && arrows ? arrows : TEXT_COLORS[app.text_color] || COLORS.white);
-    const red = lit(RED), dim = text.map((v) => v * 0.38);
+    const { text, dim, red, ice, hold } = palette(app.text_color, app.text_brightness, arrows);
     const { lines, bar } = layout.place(app, view), cy = IH / 2 + at.dy, cx = IW / 2 + at.dx;
     lines.forEach((l) => {
         const mid = cy + l.mid;
         let x = cx + l.x;
         l.parts.forEach((p) => {
-            if (p.kind === 'text') putText(px, p.text, x, Math.round(mid + p.size * CAP / 2), p.size, p.cold ? lit(ICE) : text, p.font);
-            else if (p.kind === 'flake') putFlake(px, x + flakeR(p.size), mid, flakeR(p.size), lit(ICE));
+            if (p.kind === 'text') putText(px, p.text, x, Math.round(mid + p.size * CAP / 2), p.size, p.cold ? ice : text, p.font);
+            else if (p.kind === 'flake') putFlake(px, x + flakeR(p.size), mid, flakeR(p.size), ice);
             else if (p.kind === 'icon') putIcon(px, iconOf(view, p.name), x, mid, iconH(p.size), view.look === 'pump' && view.fuel !== null && view.fuel <= fuel.LOW && p.name !== 'electric' ? red : text);
             else if (p.kind === 'avg') putAvg(px, x + p.size * 0.38, mid, p.size, text);
-            else putHold(px, x + p.w / 2, mid, ringR(p.size), lit(HOLD));
+            else putHold(px, x + p.w / 2, mid, ringR(p.size), hold);
             x += p.w;
         });
     });
@@ -182,4 +188,4 @@ function draw(app, view, at, arrows) {
 const liftOf = (app, view) => layout.place(app, view).lift;
 
 module.exports = { IW, IH, ROWS: layout.ROWS, FROST_C: layout.FROST_C, LINE_MAX: layout.LINE_MAX, tempText: layout.tempText, viewOf: layout.viewOf, widthOf: layout.widthOf,
-    linesOf: layout.linesOf, liftOf, draw };
+    linesOf: layout.linesOf, liftOf, draw, palette, paint: { put, putText, putBar, putFlake, putAvg, putHold, putIcon, putGauge } };

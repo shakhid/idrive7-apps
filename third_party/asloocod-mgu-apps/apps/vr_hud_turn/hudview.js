@@ -12,12 +12,14 @@
 const layout = require('./layout');
 const fuel = require('./fuel');
 const config = require('./config');
+const extras = require('./extras');
 
 /* an example: the car's own values are with the service */
 const DATA = { clock: '14:46', outside: 9, range: { n: 458, unit: 'km' }, petrol: { n: 430, unit: 'km' }, electric: { n: 28, unit: 'km' },
-    average: { n: 7.2, litres: true }, hold: false };
+    average: { n: 7.2, litres: true }, hold: false, cabin: 21.5, soc: 64, aux: 91 };
 const LEVEL = 0.62;
 const SKY = [16, 24, 36], RED = [1, 0.23, 0.15], AMBER = [1, 0.69, 0.125], ICE = [0.7, 0.89, 1];
+const HOLD = [0, 0.85, 0.3];
 const TEXT = { white: [1, 1, 1], gray: [0.45, 0.47, 0.48], green: [0, 0.85, 0.3] };
 
 const dataOf = (app) => Object.assign({ litres: LEVEL * app.tank }, DATA);
@@ -82,6 +84,12 @@ function sign(cv, t, name, x, y, h, c, low, level) {
     const u = at(t, x, y - h / 2, h);
     if (name !== 'petrol') plug(cv, u, c);
     if (name !== 'electric') pump(cv, name === 'range' ? at(u, 0.86, 0) : u, level, low);
+}
+/* the average's sign, S: the digits' size */
+function average(cv, t, x, y, S, c) {
+    const r = S * 0.27, w = Math.max(1.6, S * 0.075);
+    cv.arc(t.x + x * t.k, t.y + y * t.k, (r - w) * t.k, r * t.k, 0, 360, c);
+    line(cv, t, [x - r, y + r, x + r, y - r], w, c);
 }
 function flake(cv, t, x, y, r, c) {
     const w = Math.max(1.6, r * 0.19), b = r * 0.36;
@@ -154,11 +162,7 @@ function middle(cv, t, app, s, arrows) {
             if (q.kind === 'text') put(cv, t, q.text, x, l.mid + q.size * layout.CAP / 2, q.size, q.cold ? ice : col.text, 'left', q.font === 'bold' ? 'bold' : 'label');
             else if (q.kind === 'flake') flake(cv, t, x + layout.flakeR(q.size), l.mid, layout.flakeR(q.size), ice);
             else if (q.kind === 'icon') sign(cv, t, q.name, x, l.mid, layout.iconH(q.size), col.text, filled !== null && little ? col.red : col.text, filled);
-            else if (q.kind === 'avg') {
-                const r = q.size * 0.27, w = Math.max(1.6, q.size * 0.075), cx = x + q.size * 0.38;
-                cv.arc(t.x + cx * t.k, t.y + l.mid * t.k, (r - w) * t.k, r * t.k, 0, 360, col.text);
-                line(cv, t, [cx - r, l.mid + r, cx + r, l.mid - r], w, col.text);
-            }
+            else if (q.kind === 'avg') average(cv, t, x + q.size * 0.38, l.mid, q.size, col.text);
             x += q.w;
         });
     });
@@ -168,6 +172,51 @@ function middle(cv, t, app, s, arrows) {
     if (b.gauge) drawGauge(cv, at(t, b.x + b.w - b.gauge.w, b.mid - b.gauge.h / 2), app, b.gauge, view.fuel, col);
 }
 
+/* ---- the extra items (extras.js): the service's extradraw.js draws the same ---- */
+const EXTRA = {
+    cabin(cv, u, c) {
+        const Q = extras.CABIN, at0 = (p) => [u.x + p[0] * u.k, u.y + p[1] * u.k], r = Q.line / 2;
+        Q.paths.forEach((p) => p.forEach((q, i) => { if (i) line(cv, u, p[i - 1].concat(q), Q.line, c); cv.circle(at0(q)[0], at0(q)[1], r * u.k, c); }));
+        Q.wheels.forEach((q) => cv.arc(at0(q)[0], at0(q)[1], Q.wheel[0] * u.k, Q.wheel[1] * u.k, 0, 360, c));
+        cv.roundRect(u.x + (Q.tube[0] - Q.tube[2]) * u.k, u.y + Q.tube[1] * u.k, 2 * Q.tube[2] * u.k, (Q.tube[3] - Q.tube[1]) * u.k, Q.tube[2] * u.k, c);
+        cv.circle(u.x + Q.tube[0] * u.k, u.y + Q.bulb[0] * u.k, Q.bulb[1] * u.k, c);
+    },
+    temp(cv, u, c, dark) {
+        cv.roundRect(u.x + 0.13 * u.k, u.y, 0.26 * u.k, 0.8 * u.k, 0.13 * u.k, c);
+        cv.circle(u.x + 0.26 * u.k, u.y + 0.77 * u.k, 0.23 * u.k, c);
+        cv.roundRect(u.x + 0.21 * u.k, u.y + 0.1 * u.k, 0.1 * u.k, 0.5 * u.k, 0.05 * u.k, dark);
+    },
+    soc(cv, u, c, dark, level) {
+        cv.strokeRoundRect(u.x + 0.055 * u.k, u.y + 0.055 * u.k, 1.59 * u.k, 0.89 * u.k, 0.15 * u.k, 0.11 * u.k, c);
+        rect(cv, u, 1.73, 0.32, 0.13, 0.36, c); rect(cv, u, 0.2, 0.2, 1.3 * level, 0.6, c);
+        extras.bolt(0.1).forEach((q) => quad(cv, u, q, dark)); extras.bolt(0).forEach((q) => quad(cv, u, q, c));
+    },
+    aux(cv, u, c) {
+        cv.strokeRoundRect(u.x + 0.055 * u.k, u.y + 0.225 * u.k, 1.24 * u.k, 0.72 * u.k, 0.09 * u.k, 0.11 * u.k, c);
+        [[0.2, 0.03, 0.26, 0.17], [0.89, 0.03, 0.26, 0.17], [0.2, 0.54, 0.3, 0.09], [0.85, 0.54, 0.3, 0.09], [0.955, 0.435, 0.09, 0.3]].forEach((q) => rect(cv, u, q[0], q[1], q[2], q[3], c));
+    },
+};
+/* t's (0, 0) is the group's middle; dark: what is behind it */
+function group(cv, t, app, view, dark, arrows) {
+    const k = app.extra_brightness / 100, rgb = app.extra_color === 'arrows' ? arrows : TEXT[app.extra_color] || config.COLORS[app.extra_color] || TEXT.white;
+    const col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) }, ice = mix(ICE, k), S = view.S;
+    view.parts.forEach((p) => {
+        const low = p.level <= fuel.LOW ? col.red : col.text;
+        if (p.text) put(cv, t, p.text, p.tx, p.mid + S * layout.CAP / 2, S, p.cold ? ice : col.text, 'left', 'bold');
+        if (p.word) put(cv, t, p.word, p.wx, p.wy, p.ws, mix(rgb, k * extras.PALE), 'left', 'regular');
+        if (p.gauge) drawGauge(cv, at(t, p.x, p.mid - p.ih / 2, p.k), app, p.gauge, p.level, col);
+        else if (p.id === 'hold') {
+            const r = layout.ringR(p.u), x = p.x + p.iw / 2, w = Math.max(1.8, r * 0.17), c = mix(HOLD, k);
+            cv.arc(t.x + x * t.k, t.y + p.mid * t.k, (r - w) * t.k, r * t.k, 0, 360, c);
+            put(cv, t, 'A', x, p.mid + r * 1.3 * layout.CAP / 2, r * 1.3, c, 'center', 'bold');
+        } else if (p.text && !p.iw) return;
+        else if (p.cold) flake(cv, t, p.x + p.iw / 2, p.mid, layout.flakeR(p.u), ice);
+        else if (p.id === 'average') average(cv, t, p.x + p.iw / 2, p.mid, p.u, col.text);
+        else if (p.id === 'gauge' || p.id === 'litres') sign(cv, t, 'petrol', p.x, p.mid, p.ih, col.text, low, p.level);
+        else if (layout.ICONS[p.id]) sign(cv, t, p.id, p.x, p.mid, p.ih, col.text, col.text, null);
+        else if (EXTRA[p.id]) EXTRA[p.id](cv, at(t, p.x, p.mid - p.ih / 2, p.ih), col.text, dark, p.level);
+    });
+}
 /* the glass: a dark sky and a road */
 function glass(cv, b) {
     const x = (v) => b.x + v * b.w / 616, y = (v) => b.y + v * b.h / 338;
@@ -188,14 +237,15 @@ function extent(s) {
     return { half, y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys) };
 }
 
-/* a box for the close-up: under the arrows or over them, where more is free; null: no room, or a blind spot mark is there */
-function closeUpBox(b, s, e, t, marks) {
+/* a box for the close-up: under the arrows or over them, where more is free; null: no room, or a blind spot mark or the extra items are there */
+function closeUpBox(b, s, e, t, marks, more) {
     const gap = 10, top = t.y + (s.p.y + e.y0) * t.k - gap, low = t.y + (s.p.y + e.y1) * t.k + gap, w = 340;
     const boxes = [[low, b.y + b.h - gap], [b.y + gap, top]].map((y) => ({ x: b.x + (b.w - w) / 2, y0: y[0], y1: y[1], w }))
         .sort((a, c) => (c.y1 - c.y0) - (a.y1 - a.y0)).filter((q) => q.y1 - q.y0 >= 84);
     boxes.forEach((q, i) => { q.h = Math.min(150, q.y1 - q.y0); q.y = q.y0 >= low ? q.y1 - q.h : q.y0; });
     const m = s.marks, hit = (q) => marks && [m.xl, m.xr].some((x) => Math.abs(t.x + x * t.k - (q.x + w / 2)) < (w + m.w * t.k) / 2 && Math.abs(t.y + m.y * t.k - (q.y + q.h / 2)) < (q.h + m.h * t.k) / 2);
-    return boxes.filter((q) => !hit(q))[0] || null;
+    const over = (q) => more && q.x < t.x + (more.cx + more.box.x1) * t.k && q.x + w > t.x + (more.cx + more.box.x0) * t.k && q.y < t.y + (more.cy + more.box.y1) * t.k && q.y + q.h > t.y + (more.cy + more.box.y0) * t.k;
+    return boxes.filter((q) => !hit(q) && !over(q))[0] || null;
 }
 
 /* o: near (only the arrows and the rows, as large as they fit), left, right (which arrow is lit), marks (the blind spot marks too) */
@@ -220,9 +270,13 @@ function draw(cv, b, app, o) {
         const m = s.marks, mc = mix(AMBER, app.blind_brightness / 100);
         [m.xl, m.xr].forEach((x) => mark(cv, t, x, m.y, m.w, m.h, m.shape, mc));
     }
+    // Auto Hold and the snowflake, which come and go in the car, are shown when chosen
+    const cold = extras.on(app).indexOf('frost') >= 0 ? { outside: 2 } : {};
+    const more = o.near ? null : extras.viewOf(app, Object.assign(dataOf(app), { hold: true }, cold));
+    if (more) group(cv, at(t, more.cx, more.cy), app, more, DARK, lit);
     pair(t);
     cv.noclip();
-    const q = o.near ? null : closeUpBox(b, s, e, t, o.marks && app.blind), u = q && near(q, 12);
+    const q = o.near ? null : closeUpBox(b, s, e, t, o.marks && app.blind, more), u = q && near(q, 12);
     if (!q || u.k < t.k * 1.25) return;
     cv.roundRect(q.x, q.y, q.w, q.h, 8, '#0b0f15');
     cv.strokeRoundRect(q.x, q.y, q.w, q.h, 8, 1.2, [255, 255, 255, 70]);

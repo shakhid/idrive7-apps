@@ -13,6 +13,10 @@
  *   the fuel          the same statusRangeTankStatus' fluidLevelFuelTank (litres, 255: no value)
  *   the consumption   the average: KombiIF statusBordcomputerAverage consumptionAverage1BC1, in tenths of the unit
  *                     the car is set to, 4090 and up: no value
+ *   the cabin         de.bmw.infotainment.climate.Climate2 statusTemperatureInside temperatureInside, °C = raw * 0.1 + 6, 251 and
+ *                     up: no value (this and the two batteries as Cluster+ takes them; not yet seen on the owner's car)
+ *   the batteries     high-voltage: Efficiencytainment2 statusChargeOfBatteryHybrid displayChargingConditionHighVoltageStorage; 12 V:
+ *                     CDS statusBattery2 conditionBatteryChargingCondition; both %, above 100: no value
  */
 const TEMP_MS = 10 * 60 * 1000;
 const DAY_S = 86400;
@@ -114,6 +118,20 @@ function useOf(raw, unit) {
     return { n: Math.round(raw) / 10, litres: !(unit === 2 || unit === 3 || unit === 4 || /MPG|_US|_UK|KM_?S_?L|KML/i.test(String(unit))) };
 }
 const field = (v, k) => (v !== null && typeof v === 'object' ? v[k] : undefined);
+const cabinOf = (v) => {
+    const raw = v !== null && typeof v === 'object' ? v.temperatureInside : v;
+    return typeof raw === 'number' && raw >= 0 && raw < 251 ? Math.round(raw + 60) / 10 : null;
+};
+const percentOf = (key) => (v) => {
+    const raw = v !== null && typeof v === 'object' ? v[key] : v;
+    return typeof raw === 'number' && raw >= 0 && raw <= 100 ? Math.round(raw) : null;
+};
+/* the values that only the extra items show: asked for when one of them is chosen */
+const EXTRA = {
+    cabin: { iface: 'de.bmw.infotainment.climate.Climate2', field: 'statusTemperatureInside', of: cabinOf },
+    soc: { iface: 'de.bmw.infotainment.drivingexcitement.Efficiencytainment2', field: 'statusChargeOfBatteryHybrid', of: percentOf('displayChargingConditionHighVoltageStorage') },
+    aux: { iface: 'de.bmw.infotainment.vehicle.CDS', field: 'statusBattery2', of: percentOf('conditionBatteryChargingCondition') },
+};
 const averageOf = (v) => useOf(field(v, 'consumptionAverage1BC1'), field(v, 'statusUnitOfMeasurementConsumptionBC'));
 
-module.exports = { averageOf, TEMP_MS, createRange, tempOf, autoHoldOf, clockOf, createClock };
+module.exports = { averageOf, EXTRA, TEMP_MS, createRange, tempOf, autoHoldOf, clockOf, createClock };

@@ -7,6 +7,8 @@
  * within 37 ms (2026-11-07), so holding it buys nothing. cluster-render keeps it 3 s after (hud_linger_ms).
  * What stands between the arrows (middle.js) is an image layer of its own beside it, shown and hidden by itself
  * (setMiddle): shown all the time it keeps the HUD slot all the time.
+ * The extra items (extradraw.js) are one more image layer, as large as they need and made only once something is chosen
+ * (setExtra), under the arrows and the middle.
  * Only changes are sent. The client reconnects by itself and makes the layer again with its last settings.
  */
 
@@ -31,8 +33,10 @@ function createHud(client, fragmentShader, log, opts) {
     let visible = 0;
     const sent = { u_left: null, u_right: null, u_y: null, u_margin: null, u_cx: null, u_size: null, u_r: null, u_g: null, u_b: null, u_ghost: null, u_gr: null, u_gg: null, u_gb: null,
         u_ml: null, u_mr: null, u_mxl: null, u_mxr: null, u_my: null, u_mw: null, u_mh: null, u_mt: null, u_mk: null };
+    let refusedExtra = false;
     let geom = null, rgb = null, ghostRgb = null, marks = null;
     let mid = 0, midVisible = 0, midKey = null, midAt = '';
+    let extra = null;       // { ref, w, h, key, at, visible }
 
     function sendValue(name, v) {
         if (!ref || sent[name] === v) return;
@@ -144,6 +148,29 @@ function createHud(client, fragmentShader, log, opts) {
             if (midVisible === v) return;
             midVisible = v;
             client.set(mid, { visible: v });
+        },
+        /* the extra items: cx, cy (their middle), w, h (a picture that holds them), key, draw(w, h, at) -> RGBA; null: hidden; off: the
+         * layer is not needed any more */
+        setExtra(m, off) {
+            if (!m) {
+                if (extra && off && client.drop) { client.drop(extra.ref); extra = null; } else if (extra && extra.visible) { extra.visible = 0; client.set(extra.ref, { visible: 0 }); }
+                return;
+            }
+            if (!ref || !client.image) return;
+            // a picture of another size is another layer: made again when it is too small, or more than twice as large as needed
+            if (extra && client.drop && (m.w > extra.w || m.h > extra.h || extra.w * extra.h > 2.5 * m.w * m.h)) { client.drop(extra.ref); extra = null; }
+            if (!extra) {
+                // some room to grow (a value one digit longer)
+                const w = Math.min(W, Math.ceil((m.w + 24) / 16) * 16), h = Math.min(H, Math.ceil(m.h / 8) * 8);
+                const made = client.image({ target: 'hud', klass: 'overlay', z: -1, visible: 0, x: 0, y: 0, w, h, iw: w, ih: h, fps: 5 });
+                if (!made) { if (!refusedExtra) { refusedExtra = true; log('hud: cluster-render client refused the picture of the extra items'); } return; }
+                extra = { ref: made, w, h, key: null, at: '0,0', visible: 0 };
+            }
+            const place = middlePlace(m.cx, m.cy, extra.w, extra.h), at = place.x + ',' + place.y, key = m.key + ' ' + place.dx + ' ' + place.dy, set = {};
+            if (key !== extra.key) { extra.key = key; client.pixels(extra.ref, null, m.draw(extra.w, extra.h, place)); }
+            if (at !== extra.at) { extra.at = at; set.x = place.x; set.y = place.y; }
+            if (!extra.visible) { extra.visible = 1; set.visible = 1; }
+            if (Object.keys(set).length) client.set(extra.ref, set);
         },
         show(s) {
             send('u_left', s.left);

@@ -1,7 +1,7 @@
 {
   "id": "vr-hud-turn",
   "kind": "tool",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "title": "HUD Signals, service",
   "description": "Needed for HUD Signals: draws on the head-up display and only reads the car.",
   "mguHmi": [
@@ -56,6 +56,16 @@
     {
       "path": "eventlog.js",
       "from": "eventlog.js",
+      "mode": "0644"
+    },
+    {
+      "path": "extradraw.js",
+      "from": "extradraw.js",
+      "mode": "0644"
+    },
+    {
+      "path": "extras.js",
+      "from": "extras.js",
       "mode": "0644"
     },
     {

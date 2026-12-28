@@ -32,7 +32,7 @@ const { wireMenu } = require(path.join(S, 'menu'));
 const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
 const PAGE_FILES = eval(/const PAGE_FILES = (\[[^\]]*\])/.exec(main)[1]).map((f) => path.join(S, f + '.js'));
 
-const TABS = ['arrows', 'middle', 'fuel', 'blind', 'settings'];
+const TABS = ['arrows', 'middle', 'fuel', 'blind', 'extra', 'settings'];
 function make(over, replies) {
     const r = { cfg: {}, warns: [], frames: 0, modes: [], ls: [], opened: [], sent: [], clicks: {}, gcs: 0 };
     spec.settings.forEach((s) => { r.cfg[s.key] = s.default; });
@@ -62,14 +62,16 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
     process.env.MGU_RENDERER = 'software';
 
     await test('every tab is drawn with any choice, in English and in Russian, and its fields are inside the picture, none over another', async () => {
+        const items = require(path.join(APP, 'extras')).ITEMS;
         const choices = [{}, { fuel: true, bottom: 'petrol' }, { blind: false, ghost: 'off' }, { top: 'off', bottom: 'off', fuel: true, fuel_look: 'pump' }, { blind_place: 'free', blind_look: 'bar', text_color: 'arrows', color: 'violet' },
             { top: 'range', bottom: 'electric', layout: 'one', top_scale: 160, bottom_scale: 160, up: -120, shift: 250, fuel: true, fuel_look: 'cluster', fuel_long: 200, fuel_thick: 200 }]
+            .concat(items.map((id, i) => ({ extra_1: id, extra_2: items[(i + 1) % items.length], extra_3: items[(i + 2) % items.length], extra_layout: i % 2 ? 'row' : 'column', extra_scale: 50 + i * 10, extra_color: i % 3 ? 'arrows' : 'gray', fuel_look: i % 2 ? 'pump' : 'scale' })))
             .concat(spec.settings.find((s) => s.key === 'text_level').options.map((o) => ({ text_level: o[0], bottom: 'average', fuel: true, fuel_look: 'pointer', color: 'white' })));
         for (const l of ['en', 'ru']) {
             lang = l;
             for (const c of choices) {
                 const r = make(c); r.screen.show();
-                TABS.forEach((tab) => (tab === 'settings' ? ['arrows', 'rows', 'text', 'fuel', 'blind', 'log', 'about'] : [null]).forEach((section) => {
+                TABS.forEach((tab) => (tab === 'settings' ? ['arrows', 'rows', 'text', 'fuel', 'blind', 'extra', 'log', 'about'] : [null]).forEach((section) => {
                     r.screen.state.section = section; r.go(tab);
                     const what = l + ' ' + tab + ' ' + section + ' ' + JSON.stringify(c);
                     assert.strictEqual(new Set(r.keys).size, r.keys.length, 'one key, one field ' + what);
@@ -91,7 +93,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         const on = new Set();
         [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'pump' }, { blind_place: 'free' }].forEach((c) => {
             const r = make(c); r.screen.show();
-            ['arrows', 'middle', 'fuel', 'blind'].forEach((tab) => r.go(tab).forEach((k) => on.add(k)));
+            ['arrows', 'middle', 'fuel', 'blind', 'extra'].forEach((tab) => r.go(tab).forEach((k) => on.add(k)));
             r.screen.hide();
         });
         const has = Array.from(on);
@@ -100,7 +102,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
 
     await test('the picture follows a change at once: colour, place, size, look', async () => {
         const r = make({ bottom: 'petrol', fuel: true }); r.screen.show(); r.go('arrows');
-        for (const [k, v] of [['color', 'orange'], ['up', 60], ['shift', 100], ['scale', 160], ['ghost_brightness', 100], ['fuel_look', 'blocks'], ['text_level', 'under'], ['top_scale', 150]]) {
+        for (const [k, v] of [['color', 'orange'], ['up', 60], ['shift', 100], ['scale', 160], ['ghost_brightness', 100], ['fuel_look', 'blocks'], ['text_level', 'under'], ['top_scale', 150], ['extra_2', 'cabin'], ['extra_3', 'hold'], ['extra_1', 'soc'], ['extra_layout', 'column'], ['extra_up', 60], ['extra_color', 'blue']]) {
             const was = r.words(), n = r.frames;
             r.cfg[k] = v; r.ls.forEach((f) => f(k, v));
             await wait(15);
@@ -115,7 +117,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         hud.draw = (cv, b, app, o) => { seen.push(JSON.stringify([b, app, o])); return draw(cv, b, app, o); };
         TABS.forEach((t) => r.go(t));
         hud.draw = draw;
-        assert.ok(seen.length >= 4); seen.forEach((x) => assert.strictEqual(x, seen[0]));
+        assert.ok(seen.length >= 5); seen.forEach((x) => assert.strictEqual(x, seen[0]));
         assert.deepStrictEqual(r.warns, []); r.screen.hide();
         const B = { x: 36, y: 100, w: 616, h: 338 }, k = B.w / 800; let frames = 0, none = 0;
         for (const up of [-120, -60, 0, 60, 150]) for (const top_scale of [70, 160]) for (const text_level of ['above', 'both', 'under']) for (const high of [-220, -110, 0, 110, 220]) for (const apart of [60, 300, 760]) {
