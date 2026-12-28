@@ -96,9 +96,9 @@ Screenshots from the app's demo mode (not photos from the car):
 
 | App | Version | Based on |
 |---|---|---|
-| **Auto Drive Mode**: switches the drive mode by speed (my own app) | 0.5.6 | my own app |
-| **Auto Drive Mode X**: Auto Drive Mode and iDrive Buttons in one app (my own app) | 0.5.9, service 0.2.5 | my own app |
-| **iDrive Buttons**: reassigns the controller buttons and the joystick: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track (my own app) | 0.3.0, service 0.2.5 | my own app |
+| **Auto Drive Mode**: switches the drive mode by speed | 0.5.6 | my own app |
+| **Auto Drive Mode X**: Auto Drive Mode and iDrive Buttons in one app | 0.5.9, service 0.2.5 | my own app |
+| **iDrive Buttons**: reassigns the controller buttons and the joystick: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track | 0.3.0, service 0.2.5 | my own app |
 | **Cluster+**: Stock+ style cluster and HUD | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes**: cluster themes (GT3, M, Track, Rally and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets**: gear, shift lights, boost, temperatures, g-forces and song on the head-up display | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
@@ -114,7 +114,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | **Live Data**: live ECU data, trip computer, custom screens, widget | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline**: tachometer, shift lights, HUD | 2.2.9 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.9 |
 | **Engine Config**: exhaust flap, BM3 / MHD engine maps | 0.9.32 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.32 |
-| **HUD Signals**: turn signal arrows, time, temperature, range, consumption and fuel level on the projection (my own app) | 0.3.3, service 0.4.4 | my own app, based on [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3 |
+| **HUD Signals**: turn signal arrows, time, temperature, range, consumption and fuel level on the projection | 0.3.3, service 0.4.4 | my own app, based on [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3 |
 
 Apps by other authors come with a Russian translation. Authors and licences are in the notices of each folder in `third_party/`. The Cockpit and Cluster Centre / Cluster Info / Cluster Layouts code is PolyForm Noncommercial 1.0.0 (noncommercial use only).
 
@@ -218,9 +218,9 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 
 | Приложение | Версия | Основа |
 |---|---|---|
-| **Auto Drive Mode** — режим движения переключается по скорости (моё приложение) | 0.5.6 | моё приложение |
-| **Auto Drive Mode X** — Auto Drive Mode и iDrive Buttons в одной программе (моё приложение) | 0.5.9, сервис 0.2.5 | моё приложение |
-| **iDrive Buttons** — переназначает кнопки контроллера и джойстик: открывают CarPlay, карты CarPlay, Apps или экран BMW либо переключают трек (моё приложение) | 0.3.0, сервис 0.2.5 | моё приложение |
+| **Auto Drive Mode** — режим движения переключается по скорости | 0.5.6 | моё приложение |
+| **Auto Drive Mode X** — Auto Drive Mode и iDrive Buttons в одной программе | 0.5.9, сервис 0.2.5 | моё приложение |
+| **iDrive Buttons** — переназначает кнопки контроллера и джойстик: открывают CarPlay, карты CarPlay, Apps или экран BMW либо переключают трек | 0.3.0, сервис 0.2.5 | моё приложение |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes** — темы приборной панели (GT3, M, Трек, Ралли и другие) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
 | **HUD Widgets** — передача, индикаторы переключения, наддув, температуры, перегрузки и песня на проекционном дисплее | 0.15.10 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.15.10 |
@@ -236,6 +236,6 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 | **Live Data** — живые данные блоков, бортовой компьютер, свои экраны, виджет | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline** — тахометр, индикаторы переключения, HUD | 2.2.9 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.9 |
 | **Engine Config** — заслонка выхлопа, карты двигателя BM3 / MHD | 0.9.32 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.32 |
-| **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход и уровень топлива на проекции (моё приложение) | 0.3.3, сервис 0.4.4 | моё приложение, на основе [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3 |
+| **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход и уровень топлива на проекции | 0.3.3, сервис 0.4.4 | моё приложение, на основе [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3 |
 
 Приложения других авторов идут с русским переводом. Авторы и лицензии в уведомлениях каждой папки в `third_party/`. Код Cockpit и Cluster Centre / Cluster Info / Cluster Layouts под PolyForm Noncommercial 1.0.0 (только некоммерческое использование).
