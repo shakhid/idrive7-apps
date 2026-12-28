@@ -1016,6 +1016,7 @@ const OFF = 'BLINKEN_AUS';
         const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8')), names = comp.files.map((f) => f.path);
         fs.readdirSync(TOOL).filter((f) => /\.(js|json)$/.test(f) && f !== 'component.json').forEach((f) => assert.ok(names.includes(f), f + ' is not installed'));
         ['layout.js', 'fuel.js', 'config.js'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(TOOL, f), 'utf8'), f + ' is the same file in the program (its picture of the HUD)'));
+        assert.ok(!fs.existsSync(path.join(APP, '..', '..', 'kit', 'localization', 'credit.ru.json')), 'no line of a translator: the Russian text is our own (ru/app_words.py)');
         const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
         assert.strictEqual(store.find((c) => c.id === 'vr_hud_turn').requires['vr-hud-turn'], comp.version);
         assert.strictEqual(store.find((c) => c.id === 'vr-hud-turn').description, comp.description);

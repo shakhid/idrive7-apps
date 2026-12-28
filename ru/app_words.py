@@ -5,6 +5,12 @@
 AMBIENT_CONFIG = {'Steering wheel': 'Расположение руля'}
 
 VR_HUD_TURN = {
+    'Back': 'Назад',
+    'Close': 'Закрыть',
+    'Done': 'Готово',
+    'more': 'ещё',
+    'On': 'Вкл.',
+    'error': 'ошибка',
     'Show on HUD (until a turn signal)': 'Показать на HUD (до поворотника)',
     'Arrows': 'Стрелки',
     'Between the arrows': 'Между стрелками',
@@ -333,4 +339,6 @@ IDRIVE_BUTTONS = {
     'Service log': 'Лог сервиса',
 }
 
+# программы, которым словарь набора не нужен: всё, что видно на экране, переведено здесь
+OWN_WORDS_ONLY = ('vr_hud_turn',)
 APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'auto_drive_mode_basic': AUTO_DRIVE_MODE_BASIC, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'idrive_buttons': IDRIVE_BUTTONS}
