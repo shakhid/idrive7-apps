@@ -99,19 +99,19 @@ function placement(cfg, mode, app, middle) {
     };
 }
 
-/* where the blind spot marks go beside the arrows at p (placement): { shape (1: a triangle, 0: a bar), xl, xr (their
+/* where the blind spot marks go beside the arrows at p (placement): { shape (0: a bar, 1: a triangle, 2: a car from above), xl, xr (their
  * centres), y, w, h }, px; by themselves MARK_GAP outside the tips, moved and sized by the app's blind_... Kept on the
  * canvas and apart from each other. blind_place 'free': not beside the arrows but blind_apart px from each other, their middle
  * blind_high px above and blind_side px right of the HUD's centre. */
-const MARK_GAP = 12, TRIANGLE = [34, 30], BAR = [8, 56];
+const MARK_GAP = 12, SHAPES = ['bar', 'triangle', 'car'], SIZES = [[8, 56], [34, 30], [27, 56]];
 function marksPlace(p, app) {
-    const bar = !!app && app.blind_look === 'bar', k = offset(app, 'blind_scale', 100) / 100;
-    const w = Math.round((bar ? BAR : TRIANGLE)[0] * k), h = Math.round((bar ? BAR : TRIANGLE)[1] * k);
+    const at = SHAPES.indexOf(app && app.blind_look), shape = at < 0 ? 1 : at, k = offset(app, 'blind_scale', 100) / 100;
+    const w = Math.round(SIZES[shape][0] * k), h = Math.round(SIZES[shape][1] * k);
     const free = !!app && app.blind_place === 'free';
     const half = Math.max(free ? offset(app, 'blind_apart', 480) / 2 : p.cx - p.margin + MARK_GAP + w / 2 + offset(app, 'blind_wide', 0), w / 2 + 2), cx = free ? 400 + offset(app, 'blind_side', 0) : p.cx + offset(app, 'blind_shift', 0);
     const y = free ? 240 - offset(app, 'blind_high', 0) : p.y - offset(app, 'blind_up', 0);
     const x = (v) => Math.round(clamp(v, w / 2, 800 - w / 2));
-    return { shape: bar ? 0 : 1, xl: x(cx - half), xr: x(cx + half), y: Math.round(clamp(y, h / 2, 480 - h / 2)), w, h };
+    return { shape, xl: x(cx - half), xr: x(cx + half), y: Math.round(clamp(y, h / 2, 480 - h / 2)), w, h };
 }
 
 /* the app's colours; green is config.json's `color` (the default [0, 0.85, 0.3]) */

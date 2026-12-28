@@ -917,11 +917,15 @@
       "options": [
         [
           "triangle",
-          "Triangle"
+          "As in BMW mirrors"
         ],
         [
           "bar",
           "Bar"
+        ],
+        [
+          "car",
+          "Car"
         ]
       ],
       "when": {
