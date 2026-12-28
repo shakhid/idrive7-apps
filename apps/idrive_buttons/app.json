@@ -114,6 +114,7 @@
     },
     {"key": "voiceKey", "label": "Voice key on the wheel (with CarPlay)", "type": "choice", "default": "bmw", "options": [["bmw", "Standard"], ["siri", "Press: Siri, hold: BMW"]]},
     {"key": "noPhone", "label": "No iPhone: instead of CarPlay", "type": "choice", "default": "none", "options": [["none", "Nothing"], ["com", "COM menu"], ["mobile", "Mobile devices"]]},
-    {"key": "noPhoneWhen", "label": "No iPhone: works on", "type": "choice", "default": "both", "options": [["both", "Press and hold"], ["hold", "Hold only"]]}
+    {"key": "noPhoneWhen", "label": "No iPhone: works on", "type": "choice", "default": "both", "options": [["both", "Press and hold"], ["hold", "Hold only"]]},
+    {"key": "language", "label": "Language", "type": "choice", "default": "car", "options": [["car", "As in the car"], ["ru", "Русский"], ["en", "English"]]}
   ]
 }

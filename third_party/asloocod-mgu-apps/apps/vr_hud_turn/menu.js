@@ -118,11 +118,11 @@ function wireMenu(deps) {
         return ask('show');
     }
     ui.onClick('BTN_RESET', reset);
-    settings.onChange((key) => { if (key === 'lang') deps.request('reload'); else if (!resetting) ask(commandFor(key)); });
-    // the units on the HUD are in the car's language, which only the app knows: written for the service. Right after the start it is
+    settings.onChange((key) => { if (key === 'lang') deps.request('reload'); else if (key !== 'language' && !resetting) ask(commandFor(key)); });
+    // the units on the HUD are in the app's language (the car's, or the one chosen in it), which only the app knows: written for the service. Right after the start it is
     // not known yet and reads as English (main.js calls units() when the car tells it, and a minute later)
     const units = () => { const lang = tr('en', 'ru'); if (settings.get('lang') !== lang) settings.set('lang', lang); };
-    if (tr('en', 'ru') !== 'en') units();
+    if (tr('en', 'ru') !== 'en' || settings.get('language') === 'en') units();
     // a recording going on is said when the app starts, and arrows still lit from before
     const look = () => deps.request('rec status').then((reply) => { recorded(reply); if (/^rec on /.test(reply)) status(statusText(reply), ''); });
     look();

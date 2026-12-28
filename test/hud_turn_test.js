@@ -345,7 +345,7 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(menus.map((s) => [s.name, s.title, s.credits !== false]), [['MENU', 'HUD Signals', true], ['ARROWS', 'Arrows', false], ['BLIND', 'Blind spot', false], ['MIDDLE', 'Between the arrows', false], ['FUEL', 'Fuel', false], ['LOG', 'Log', false]]);
         const names = list.filter((x) => Array.isArray(x)).map((x) => x[1]);
         assert.strictEqual(new Set(names).size, names.length, 'no name twice: the kit finds a row by its name');
-        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).sort());
+        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language').sort());
         assert.ok(!/as now|As before/.test(JSON.stringify(app)));
         const { wireMenu } = require(path.join(APP, 'menu.js'));
         let now = 0, timers = [], replies = {}, sent = [], change = null;
@@ -364,6 +364,8 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual([values.lang, sent.filter((x) => x === 'reload').length, seen.STATUS], [undefined, 0, false]);
         menu.units(); menu.units();
         assert.deepStrictEqual([values.lang, sent.filter((x) => x === 'reload').length], ['en', 1], 'the units in the language of the car');
+        const shows = sent.filter((x) => x === 'show').length;
+        settings.set('language', 'ru'); assert.strictEqual(sent.filter((x) => x === 'show').length, shows, 'a language chosen lights nothing on the HUD');
         const ms = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
         assert.ok(/i18n\.setLanguage = function/.test(ms) && /setTimeout\(menu\.units, LANGUAGE_MS\)/.test(ms));
         menus.slice(1).forEach((s) => click['BTN_' + s.name]());
@@ -1025,6 +1027,7 @@ const OFF = 'BLINKEN_AUS';
 
     await test('настройки программы и сервиса согласованы; файлы сервиса в component.json', () => {
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')), d = {};
+        app.settings = app.settings.filter((s) => s.key !== 'language');      // of the app only: the service has its `lang`
         app.settings.forEach((s) => { d[s.key] = s.default; });
         const got = read(d);
         assert.deepStrictEqual(Object.assign({}, got, { wide: undefined }), Object.assign({ wide: undefined, lang: 'en' }, d));

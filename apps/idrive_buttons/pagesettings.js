@@ -14,7 +14,7 @@ const SECTIONS = [
     { id: 'knob', name: () => tr('Joystick', 'Джойстик'), keys: ['knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold'], buttons: true },
     { id: 'phone', name: () => tr('Voice key and iPhone', 'Микрофон и iPhone'), keys: ['voiceKey', 'noPhone', 'noPhoneWhen', '*reset'], buttons: true },
     { id: 'log', name: () => tr('Log', 'Лог'), keys: [] },
-    { id: 'about', name: () => tr('About', 'О программе'), keys: ['*version', '*link'] },
+    { id: 'about', name: () => tr('Language and version', 'Язык и версия'), keys: ['language', '*version', '*link'] },
 ];
 /* the sections there are now: those of the settings this app has ("*switch": the switch of the buttons, pages.js) */
 function sections(p) {
@@ -29,7 +29,7 @@ function sub(s, p) {
     if (s.id === 'knob') return tr('four ways, fast-forward', '4 направления, перемотка');
     if (s.id === 'phone') return tr('Siri, no iPhone, reset', 'Siri, без iPhone, сброс');
     if (s.id === 'log') return tr('events, to your phone', 'события, на телефон');
-    return tr('version ', 'версия ') + p.version;
+    return p.name('language') + ', ' + p.version;
 }
 
 function draw(cv, p) {

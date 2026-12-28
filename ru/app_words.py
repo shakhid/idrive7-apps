@@ -5,6 +5,9 @@
 AMBIENT_CONFIG = {'Steering wheel': 'Расположение руля'}
 
 VR_HUD_TURN = {
+    'Language': 'Язык',
+    'As in the car': 'Как в машине',
+    'English': 'English',
     'Back': 'Назад',
     'Close': 'Закрыть',
     'Done': 'Готово',
@@ -104,6 +107,9 @@ VR_HUD_TURN = {
 }
 
 AUTO_DRIVE_MODE = {
+    'Language': 'Язык',
+    'As in the car': 'Как в машине',
+    'English': 'English',
     'Log': 'Лог',
     'Newest lines': 'Последние события',
     'Last start': 'Последний запуск',
@@ -286,6 +292,9 @@ NAV_PROBE = {
 }
 
 IDRIVE_BUTTONS = {
+    'Language': 'Язык',
+    'As in the car': 'Как в машине',
+    'English': 'English',
     'iDrive Buttons': 'iDrive Buttons',
     "Reassigns the iDrive buttons: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.": "Reassigns the iDrive buttons: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
     'Reset buttons': 'Сбросить кнопки',

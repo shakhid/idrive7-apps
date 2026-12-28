@@ -95,7 +95,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
             r.screen.hide();
         });
         const has = Array.from(on);
-        spec.settings.filter((s) => !s.hidden && s.key !== 'lang').forEach((s) => assert.ok(has.some((k) => k === s.key || k === s.key + '1' || k.indexOf(s.key + ':') === 0 || k.indexOf(s.key + '=') === 0), s.key + ' in ' + has.join(' ')));
+        spec.settings.filter((s) => !s.hidden && ['lang', 'language'].indexOf(s.key) < 0).forEach((s) => assert.ok(has.some((k) => k === s.key || k === s.key + '1' || k.indexOf(s.key + ':') === 0 || k.indexOf(s.key + '=') === 0), s.key + ' in ' + has.join(' ')));
     });
 
     await test('the picture follows a change at once: colour, place, size, look', async () => {

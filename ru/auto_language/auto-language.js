@@ -8,6 +8,7 @@ const subscriptions = [];
 const nativeText = [];
 let running = false, stopped = false, installed = false;
 let language = config.defaultLanguage || 'en';
+let car = language, chosen = 'car';          // what the car told, and the app's own setting "language" (follow)
 const HMI = [
     ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID'],
     ['de.bmw.infotainment.hmi.hmicontext2.HMIContext2', '1'],
@@ -47,7 +48,12 @@ function invalidate(ctx) {
 }
 function setLanguage(value) {
     if (stopped) return false;
-    const requested = fromHmi(value);
+    car = fromHmi(value);
+    return apply();
+}
+/* the language chosen in the app, or the car's; nothing is done when it is the one there is */
+function apply() {
+    const requested = chosen === 'car' ? car : chosen;
     const next = Object.prototype.hasOwnProperty.call(config.languages, requested) ? requested : 'en';
     if (next === language) return false;
     language = next;
@@ -83,9 +89,19 @@ function registerDisplayStrings(maps) {
     i18n.setLanguage(language, config.languages[language] || {});
     if (running && !stopped) contexts.forEach(invalidate);
 }
+/* an app with a setting "language" (car, ru, en): asked for at the start and when it changes, no timer and no signal of its own */
+function follow(ctx) {
+    const settings = ctx.settings, own = ((ctx.spec || {}).settings || []).some((s) => s.key === 'language');
+    if (!own || !settings || settings.autoLanguage) return;
+    settings.autoLanguage = true;                    // the background and the screen have the same settings
+    const take = () => { const v = settings.get('language'); chosen = v === 'ru' || v === 'en' ? v : 'car'; if (!stopped) apply(); };
+    take();
+    settings.onChange((key) => { if (key === 'language') take(); });
+}
 function attach(ctx) {
     if (stopped || !ctx || contexts.indexOf(ctx) >= 0) return;
     contexts.push(ctx);
+    follow(ctx);
     if (ctx.app && ctx.app.once) ctx.app.once('shutdown', stop);
     const repaint = (name, shown) => { if (!stopped && shown && ctx.autoLanguageNeedsRedraw) invalidate(ctx); };
     if (ctx.ui && ctx.ui.onVisible) ctx.ui.onVisible(repaint);

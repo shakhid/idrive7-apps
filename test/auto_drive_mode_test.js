@@ -471,7 +471,7 @@ test('app.json: version, signals (one setter), settings and their defaults', () 
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
     assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplaySecond', 'com', 'comPress', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'mediaPress', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'noPhoneWhen', 'up', 'voiceKey', 'windHold']);
+    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplaySecond', 'com', 'comPress', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'language', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'mediaPress', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'noPhoneWhen', 'up', 'voiceKey', 'windHold']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -483,7 +483,7 @@ test('app.json: version, signals (one setter), settings and their defaults', () 
 
 test('the menu: the drive mode section, then then the switch of the buttons with their settings under it', () => {
     const list = spec.screens.find((x) => x.name === 'MENU').settings, heads = list.filter((x) => Array.isArray(x) && x[0] === 'header');
-    assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), spec.settings.map((s) => s.key).sort());
+    assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), spec.settings.map((s) => s.key).filter((k) => k !== 'language').sort(), 'the car\'s own menu is always in the language of the car');
     assert.deepStrictEqual(heads.map((h) => [h[0], h[2]]), [['header', 'Drive mode']]);
     assert.strictEqual(spec.screens.find((x) => x.name === 'MENU').repoLink, true, 'the link row stays');
     const at = list.indexOf('keys');

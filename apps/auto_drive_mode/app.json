@@ -656,6 +656,26 @@
       "type": "choice",
       "default": "both",
       "options": [["both", "Press and hold"], ["hold", "Hold only"]]
+    },
+    {
+      "key": "language",
+      "label": "Language",
+      "type": "choice",
+      "default": "car",
+      "options": [
+        [
+          "car",
+          "As in the car"
+        ],
+        [
+          "ru",
+          "Русский"
+        ],
+        [
+          "en",
+          "English"
+        ]
+      ]
     }
   ]
 }

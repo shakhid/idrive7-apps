@@ -16,7 +16,7 @@ const SECTIONS = [
     { id: 'blind', name: () => tr('Blind spot', 'Слепая зона'), keys: ['blind', 'blind_look', 'blind_place', 'blind_scale', 'blind_up', 'blind_shift', 'blind_wide', 'blind_high', 'blind_side', 'blind_apart', 'blind_brightness'],
         sub: (p) => (p.get('blind') ? p.name('blind_look').toLowerCase() : tr('off', 'выключена')) },
     { id: 'log', name: () => tr('Log', 'Лог'), keys: [], sub: () => tr('recording, to your phone', 'запись, на телефон') },
-    { id: 'about', name: () => tr('About', 'О программе'), keys: ['*version', '*link', '*reset'], sub: () => tr('version, reset', 'версия, сброс') },
+    { id: 'about', name: () => tr('Language and version', 'Язык и версия'), keys: ['language', '*version', '*link', '*reset'], sub: (p) => p.name('language') + tr(', reset', ', сброс') },
 ];
 const keysOf = (s, p) => s.keys.filter((k) => k[0] === '*' || p.shown(k));
 

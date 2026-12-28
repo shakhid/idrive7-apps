@@ -421,6 +421,26 @@
       "label": "Set mode at start",
       "type": "bool",
       "default": true
+    },
+    {
+      "key": "language",
+      "label": "Language",
+      "type": "choice",
+      "default": "car",
+      "options": [
+        [
+          "car",
+          "As in the car"
+        ],
+        [
+          "ru",
+          "Русский"
+        ],
+        [
+          "en",
+          "English"
+        ]
+      ]
     }
   ]
 }

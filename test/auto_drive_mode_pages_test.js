@@ -75,7 +75,7 @@ const spec = xspec;
         assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').concat('keys').sort(), spec.settings.map((s) => s.key).sort());
         assert.deepStrictEqual(sections(r.pages.helpers).map((s) => s.id), SECTIONS.map((s) => s.id));
         r.cfg.keys = false;
-        assert.deepStrictEqual(sections(r.pages.helpers).map((s) => [s.id, s.keys.length]), [['mode', 8], ['keys', 1], ['log', 0], ['about', 2]]); r.screen.hide();
+        assert.deepStrictEqual(sections(r.pages.helpers).map((s) => [s.id, s.keys.length]), [['mode', 8], ['keys', 1], ['log', 0], ['about', 3]]); r.screen.hide();
     });
 
     await test('the buttons switched off on their own page: the tab goes, the app is in Settings beside the switch, the choices stay', () => {
@@ -90,7 +90,7 @@ const spec = xspec;
 
     await test('all the settings of the buttons are on the Buttons page', () => {
         const r = make({ keys: true }), has = r.draw('buttons').join(' ');
-        spec.settings.map((s) => s.key).filter((k) => ['enabled', 'low', 'high', 'up', 'down', 'delay', 'manual', 'atStart'].indexOf(k) < 0)
+        spec.settings.map((s) => s.key).filter((k) => ['enabled', 'low', 'high', 'up', 'down', 'delay', 'manual', 'atStart', 'language'].indexOf(k) < 0)
             .forEach((k) => assert.ok(new RegExp('(^| )' + k + '\\d?( |$)').test(has), k + ' in ' + has));
     });
 
@@ -110,6 +110,37 @@ const spec = xspec;
         const r = make({ keys: true }); r.draw('buttons');
         r.pages.helpers.reset(); assert.strictEqual(r.resets, 0); assert.strictEqual(r.pages.helpers.armed(), true);
         r.pages.helpers.reset(); assert.strictEqual(r.resets, 1); assert.strictEqual(r.pages.helpers.armed(), false);
+    });
+
+    await test('the language: the car\'s, or the one chosen in the app; at once, after a start too, and only in an app with the setting', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'own_lang_')), seen = [];
+        fs.mkdirSync(path.join(dir, 'kit'));
+        fs.copyFileSync(path.join(ROOT, 'ru', 'auto_language', 'auto-language.js'), path.join(dir, 'auto-language.js'));
+        fs.writeFileSync(path.join(dir, 'auto-language.json'), JSON.stringify({ defaultLanguage: 'en', languages: { en: {}, ru: { Log: 'Лог' } } }));
+        fs.writeFileSync(path.join(dir, 'kit', 'locale.json'), '{}');
+        fs.writeFileSync(path.join(dir, 'kit', 'i18n.js'), 'exports.setLanguage = (l) => { exports.now = l; exports.n = (exports.n || 0) + 1; };');
+        const boot = (saved, withSetting) => {
+            Object.keys(require.cache).filter((k) => k.indexOf(dir) >= 0 || k.indexOf(fs.realpathSync(dir)) >= 0).forEach((k) => delete require.cache[k]);
+            const auto = require(path.join(dir, 'auto-language.js')), i18n = require(path.join(dir, 'kit', 'i18n')), ls = [], cfg = { language: saved };
+            const settings = { get: (k) => cfg[k], set(k, v) { cfg[k] = v; ls.forEach((f) => f(k, v)); }, onChange: (f) => ls.push(f) };
+            const ctx = { settings, spec: withSetting ? spec : { settings: [] }, signals: { watch: (i, n, h) => { seen.push(h); return Promise.resolve(null); } }, log: {} };
+            auto.attach({ settings, spec: ctx.spec, signals: ctx.signals }); auto.attach(ctx);
+            return { auto, i18n, ls, settings };
+        };
+        let r = boot('car', true);
+        assert.strictEqual(r.ls.length, 1, 'one listener for the background and the screen');
+        assert.strictEqual(r.auto.getLanguage(), 'en'); r.auto.setLanguage('RUSSISCH'); assert.strictEqual(r.auto.getLanguage(), 'ru');
+        r.auto.setLanguage('DEUTSCH'); assert.strictEqual(r.auto.getLanguage(), 'en', 'any other language of the car: English');
+        r.settings.set('language', 'ru'); assert.strictEqual(r.i18n.now, 'ru', 'at once');
+        const n = r.i18n.n; r.settings.set('up', 40); r.auto.setLanguage('DEUTSCH'); r.auto.setLanguage('RUSSISCH'); assert.strictEqual(r.i18n.n, n, 'nothing done when nothing changes');
+        r.settings.set('language', 'en'); assert.strictEqual(r.i18n.now, 'en'); r.settings.set('language', 'car'); assert.strictEqual(r.i18n.now, 'ru', 'what the car told meanwhile');
+        r = boot('ru', true); assert.strictEqual(r.i18n.now, 'ru', 'saved: before the car has told'); r.auto.setLanguage('ENGLISCH_UK'); assert.strictEqual(r.auto.getLanguage(), 'ru');
+        r = boot('ru', false); assert.strictEqual(r.ls.length, 0); assert.strictEqual(r.auto.getLanguage(), 'en', 'the translated apps follow the car');
+        [APP, path.join(ROOT, 'apps', 'auto_drive_mode_basic'), path.join(ROOT, 'apps', 'idrive_buttons'), path.join(ROOT, 'third_party', 'asloocod-mgu-apps', 'apps', 'vr_hud_turn')].forEach((a) => {
+            const s = JSON.parse(fs.readFileSync(path.join(a, 'app.json'), 'utf8')).settings.find((q) => q.key === 'language');
+            assert.deepStrictEqual([s.default, s.options.map((q) => q[0])], ['car', ['car', 'ru', 'en']], a);
+        });
+        fs.rmSync(dir, { recursive: true, force: true });
     });
 
     await test('the scale stands still: nothing of the car reaches the pages, and the same settings make the same picture', () => {
