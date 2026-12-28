@@ -952,6 +952,63 @@ NEW_2512 = {
     'Copied to the USB stick, folder LiveData': 'Скопировано на флешку, папка LiveData',
 }
 
+# --- оригинал 53188a0 (28.12.2026): Redline 2.2.12, Ambient config 2.8.36, Engine Config 0.9.35 ---
+NEW_2812 = {
+    # Redline: что между стрелками (температура или запас хода под временем), размер надписей
+    'Time, outside temperature below': 'Время, под ним наружная температура',
+    'Time, range below': 'Время, под ним запас хода',
+    'the time, the outside temperature below it': 'время, под ним наружная температура',
+    'the time, the range below it': 'время, под ним запас хода',
+    'the range': 'запас хода',
+    'Indicators: colour of the time and range': 'Индикаторы: цвет времени и запаса хода',
+    'Indicators: size of the time, temperature and range': 'Индикаторы: размер времени, температуры и запаса хода',
+    'Range: white': 'Запас: белый',
+    'Range: grey': 'Запас: серый',
+    'Range: as arrows': 'Запас: как стрелки',
+    'Size: small': 'Размер: мелкий',
+    'Size: normal': 'Размер: обычный',
+    'Size: large': 'Размер: крупный',
+    # Redline: метки слепой зоны (Место > Слепая зона)
+    'Blind spot marks: look': 'Метки слепой зоны: вид',
+    'Blind spot marks: size': 'Метки слепой зоны: размер',
+    'Blind spot marks: distance from the arrows': 'Метки слепой зоны: расстояние от стрелок',
+    'Blind spot marks: up / down': 'Метки слепой зоны: вверх / вниз',
+    'Bars': 'Полоски',
+    'Triangles': 'Треугольники',
+    'By the arrows': 'У стрелок',
+    'by the arrows': 'у стрелок',
+    'Level': 'Вровень',
+    'level': 'вровень',
+    'Time / km': 'Вр. / км',
+    'Time / mi': 'Вр. / ми',
+    'Closer': 'Ближе',
+    'Apart': 'Дальше',
+    'Switch on Indicators first: the marks are part of them': 'Сначала включите индикаторы: метки входят в них',
+    'Size and place: Place': 'Размер и место: Место',
+    # Ambient config
+    'colours change when the car stops': 'цвета сменятся, когда машина остановится',
+    'The car refuses its own light functions. Strobe now uses the headlights':
+        'Машина не даёт управлять своими огнями. Стробоскоп теперь работает через фары',
+    'The car refuses its own light functions. Strobe now uses the headlights: press Learn first':
+        'Машина не даёт управлять своими огнями. Стробоскоп теперь работает через фары: сначала запомните дальний свет',
+    # Engine Config: заслонка сама после запуска, MG Flasher, проверка на один блок двигателя
+    'Open after every start': 'Открывать после каждого запуска',
+    'On · the flap opens by itself': 'Вкл. · заслонка открывается сама',
+    'the engine refuses it right now': 'двигатель сейчас это не принимает',
+    'MG Flasher · engine map (experimental)': 'MG Flasher · прошивка (экспериментально)',
+    'Experimental · check that the map really changed': 'Экспериментально · проверьте, что прошивка действительно сменилась',
+    'Not sent · this engine has two engine units (V8 or V12)': 'Не отправлено · у этого двигателя два блока управления (V8 или V12)',
+    'Not sent · this engine is not known to have one engine unit only':
+        'Не отправлено · неизвестно, один ли блок управления у этого двигателя',
+    'The DME is busy · try again in a moment': 'DME занят · попробуйте ещё раз чуть позже',
+    'Map 5': 'Прошивка 5',
+}
+for _n in range(1, 6):
+    NEW_2812['Map %d · accepted by the DME' % _n] = 'Прошивка %d · принята DME' % _n
+    NEW_2812['The DME did not confirm map %d · it may not have changed' % _n] = 'DME не подтвердил прошивку %d · возможно, она не сменилась' % _n
+    NEW_2812['Map %d sent, but no answer came back · it may not have changed' % _n] = \
+        'Прошивка %d отправлена, но ответа нет · возможно, она не сменилась' % _n
+
 SPECIAL_ABBREVIATIONS = {}
 
 
@@ -1002,7 +1059,7 @@ def fork_rows():
 
 def all_words():
     merged = fork_rows()
-    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC, NEW_2012, NEW_2112, NEW_2112B, NEW_2212, NEW_2512):
+    for table in (WORDS, AMBIENT, LIVE_DATA, REDLINE, ENGINE, SETTINGS, WHOLE, NEW_DEC, NEW_2012, NEW_2112, NEW_2112B, NEW_2212, NEW_2512, NEW_2812):
         merged.update(table)
     return merged
 

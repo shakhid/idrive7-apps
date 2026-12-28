@@ -378,4 +378,7 @@ IDRIVE_BUTTONS = {
 
 # программы, которым словарь набора не нужен: всё, что видно на экране, переведено здесь
 OWN_WORDS_ONLY = ('vr_hud_turn',)
-APP_WORDS = {'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'auto_drive_mode_basic': AUTO_DRIVE_MODE_BASIC, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'idrive_buttons': IDRIVE_BUTTONS}
+# Redline: кнопка «Range» между стрелками узкая, «Запас хода» из общего словаря в неё не помещается
+REDLINE = {'Range': 'Запас'}
+
+APP_WORDS = {'redline': REDLINE, 'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'auto_drive_mode_basic': AUTO_DRIVE_MODE_BASIC, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'idrive_buttons': IDRIVE_BUTTONS}
