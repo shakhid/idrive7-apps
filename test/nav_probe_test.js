@@ -85,24 +85,24 @@ assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join(
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.5.5');
+assert.strictEqual(spec.version, '0.5.6');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
-Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], 'rs', k + '.' + f)));
+Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], f === 'ccsControlTouchCCU' ? 'w' : /VehicleInformation$/.test(k) ? 's' : 'rs', k + '.' + f)));
 // requests: show a screen (CarPlay, an HMI context) and the diagnosis status job, nothing else; never executeFunction
 const ms = Object.keys(spec.signals).map((k) => (spec.signals[k]._methods || []).map((x) => k.split('.').pop() + '.' + x));
-assert.deepStrictEqual([].concat(...ms).sort(), ['CarPlayManager.requestProjectedScreen', 'DiagHMI.StatusGraphicalContext', 'HMIControl.requestGraphicalContext', 'HMIControl2.requestGraphicalContext', 'MediaPlayer.sendButtonEvent']);
+assert.deepStrictEqual([].concat(...ms).sort(), ['CarPlayManager.requestProjectedScreen', 'DiagHMI.StatusGraphicalContext', 'HMIControl.requestGraphicalContext', 'HMIControl2.requestGraphicalContext', 'MediaPlayer.sendButtonEvent', 'MediaPlayer.sendTouchEvent']);
 const mainSrc = fs.readFileSync(path.join(APP_SRC, 'main.js'), 'utf8');
-assert.deepStrictEqual((mainSrc.match(/signals\.call\(\w+(\.\w+)?, ('\w+'|\w+)/g) || []).map((x) => x.split(', ')[1]).sort(), ["'StatusGraphicalContext'", "'requestGraphicalContext'", 'OPEN', 'm'], 'the calls in the code');
+assert.deepStrictEqual((mainSrc.match(/signals\.call\(\w+(\.\w+)?, ('\w+'|\w+)/g) || []).map((x) => x.split(', ')[1]).sort(), ["'StatusGraphicalContext'", "'requestGraphicalContext'", "'sendTouchEvent'", 'OPEN', 'm'], 'the calls in the code');
 assert.deepStrictEqual(Array.from(new Set(fs.readFileSync(path.join(APP_SRC, 'media.js'), 'utf8').match(/p\.call\('\w+'/g))), ["p.call('sendButtonEvent'"]);
 assert(!/executeFunction/.test(mainSrc) && !/Steuern/.test(mainSrc));
-assert(spec.screens[0].buttons.slice(0, 5).map((b) => b[0]).join() === 'BTN_QR,BTN_TNEXT,BTN_TPREV,BTN_MARK,BTN_MODE', 'the ones needed first: the car shows four or five (0.5.5: the track test)');
-assert(!/signals\.set\(/.test(mainSrc), 'nothing set');
+assert(spec.screens[0].buttons.slice(0, 5).map((b) => b[0]).join() === 'BTN_PAD,BTN_PADCP,BTN_QR,BTN_PADNEW,BTN_MODE', 'the ones needed first: the car shows four or five (0.5.6: the pad)');
+assert.deepStrictEqual(mainSrc.match(/signals\.set\(\w+, '\w+'/g), ["signals.set(p, 'ccsControlTouchCCU'"], 'only touch mode of the pad is set');
 assert(spec.description.indexOf('•') < 0, 'no bullet in the Store text');
 const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["nav_probe"]))'], { cwd: ROOT, encoding: 'utf8' }));
 const english = [spec.title, spec.description].concat(spec.screens[0].buttons.map((b) => b[1]),
     ['Screens', 'Buttons', 'Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'QR events', 'QR catalog', 'Apps search', 'Open Apps and wait 5 seconds', 'Page', 'Size', 'Auto', 'on', 'off', 'large', 'medium', 'small',
-        'Easiest: press Auto and film the screen', 'for one round (every page, 3 s each).', 'Or photograph every page.', 'Size: large is the easiest to scan,', 'small holds the most text per code.', 'Voice key', 'Siri', 'BMW assistant', 'Voice key, track keys on the wheel, then QR codes', 'Track keys', 'Track', 'Player']);
+        'Easiest: press Auto and film the screen', 'for one round (every page, 3 s each).', 'Or photograph every page.', 'Size: large is the easiest to scan,', 'small holds the most text per code.', 'Voice key', 'Siri', 'BMW assistant', 'Voice key, track keys on the wheel, then QR codes', 'Track keys', 'Track', 'Player', 'Sensor']);
 english.forEach((e) => assert.ok(words[e], 'ru: ' + e));
 const atlas = JSON.parse(fs.readFileSync(path.join(KIT_ROOT, 'localization', 'fonts', 'cyrillic-ru.json'), 'utf8'));
 const glyphs = new Set();
@@ -163,6 +163,63 @@ async function mediaTest() {
     assert(!/Secret|Phone of X/.test(log.join()), 'no song or phone name in the log');
 }
 
+/* ---------- pad.js: the touchpad on the knob (0.5.6) ---------- */
+async function padTest() {
+    const { createPad, kind, thin } = require(path.join(APP_SRC, 'pad'));
+    assert.strictEqual(kind([[100, 100], [102, 101]], 120), 'tap');
+    assert.strictEqual(kind([[100, 100], [200, 105], [300, 100]], 300), 'right1');
+    assert.strictEqual(kind([[200, 100], [205, 300]], 300), 'up1', 'the pad\'s Y grows upwards');
+    assert.strictEqual(kind([[100, 100], [150, 300], [200, 100]], 600), 'drawn', 'a letter');
+    assert.strictEqual(kind([[100, 100], [250, 250]], 300), 'drawn', 'a diagonal is no swipe');
+    assert.deepStrictEqual([thin([1, 2, 3, 4, 5], 3), thin([1], 3)], [[1, 3, 5], [1]]);
+    let now = 0, place = 'own', parked = true, setFails = false;
+    const set = [], touch = [], log = [], flags = [], timers = [];
+    const mk = (x) => createPad(Object.assign({ now: () => now, setTimeout: (fn) => { timers.push(fn); }, setMode: async (v) => { set.push(v); if (setFails) throw new Error('refused'); }, touch: async (x1, y1, a) => { touch.push([x1, y1, a]); return { error: 'OK' }; },
+        parked: () => parked, place: () => place, screen: () => 7, log: (l) => log.push(l), flag: (v) => flags.push(v) }, x));
+    const settle = async () => { for (let i = 0; i < 40; i++) { await new Promise((r2) => setImmediate(r2)); timers.splice(0).forEach((f) => f()); } };
+    const at = (x, y, m, more) => Object.assign({ statusSystemModeFrontSide: m === undefined ? 3 : m, touchCoordinatesX1FrontSide: x, touchCoordinatesY1FrontSide: y, touchCcoordinatesX2FrontSide: 0, touchCoordinatesY2FrontSide: 0, touchCoordinatesZ1FrontSide: 0 }, more);
+    const p = mk();
+    await settle();
+    assert.deepStrictEqual(set, [], 'nothing written before the page shows');
+    p.feed(at(9, 9)); assert.strictEqual(p.trace().one.length, 0, 'not listened to while off');
+    p.show(true); p.show(true); await settle();
+    assert.deepStrictEqual(set, [true], 'once');
+    [[100, 100], [100, 100], [200, 100], [300, 100]].forEach((q) => { now += 40; p.feed(at(q[0], q[1])); });
+    assert.strictEqual(p.trace().one.length, 3, 'each sample comes twice');
+    p.feed(at(300, 100, 3, { touchCoordinatesZ1FrontSide: 2 }));
+    assert(/PAD own 7 right 120 ms 3 pts: 100,100 200,100 300,100/.test(log.join('\n')), log.join('\n'));
+    p.feed(at(50, 50, 3, { touchCcoordinatesX2FrontSide: 90, touchCoordinatesY2FrontSide: 90 })); now += 500; p.tick();       // gone quiet = lifted
+    assert.strictEqual(p.page('en').rows[0].text, 'strokes: 2, two fingers');
+    assert.deepStrictEqual([p.page('ru').last, p.page('ru').rows[2].text], ['Последнее: два пальца', 'не проверено']);
+    // over BMW's screens: on without the page, BMW switches it off: asked again, at most 5 times
+    p.start(); p.show(false); place = 'bmw'; await settle();
+    assert.deepStrictEqual(set, [true], 'still on');
+    for (let i = 0; i < 20; i++) { now += 2000; p.feed(at(0, 0, 1)); }
+    await settle();
+    assert.strictEqual(set.filter((v) => v).length, 6, 'the page one time, the test five: never a fight with BMW');
+    assert(/BMW switched it off: 1/.test(p.page('en').rows[1].text));
+    now += 60000; p.tick(); await settle();
+    assert.strictEqual(set[set.length - 1], false, 'off after the test'); assert.strictEqual(flags[flags.length - 1], false);
+    assert.strictEqual(p.testing(), null);
+    // CarPlay: only in P; two swipes by itself, then the finger; every touch comes up again
+    parked = false; p.startCarPlay(); assert.strictEqual(p.testing(), null); assert.strictEqual(p.page('en').head, 'Only in P');
+    parked = true; now = 1e6; place = 'carplay'; p.startCarPlay();
+    for (; now < 1e6 + 24900; now += 50) { p.tick(); await settle(); }
+    assert.deepStrictEqual(touch.filter((x) => x[2] === 'UNTOUCH').length, 2);
+    assert(touch[0][1] > touch.filter((x) => x[2] === 'UNTOUCH')[0][1], 'the first one goes up');
+    now = 1e6 + 25100; p.tick(); touch.length = 0;
+    p.feed(at(200, 200)); now += 20; p.feed(at(205, 203)); await settle(); assert.strictEqual(touch.length, 0, 'a resting hand is no touch');
+    now += 20; p.feed(at(200, 260)); await settle(); assert.deepStrictEqual(touch, [[800, 240, 'TOUCH']]);
+    p.feed(at(0, 0)); p.feed(at(100, 100)); now += 20; p.feed(at(150, 100));      // up and down again while a call runs
+    await settle(); assert.deepStrictEqual(touch.map((x) => x[2]), ['TOUCH', 'UNTOUCH', 'TOUCH']);
+    parked = false; p.tick(); await settle();
+    assert.strictEqual(touch[touch.length - 1][2], 'UNTOUCH', 'left P: the finger comes up'); assert.strictEqual(p.testing(), null);
+    assert.strictEqual(set[set.length - 1], false);
+    // after a crash: off at the start; a refusal is said on the page
+    set.length = 0; setFails = true; const q = mk({ wasOn: true }); await q.boot;
+    assert.deepStrictEqual(set, [false]); assert.strictEqual(q.page('en').last, 'error: refused');
+}
+
 /* ---------- main.js with a stand-in kit and car ---------- */
 async function mainTest() {
     const S = fs.mkdtempSync(path.join(os.tmpdir(), 'nav_probe_'));
@@ -195,7 +252,7 @@ async function mainTest() {
     assert.deepStrictEqual(watched, [CCU + '/1', CP + '/CarPlayManagerInst1',
         'de.bmw.infotainment.sdi.aap.androidautoprojectedmanager.AndroidAutoProjectedManager/AndroidAutoProjectedManagerInst1',
         'de.bmw.infotainment.navigation.guiding.Guidance/Main_Instance', 'de.bmw.infotainment.hmi.hmicontext.HMIContext/HMI_CID',
-        'de.bmw.infotainment.controlelements.SteeringWheelPushButton/1', 'de.bmw.infotainment.speech.dialog.Dialog/HMISpeechHU', 'de.bmw.infotainment.entertainment.mediasource.MediaSource/1']);
+        'de.bmw.infotainment.controlelements.SteeringWheelPushButton/1', 'de.bmw.infotainment.speech.dialog.Dialog/HMISpeechHU', 'de.bmw.infotainment.ControllerElements/1', 'de.bmw.infrastructure.VehicleInformation/1', 'de.bmw.infotainment.vehicle.Vehicle2/1', 'de.bmw.infotainment.entertainment.mediasource.MediaSource/1']);
     assert.deepStrictEqual(Object.keys(events), ['CarPlayManager.onScreenChange']);
     events['CarPlayManager.onScreenChange']({ owner: 'CONNECTED' });
     handlers['HMIContext.currentActiveApplication']('NAVIGATION');
@@ -211,7 +268,7 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.5\.5 /.test(bg.events()[0]));
+    assert(/^==== start 0\.5\.6 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
@@ -249,7 +306,7 @@ async function mainTest() {
     await clicks.BTN_TNEXT();
     assert.deepStrictEqual(sent.splice(0).map((x) => [x[0].split('.').pop(), x[1], x[2]]), [['MediaPlayer', 'sendButtonEvent', { button: 'ITEM_NEXT', action: 'PRESS' }], ['MediaPlayer', 'sendButtonEvent', { button: 'ITEM_NEXT', action: 'RELEASE' }]]);
     assert(/TRACK ITEM_NEXT CarPlayMedia: sent/.test(bg.voiceEvents().join('\n')) && bg.said().some((x) => x[1] === 'Track'));
-    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_HOLD', 'BTN_KEYS', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PREV', 'BTN_QR', 'BTN_REC', 'BTN_SHOW', 'BTN_SIZE', 'BTN_TNEXT', 'BTN_TPREV', 'BTN_VOICE']);
+    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_HOLD', 'BTN_KEYS', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PAD', 'BTN_PADCP', 'BTN_PADNEW', 'BTN_PREV', 'BTN_QR', 'BTN_REC', 'BTN_SHOW', 'BTN_SIZE', 'BTN_TNEXT', 'BTN_TPREV', 'BTN_VOICE']);
     assert.strictEqual(sent.length, 0, 'nothing sent before the button');
     await clicks.BTN_OPEN();
     assert.deepStrictEqual(sent, [[CP, 'requestProjectedScreen', { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0, url: '' }]], 'one request, the catalog\'s arguments');
@@ -446,4 +503,4 @@ function hmilogTest() {
     assert.deepStrictEqual(spec.requires, { 'nav-buttongate': '0.2.3' }, 'the Store installs the tool with the app');
 }
 
-Promise.resolve(hmilogTest()).then(buttonsTest).then(screensTest).then(contextTest).then(mediaTest).then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });
+Promise.resolve(hmilogTest()).then(buttonsTest).then(screensTest).then(contextTest).then(mediaTest).then(padTest).then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });

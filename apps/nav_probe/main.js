@@ -30,6 +30,8 @@
  *     shows the url sent. Record (Screens) and the events show what BMW's own "CarPlay maps" / "CarPlay audio" open.
  *   - Since 0.5.3: Open CarPlay is the first button (the car shows only the first few) and opens its own page: every press
  *     with its time, url and answer in large letters, and the next url, for one photo.
+ *   - Since 0.5.6, Sensor (the first page): the touchpad on top of the knob (pad.js): the finger's trace on this page, over
+ *     BMW's screens and CarPlay, and in P a finger on CarPlay's screen. Writes touch mode of the controller, off again after.
  *   - Interfaces, Details, Types: what the head unit's SOME/IP catalog (/etc/oap/someip/someip-interfaces.json) has
  *     about the buttons, CarPlay and the HMI's screens and applications (finder.js).
  *   - QR events, QR catalog: the same as QR codes (the kit's QR log: kit/runtime/qrlog.js) for phone photos or a
@@ -46,6 +48,8 @@ const { createContexts } = require('./context');
 const { createButtons } = require('./buttons');
 const { createScreens } = require('./screens');
 const { createMedia } = require('./media');
+const { createPad } = require('./pad');
+const Car = require('./kit/car');
 const hmilog = require('./hmilog');
 const { t, getLanguage } = require('./kit/i18n');
 const { scan, detail, shape, eventLines, services, calls, buildArgs, json, openers, wrap, voice } = require('./finder');
@@ -67,6 +71,7 @@ const LIVE = [
 const VOICE = { 'WHEEL.statusPTTButton1': 'Voice key', 'WHEEL.statusSearchSwitch1': 'Track keys', 'CP.projectedSpeechActive': 'Siri', 'VOICE.dialogState': 'BMW assistant' };
 const VOICE_LINES = /(^====|^----|^no |WHEEL\.|VOICE\.| CP\.| TRACK )/;
 const SOURCES = 'de.bmw.infotainment.entertainment.mediasource.MediaSource', PLAYER = 'de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer';
+const PAD = 'de.bmw.infotainment.ControllerElements', CCU = 'de.bmw.infotainment.controlelements.FrontCCU', CP_WINDOW = 21238;
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager', OPEN = 'requestProjectedScreen';
 // requestProjectedScreen's url, one after another per press of Open CarPlay ("" = CarPlay as it was left)
 const URLS = ['', 'maps:', 'music:', 'nowplaying:', 'mobilephone:'];
@@ -272,10 +277,34 @@ function background(bg) {
     const watchSources = () => bg.signals.watch(SOURCES, '1', {
         sources: (v) => { media.onSources(v); warm(); }, activeSourceId: (v) => { media.onActive(v); warm(); },
     }, log).then((sub) => { subs[SOURCES] = sub || null; warm(); });
+    // 0.5.6: the touchpad on the knob
+    const padFile = path.join(bg.dataDir || '.', 'nav_probe-pad.on');
+    let alive = 0, ownScreen = 0, stage, speed;
+    const front = () => { const c = latest['HMI.currentGraphicalContext']; return c && c.visibleContext !== undefined ? Number(c.visibleContext) : 0; };
+    // this page's own number, known from a press on it (isVisible alone was wrong at times, 2026-12-23)
+    const inFront = () => isOwn() && (!ownScreen || front() === ownScreen);
+    const pad = createPad({
+        now: () => { const h = process.hrtime(); return h[0] * 1000 + h[1] / 1e6; }, setTimeout,
+        setMode: (on) => proxyOf(CCU, '1').then((p) => bg.signals.set(p, 'ccsControlTouchCCU', {
+            aliveControlTouchZBEFrontSide: alive = (alive + 1) % 15, controlTouchActiveFrontSide: on ? 'TOUCH_AKTIV' : 'TOUCH_NICHT_AKTIV', controlIcon: 15 }, 3000)),
+        touch: (x, y, action) => player('CarPlayMedia').then((p) => bg.signals.call(p, 'sendTouchEvent', { x, y, action }, 1500)),
+        parked: () => stage === 'P' && !(speed >= 1), screen: front,
+        place: () => (front() === CP_WINDOW ? 'carplay' : inFront() ? 'own' : 'bmw'),
+        wasOn: fs.existsSync(padFile),
+        flag: (on) => { try { if (on) fs.writeFileSync(padFile, '1'); else if (fs.existsSync(padFile)) fs.unlinkSync(padFile); } catch (e) { log.warn('pad: ' + (e && e.message || e)); } },
+        log: (l) => push(wrap(stamp(new Date()) + ' ' + l)),
+        changed: () => { if (listener) { try { listener(); } catch (e) { /* the screen is gone */ } } },
+    });
+    const watchPad = () => bg.signals.watch(PAD, '1', { ZBETouchFrontSide: (v) => pad.feed(v) }, log).then((sub) => { subs[PAD] = sub || null; })
+        .then(() => bg.signals.watch('de.bmw.infrastructure.VehicleInformation', '1', {
+            statusGearboxDrive: (v) => { const x = v && v.statusActualStageDrive, s = { 1: 'P', 2: 'R', 3: 'N', 4: 'D' }[x] || x; if (/^[PRND]$/.test(s)) stage = s; },
+            DataPowerTrain2: (v) => { const s = Car.selectionOf(v && v.statusGearSelectionDrive); if (s && s.stage) stage = s.stage; },
+        }, log))
+        .then(() => bg.signals.watch('de.bmw.infotainment.vehicle.Vehicle2', '1', { statusCarSpeed2: (v) => { const x = v && v.speedVehicleCentreOfGravity; speed = x === 65535 ? undefined : x * 0.015625; } }, log));
     // connected ahead of the first press: a service answers only some time after its proxy is made
     const connect = () => [['hmicontext.HMIContext', 'HMI_CID'], ['hmicontext2.HMIContext2', '1'], ['hmicontrol.HMIControl', 'HMI_CID'], ['hmicontrol2.HMIControl2', '1'], [DIAG, 'Inst1']]
         .reduce((p, x) => p.then(() => proxyOf(x[0] === DIAG ? DIAG : HMI + x[0], x[1])).catch((e) => log.warn(x[0] + ': ' + (e && e.message || e))), Promise.resolve());
-    watching.then(watchSources).catch((e) => log.warn('sources: ' + (e && e.message || e))).then(readUseCases).then(connect).catch((e) => log.warn('use cases: ' + (e && e.message || e)));
+    watching.then(watchPad).catch((e) => log.warn('pad: ' + (e && e.message || e))).then(watchSources).catch((e) => log.warn('sources: ' + (e && e.message || e))).then(readUseCases).then(connect).catch((e) => log.warn('use cases: ' + (e && e.message || e)));
     // what the app's installed interface (someipInterfaces, made at install) says about the call and the event
     const installed = () => {
         try {
@@ -316,9 +345,16 @@ function background(bg) {
         // 0.5.4: the voice key, Siri and BMW's assistant: the changes for the page, and the short QR text
         said: () => said,
         media,
+        pad,
+        inFront,
+        pressedHere: () => { ownScreen = front(); },
         voiceEvents: () => {
             let keep = false;
             return events.filter((l) => (/^  /.test(l) ? keep : (keep = VOICE_LINES.test(l)))).slice(-120);
+        },
+        padEvents: () => {
+            let keep = false;
+            return events.filter((l) => (/^  /.test(l) ? keep : (keep = /(^====|^----|^no | PAD |HMI\.currentGraphicalContext)/.test(l)))).slice(-260);
         },
         // the latest value of each field on top, then the changes, newest first
         live: () => {
@@ -354,11 +390,13 @@ mgu.run({
         const lines = (m) => [[], [], [], bgx.live(), methods(), r.ifaces.length ? r.ifaces : none('(no matching interfaces)'),
             r.core.length ? r.core : none('(no matching interfaces)'), r.types, bgx.services(), bgx.apps()][m] || [];
         // the QR texts: the events oldest first (the newest stay when they don't all fit), and the catalog's sections
+        const padText = () => ['== Services'].concat(bgx.services(), ['== Sensor'], bgx.padEvents()).join('\n');
         const voiceText = () => ['== Services'].concat(bgx.services(), ['== Voice key'], bgx.voiceEvents(), hmilog.lines({ wheel: true, newest: 100 }), ['== Voice catalog'], r.voice || []).join('\n');
-        const qrText = (m) => (m === QR_EVENTS ? voiceQr ? voiceText() : ['== Services'].concat(bgx.services(), ['== Events'], bgx.events().slice(-QR_NEWEST), hmilog.lines()).join('\n')
+        const qrText = (m) => (m === QR_EVENTS ? padQr ? padText() : voiceQr ? voiceText() : ['== Services'].concat(bgx.services(), ['== Events'], bgx.events().slice(-QR_NEWEST), hmilog.lines()).join('\n')
             : ['== Catalog', r.total + ' interfaces'].concat(r.shape || [], ['== Interfaces'], r.ifaces, ['== Details'], r.core, ['== Types'], r.types, ['== Methods'], methods(), ['== Apps search'], bgx.apps()).join('\n'));
         let lastOpen = '', openView = false;
-        let voiceView = true, voiceQr = false;       // 0.5.4: the first page; QR codes with only the voice key's lines
+        let padView = true, padQr = false;                          // 0.5.6: the first page
+        let voiceView = false, voiceQr = false;       // 0.5.4: the first page; QR codes with only the voice key's lines
         const opens = [];         // the Open CarPlay presses of this start, for the CarPlay page (0.5.3)
         let m = 0, n = 0, size = 1, qrList = null, qrCodes = {}, dirty = true, auto = false, flipAt = 0;
         const isQr = () => m === QR_EVENTS || m === QR_CATALOG;
@@ -368,6 +406,23 @@ mgu.run({
             qrCodes = {}; n = Math.min(n, qrList.length - 1);
         };
         const pageCount = () => (isQr() ? (qrList ? qrList.length : 1) : Math.max(1, Math.ceil(lines(m).length / LINES)));
+
+        /* 0.5.6: the finger's trace on the left, what was seen where on the right */
+        function drawPad(cv, th) {
+            const p = bgx.pad.page(getLanguage()), tr = bgx.pad.trace(), S = 372, x0 = 40, y0 = 124, k = S / 480;
+            cv.text(p.head, 40, 108, 30, p.active ? th.accent : th.text, { font: 'bold', literal: true });
+            cv.strokeRoundRect(x0, y0, S, S, 24, 2, th.dim);
+            const at = (q) => [x0 + Math.min(480, q[0]) * k, y0 + S - Math.min(480, q[1]) * k];
+            [[tr.one, th.accent], [tr.two, th.text]].forEach(([pts, c]) => {
+                if (pts.length > 1) cv.polyline(pts.map(at), 7, c);
+                if (pts.length) { const e = at(pts[pts.length - 1]); cv.circle(e[0], e[1], 9, c); }
+            });
+            p.rows.forEach((x, i) => {
+                cv.text(x.name, 460, 158 + i * 80, 32, th.text, { font: 'bold', literal: true });
+                cv.text(x.text, 460, 190 + i * 80, 26, x.good ? th.accent : th.dim, { literal: true });
+            });
+            if (p.last) cv.text(p.last, 460, 482, 30, th.accent, { font: 'bold', literal: true });
+        }
 
         function drawQr(cv, th) {
             if (!qrList) qrLoad();
@@ -434,9 +489,10 @@ mgu.run({
             const cv = ctx.canvas(W, H).clear(th.bg);
             // the section on the left, next to the title: the page's right edge is off the car's screen
             cv.text('NAV Probe ' + ctx.spec.version, 40, 52, 34, th.text, { font: 'bold', literal: true });
-            cv.text(voiceView ? t('Voice key') : t(SECTIONS[m]) + '   ' + (n + 1) + '/' + pageCount() + (lastOpen ? '   ' + t('Open CarPlay') + ': ' + lastOpen : '') + (bgx.contexts.learning() ? '   ' + t('Open Apps and wait 5 seconds') : bgx.contexts.targetId() !== null ? '   Apps: ' + bgx.contexts.targetId() : '') + (bgx.buttons.testing() ? '   ' + t('Hold test') + ': ' + t('on') : '') + (bgx.holdTest() ? '   MENU: ' + t('on') : ''), 330, 52, 30, th.accent, { font: 'bold', literal: true });
+            cv.text(padView ? t('Sensor') : voiceView ? t('Voice key') : t(SECTIONS[m]) + '   ' + (n + 1) + '/' + pageCount() + (lastOpen ? '   ' + t('Open CarPlay') + ': ' + lastOpen : '') + (bgx.contexts.learning() ? '   ' + t('Open Apps and wait 5 seconds') : bgx.contexts.targetId() !== null ? '   Apps: ' + bgx.contexts.targetId() : '') + (bgx.buttons.testing() ? '   ' + t('Hold test') + ': ' + t('on') : '') + (bgx.holdTest() ? '   MENU: ' + t('on') : ''), 330, 52, 30, th.accent, { font: 'bold', literal: true });
             cv.fillRect(24, 68, W - 48, 2, th.tick);
-            if (voiceView) drawVoice(cv, th);
+            if (padView) drawPad(cv, th);
+            else if (voiceView) drawVoice(cv, th);
             else if (openView && !isQr()) drawOpen(cv, th);
             else if (isQr()) drawQr(cv, th);
             else if (m === SCREENS_VIEW) drawScreens(cv, th);
@@ -446,39 +502,47 @@ mgu.run({
             dirty = false;
         }
         const go = () => { dirty = true; return render(); };
-        const track = (fn) => () => { voiceView = true; auto = false; go(); return fn().then(go); };
+        const track = (fn) => () => { voiceView = true; padView = false; auto = false; go(); return fn().then(go); };
         ui.onClick('BTN_TNEXT', track(bgx.media.next));
         ui.onClick('BTN_TPREV', track(bgx.media.prev));
-        ui.onClick('BTN_VOICE', () => { voiceView = true; auto = false; return go(); });
-        ui.onClick('BTN_QR', () => { voiceView = false; openView = false; voiceQr = true; m = QR_EVENTS; n = 0; auto = true; flipAt = Date.now(); qrLoad(); return go(); });
-        ui.onClick('BTN_REC', () => { voiceView = false; openView = false; bgx.screens.toggle(); m = SCREENS_VIEW; n = 0; auto = false; return go(); });
-        ui.onClick('BTN_SHOW', () => { voiceView = false; openView = false; m = SCREENS_VIEW; n = 0; auto = false; go(); return bgx.screens.show().then(go); });
+        // 0.5.6: the pad: touch mode while its page is in front, and through a test wherever the person goes
+        const onPad = (fn) => () => { bgx.pressedHere(); padView = true; voiceView = false; openView = false; auto = false; go(); return Promise.resolve(fn()).then(go); };
+        ui.onClick('BTN_PAD', onPad(bgx.pad.start));
+        ui.onClick('BTN_PADCP', onPad(bgx.pad.startCarPlay));
+        ui.onClick('BTN_PADNEW', onPad(bgx.pad.clear));
+        const padTimer = setInterval(() => { bgx.pad.show(padView && bgx.inFront()); bgx.pad.tick(); }, 50);
+        if (padTimer.unref) padTimer.unref();
+        if (ctx.app && ctx.app.on) ctx.app.on('shutdown', () => { clearInterval(padTimer); bgx.pad.stop('the app closes'); bgx.pad.show(false); });
+        ui.onClick('BTN_VOICE', () => { voiceView = true; padView = false; auto = false; return go(); });
+        ui.onClick('BTN_QR', () => { padQr = padView; voiceView = false; padView = false; openView = false; voiceQr = true; m = QR_EVENTS; n = 0; auto = true; flipAt = Date.now(); qrLoad(); return go(); });
+        ui.onClick('BTN_REC', () => { voiceView = false; padView = false; openView = false; bgx.screens.toggle(); m = SCREENS_VIEW; n = 0; auto = false; return go(); });
+        ui.onClick('BTN_SHOW', () => { voiceView = false; padView = false; openView = false; m = SCREENS_VIEW; n = 0; auto = false; go(); return bgx.screens.show().then(go); });
         bgx.setOwn(() => ui.isVisible('MAIN'));
         // on the Screens page: the next row
-        ui.onClick('BTN_NEXT', () => { voiceView = false; if (m === SCREENS_VIEW) bgx.screens.next(); else n = (n + 1) % pageCount(); return go(); });
-        ui.onClick('BTN_PREV', () => { voiceView = false; n = (n + pageCount() - 1) % pageCount(); return go(); });
+        ui.onClick('BTN_NEXT', () => { voiceView = false; padView = false; if (m === SCREENS_VIEW) bgx.screens.next(); else n = (n + 1) % pageCount(); return go(); });
+        ui.onClick('BTN_PREV', () => { voiceView = false; padView = false; n = (n + pageCount() - 1) % pageCount(); return go(); });
         ui.onClick('BTN_OPEN', () => {
-            voiceView = false; lastOpen = '...'; openView = true; auto = false; go();
+            voiceView = false; padView = false; lastOpen = '...'; openView = true; auto = false; go();
             const at = new Date().toTimeString().slice(0, 8);
             return bgx.open().then((x) => { lastOpen = x; opens.push(opens.length + 1 + '. ' + at + '  ' + x); if (m === QR_EVENTS) qrLoad(); return go(); });
         });
         bgx.setOpenSelf(() => ui.open('MAIN'));
-        ui.onClick('BTN_KEYS', () => { voiceView = false; openView = false; bgx.buttons.toggle(); if (!bgx.screens.selected()) m = BUTTONS_VIEW; n = 0; auto = false; return go(); });
-        ui.onClick('BTN_FIND', () => { voiceView = false; m = EVENTS_VIEW; n = 0; auto = false; return bgx.contexts.learn().then(go); });
+        ui.onClick('BTN_KEYS', () => { voiceView = false; padView = false; openView = false; bgx.buttons.toggle(); if (!bgx.screens.selected()) m = BUTTONS_VIEW; n = 0; auto = false; return go(); });
+        ui.onClick('BTN_FIND', () => { voiceView = false; padView = false; m = EVENTS_VIEW; n = 0; auto = false; return bgx.contexts.learn().then(go); });
         ui.onClick('BTN_APPS', () => bgx.contexts.show().then(go));
         ui.onClick('BTN_HOLD', () => { bgx.toggleHold(); return go(); });
         ui.onClick('BTN_MARK', () => { bgx.mark(); if (m === QR_EVENTS) qrLoad(); return go(); });
-        ui.onClick('BTN_MODE', () => { voiceView = false; voiceQr = false; openView = false; m = (m + 1) % SECTIONS.length; n = 0; auto = isQr(); flipAt = Date.now(); if (isQr()) qrLoad(); return go(); });
+        ui.onClick('BTN_MODE', () => { voiceView = false; padView = false; padQr = false; voiceQr = false; openView = false; m = (m + 1) % SECTIONS.length; n = 0; auto = isQr(); flipAt = Date.now(); if (isQr()) qrLoad(); return go(); });
         ui.onClick('BTN_SIZE', () => { size = (size + 1) % SIZES.length; if (isQr()) { n = 0; qrLoad(); } return go(); });
         ui.onClick('BTN_AUTO', () => {
-            voiceView = false; auto = !auto; flipAt = Date.now();
+            voiceView = false; padView = false; auto = !auto; flipAt = Date.now();
             if (auto && !isQr()) m = QR_EVENTS;
             if (auto) { n = 0; qrLoad(); }
             return go();
         });
-        bgx.setListener(() => { if (voiceView || m === SCREENS_VIEW || m === BUTTONS_VIEW || m === EVENTS_VIEW || m === SERVICES_VIEW || m === METHODS_VIEW || m === APPS_VIEW) dirty = true; });
+        bgx.setListener(() => { if (padView || voiceView || m === SCREENS_VIEW || m === BUTTONS_VIEW || m === EVENTS_VIEW || m === SERVICES_VIEW || m === METHODS_VIEW || m === APPS_VIEW) dirty = true; });
         // redraws only when something changed (a button, a new event on the events page, the slide show)
-        ctx.loop('MAIN', 4, () => {
+        ctx.loop('MAIN', 10, () => {
             if (auto && isQr() && Date.now() - flipAt >= AUTO_MS) { flipAt = Date.now(); n = (n + 1) % pageCount(); dirty = true; }
             return dirty ? render() : null;
         });
