@@ -99,7 +99,7 @@ VR_HUD_TURN = {
     'Size of the icons and words, %': 'Размер значков и подписей, %',
     'Distance between them': 'Расстояние между ними',
     'None': 'Без ничего',
-    'Clear the map behind': 'Убирать карту за надписью',
+    'Clear the map behind': 'Убирать карту сзади',
     'Cabin temperature': 'Температура в салоне',
     'Fuel level': 'Уровень топлива',
     'Fuel in the tank': 'Топливо в баке',

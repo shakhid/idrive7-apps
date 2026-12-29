@@ -91,7 +91,7 @@ function arrows(cv, p) {
     swatches(cv, p, 'color', COLORS, C1 + 80, 102, 70, 79.3, (x, y, name, c) => arrowAt(cv, x, y, 27, -1, c));
     rule(cv, 164);
     column(cv, p, C1, 184, 78, ['up', 'shift', 'gap', 'scale'], { gap: tr('Distance', 'Расстояние') });
-    column(cv, p, C2, 184, 78, ['brightness', 'ghost', 'ghost_brightness'], { ghost_brightness: tr('Its brightness', 'Её яркость') });
+    column(cv, p, C2, 184, 78, ['brightness', 'ghost', 'ghost_brightness', 'clear'], { ghost_brightness: tr('Its brightness', 'Её яркость') });
 }
 
 function middle(cv, p) {
@@ -139,8 +139,8 @@ function blind(cv, p) {
         hud.mark(cv, { x: 0, y: 0, k: 1 }, cx + 40, cy, m[1], m[2], m[0], hud.AMBER);
     })));
     const free = p.get('blind_place') === 'free';
-    column(cv, p, C1, 282, 76, ['blind_place'].concat(free ? ['blind_high', 'blind_side'] : ['blind_up', 'blind_shift']));
-    column(cv, p, C2, 282, 76, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness']);
+    column(cv, p, C1, 274, 58, ['blind_place'].concat(free ? ['blind_high', 'blind_side'] : ['blind_up', 'blind_shift']));
+    column(cv, p, C2, 274, 58, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness', 'blind_clear']);
 }
 
 /* three places, how the group looks and where it is; what stands there is in the picture */

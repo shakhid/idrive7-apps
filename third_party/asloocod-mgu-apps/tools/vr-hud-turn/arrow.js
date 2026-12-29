@@ -6,13 +6,14 @@
  * u_cx / u_size place them (px), u_r / u_g / u_b colour them (0-1, the brightness in them), so place and colour change
  * without a new layer. Everything else is transparent (black, which a HUD
  * shows as nothing). The blind spot marks: u_ml / u_mr (0 none, 1 amber, 2 red) at u_mxl / u_mxr, u_my, u_mw wide and
- * u_mh high, a car from above (u_mt 2, config.js CAR), a triangle (1) or a bar with round ends (0), u_mk their brightness; an arrow over a mark covers it. hit() is the shader's test in JavaScript, for the tests; round(x) is floor(x + 0.5) in both.
+ * u_mh high, a car from above (u_mt 2, config.js CAR), a triangle (1) or a bar with round ends (0), u_mk their brightness; an arrow over a mark covers it. u_cl / u_cr / u_cm (0 or 1): opaque black CLEAR px round the left and the right arrow, lit or not, and round
+ * the marks that are lit: nothing of its own on the glass, but a map of another app is not seen there. hit() is the shader's test in JavaScript, for the tests; round(x) is floor(x + 0.5) in both.
  *
  * Left arrow, s = size, m = margin: a head [m, y] [m + head, y - s/2] [m + head, y + s/2], head = round(s * 0.55),
  * and a shaft from m + head to m + head + round(s * 0.5), round(s * 0.36) high. The right arrow is its mirror image about the vertical line x = cx (the pair's centre, W / 2 by default).
  */
 
-const { CAR } = require('./config');
+const { CAR, CLEAR } = require('./config');
 
 const W = 800;
 const H = 480;
@@ -87,6 +88,9 @@ function shader() {
         'uniform float u_mh;',
         'uniform float u_mt;',
         'uniform float u_mk;',
+        'uniform float u_cl;',
+        'uniform float u_cr;',
+        'uniform float u_cm;',
         'varying vec2 v_uv;',
         'float side(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }',
         'bool tri(vec2 p, vec2 a, vec2 b, vec2 c) {',
@@ -137,6 +141,32 @@ function shader() {
         '    if (level < 0.5) return vec4(0.0);',
         '    return vec4((level > 1.5 ? vec3(' + MARK_RED.map(f).join(', ') + ') : vec3(' + MARK_AMBER.map(f).join(', ') + ')) * u_mk, 1.0);',
         '}',
+        '/* how far p is from the line a - b, from the triangle, from a box round c with the half sides h */',
+        'float line(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return distance(p, a + d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }',
+        'float far(vec2 p, vec2 a, vec2 b, vec2 c) { return tri(p, a, b, c) ? 0.0 : min(line(p, a, b), min(line(p, b, c), line(p, c, a))); }',
+        'float box(vec2 p, vec2 c, vec2 h) { return length(max(abs(p - c) - h, vec2(0.0))); }',
+        'bool roundArrow(vec2 p) {',
+        '    float head = floor(u_size * 0.55 + 0.5);',
+        '    float half1 = floor(u_size * 0.5 + 0.5) / 2.0;',
+        '    float x0 = u_margin + head;',
+        '    return min(far(p, vec2(u_margin, u_y), vec2(x0, u_y - u_size / 2.0), vec2(x0, u_y + u_size / 2.0)),',
+        '        box(p, vec2(x0 + half1, u_y), vec2(half1, floor(u_size * 0.36 + 0.5) / 2.0))) <= ' + f(CLEAR) + ';',
+        '}',
+        'bool roundMark(vec2 d) {',
+        '    if (u_mt > 1.5) {',
+        '        vec2 k = vec2(u_mw / 96.0, u_mh / 200.0);',
+        '        float r = ' + f(CAR.body[2]) + ' * k.x;',
+        '        return min(box(d, vec2(0.0), vec2(' + f(CAR.body[0]) + ', ' + f(CAR.body[1]) + ') * k - r) - r, box(d, vec2(0.0, -28.0) * k, vec2(45.0, 6.0) * k)) <= ' + f(CLEAR) + ';',
+        '    }',
+        '    if (u_mt > 0.5) return far(d, vec2(0.0, -u_mh / 2.0), vec2(u_mw / 2.0, u_mh / 2.0), vec2(-u_mw / 2.0, u_mh / 2.0)) <= ' + f(CLEAR) + ';',
+        '    return box(d, vec2(0.0), vec2(0.0, u_mh / 2.0 - u_mw / 2.0)) <= u_mw / 2.0 + ' + f(CLEAR) + ';',
+        '}',
+        'bool cleared(vec2 p) {',
+        '    if (u_cl > 0.5 && roundArrow(p)) return true;',
+        '    if (u_cr > 0.5 && roundArrow(vec2(2.0 * u_cx - p.x, p.y))) return true;',
+        '    if (u_cm < 0.5) return false;',
+        '    return (u_ml > 0.5 && roundMark(vec2(p.x - u_mxl, p.y - u_my))) || (u_mr > 0.5 && roundMark(vec2(p.x - u_mxr, p.y - u_my)));',
+        '}',
         'void main() {',
         '    vec2 p = v_uv * vec2(' + f(W) + ', ' + f(H) + ');',
         '    bool al = arrow(p);',
@@ -145,6 +175,7 @@ function shader() {
         '    bool r = u_right > 0.5 && ar;',
         '    bool g = u_ghost > 0.5 && (al || ar);',
         '    gl_FragColor = (l || r) ? vec4(u_r, u_g, u_b, 1.0) : (g ? vec4(u_gr, u_gg, u_gb, 1.0) : marks(p));',
+        '    if (gl_FragColor.a < 0.5 && cleared(p)) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);',
         '}',
         '',
     ].join('\n');

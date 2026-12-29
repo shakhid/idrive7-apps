@@ -2,7 +2,7 @@
   "id": "vr_hud_turn",
   "title": "HUD Signals",
   "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows the blind spot, frost and Auto Hold.",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "vendor": "custom",
   "loggingId": "VRHT",
@@ -1758,6 +1758,17 @@
       }
     },
     {
+      "key": "blind_clear",
+      "label": "Clear the map behind",
+      "type": "bool",
+      "default": false,
+      "when": {
+        "blind": [
+          true
+        ]
+      }
+    },
+    {
       "key": "extra_on",
       "label": "Show them",
       "type": "bool",
@@ -2952,6 +2963,12 @@
         "40": "40",
         "30": "30"
       }
+    },
+    {
+      "key": "clear",
+      "label": "Clear the map behind",
+      "type": "bool",
+      "default": false
     },
     {
       "key": "language",

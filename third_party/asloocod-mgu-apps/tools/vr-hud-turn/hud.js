@@ -9,6 +9,8 @@
  * (setMiddle): shown all the time it keeps the HUD slot all the time.
  * The extra items (extradraw.js) are one more image layer, as large as they need and made only once something is chosen
  * (setExtra), under the arrows and the middle.
+ * The black round the arrows and the marks (no map of another app there) is in the arrows' layer, that round the rows in their
+ * picture, which lies over the arrows' layer and leaves the arrows' own room free.
  * Only changes are sent. The client reconnects by itself and makes the layer again with its last settings.
  */
 
@@ -32,7 +34,7 @@ function createHud(client, fragmentShader, log, opts) {
     let check = null;
     let visible = 0;
     const sent = { u_left: null, u_right: null, u_y: null, u_margin: null, u_cx: null, u_size: null, u_r: null, u_g: null, u_b: null, u_ghost: null, u_gr: null, u_gg: null, u_gb: null,
-        u_ml: null, u_mr: null, u_mxl: null, u_mxr: null, u_my: null, u_mw: null, u_mh: null, u_mt: null, u_mk: null };
+        u_ml: null, u_mr: null, u_mxl: null, u_mxr: null, u_my: null, u_mw: null, u_mh: null, u_mt: null, u_mk: null, u_cl: null, u_cr: null, u_cm: null };
     let refusedExtra = false;
     let geom = null, rgb = null, ghostRgb = null, marks = null;
     let mid = 0, midVisible = 0, midKey = null, midAt = '';
@@ -76,7 +78,7 @@ function createHud(client, fragmentShader, log, opts) {
             send('u_ghost', false);
             sendGeometry();
             if (opts && opts.image && client.image) {
-                mid = client.image({ target: 'hud', klass: 'overlay', visible: 0, x: 0, y: 0, w: opts.image.w, h: opts.image.h, iw: opts.image.w, ih: opts.image.h, fps: 5 });
+                mid = client.image({ target: 'hud', klass: 'overlay', z: 1, visible: 0, x: 0, y: 0, w: opts.image.w, h: opts.image.h, iw: opts.image.w, ih: opts.image.h, fps: 5 });
                 if (!mid) log('hud: cluster-render client refused the picture between the arrows');
             }
             client.on('ready', () => {
@@ -124,9 +126,9 @@ function createHud(client, fragmentShader, log, opts) {
             ghostRgb = c ? [c[0], c[1], c[2]] : null;
             sendGeometry();
         },
-        /* the blind spot marks: place (config.js marksPlace), left / right 0 none, 1 amber, 2 red, brightness 0-1 */
-        setMarks(place, left, right, brightness) {
-            marks = { u_mxl: place.xl, u_mxr: place.xr, u_my: place.y, u_mw: place.w, u_mh: place.h, u_mt: place.shape, u_mk: brightness, u_ml: left, u_mr: right };
+        /* the blind spot marks: place (config.js marksPlace), left / right 0 none, 1 amber, 2 red, brightness 0-1, clear: no map round them */
+        setMarks(place, left, right, brightness, clear) {
+            marks = { u_mxl: place.xl, u_mxr: place.xr, u_my: place.y, u_mw: place.w, u_mh: place.h, u_mt: place.shape, u_mk: brightness, u_ml: left, u_mr: right, u_cm: clear ? 1 : 0 };
             sendGeometry();
         },
         /* the picture between the arrows: at (middlePlace), key (what is on it: drawn again only when it changes), draw() ->
@@ -176,6 +178,8 @@ function createHud(client, fragmentShader, log, opts) {
             send('u_left', s.left);
             send('u_right', s.right);
             send('u_ghost', s.ghost && ghostRgb !== null);
+            send('u_cl', s.clearLeft);
+            send('u_cr', s.clearRight);
         },
     };
 }

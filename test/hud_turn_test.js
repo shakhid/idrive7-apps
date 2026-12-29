@@ -43,7 +43,7 @@ async function rig(app, readDid) {
         effect: (o) => { visible = o.visible; return 1; },
         uniform: (ref, name, v) => { uniforms[name] = v[0]; },
         image: (o) => {
-            if (o.z === undefined) { Object.assign(pic, { iw: o.iw, ih: o.ih, visible: o.visible }); return 2; }
+            if (o.z === 1) { Object.assign(pic, { iw: o.iw, ih: o.ih, visible: o.visible }); return 2; }
             assert.ok(!more.pic && o.klass === 'overlay' && o.z === -1 && o.w === o.iw && o.h === o.ih && o.w <= 800 && o.h <= 480);
             more.pic = { ref: 3 + more.made++, x: 0, y: 0, iw: o.iw, ih: o.ih, visible: o.visible, sent: 0 }; return more.pic.ref;
         },
@@ -245,12 +245,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.4.4');
+        assert.strictEqual(comp.version, '0.4.5');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.3.3');
+        assert.strictEqual(app.version, '0.3.4');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -352,7 +352,7 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(menus.map((s) => [s.name, s.title, s.credits !== false]), [['MENU', 'HUD Signals', true], ['ARROWS', 'Arrows', false], ['BLIND', 'Blind spot', false], ['MIDDLE', 'Between the arrows', false], ['FUEL', 'Fuel', false], ['LOG', 'Log', false]]);
         const names = list.filter((x) => Array.isArray(x)).map((x) => x[1]);
         assert.strictEqual(new Set(names).size, names.length, 'no name twice: the kit finds a row by its name');
-        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^extra_/.test(k)).sort(), 'the extra items are on the drawn screen only: 1024 strings are the most an app may bring');
+        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^extra_|clear$/.test(k)).sort(), 'the extra items and the map switches are on the drawn screen only: 1024 strings are the most an app may bring');
         assert.ok(!/as now|As before/.test(JSON.stringify(app)));
         const { wireMenu } = require(path.join(APP, 'menu.js'));
         let now = 0, timers = [], replies = {}, sent = [], change = null;
@@ -1102,6 +1102,47 @@ const OFF = 'BLINKEN_AUS';
                 if (bare[i + 3] > 60) { lit++; if (X < v.box.x0 - 2.5 || X > v.box.x1 + 2.5 || Y < v.box.y0 - 2.5 || Y > v.box.y1 + 2.5) out++; }
             }
             assert.deepStrictEqual([holes, out], [0, 0], what); assert.ok(lit > 50, what);
+        }
+    });
+
+    await test('убирать карту сзади: по умолчанию выключено; у стрелок, у меток и в «Дополнительно» отдельно; за стрелкой не мигает', async () => {
+        assert.deepStrictEqual(['clear', 'blind_clear', 'extra_clear'].map((k) => appsettings.read('/x', { readFileSync: () => '{}' })[k]), [false, false, true]);
+        const set = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')).settings.filter((s) => /clear$/.test(s.key));
+        assert.deepStrictEqual(set.map((s) => [s.key, s.type, s.default]).sort(), [['blind_clear', 'bool', false], ['clear', 'bool', false], ['extra_clear', 'bool', true]]);
+        const u = (r) => [r.uniforms.u_cl, r.uniforms.u_cr, r.uniforms.u_cm];
+        const r = await rig({ blind: true, ghost: 'gray' });
+        r.light(LEFT); assert.deepStrictEqual(u(r), [0, 0, 0]);
+        await r.reload({ clear: true }); assert.deepStrictEqual(u(r), [1, 1, 0], 'the gray arrow too');
+        r.advance(330); assert.deepStrictEqual([r.seen().left].concat(u(r)), [0, 1, 1, 0], 'the dark half of the flash');
+        await r.reload({ ghost: 'off' }); assert.deepStrictEqual(u(r), [1, 0, 0], 'no other arrow: the map stays there');
+        r.light(RIGHT); assert.deepStrictEqual(u(r), [0, 1, 0]);
+        r.light(BOTH); assert.deepStrictEqual(u(r), [1, 1, 0]);
+        r.light(OFF); assert.deepStrictEqual(u(r), [0, 0, 0]);
+        await r.reload({ clear: false, blind_clear: true }); r.light(LEFT); assert.deepStrictEqual(u(r), [0, 0, 1], 'the marks on their own');
+        const sh = arrow.shader();
+        ['u_cl', 'u_cr', 'u_cm'].forEach((k) => assert.ok(sh.includes('uniform float ' + k + ';')));
+        assert.ok(sh.includes('if (gl_FragColor.a < 0.5 && cleared(p)) gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);'));
+    });
+
+    await test('убирать карту сзади: строки между стрелками, чёрное по их форме без дыр, до стрелок не доходит, сами строки прежние', () => {
+        const D = { clock: '14:46', outside: 9, range: { n: 458, unit: 'km' }, petrol: { n: 430, unit: 'km' }, electric: { n: 28, unit: 'km' }, litres: 26, average: { n: 7.2, litres: true }, hold: false };
+        for (const o of [{ top: 'time', bottom: 'petrol', fuel: true, fuel_look: 'pointer' }, { top: 'time', bottom: 'off' }, { top: 'time', bottom: 'temp', layout: 'one' }, { top: 'range', bottom: 'average', fuel: true, fuel_look: 'scale', fuel_long: 200, top_scale: 160, bottom_scale: 160, fuel_room: 'far' }]) for (const room of [undefined, 60]) for (const at of [{ dx: 0, dy: 0 }, { dx: 100, dy: -90 }]) {
+            const app = appsettings.read('/x', { readFileSync: () => JSON.stringify(o) }), v = middle.viewOf(app, D), what = JSON.stringify([o, room, at]);
+            const bare = middle.draw(app, v, at, [0, 1, 0], room), px = middle.draw(Object.assign({}, app, { clear: true }), v, at, [0, 1, 0], room), W = middle.IW, H = middle.IH, C = config.CLEAR;
+            const a = (p, x, y) => p[(y * W + x) * 4 + 3];
+            let black = 0, bad = 0, outside = 0;
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                const free = room === undefined || Math.abs(x + 0.5 - W / 2 - at.dx) <= room;
+                if (a(px, x, y) && !a(bare, x, y)) { black++; if (!free) outside++; }
+                if (a(bare, x, y) < 60) continue;
+                // everything lit has black all round it, and is as bright as before
+                for (const [i, j] of [[C - 1, 0], [1 - C, 0], [0, C - 1], [0, 1 - C], [2, 2]]) {
+                    const X = x + i, Y = y + j;
+                    if (X >= 0 && Y >= 0 && X < W && Y < H && (room === undefined || Math.abs(X + 0.5 - W / 2 - at.dx) <= room) && a(px, X, Y) !== 255) bad++;
+                }
+                const k = (y * W + x) * 4; if (Math.abs(px[k] * px[k + 3] - bare[k] * bare[k + 3]) > 300) bad++;
+            }
+            assert.deepStrictEqual([bad, outside], [0, 0], what); assert.ok(black > 500, what);
         }
     });
 
