@@ -1,7 +1,7 @@
 {
   "id": "nav_probe",
   "title": "NAV Probe",
-  "description": "A test program for the developer: checks the touchpad on top of the iDrive knob. - Draw on the knob while NAV Probe is open: the page shows the finger's trace. - Mouse: only in P, for 90 seconds the pad moves a pointer over BMW's screens and CarPlay; a tap presses, two fingers scroll. - Scroll CarPlay: only in P, first two swipes by itself, then your finger on the knob. - Search maps: only in P, each press opens a maps app in CarPlay with a search. - QR codes shows the log as codes: film the screen for one round. - iDrive Buttons Service (installed with it) adds what the car's screen program itself receives. - Switch leads to the other pages of the earlier tests.",
+  "description": "A test program for the developer: checks the touchpad on top of the iDrive knob. - Draw on the knob while NAV Probe is open: the page shows the finger's trace. - Scroll: only in P, for 90 seconds a finger on the knob scrolls BMW's menus, CarPlay's lists and the map. - Map zoom: only in P, open the map in CarPlay within 15 seconds, then seven gestures run by themselves, each with its number on the screen: note which one zooms. - CarPlay way 2: only in P, first two swipes by itself, then your finger on the knob. - Search maps: only in P, each press opens a maps app in CarPlay with a search. - QR codes shows the log as codes: film the screen for one round. - iDrive Buttons Service (installed with it) adds what the car's screen program itself receives. - Switch leads to the other pages of the earlier tests.",
   "version": "0.5.6",
   "autostart": true,
   "requires": {
@@ -137,19 +137,23 @@
       "buttons": [
         [
           "BTN_PAD",
-          "Mouse"
+          "Scroll"
+        ],
+        [
+          "BTN_ZOOM",
+          "Map zoom"
         ],
         [
           "BTN_PADCP",
-          "Scroll CarPlay"
-        ],
-        [
-          "BTN_FINDMAP",
-          "Search maps"
+          "CarPlay way 2"
         ],
         [
           "BTN_QR",
           "QR codes"
+        ],
+        [
+          "BTN_FINDMAP",
+          "Search maps"
         ],
         [
           "BTN_PADNEW",

@@ -96,7 +96,7 @@ const mainSrc = fs.readFileSync(path.join(APP_SRC, 'main.js'), 'utf8');
 assert.deepStrictEqual((mainSrc.match(/signals\.call\(\w+(\.\w+)?, ('\w+'|\w+)/g) || []).map((x) => x.split(', ')[1]).sort(), ["'StatusGraphicalContext'", "'requestGraphicalContext'", "'sendTouchEvent'", 'OPEN', 'm'], 'the calls in the code');
 assert.deepStrictEqual(Array.from(new Set(fs.readFileSync(path.join(APP_SRC, 'media.js'), 'utf8').match(/p\.call\('\w+'/g))), ["p.call('sendButtonEvent'"]);
 assert(!/executeFunction/.test(mainSrc) && !/Steuern/.test(mainSrc));
-assert(spec.screens[0].buttons.slice(0, 5).map((b) => b[0]).join() === 'BTN_PAD,BTN_PADCP,BTN_FINDMAP,BTN_QR,BTN_PADNEW', 'the ones needed first: the car shows four or five (0.5.6: the pad)');
+assert(spec.screens[0].buttons.slice(0, 5).map((b) => b[0]).join() === 'BTN_PAD,BTN_ZOOM,BTN_PADCP,BTN_QR,BTN_FINDMAP', 'the ones needed first: the car shows four or five (0.5.6: the pad)');
 assert.deepStrictEqual(mainSrc.match(/signals\.set\(\w+, '\w+'/g), ["signals.set(p, 'ccsControlTouchCCU'"], 'only touch mode of the pad is set');
 assert(spec.description.indexOf('•') < 0, 'no bullet in the Store text');
 const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["nav_probe"]))'], { cwd: ROOT, encoding: 'utf8' }));
@@ -174,9 +174,12 @@ async function padTest() {
     assert.deepStrictEqual([thin([1, 2, 3, 4, 5], 3), thin([1], 3)], [[1, 3, 5], [1]]);
     let now = 0, place = 'own', parked = true, setFails = false;
     const set = [], touch = [], log = [], flags = [], timers = [], sent = [], dots = [];
-    const { createMouse, pdu } = require(path.join(APP_SRC, 'mouse'));
-    const mouse = createMouse({ now: () => now, setTimeout: (fn) => { timers.push(fn); }, log: (l) => log.push(l), send: (b) => sent.push([b[63] >> 4, b.readUInt16BE(54), b.readUInt16BE(60)]), pointer: { show: () => dots.push('show'), move() {}, hide: () => dots.push('hide') } });
-    const mk = (x) => createPad(Object.assign({ mouse, now: () => now, setTimeout: (fn) => { timers.push(fn); }, setMode: async (v) => { set.push(v); if (setFails) throw new Error('refused'); }, touch: async (x1, y1, a) => { touch.push([x1, y1, a]); return { error: 'OK' }; },
+    const { createHand, pdu, ZOOM } = require(path.join(APP_SRC, 'hand'));
+    // what the HMI reads: the second half of each 8 bytes, 6 bytes a finger
+    const read = (b) => { const d = Buffer.concat(Array.from({ length: 12 }, (_, w) => b.slice(20 + 8 * w, 24 + 8 * w))); return Array.from({ length: d[17] & 31 }, (_, i) => [d[23 + 6 * i] >> 4, d.readUInt16BE(18 + 6 * i), d.readUInt16BE(20 + 6 * i), d[23 + 6 * i] & 15]); };
+    const hand = createHand({ now: () => now, setTimeout: (fn) => { timers.push(fn); }, log: (l) => log.push(l), send: (b) => sent.push(read(b)) });
+    const label = { show: (n) => { if (dots[dots.length - 1] !== n) dots.push(n); }, hide: () => dots.push('hide') };
+    const mk = (x) => createPad(Object.assign({ hand, label, now: () => now, setTimeout: (fn) => { timers.push(fn); }, setMode: async (v) => { set.push(v); if (setFails) throw new Error('refused'); }, touch: async (x1, y1, a) => { touch.push([x1, y1, a]); return { error: 'OK' }; },
         parked: () => parked, place: () => place, screen: () => 7, log: (l) => log.push(l), flag: (v) => flags.push(v) }, x));
     const settle = async () => { for (let i = 0; i < 40; i++) { await new Promise((r2) => setImmediate(r2)); timers.splice(0).forEach((f) => f()); } };
     const at = (x, y, m, more) => Object.assign({ statusSystemModeFrontSide: m === undefined ? 3 : m, touchCoordinatesX1FrontSide: x, touchCoordinatesY1FrontSide: y, touchCcoordinatesX2FrontSide: 0, touchCoordinatesY2FrontSide: 0, touchCoordinatesZ1FrontSide: 0 }, more);
@@ -194,29 +197,45 @@ async function padTest() {
     assert.strictEqual(p.page('en').rows[0].text, 'strokes: 2, two fingers');
     assert.deepStrictEqual([p.page('ru').last, p.page('ru').rows[2].text], ['Последнее: два пальца', 'не проверено']);
     // over BMW's screens: on without the page, BMW switches it off: asked again, at most 5 times
-    parked = false; p.startMouse(); assert.strictEqual(p.testing(), null, 'only in P'); parked = true;
-    p.startMouse(); p.show(false); place = 'bmw'; await settle();
+    parked = false; p.startScroll(); assert.strictEqual(p.testing(), null, 'only in P'); parked = true;
+    p.startScroll(); p.show(false); place = 'bmw'; await settle();
     assert.deepStrictEqual(set, [true], 'still on');
     for (let i = 0; i < 20; i++) { now += 2000; p.feed(at(0, 0, 1)); }
     await settle();
     assert.strictEqual(set.filter((v) => v).length, 6, 'the page one time, the test five: never a fight with BMW');
     assert(/BMW switched it off: 1/.test(p.page('en').rows[1].text));
-    // the mouse: a finger moves the pointer, a tap presses there, two fingers drag, every finger comes up
-    const pd = pdu(100, 200, 1); assert.deepStrictEqual([pd.length, pd.readUInt32BE(0), pd.readUInt32BE(4), pd[28], pd[53], pd.readUInt16BE(54), pd.readUInt16BE(60), pd[63]], [112, 0xB0048002, 96, 0x80, 1, 100, 200, 0x10]);
-    [100, 150, 200].forEach((x1) => { now += 40; p.feed(at(x1, 100)); }); p.feed(at(0, 0));
-    assert(mouse.at()[0] > 960 && mouse.at()[1] === 360 && !sent.length, 'moved to the right, nothing pressed: ' + mouse.at());
-    now += 40; p.feed(at(100, 100)); now += 80; p.feed(at(0, 0)); await settle();
-    assert.deepStrictEqual(sent.map((x) => x[0]), [1, 2, 2, 2, 3], 'down, there, up'); assert(sent.every((x) => x[1] === Math.round(mouse.at()[0]) && x[2] === 360));
-    sent.length = 0;
-    [100, 150, 200].forEach((y1) => { now += 40; p.feed(at(200, y1, 3, { touchCcoordinatesX2FrontSide: 300, touchCoordinatesY2FrontSide: y1 })); });
-    assert(sent[0][0] === 1 && sent[sent.length - 1][2] < 360, 'two fingers up: the finger on the screen goes up'); const held = sent.length;
-    now += 100; p.tick(); assert.strictEqual(sent.length, held + 1, 'a resting finger is repeated');
-    now += 90000; p.tick(); await settle();
-    assert.strictEqual(sent[sent.length - 1][0], 3, 'the end lifts the finger'); assert.deepStrictEqual(dots, ['show', 'hide']);
-    assert.strictEqual(p.page('en').rows[3].text, 'presses: 1, scrolls: 1');
+    // the display's touch, byte by byte; the second finger lies across two words
+    const pd = pdu([{ x: 100, y: 200, ev: 1 }]); assert.deepStrictEqual([pd.length, pd.readUInt32BE(0), pd.readUInt32BE(4), pd[28], pd[53], pd.readUInt16BE(54), pd.readUInt16BE(60), pd[62], pd[63]], [112, 0xB0048002, 96, 0x80, 1, 100, 200, 50, 0x10]);
+    assert.deepStrictEqual(read(pdu([{ x: 1000, y: 300, ev: 2 }, { x: 1300, y: 310, ev: 1, id: 1 }])), [[2, 1000, 300, 0], [1, 1300, 310, 1]]);
+    // scroll: a moving finger drags over the screen, a tap or a resting hand touches nothing, every finger comes up
+    now += 40; p.feed(at(100, 100)); now += 80; p.feed(at(104, 100)); p.feed(at(0, 0)); assert.strictEqual(sent.length, 0, 'a tap presses nothing');
+    [100, 150, 200].forEach((y1) => { now += 40; p.feed(at(200, y1)); });
+    assert.deepStrictEqual(sent, [[[1, 960, 530, 0]], [[2, 960, 440, 0]], [[2, 960, 350, 0]]], 'a finger up: from below the middle upwards');
+    now += 100; p.tick(); assert.strictEqual(sent.length, 4, 'a resting finger is repeated');
+    p.feed(at(0, 0)); assert.deepStrictEqual(sent.slice(-2), [[[3, 960, 350, 0]], []], 'up, then nobody');
+    sent.length = 0; place = 'own'; [100, 200].forEach((x1) => { now += 40; p.feed(at(x1, 100)); }); p.feed(at(0, 0)); assert.strictEqual(sent.length, 0, 'never on our own page');
+    place = 'carplay'; [100, 200].forEach((x1) => { now += 40; p.feed(at(x1, 100)); });
+    assert.deepStrictEqual(sent[0], [[1, 620, 360, 0]], 'to the right: from the left');
+    p.tick(); now += 90000; p.tick(); await settle();
+    assert.deepStrictEqual(sent.slice(-2).map((x) => x.map((f) => f[0])), [[3], []], 'the end lifts the finger');
+    assert.strictEqual(p.page('en').rows[3].text, 'BMW: 1, CarPlay: 1');
     assert.strictEqual(set[set.length - 1], false, 'off after the test'); assert.strictEqual(flags[flags.length - 1], false);
     assert.strictEqual(p.testing(), null);
-    // CarPlay: only in P; two swipes by itself, then the finger; every touch comes up again
+    // map zoom: 15 s to open the map, seven numbered gestures, every finger comes up; none outside CarPlay
+    ZOOM.forEach((z) => { let ms = 0, n = 0; while (z.at(ms) && ms < 5000) { n = Math.max(n, z.at(ms).length); ms += 20; } assert(ms < 1500 && n === (/apart|together/.test(z.name) ? 2 : 1), z.name); });
+    const zoom = async (from) => { sent.length = touch.length = dots.length = 0; now = from; p.startZoom(); for (; now < from + 50100; now += 50) { p.tick(); await new Promise((r2) => setImmediate(r2)); timers.splice(0).forEach((f) => f()); } await settle(); };
+    parked = false; p.startZoom(); assert.strictEqual(p.testing(), null); parked = true;
+    await zoom(5e5);
+    assert.deepStrictEqual(dots, ['1', '2', '3', '4', '5', '6', '7', 'hide']);
+    const ev = (k) => sent.reduce((a1, x) => a1 + x.filter((f) => f[0] === k).length, 0);
+    assert.deepStrictEqual([ev(1), ev(3)], [10, 10], 'three times two taps, two times two fingers: down as often as up');
+    const wide = sent.filter((x) => x.length === 2).map((x) => x[1][1] - x[0][1]);
+    assert.deepStrictEqual([wide[0], Math.max(...wide), wide[wide.length - 1]], [120, 480, 120], 'apart, then together');
+    assert.deepStrictEqual(touch.map((x) => x[2]).filter((x) => x === 'UNTOUCH').length, 4, 'two double touches by CarPlay\'s call'); assert.strictEqual(touch[touch.length - 1][2], 'UNTOUCH');
+    assert.strictEqual(p.page('ru').rows[4].text, 'показано 7 из 7, какой номер сработал?');
+    place = 'bmw'; await zoom(7e5); assert.deepStrictEqual([sent.length, touch.length], [0, 0]); assert(/zoom 1 skipped: not CarPlay/.test(log.join('\n')));
+    touch.length = 0;
+    // CarPlay's own call: only in P; two swipes by itself, then the finger; every touch comes up again
     parked = false; p.startCarPlay(); assert.strictEqual(p.testing(), null); assert.strictEqual(p.page('en').head, 'Only in P');
     parked = true; now = 1e6; place = 'carplay'; p.startCarPlay();
     for (; now < 1e6 + 24900; now += 50) { p.tick(); await settle(); }
@@ -321,7 +340,7 @@ async function mainTest() {
     await clicks.BTN_TNEXT();
     assert.deepStrictEqual(sent.splice(0).map((x) => [x[0].split('.').pop(), x[1], x[2]]), [['MediaPlayer', 'sendButtonEvent', { button: 'ITEM_NEXT', action: 'PRESS' }], ['MediaPlayer', 'sendButtonEvent', { button: 'ITEM_NEXT', action: 'RELEASE' }]]);
     assert(/TRACK ITEM_NEXT CarPlayMedia: sent/.test(bg.voiceEvents().join('\n')) && bg.said().some((x) => x[1] === 'Track'));
-    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_FINDMAP', 'BTN_HOLD', 'BTN_KEYS', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PAD', 'BTN_PADCP', 'BTN_PADNEW', 'BTN_PREV', 'BTN_QR', 'BTN_REC', 'BTN_SHOW', 'BTN_SIZE', 'BTN_TNEXT', 'BTN_TPREV', 'BTN_VOICE']);
+    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_FINDMAP', 'BTN_HOLD', 'BTN_KEYS', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PAD', 'BTN_PADCP', 'BTN_PADNEW', 'BTN_PREV', 'BTN_QR', 'BTN_REC', 'BTN_SHOW', 'BTN_SIZE', 'BTN_TNEXT', 'BTN_TPREV', 'BTN_VOICE', 'BTN_ZOOM']);
     assert.strictEqual(sent.length, 0, 'nothing sent before the button');
     await clicks.BTN_OPEN();
     assert.deepStrictEqual(sent, [[CP, 'requestProjectedScreen', { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0, url: '' }]], 'one request, the catalog\'s arguments');

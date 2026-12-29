@@ -31,8 +31,8 @@
  *   - Since 0.5.3: Open CarPlay is the first button (the car shows only the first few) and opens its own page: every press
  *     with its time, url and answer in large letters, and the next url, for one photo.
  *   - Since 0.5.6, Sensor (the first page): the touchpad on top of the knob (pad.js): the finger's trace on this page, over
- *     BMW's screens and CarPlay; in P the pad as a mouse (mouse.js: a pointer over the screen, touches to the HMI), a
- *     finger on CarPlay's screen, and Search maps: requestProjectedScreen with a search in the url (FIND), one a press.
+ *     BMW's screens and CarPlay; in P Scroll and Map zoom (hand.js: a finger, or made-up gestures, sent to the HMI
+ *     as the display's own touches), CarPlay way 2 (a finger by CarPlay's own call), and Search maps: requestProjectedScreen with a search in the url (FIND), one a press.
  *     Writes touch mode of the controller, off again after.
  *   - Interfaces, Details, Types: what the head unit's SOME/IP catalog (/etc/oap/someip/someip-interfaces.json) has
  *     about the buttons, CarPlay and the HMI's screens and applications (finder.js).
@@ -51,7 +51,7 @@ const { createButtons } = require('./buttons');
 const { createScreens } = require('./screens');
 const { createMedia } = require('./media');
 const { createPad } = require('./pad');
-const { createMouse, pointer, sender, SIZE } = require('./mouse');
+const { createHand, label, sender, SIZE } = require('./hand');
 const { RenderClient } = require('./kit/renderd');
 const { Recorder } = require('./kit/record');
 const Car = require('./kit/car');
@@ -291,13 +291,13 @@ function background(bg) {
     // this page's own number, known from a press on it (isVisible alone was wrong at times, 2026-12-23)
     const inFront = () => isOwn() && (!ownScreen || front() === ownScreen);
     const padLog = (l) => push(wrap(stamp(new Date()) + ' ' + l));
-    const dot = new Recorder(SIZE, SIZE);
-    const drawDot = () => { const c = SIZE / 2; return dot.reset().clear([0, 0, 0, 0]).circle(c, c, 20, '#0b0d13').circle(c, c, 16, '#ffffff').circle(c, c, 7, '#45b8e2'); };
+    const sign = new Recorder(SIZE, SIZE);
+    const drawStep = (n) => { const c = SIZE / 2; return sign.reset().clear([0, 0, 0, 0]).circle(c, c, c - 2, '#0b0d13').circle(c, c, c - 6, '#1c69d4').text(n, c, c + 21, 60, '#ffffff', { font: 'bold', align: 'center', literal: true }); };
     const udp = sender(padLog);
     const clock = () => { const h = process.hrtime(); return h[0] * 1000 + h[1] / 1e6; };
-    const mouse = createMouse({ now: clock, send: udp.send, log: padLog, setTimeout, pointer: pointer(() => new RenderClient('nav_probe_pointer', log), drawDot) });
+    const hand = createHand({ now: clock, send: udp.send, log: padLog, setTimeout });
     const pad = createPad({
-        now: clock, setTimeout, mouse,
+        now: clock, setTimeout, hand, label: label(() => new RenderClient('nav_probe_step', log), drawStep),
         setMode: (on) => proxyOf(CCU, '1').then((p) => bg.signals.set(p, 'ccsControlTouchCCU', {
             aliveControlTouchZBEFrontSide: alive = (alive + 1) % 15, controlTouchActiveFrontSide: on ? 'TOUCH_AKTIV' : 'TOUCH_NICHT_AKTIV', controlIcon: 15 }, 3000)),
         touch: (x, y, action) => player('CarPlayMedia').then((p) => bg.signals.call(p, 'sendTouchEvent', { x, y, action }, 1500)),
@@ -374,7 +374,7 @@ function background(bg) {
         },
         padEvents: () => {
             let keep = false;
-            return events.filter((l) => (/^  /.test(l) ? keep : (keep = /(^====|^----|^no | PAD | MOUSE | OPEN |^OPEN |HMI\.currentGraphicalContext)/.test(l)))).slice(-260);
+            return events.filter((l) => (/^  /.test(l) ? keep : (keep = /(^====|^----|^no | PAD | HAND | OPEN |^OPEN |HMI\.currentGraphicalContext)/.test(l)))).slice(-260);
         },
         // the latest value of each field on top, then the changes, newest first
         live: () => {
@@ -439,8 +439,9 @@ mgu.run({
                 if (pts.length) { const e = at(pts[pts.length - 1]); cv.circle(e[0], e[1], 9, c); }
             });
             p.rows.forEach((x, i) => {
-                cv.text(x.name, 460, 146 + i * 68, 30, th.text, { font: 'bold', literal: true });
-                cv.text(x.text, 460, 174 + i * 68, 24, x.good ? th.accent : th.dim, { literal: true });
+                const x0 = 460 + Math.floor(i / 3) * 520, y = 156 + i % 3 * 100;
+                cv.text(x.name, x0, y, 30, th.text, { font: 'bold', literal: true });
+                cv.text(x.text, x0, y + 34, 26, x.good ? th.accent : th.dim, { literal: true });
             });
             if (p.last) cv.text(p.last, 460, 482, 30, th.accent, { font: 'bold', literal: true });
         }
@@ -534,7 +535,8 @@ mgu.run({
         ui.onClick('BTN_TPREV', track(bgx.media.prev));
         // 0.5.6: the pad: touch mode while its page is in front, and through a test wherever the person goes
         const onPad = (fn) => () => { bgx.pressedHere(); padView = true; voiceView = false; openView = false; auto = false; go(); return Promise.resolve(fn()).then(go); };
-        ui.onClick('BTN_PAD', onPad(bgx.pad.startMouse));
+        ui.onClick('BTN_PAD', onPad(bgx.pad.startScroll));
+        ui.onClick('BTN_ZOOM', onPad(bgx.pad.startZoom));
         ui.onClick('BTN_FINDMAP', () => {
             bgx.pressedHere(); padView = false; voiceView = false; openView = true; finding = true; m = SCREENS_VIEW; auto = false; go();
             const at = new Date().toTimeString().slice(0, 8);

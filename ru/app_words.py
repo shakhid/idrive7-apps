@@ -277,13 +277,14 @@ CARPLAY_TURN = {
 
 NAV_PROBE = {
     'NAV Probe': 'NAV Probe',
-    "A test program for the developer: checks the touchpad on top of the iDrive knob. - Draw on the knob while NAV Probe is open: the page shows the finger's trace. - Mouse: only in P, for 90 seconds the pad moves a pointer over BMW's screens and CarPlay; a tap presses, two fingers scroll. - Scroll CarPlay: only in P, first two swipes by itself, then your finger on the knob. - Search maps: only in P, each press opens a maps app in CarPlay with a search. - QR codes shows the log as codes: film the screen for one round. - iDrive Buttons Service (installed with it) adds what the car's screen program itself receives. - Switch leads to the other pages of the earlier tests.": "Тестовая программа для разработчика: проверяет сенсор на шайбе iDrive. - Рисуйте на шайбе, пока NAV Probe открыта: на странице виден след пальца. - Мышка: только в P, 90 секунд сенсор двигает указатель поверх экранов BMW и CarPlay; касание нажимает, два пальца листают. - Листать CarPlay: только в P, сначала два движения сам, потом ваш палец на шайбе. - Поиск в картах: только в P, каждое нажатие открывает карты в CarPlay с поиском. - QR-коды показывают журнал кодами: снимите экран на один круг. - iDrive Buttons Service (ставится вместе) добавляет то, что получает сама программа экрана машины. - «Переключить» ведёт к страницам прежних проверок.",
+    "A test program for the developer: checks the touchpad on top of the iDrive knob. - Draw on the knob while NAV Probe is open: the page shows the finger's trace. - Scroll: only in P, for 90 seconds a finger on the knob scrolls BMW's menus, CarPlay's lists and the map. - Map zoom: only in P, open the map in CarPlay within 15 seconds, then seven gestures run by themselves, each with its number on the screen: note which one zooms. - CarPlay way 2: only in P, first two swipes by itself, then your finger on the knob. - Search maps: only in P, each press opens a maps app in CarPlay with a search. - QR codes shows the log as codes: film the screen for one round. - iDrive Buttons Service (installed with it) adds what the car's screen program itself receives. - Switch leads to the other pages of the earlier tests.": "Тестовая программа для разработчика: проверяет сенсор на шайбе iDrive. - Рисуйте на шайбе, пока NAV Probe открыта: на странице виден след пальца. - Листать: только в P, 90 секунд палец на шайбе листает меню BMW, списки CarPlay и карту. - Масштаб карты: только в P, за 15 секунд откройте карту в CarPlay, потом семь жестов идут сами, на экране номер каждого: запомните, какой меняет масштаб. - CarPlay, способ 2: только в P, сначала два движения сам, потом ваш палец на шайбе. - Поиск в картах: только в P, каждое нажатие открывает карты в CarPlay с поиском. - QR-коды показывают журнал кодами: снимите экран на один круг. - iDrive Buttons Service (ставится вместе) добавляет то, что получает сама программа экрана машины. - «Переключить» ведёт к страницам прежних проверок.",
     'Sensor': 'Сенсор',
-    'Mouse': 'Мышка',
+    'Scroll': 'Листать',
+    'Map zoom': 'Масштаб карты',
+    'CarPlay way 2': 'CarPlay, способ 2',
     'Search maps': 'Поиск в картах',
     'Search maps: after each press look whether the search opened': 'После каждого нажатия смотрите, открылся ли поиск',
     'Only in P': 'Только в P',
-    'Scroll CarPlay': 'Листать CarPlay',
     'Clear': 'Очистить',
     'Next track': 'Следующий трек',
     'Previous track': 'Предыдущий трек',
