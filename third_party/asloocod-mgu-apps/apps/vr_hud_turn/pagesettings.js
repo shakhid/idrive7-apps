@@ -18,7 +18,7 @@ const SECTIONS = [
         sub: (p) => (p.get('blind') ? p.name('blind_look').toLowerCase() : tr('off', 'выключена')) },
     { id: 'extra', name: () => tr('Extra', 'Дополнительно'), keys: ['extra_on', 'extra_1', 'extra_2', 'extra_3', 'extra_4', 'extra_when', 'extra_layout', 'extra_marks', 'extra_room'],
         sub: (p) => { const n = extras.on(p.app()).length; return !p.get('extra_on') ? tr('off', 'выключено') : n ? tr(n + ' of 3', n + ' из 3') : tr('nothing chosen', 'ничего не выбрано'); } },
-    { id: 'extra_look', name: () => tr('Extra: size and place', 'Дополнительно: вид'), keys: ['extra_scale', 'extra_mark_scale', 'extra_brightness', 'extra_word_brightness', 'extra_color', 'extra_up', 'extra_shift', 'extra_clear'], sub: () => tr('size, colour, place', 'размер, цвет, место') },
+    { id: 'extra_look', name: () => tr('Extra: size and place', 'Дополнительно: вид'), keys: ['extra_scale', 'extra_mark_scale', 'extra_brightness', 'extra_word_brightness', 'extra_icon_brightness', 'extra_color', 'extra_up', 'extra_shift', 'extra_clear'], sub: () => tr('size, colour, place', 'размер, цвет, место') },
     { id: 'log', name: () => tr('Log', 'Лог'), keys: [], sub: () => tr('recording, to your phone', 'запись, на телефон') },
     { id: 'about', name: () => tr('Language and version', 'Язык и версия'), keys: ['language', '*version', '*link', '*reset'], sub: (p) => p.name('language') + tr(', reset', ', сброс') },
 ];

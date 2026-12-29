@@ -165,10 +165,10 @@ function extra(cv, p) {
         textColors(cv, p, 'extra_color', 169, on);
     });
     rule(cv, 224);
-    const words = p.get('extra_marks') === 'words';
+    const marks = p.get('extra_marks'), words = marks === 'words', plain = marks === 'none';
     column(cv, p, C1, 234, 55, ['extra_layout', 'extra_marks', 'extra_scale', 'extra_up', 'extra_shift'], { extra_scale: tr('Size of values', 'Размер значений') });
-    column(cv, p, C2, 234, 55, ['extra_room', 'extra_mark_scale'].concat(words ? 'extra_word_brightness' : [], 'extra_brightness', 'extra_clear'),
-        { extra_room: tr('Distance', 'Расстояние'), extra_brightness: words ? tr('Value brightness', 'Яркость значений') : p.label('extra_brightness'), extra_mark_scale: words ? tr('Size of words', 'Размер подписей') : tr('Size of icons', 'Размер значков') });
+    column(cv, p, C2, 234, 55, ['extra_room', 'extra_mark_scale'].concat(plain ? [] : words ? 'extra_word_brightness' : 'extra_icon_brightness', 'extra_brightness', 'extra_clear'),
+        { extra_room: tr('Distance', 'Расстояние'), extra_brightness: plain ? p.label('extra_brightness') : tr('Value brightness', 'Яркость значений'), extra_mark_scale: words ? tr('Size of words', 'Размер подписей') : tr('Size of icons', 'Размер значков') });
 }
 
 module.exports = { extra, arrows, middle, fuel, blind, COLORS, TEXT_COLORS };

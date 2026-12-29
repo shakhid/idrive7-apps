@@ -83,6 +83,7 @@ const KEYS = {
     extra_mark_scale: [isInt(50, 200), 100],    // %, the icons or the words
     extra_brightness: [isInt(10, 100), 100],    // %
     extra_word_brightness: [isInt(10, 100), 75],    // % of that, the words
+    extra_icon_brightness: [isInt(10, 100), 100],   // % of that, the icons
     extra_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0, 'white'],
 };
 

@@ -41,6 +41,7 @@ VR_HUD_TURN = {
     'Light blue': 'Голубой',
     'Brightness, %': 'Яркость, %',
     'Word brightness, %': 'Яркость подписей, %',
+    'Icon brightness, %': 'Яркость значков, %',
     'Top row': 'Верхняя строка',
     'Bottom row': 'Нижняя строка',
     'Time': 'Время',

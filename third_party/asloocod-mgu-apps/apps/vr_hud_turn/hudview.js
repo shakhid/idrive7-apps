@@ -207,22 +207,22 @@ Object.keys(extras.SHAPES).forEach((id) => { EXTRA[id] = (cv, u, c, dark) => ext
 /* t's (0, 0) is the group's middle; dark: what is behind it */
 function group(cv, t, app, view, dark, arrows) {
     const k = app.extra_brightness / 100, rgb = app.extra_color === 'arrows' ? arrows : TEXT[app.extra_color] || config.COLORS[app.extra_color] || TEXT.white;
-    const col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) }, ice = mix(ICE, k), S = view.S;
+    const col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) }, ice = mix(ICE, k), S = view.S, pk = k * extras.iconPaleOf(app), lit = mix(rgb, pk);
     view.parts.forEach((p) => {
-        const low = p.level <= fuel.LOW ? col.red : col.text;
+        const low = p.level <= fuel.LOW ? mix(RED, pk) : lit;
         if (p.text) put(cv, t, p.text, p.tx, p.mid + S * layout.CAP / 2, S, p.cold ? ice : col.text, 'left', 'bold');
         if (p.word) put(cv, t, p.word, p.wx, p.wy, p.ws, mix(rgb, k * extras.paleOf(app)), 'left', 'regular');
         if (p.gauge) drawGauge(cv, at(t, p.x, p.mid - p.ih / 2, p.k), app, p.gauge, p.level, col);
         else if (p.id === 'hold') {
-            const r = layout.ringR(p.u), x = p.x + p.iw / 2, w = Math.max(1.8, r * 0.17), c = mix(HOLD, k);
+            const r = layout.ringR(p.u), x = p.x + p.iw / 2, w = Math.max(1.8, r * 0.17), c = mix(HOLD, pk);
             cv.arc(t.x + x * t.k, t.y + p.mid * t.k, (r - w) * t.k, r * t.k, 0, 360, c);
             put(cv, t, 'A', x, p.mid + r * 1.3 * layout.CAP / 2, r * 1.3, c, 'center', 'bold');
         } else if (p.text && !p.iw) return;
-        else if (p.cold) flake(cv, t, p.x + p.iw / 2, p.mid, layout.flakeR(p.u), ice);
-        else if (p.id === 'average') average(cv, t, p.x + p.iw / 2, p.mid, p.u, col.text);
-        else if (p.id === 'gauge' || p.id === 'litres') sign(cv, t, 'petrol', p.x, p.mid, p.ih, col.text, low, p.level);
-        else if (layout.ICONS[p.id]) sign(cv, t, p.id, p.x, p.mid, p.ih, col.text, col.text, null);
-        else if (EXTRA[p.id]) EXTRA[p.id](cv, at(t, p.x, p.mid - p.ih / 2, p.ih), col.text, dark, p.level);
+        else if (p.cold) flake(cv, t, p.x + p.iw / 2, p.mid, layout.flakeR(p.u), mix(ICE, pk));
+        else if (p.id === 'average') average(cv, t, p.x + p.iw / 2, p.mid, p.u, lit);
+        else if (p.id === 'gauge' || p.id === 'litres') sign(cv, t, 'petrol', p.x, p.mid, p.ih, lit, low, p.level);
+        else if (layout.ICONS[p.id]) sign(cv, t, p.id, p.x, p.mid, p.ih, lit, lit, null);
+        else if (EXTRA[p.id]) EXTRA[p.id](cv, at(t, p.x, p.mid - p.ih / 2, p.ih), lit, dark, p.level);
     });
 }
 /* the glass: a dark sky and a road */

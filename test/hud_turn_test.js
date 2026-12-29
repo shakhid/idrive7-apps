@@ -1125,6 +1125,19 @@ const OFF = 'BLINKEN_AUS';
         }));
     });
 
+    await test('дополнительно: своя яркость у подписей (75 %) и у значков (100 %, как было); значения она не трогает', () => {
+        const D = Object.assign({}, ALL, { outside: 2, hold: true });
+        const top = (o, x0, x1, y0, y1) => { const a = extraApp(Object.assign({ extra_1: 'cabin', extra_scale: 200, extra_mark_scale: 200, extra_clear: false }, o)), v = extras.viewOf(a, D), px = extradraw.draw(a, v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3]), p = v.parts[0]; let m = 0;
+            const r = [x0(p), x1(p), y0(p), y1(p)]; for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) { const X = x + 0.5 - v.w / 2, Y = y + 0.5 - v.h / 2; if (X >= r[0] && X <= r[1] && Y >= r[2] && Y <= r[3]) m = Math.max(m, px[(y * v.w + x) * 4 + 1]); } return m; };
+        const all = [() => -1e3, () => 1e3], icon = (o) => top(o, (p) => p.x - 1, (p) => p.x + p.iw + 1, ...all), value = (o) => top(o, (p) => p.tx, (p) => p.tx + p.tw, () => -1e3, (p) => p.mid + 10);
+        const word = (o) => top(Object.assign({ extra_marks: 'words' }, o), ...all, (p) => p.wy - 6, () => 1e3), near = (a, b) => assert.ok(Math.abs(a - b) <= 2, a + ' ' + b);
+        assert.deepStrictEqual([read({}).extra_word_brightness, read({}).extra_icon_brightness], [75, 100]);
+        near(icon({}), 255); near(icon({ extra_icon_brightness: 60 }), 153); near(value({ extra_icon_brightness: 60 }), 255); near(icon({ extra_icon_brightness: 75, extra_brightness: 90 }), 172);
+        near(word({}), 191); near(word({ extra_word_brightness: 100 }), 255); near(word({ extra_icon_brightness: 50 }), 191); near(value({ extra_marks: 'words', extra_word_brightness: 40 }), 255);
+        // без значков знак сам и есть значение: яркость значков его не трогает
+        near(icon({ extra_1: 'frost', extra_marks: 'words', extra_icon_brightness: 50 }), icon({ extra_1: 'frost' })); assert.ok(icon({ extra_1: 'frost', extra_icon_brightness: 50 }) < 130);
+    });
+
     await test('дополнительно: четыре расстояния между ними, каждое шире прежнего; подпись всегда ближе к своему значению, соседние не сливаются', () => {
         const sets = [['cabin', 'temp', 'soc'], ['electric', 'average', 'hold'], ['range', 'hold', 'gauge'], ['litres', 'frost', 'petrol']], D = Object.assign({}, ALL, { outside: 2, hold: true });
         assert.strictEqual(read({}).extra_room, 'near');
