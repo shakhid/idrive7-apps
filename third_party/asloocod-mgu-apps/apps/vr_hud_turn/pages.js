@@ -19,6 +19,7 @@ const SHORT = {
     text_level: { above: () => tr('Just above top', 'Чуть выше верхней'), time: () => tr('Top row', 'Верхней строки'), below: () => tr('Just below top', 'Чуть ниже верхней'),
         both: () => tr('Middle of both', 'Середины строк'), bottom: () => tr('Bottom row', 'Нижней строки'), under: () => tr('Just below bottom', 'Чуть ниже нижней') },
     middle_when: { turn: () => tr('While flashing', 'При мигании') },
+    extra_when: { turn: () => tr('While flashing', 'При мигании') },
     layout: { two: () => tr('One under other', 'Одна под другой') },
 };
 

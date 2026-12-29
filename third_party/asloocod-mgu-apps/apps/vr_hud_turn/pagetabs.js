@@ -150,7 +150,10 @@ const SHORT = { cabin: ['Cabin', 'Салон'], temp: ['Outside', 'Снаруж�
 function extra(cv, p) {
     picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Extra', 'Дополнительно'));
-    corner(cv, p, 'extra_on', tr('Show it', 'Показывать'));
+    D.text(cv, tr('Show it', 'Показывать'), 1262, 86, 24, C.dim, { a: 'right' });
+    pale(cv, p, 'extra_when', (on) => pick(cv, p, 'extra_when', 1276, 56, FW, on));
+    D.toggle(cv, 1494, 62, !!p.get('extra_on'));
+    cv.target(1486, 54, 80, 50, () => p.flip('extra_on'), 'extra_on', 6);
     ['extra_1', 'extra_2', 'extra_3', 'extra_4'].forEach((key, i) => pale(cv, p, key, (on) => {
         const x = C1 + i * 219;
         const short = SHORT[p.get(key)];
@@ -164,8 +167,8 @@ function extra(cv, p) {
     rule(cv, 224);
     const words = p.get('extra_marks') === 'words';
     column(cv, p, C1, 234, 55, ['extra_layout', 'extra_marks', 'extra_scale', 'extra_up', 'extra_shift'], { extra_scale: tr('Size of values', 'Размер значений') });
-    column(cv, p, C2, 234, 55, ['extra_when', 'extra_room', 'extra_mark_scale', 'extra_brightness', 'extra_clear'],
-        { extra_room: tr('Distance', 'Расстояние'), extra_mark_scale: words ? tr('Size of words', 'Размер подписей') : tr('Size of icons', 'Размер значков') });
+    column(cv, p, C2, 234, 55, ['extra_room', 'extra_mark_scale'].concat(words ? 'extra_word_brightness' : [], 'extra_brightness', 'extra_clear'),
+        { extra_room: tr('Distance', 'Расстояние'), extra_brightness: words ? tr('Value brightness', 'Яркость значений') : p.label('extra_brightness'), extra_mark_scale: words ? tr('Size of words', 'Размер подписей') : tr('Size of icons', 'Размер значков') });
 }
 
 module.exports = { extra, arrows, middle, fuel, blind, COLORS, TEXT_COLORS };

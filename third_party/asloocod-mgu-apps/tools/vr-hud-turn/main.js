@@ -135,7 +135,7 @@ async function run(deps) {
         const view = ids.length && now ? extras.viewOf(app, middleData(t)) : null;
         if (view) {
             const arrows = config.baseColor(cfg, app);
-            const key = JSON.stringify([view.S, view.M, view.parts.map((p) => [p.id, p.text, p.cold, p.level, p.x, p.mid, p.word]), app.extra_color, app.extra_brightness, app.extra_clear, app.fuel_look, app.fuel_long, app.fuel_thick, arrows]);
+            const key = JSON.stringify([view.S, view.M, view.parts.map((p) => [p.id, p.text, p.cold, p.level, p.x, p.mid, p.word]), app.extra_color, app.extra_brightness, app.extra_word_brightness, app.extra_clear, app.fuel_look, app.fuel_long, app.fuel_thick, arrows]);
             hud.setExtra({ cx: view.cx, cy: view.cy, w: view.w, h: view.h, key, draw: (w, h, at) => extradraw.draw(app, view, w, h, at, arrows) });
         } else hud.setExtra(null, !ids.length);
         const text = view ? view.parts.map((p) => p.id).join(' ') + ' at ' + view.cx + ',' + view.cy : 'nothing';

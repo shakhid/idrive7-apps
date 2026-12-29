@@ -6,7 +6,7 @@
  */
 const { palette, paint } = require('./middle');
 const { CAP, ICONS: SIGNS, tankPump, flakeR, ringR, clamp01 } = require('./layout');
-const { CABIN, ICONS, PALE } = require('./extras');
+const { CABIN, ICONS, paleOf } = require('./extras');
 const fuel = require('./fuel');
 
 function putRing(px, cx, cy, r0, r1, rgb) {
@@ -71,7 +71,7 @@ function draw(app, view, w, h, at, arrows) {
         const x = cx + p.x, mid = cy + p.mid, y = mid - p.ih / 2, main = p.cold ? col.ice : col.text, low = p.level <= fuel.LOW ? col.red : col.text;
         const icon = (name, rgb, draw1) => stamp(px, next, name, x, y, p.iw, p.ih, rgb, draw1), W1 = [1, 1, 1];
         if (p.text) paint.putText(px, p.text, cx + p.tx, Math.round(mid + S * CAP / 2), S, main, 'bold');
-        if (p.word) paint.putText(px, p.word, cx + p.wx, Math.round(cy + p.wy), p.ws, col.text.map((v) => v * PALE), 'regular');
+        if (p.word) paint.putText(px, p.word, cx + p.wx, Math.round(cy + p.wy), p.ws, col.text.map((v) => v * paleOf(app)), 'regular');
         if (p.text && !p.iw) return;
         if (p.gauge) {
             const g = p.gauge, k = p.k;

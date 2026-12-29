@@ -40,6 +40,7 @@ VR_HUD_TURN = {
     'Orange': 'Оранжевый',
     'Light blue': 'Голубой',
     'Brightness, %': 'Яркость, %',
+    'Word brightness, %': 'Яркость подписей, %',
     'Top row': 'Верхняя строка',
     'Bottom row': 'Нижняя строка',
     'Time': 'Время',

@@ -91,7 +91,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         const { SECTIONS } = require(path.join(S, 'pagesettings'));
         assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').sort(), spec.settings.filter((s) => !s.hidden && s.key !== 'lang').map((s) => s.key).sort());
         const on = new Set();
-        [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'bare' }, { blind_place: 'free' }].forEach((c) => {
+        [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'bare' }, { blind_place: 'free' }, { extra_marks: 'words' }].forEach((c) => {
             const r = make(c); r.screen.show();
             ['arrows', 'middle', 'fuel', 'blind', 'extra'].forEach((tab) => r.go(tab).forEach((k) => on.add(k)));
             r.screen.hide();

@@ -211,7 +211,7 @@ function group(cv, t, app, view, dark, arrows) {
     view.parts.forEach((p) => {
         const low = p.level <= fuel.LOW ? col.red : col.text;
         if (p.text) put(cv, t, p.text, p.tx, p.mid + S * layout.CAP / 2, S, p.cold ? ice : col.text, 'left', 'bold');
-        if (p.word) put(cv, t, p.word, p.wx, p.wy, p.ws, mix(rgb, k * extras.PALE), 'left', 'regular');
+        if (p.word) put(cv, t, p.word, p.wx, p.wy, p.ws, mix(rgb, k * extras.paleOf(app)), 'left', 'regular');
         if (p.gauge) drawGauge(cv, at(t, p.x, p.mid - p.ih / 2, p.k), app, p.gauge, p.level, col);
         else if (p.id === 'hold') {
             const r = layout.ringR(p.u), x = p.x + p.iw / 2, w = Math.max(1.8, r * 0.17), c = mix(HOLD, k);
