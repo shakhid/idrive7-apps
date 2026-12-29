@@ -139,7 +139,7 @@ function blind(cv, p) {
         hud.mark(cv, { x: 0, y: 0, k: 1 }, cx + 40, cy, m[1], m[2], m[0], hud.AMBER);
     })));
     const free = p.get('blind_place') === 'free';
-    column(cv, p, C1, 274, 58, ['blind_place'].concat(free ? ['blind_high', 'blind_side'] : ['blind_up', 'blind_shift']));
+    column(cv, p, C1, 274, 58, ['blind_place'].concat(free ? ['blind_high', 'blind_side'] : ['blind_up', 'blind_shift'], 'blind_alert'));
     column(cv, p, C2, 274, 58, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness', 'blind_clear']);
 }
 

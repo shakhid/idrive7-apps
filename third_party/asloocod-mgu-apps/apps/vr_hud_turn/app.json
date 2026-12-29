@@ -1758,6 +1758,27 @@
       }
     },
     {
+      "key": "blind_alert",
+      "label": "On danger",
+      "type": "choice",
+      "default": "flash",
+      "options": [
+        [
+          "flash",
+          "Flashes"
+        ],
+        [
+          "red",
+          "Turns red"
+        ]
+      ],
+      "when": {
+        "blind": [
+          true
+        ]
+      }
+    },
+    {
       "key": "blind_clear",
       "label": "Clear the map behind",
       "type": "bool",

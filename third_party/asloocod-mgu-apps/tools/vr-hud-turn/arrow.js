@@ -5,7 +5,7 @@
  * draws both arrows in the colour u_gr / u_gg / u_gb where they are not lit (gray or white, while a turn signal is on), u_y / u_margin /
  * u_cx / u_size place them (px), u_r / u_g / u_b colour them (0-1, the brightness in them), so place and colour change
  * without a new layer. Everything else is transparent (black, which a HUD
- * shows as nothing). The blind spot marks: u_ml / u_mr (0 none, 1 amber, 2 red) at u_mxl / u_mxr, u_my, u_mw wide and
+ * shows as nothing). The blind spot marks: u_ml / u_mr (0 none, 1 amber, 2 red, 3 the dark half of a flash: only the black of u_cm) at u_mxl / u_mxr, u_my, u_mw wide and
  * u_mh high, a car from above (u_mt 2, config.js CAR), a triangle (1) or a bar with round ends (0), u_mk their brightness; an arrow over a mark covers it. u_cl / u_cr / u_cm (0 or 1): opaque black CLEAR px round the left and the right arrow, lit or not, and round
  * the marks that are lit: nothing of its own on the glass, but a map of another app is not seen there. hit() is the shader's test in JavaScript, for the tests; round(x) is floor(x + 0.5) in both.
  *
@@ -138,7 +138,7 @@ function shader() {
         '    float level = 0.0;',
         '    if (u_ml > 0.5 && mark(vec2(p.x - u_mxl, p.y - u_my))) level = u_ml;',
         '    if (u_mr > 0.5 && mark(vec2(p.x - u_mxr, p.y - u_my))) level = u_mr;',
-        '    if (level < 0.5) return vec4(0.0);',
+        '    if (level < 0.5 || level > 2.5) return vec4(0.0);',
         '    return vec4((level > 1.5 ? vec3(' + MARK_RED.map(f).join(', ') + ') : vec3(' + MARK_AMBER.map(f).join(', ') + ')) * u_mk, 1.0);',
         '}',
         '/* how far p is from the line a - b, from the triangle, from a box round c with the half sides h */',

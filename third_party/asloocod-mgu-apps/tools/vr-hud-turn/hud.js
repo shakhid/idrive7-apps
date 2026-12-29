@@ -126,7 +126,7 @@ function createHud(client, fragmentShader, log, opts) {
             ghostRgb = c ? [c[0], c[1], c[2]] : null;
             sendGeometry();
         },
-        /* the blind spot marks: place (config.js marksPlace), left / right 0 none, 1 amber, 2 red, brightness 0-1, clear: no map round them */
+        /* the blind spot marks: place (config.js marksPlace), left / right 0 none, 1 amber, 2 red, 3 dark (flashing), brightness 0-1, clear: no map round them */
         setMarks(place, left, right, brightness, clear) {
             marks = { u_mxl: place.xl, u_mxr: place.xr, u_my: place.y, u_mw: place.w, u_mh: place.h, u_mt: place.shape, u_mk: brightness, u_ml: left, u_mr: right, u_cm: clear ? 1 : 0 };
             sendGeometry();

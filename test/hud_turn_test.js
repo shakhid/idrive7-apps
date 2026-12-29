@@ -352,7 +352,7 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(menus.map((s) => [s.name, s.title, s.credits !== false]), [['MENU', 'HUD Signals', true], ['ARROWS', 'Arrows', false], ['BLIND', 'Blind spot', false], ['MIDDLE', 'Between the arrows', false], ['FUEL', 'Fuel', false], ['LOG', 'Log', false]]);
         const names = list.filter((x) => Array.isArray(x)).map((x) => x[1]);
         assert.strictEqual(new Set(names).size, names.length, 'no name twice: the kit finds a row by its name');
-        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^extra_|clear$/.test(k)).sort(), 'the extra items and the map switches are on the drawn screen only: 1024 strings are the most an app may bring');
+        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^extra_|clear$|^blind_alert$/.test(k)).sort(), 'the extra items and the map switches are on the drawn screen only: 1024 strings are the most an app may bring');
         assert.ok(!/as now|As before/.test(JSON.stringify(app)));
         const { wireMenu } = require(path.join(APP, 'menu.js'));
         let now = 0, timers = [], replies = {}, sent = [], change = null;
@@ -406,7 +406,7 @@ const OFF = 'BLINKEN_AUS';
     /* the service with mirror lamps that answer `lamps.v`; go(ms): the clock with the readings between */
     const mirrors = async (app, v) => {
         const lamps = { v, asked: 0 };
-        const r = await rig(Object.assign(appsettings.read('/x', { readFileSync: () => '{}' }), app), (ecu, did) => { assert.deepStrictEqual([ecu, did], [0x40, 0xD347]); lamps.asked++; return Promise.resolve(lamps.v); });
+        const r = await rig(Object.assign(appsettings.read('/x', { readFileSync: () => JSON.stringify({ blind_alert: 'red' }) }), app), (ecu, did) => { assert.deepStrictEqual([ecu, did], [0x40, 0xD347]); lamps.asked++; return Promise.resolve(lamps.v); });
         const go = async (ms) => { for (let i = 0; i < ms; i += 100) { r.advance(100); await tick(); } };
         const marks = () => [r.uniforms.u_ml, r.uniforms.u_mr, r.seen().visible];
         const speed = (kmh) => r.svc.onSpeed({ speedVehicleCentreOfGravity: kmh * 64 });
@@ -1103,6 +1103,22 @@ const OFF = 'BLINKEN_AUS';
             }
             assert.deepStrictEqual([holes, out], [0, 0], what); assert.ok(lit > 50, what);
         }
+    });
+
+    await test('слепая зона: в сторону поворотника метка мигает тем же жёлтым, карта за ней убрана всё время; красный на выбор', async () => {
+        assert.strictEqual(appsettings.read('/x', { readFileSync: () => '{}' }).blind_alert, 'flash');
+        const r = await mirrors({ blind_alert: 'flash', blind_clear: true }, { data: [1, 1] });
+        r.speed(60); await r.go(1000);
+        assert.deepStrictEqual(r.marks(), [1, 1, 1], 'a car on both sides: steady');
+        r.light(LEFT); assert.deepStrictEqual(r.marks(), [1, 1, 1], 'begins with the lit half');
+        const seen = []; for (let i = 0; i < 8; i++) { r.advance(100); seen.push(r.uniforms.u_ml); assert.deepStrictEqual([r.uniforms.u_mr, r.uniforms.u_cm, r.seen().visible], [1, 1, 1]); }
+        assert.deepStrictEqual(seen, [1, 3, 3, 1, 1, 3, 3, 1]);
+        r.light(OFF); assert.deepStrictEqual(r.marks(), [1, 1, 1]);
+        r.lamps.v = { data: [0, 2] }; await r.go(1000);
+        const right = new Set(); for (let i = 0; i < 8; i++) { await r.go(100); right.add(r.uniforms.u_mr); }
+        assert.deepStrictEqual([Array.from(right).sort(), r.uniforms.u_ml], [[1, 3], 0], 'the car says itself that the lamp blinks');
+        await r.reload({ blind_alert: 'red' }); assert.deepStrictEqual(r.marks(), [0, 2, 1]);
+        r.lamps.v = { data: [0, 0] }; await r.go(1000); assert.deepStrictEqual(r.marks(), [0, 0, 0]);
     });
 
     await test('убирать карту сзади: по умолчанию выключено; у стрелок, у меток и в «Дополнительно» отдельно; за стрелкой не мигает', async () => {

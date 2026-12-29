@@ -47,6 +47,8 @@ const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
 const VERSION = '0.4.5';
+/* one flash of a blind spot mark, lit + dark: about as fast as the lamps in the mirrors, the car does not tell how fast they are */
+const MARK_FLASH_MS = 400;
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
 const RECORD_LIMITS = { maxBytes: 512 * 1024, maxMs: 15 * 60 * 1000 };
 
@@ -102,6 +104,7 @@ async function run(deps) {
     const own = { cabin: null, soc: null, aux: null }, watched = {};      // cardata.js EXTRA
     let lastExtra = '';
     let outside = null, hold = null, midTimer = null, kombi = null, clockRead = 0, lastMiddle = '';
+    let flashFrom = null;           // when the marks began to flash
     const showing = (t) => t < showUntil && blinker.direction() === 'none';
 
     const middleData = (t) => ({ clock: clock.text(), outside: outside && t - outside.at < cardata.TEMP_MS ? outside.c : null,
@@ -165,11 +168,15 @@ async function run(deps) {
         }, Math.min.apply(null, waits));
     }
 
-    /* the blind spot marks beside the arrows at p; both amber while "show" or the test picture is on, red on the side
-     * signalled to (without waiting for the car's own urgent warning). True: one is lit */
+    /* the blind spot marks beside the arrows at p; both amber while "show" or the test picture is on; on the side signalled to
+     * (without waiting for the car's own urgent warning) flashing, or red (blind_alert). True: one is on */
     function placeMarks(t, p) {
         const on = app.blind === true, both = on && (showing(t) || cfg.test_pattern), l = blind.levels(), dir = blinker.direction();
-        const level = (side) => (!on ? 0 : l[side] ? (l[side] === 'acute' || dir === side ? 2 : 1) : both ? 1 : 0);
+        const urgent = (side) => on && !!l[side] && (l[side] === 'acute' || dir === side), red = app.blind_alert === 'red';
+        // the flashing starts with the lit half; both sides in step
+        if (red || !(urgent('left') || urgent('right'))) flashFrom = null; else if (flashFrom === null) flashFrom = t;
+        const dark = flashFrom !== null && (t - flashFrom) % MARK_FLASH_MS >= MARK_FLASH_MS / 2;
+        const level = (side) => (!on ? 0 : urgent(side) ? (red ? 2 : dark ? 3 : 1) : l[side] || both ? 1 : 0);
         const left = level('left'), right = level('right'), k = Number.isInteger(app.blind_brightness) ? app.blind_brightness / 100 : 1;
         hud.setMarks(config.marksPlace(p, app), left, right, k, app.blind_clear === true);
         return left + right > 0;
@@ -214,6 +221,10 @@ async function run(deps) {
         if (timer !== null) deps.clearTimeout(timer);
         timer = null;
         let next = blinker.nextChange(t);
+        if (flashFrom !== null) {
+            const half = MARK_FLASH_MS / 2, turn = t + half - (t - flashFrom) % half;
+            if (next === null || turn < next) next = turn;
+        }
         if (show && isFinite(showUntil) && (next === null || next > showUntil)) next = showUntil;
         if (next !== null) timer = deps.setTimeout(() => { timer = null; update(); }, Math.max(0, next - t));
     }
