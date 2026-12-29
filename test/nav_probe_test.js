@@ -96,7 +96,7 @@ const mainSrc = fs.readFileSync(path.join(APP_SRC, 'main.js'), 'utf8');
 assert.deepStrictEqual((mainSrc.match(/signals\.call\(\w+(\.\w+)?, ('\w+'|\w+)/g) || []).map((x) => x.split(', ')[1]).sort(), ["'StatusGraphicalContext'", "'requestGraphicalContext'", "'sendTouchEvent'", 'OPEN', 'm'], 'the calls in the code');
 assert.deepStrictEqual(Array.from(new Set(fs.readFileSync(path.join(APP_SRC, 'media.js'), 'utf8').match(/p\.call\('\w+'/g))), ["p.call('sendButtonEvent'"]);
 assert(!/executeFunction/.test(mainSrc) && !/Steuern/.test(mainSrc));
-assert(spec.screens[0].buttons.slice(0, 5).map((b) => b[0]).join() === 'BTN_PAD,BTN_PADCP,BTN_QR,BTN_PADNEW,BTN_MODE', 'the ones needed first: the car shows four or five (0.5.6: the pad)');
+assert(spec.screens[0].buttons.slice(0, 5).map((b) => b[0]).join() === 'BTN_PAD,BTN_PADCP,BTN_FINDMAP,BTN_QR,BTN_PADNEW', 'the ones needed first: the car shows four or five (0.5.6: the pad)');
 assert.deepStrictEqual(mainSrc.match(/signals\.set\(\w+, '\w+'/g), ["signals.set(p, 'ccsControlTouchCCU'"], 'only touch mode of the pad is set');
 assert(spec.description.indexOf('•') < 0, 'no bullet in the Store text');
 const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["nav_probe"]))'], { cwd: ROOT, encoding: 'utf8' }));
@@ -173,8 +173,10 @@ async function padTest() {
     assert.strictEqual(kind([[100, 100], [250, 250]], 300), 'drawn', 'a diagonal is no swipe');
     assert.deepStrictEqual([thin([1, 2, 3, 4, 5], 3), thin([1], 3)], [[1, 3, 5], [1]]);
     let now = 0, place = 'own', parked = true, setFails = false;
-    const set = [], touch = [], log = [], flags = [], timers = [];
-    const mk = (x) => createPad(Object.assign({ now: () => now, setTimeout: (fn) => { timers.push(fn); }, setMode: async (v) => { set.push(v); if (setFails) throw new Error('refused'); }, touch: async (x1, y1, a) => { touch.push([x1, y1, a]); return { error: 'OK' }; },
+    const set = [], touch = [], log = [], flags = [], timers = [], sent = [], dots = [];
+    const { createMouse, pdu } = require(path.join(APP_SRC, 'mouse'));
+    const mouse = createMouse({ now: () => now, setTimeout: (fn) => { timers.push(fn); }, log: (l) => log.push(l), send: (b) => sent.push([b[63] >> 4, b.readUInt16BE(54), b.readUInt16BE(60)]), pointer: { show: () => dots.push('show'), move() {}, hide: () => dots.push('hide') } });
+    const mk = (x) => createPad(Object.assign({ mouse, now: () => now, setTimeout: (fn) => { timers.push(fn); }, setMode: async (v) => { set.push(v); if (setFails) throw new Error('refused'); }, touch: async (x1, y1, a) => { touch.push([x1, y1, a]); return { error: 'OK' }; },
         parked: () => parked, place: () => place, screen: () => 7, log: (l) => log.push(l), flag: (v) => flags.push(v) }, x));
     const settle = async () => { for (let i = 0; i < 40; i++) { await new Promise((r2) => setImmediate(r2)); timers.splice(0).forEach((f) => f()); } };
     const at = (x, y, m, more) => Object.assign({ statusSystemModeFrontSide: m === undefined ? 3 : m, touchCoordinatesX1FrontSide: x, touchCoordinatesY1FrontSide: y, touchCcoordinatesX2FrontSide: 0, touchCoordinatesY2FrontSide: 0, touchCoordinatesZ1FrontSide: 0 }, more);
@@ -192,13 +194,26 @@ async function padTest() {
     assert.strictEqual(p.page('en').rows[0].text, 'strokes: 2, two fingers');
     assert.deepStrictEqual([p.page('ru').last, p.page('ru').rows[2].text], ['Последнее: два пальца', 'не проверено']);
     // over BMW's screens: on without the page, BMW switches it off: asked again, at most 5 times
-    p.start(); p.show(false); place = 'bmw'; await settle();
+    parked = false; p.startMouse(); assert.strictEqual(p.testing(), null, 'only in P'); parked = true;
+    p.startMouse(); p.show(false); place = 'bmw'; await settle();
     assert.deepStrictEqual(set, [true], 'still on');
     for (let i = 0; i < 20; i++) { now += 2000; p.feed(at(0, 0, 1)); }
     await settle();
     assert.strictEqual(set.filter((v) => v).length, 6, 'the page one time, the test five: never a fight with BMW');
     assert(/BMW switched it off: 1/.test(p.page('en').rows[1].text));
-    now += 60000; p.tick(); await settle();
+    // the mouse: a finger moves the pointer, a tap presses there, two fingers drag, every finger comes up
+    const pd = pdu(100, 200, 1); assert.deepStrictEqual([pd.length, pd.readUInt32BE(0), pd.readUInt32BE(4), pd[28], pd[53], pd.readUInt16BE(54), pd.readUInt16BE(60), pd[63]], [112, 0xB0048002, 96, 0x80, 1, 100, 200, 0x10]);
+    [100, 150, 200].forEach((x1) => { now += 40; p.feed(at(x1, 100)); }); p.feed(at(0, 0));
+    assert(mouse.at()[0] > 960 && mouse.at()[1] === 360 && !sent.length, 'moved to the right, nothing pressed: ' + mouse.at());
+    now += 40; p.feed(at(100, 100)); now += 80; p.feed(at(0, 0)); await settle();
+    assert.deepStrictEqual(sent.map((x) => x[0]), [1, 2, 2, 2, 3], 'down, there, up'); assert(sent.every((x) => x[1] === Math.round(mouse.at()[0]) && x[2] === 360));
+    sent.length = 0;
+    [100, 150, 200].forEach((y1) => { now += 40; p.feed(at(200, y1, 3, { touchCcoordinatesX2FrontSide: 300, touchCoordinatesY2FrontSide: y1 })); });
+    assert(sent[0][0] === 1 && sent[sent.length - 1][2] < 360, 'two fingers up: the finger on the screen goes up'); const held = sent.length;
+    now += 100; p.tick(); assert.strictEqual(sent.length, held + 1, 'a resting finger is repeated');
+    now += 90000; p.tick(); await settle();
+    assert.strictEqual(sent[sent.length - 1][0], 3, 'the end lifts the finger'); assert.deepStrictEqual(dots, ['show', 'hide']);
+    assert.strictEqual(p.page('en').rows[3].text, 'presses: 1, scrolls: 1');
     assert.strictEqual(set[set.length - 1], false, 'off after the test'); assert.strictEqual(flags[flags.length - 1], false);
     assert.strictEqual(p.testing(), null);
     // CarPlay: only in P; two swipes by itself, then the finger; every touch comes up again
@@ -306,7 +321,7 @@ async function mainTest() {
     await clicks.BTN_TNEXT();
     assert.deepStrictEqual(sent.splice(0).map((x) => [x[0].split('.').pop(), x[1], x[2]]), [['MediaPlayer', 'sendButtonEvent', { button: 'ITEM_NEXT', action: 'PRESS' }], ['MediaPlayer', 'sendButtonEvent', { button: 'ITEM_NEXT', action: 'RELEASE' }]]);
     assert(/TRACK ITEM_NEXT CarPlayMedia: sent/.test(bg.voiceEvents().join('\n')) && bg.said().some((x) => x[1] === 'Track'));
-    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_HOLD', 'BTN_KEYS', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PAD', 'BTN_PADCP', 'BTN_PADNEW', 'BTN_PREV', 'BTN_QR', 'BTN_REC', 'BTN_SHOW', 'BTN_SIZE', 'BTN_TNEXT', 'BTN_TPREV', 'BTN_VOICE']);
+    assert.deepStrictEqual(Object.keys(clicks).sort(), ['BTN_APPS', 'BTN_AUTO', 'BTN_FIND', 'BTN_FINDMAP', 'BTN_HOLD', 'BTN_KEYS', 'BTN_MARK', 'BTN_MODE', 'BTN_NEXT', 'BTN_OPEN', 'BTN_PAD', 'BTN_PADCP', 'BTN_PADNEW', 'BTN_PREV', 'BTN_QR', 'BTN_REC', 'BTN_SHOW', 'BTN_SIZE', 'BTN_TNEXT', 'BTN_TPREV', 'BTN_VOICE']);
     assert.strictEqual(sent.length, 0, 'nothing sent before the button');
     await clicks.BTN_OPEN();
     assert.deepStrictEqual(sent, [[CP, 'requestProjectedScreen', { reason: 'USER', screen: { main: true, reason: 'USER' }, n: 0, url: '' }]], 'one request, the catalog\'s arguments');
@@ -500,7 +515,7 @@ function hmilogTest() {
     const wt = [t0 + ' start nav-buttongate 0.2.3 pid 7 hook ok', t0 + ' new b505.8003 t02 i0001 len 1', t0 + ' new b508.8001 t02 i0001 len 1: 00', t0 + ' wheel b505.8003 t02 i0001 len 1: 01', t0 + ' ccu b508.8001 t02 i0001 len 1: 01'].join('\n');
     assert.deepStrictEqual(hmilog.lines({ read: () => wt, wheel: true }).map((x) => x.replace(/^\S+ /, '')), ['HMI log (1 starts, 0 other services seen)', 'start nav-buttongate 0.2.3 pid 7 hook ok', 'new b505.8003 t02 i0001 len 1', 'wheel b505.8003 t02 i0001 len 1: 01']);
     assert.strictEqual(hmilog.FILE, '/var/opt/nav-buttongate/log/hmi.log');
-    assert.deepStrictEqual(spec.requires, { 'nav-buttongate': '0.2.3' }, 'the Store installs the tool with the app');
+    assert.deepStrictEqual(spec.requires, { 'nav-buttongate': '0.2.3', 'idrive7-renderd': '2.1.7' }, 'the Store installs the tool with the app');
 }
 
 Promise.resolve(hmilogTest()).then(buttonsTest).then(screensTest).then(contextTest).then(mediaTest).then(padTest).then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });

@@ -1,8 +1,9 @@
 'use strict';
 /*
- * pad.js - the Sensor page of NAV Probe (0.5.6): the touchpad on top of the iDrive knob. Three questions for the car:
+ * pad.js - the Sensor page of NAV Probe (0.5.6): the touchpad on top of the iDrive knob. The questions for the car:
  *   1. does the finger's trace arrive while this page is in front;
- *   2. does it still arrive over BMW's screens and CarPlay, and does BMW leave it alone (start(), 60 s);
+ *   2. does it still arrive over BMW's screens and CarPlay, and does BMW leave it alone; can it be a mouse there
+ *      (startMouse(), only in P, 90 s: mouse.js);
  *   3. does CarPlay take a finger from us (startCarPlay(), only in P: two swipes by itself, then the pad as the finger).
  *
  * The pad (ControllerElements.ZBETouchFrontSide) sends places only in touch mode, statusSystemModeFrontSide 3, which BMW's
@@ -14,15 +15,15 @@
  * BMW), and off after; o.flag remembers it, so that a start after a crash turns it off.
  */
 const MODE = 3, MAX_ASKS = 5, ASK_AGAIN_MS = 1500, QUIET_MS = 400, TAP_MS = 250, TAP_MOVE = 14, SWIPE = 90;
-const BMW_MS = 60000, CP_WAIT = 15000, CP_DOWN = 20000, CP_LIVE = 25000, CP_END = 85000;
+const MOUSE_MS = 90000, CP_WAIT = 15000, CP_DOWN = 20000, CP_LIVE = 25000, CP_END = 85000;
 const PLACE = { x: 800, y: 300 }, BOX = { x0: 40, x1: 1240, y0: 30, y1: 450 }, GAP_MS = 25;
 const PLACES = ['own', 'bmw', 'carplay'];
 const T = {
-    en: { idle: 'Draw on top of the knob', bmw: 'Open BMW screens and CarPlay, draw there', wait: 'Open a long list in CarPlay', up: 'Swiping up by itself', down: 'Swiping down by itself', live: 'Your turn: swipe on the knob',
-        own: 'This page', bmwRow: 'BMW screens', carplay: 'CarPlay', scroll: 'Scrolling CarPlay', none: 'not checked', no: 'no finger seen', strokes: 'strokes', lost: 'BMW switched it off', sent: 'touches sent', answer: 'answer', park: 'Only in P', left: 's',
+    en: { idle: 'Draw on top of the knob', mouse: 'Open BMW screens and CarPlay: move, tap, two fingers', wait: 'Open a long list in CarPlay', up: 'Swiping up by itself', down: 'Swiping down by itself', live: 'Your turn: swipe on the knob',
+        own: 'This page', bmwRow: 'BMW screens', carplay: 'CarPlay', scroll: 'Scrolling CarPlay', mouseRow: 'Mouse', presses: 'presses', drags: 'scrolls', none: 'not checked', no: 'no finger seen', strokes: 'strokes', lost: 'BMW switched it off', sent: 'touches sent', answer: 'answer', park: 'Only in P', left: 's',
         tap: 'tap', up1: 'up', down1: 'down', left1: 'left', right1: 'right', drawn: 'drawing', two: 'two fingers', lastOne: 'Last', err: 'error' },
-    ru: { idle: 'Рисуйте пальцем на шайбе', bmw: 'Откройте экраны BMW и CarPlay, рисуйте там', wait: 'Откройте длинный список в CarPlay', up: 'Сам листает вверх', down: 'Сам листает вниз', live: 'Теперь вы: ведите пальцем по шайбе',
-        own: 'Эта страница', bmwRow: 'Экраны BMW', carplay: 'CarPlay', scroll: 'Листание CarPlay', none: 'не проверено', no: 'палец не виден', strokes: 'касаний', lost: 'BMW выключала', sent: 'отправлено', answer: 'ответ', park: 'Только в P', left: 'с',
+    ru: { idle: 'Рисуйте пальцем на шайбе', mouse: 'Откройте экраны BMW и CarPlay: ведите, касайтесь, двумя листайте', wait: 'Откройте длинный список в CarPlay', up: 'Сам листает вверх', down: 'Сам листает вниз', live: 'Теперь вы: ведите пальцем по шайбе',
+        own: 'Эта страница', bmwRow: 'Экраны BMW', carplay: 'CarPlay', scroll: 'Листание CarPlay', mouseRow: 'Мышка', presses: 'нажатий', drags: 'листаний', none: 'не проверено', no: 'палец не виден', strokes: 'касаний', lost: 'BMW выключала', sent: 'отправлено', answer: 'ответ', park: 'Только в P', left: 'с',
         tap: 'касание', up1: 'вверх', down1: 'вниз', left1: 'влево', right1: 'вправо', drawn: 'рисунок', two: 'два пальца', lastOne: 'Последнее', err: 'ошибка' },
 };
 
@@ -44,13 +45,13 @@ const thin = (pts, n) => (pts.length <= n ? pts : Array.from({ length: n }, (_, 
 
 /**
  * o: { now(), setMode(on) -> Promise, touch(x, y, action) -> Promise(answer), parked() -> bool, place() -> own | bmw | carplay,
- *      screen() -> the number in front, log(line), changed(), flag(on), wasOn, setTimeout }
+ *      mouse: mouse.js, screen() -> the number in front, log(line), changed(), flag(on), wasOn, setTimeout }
  */
 function createPad(o) {
     const seen = {};
     let trace = [], second = [], finger = null, last = null, lastKind = '', mode = -1;
     let visible = false, on = false, asks = 0, askedAt = 0, modeError = '';
-    let test = null, why = '', cp = null, ticket = 0;
+    let test = null, why = '', cp = null, moused = null, ticket = 0;
     PLACES.forEach((p) => { seen[p] = { n: 0, two: 0, lost: 0, tried: false }; });
     const changed = () => { if (o.changed) o.changed(); };
 
@@ -93,6 +94,7 @@ function createPad(o) {
         const f = finger;
         finger = null; last = null;
         if (test && test.kind === 'carplay') release();
+        if (test && test.kind === 'mouse') o.mouse.lift();
         if (!f) return;
         const s = seen[f.place], ms = f.at - f.t, k = f.two ? 'two' : kind(f.pts, ms);
         s.n++; if (f.two) s.two++;
@@ -117,6 +119,7 @@ function createPad(o) {
         if (!finger) { finger = { t: now, at: now, pts: [], two: false, place, moved: false }; trace = finger.pts; second = []; }
         finger.at = now;
         if (x2 || y2) { finger.two = true; second.push([x2, y2]); if (second.length > 600) second.shift(); }
+        if (test && test.kind === 'mouse') o.mouse.finger(x1, y1, finger.two);
         if (last && last[0] === x1 && last[1] === y1) return;                       // each sample comes twice
         last = [x1, y1];
         finger.pts.push(last); if (finger.pts.length > 600) finger.pts.shift();
@@ -135,10 +138,16 @@ function createPad(o) {
         lift(); release();
         if (test.kind === 'carplay') o.log('PAD CarPlay: ' + cp.sent + ' touches, ' + JSON.stringify(cp.answers));
         o.log('PAD test ' + test.kind + ' over' + (reason ? ': ' + reason : '') + '; ' + JSON.stringify(seen));
+        if (test.kind === 'mouse') { moused = o.mouse.counts(); o.mouse.stop(); }
         test = null; why = reason === 'park' ? 'park' : '';
         const p = want(); changed(); return p;
     }
-    const start = () => (test ? stop('by hand') : begin({ kind: 'bmw', end: BMW_MS }));
+    const startMouse = () => {
+        if (test) return stop('by hand');
+        if (!o.parked()) { why = 'park'; changed(); return Promise.resolve(); }
+        o.mouse.start(); moused = null;
+        return begin({ kind: 'mouse', end: MOUSE_MS });
+    };
     const startCarPlay = () => {
         if (test) return stop('by hand');
         if (!o.parked()) { why = 'park'; changed(); return Promise.resolve(); }
@@ -151,8 +160,9 @@ function createPad(o) {
         if (finger && now - finger.at > QUIET_MS) lift();
         if (!test) return;
         const t = now - test.t0;
+        if (!o.parked()) { stop('park'); return; }
+        if (test.kind === 'mouse') o.mouse.tick();
         if (test.kind === 'carplay') {
-            if (!o.parked()) { stop('park'); return; }
             const st = t < CP_WAIT ? 'wait' : t < CP_DOWN ? 'up' : t < CP_LIVE ? 'down' : 'live';
             if (st !== test.stage) { release(); test.stage = st; o.log('PAD CarPlay stage ' + st); }
             if (st === 'up' || st === 'down') {        // 230 px in half a second, then up
@@ -166,21 +176,23 @@ function createPad(o) {
     }
 
     return {
-        feed, tick, start, startCarPlay, stop, boot,
+        feed, tick, startMouse, startCarPlay, stop, boot,
         show(v) { visible = !!v; return want(); },
         busy: () => !!(test || finger),
         testing: () => (test ? test.kind : null),
-        clear() { trace = []; second = []; lastKind = ''; PLACES.forEach((p) => { seen[p] = { n: 0, two: 0, lost: 0, tried: false }; }); cp = test ? cp : null; why = ''; changed(); },
+        clear() { trace = []; second = []; lastKind = ''; PLACES.forEach((p) => { seen[p] = { n: 0, two: 0, lost: 0, tried: false }; }); cp = test ? cp : null; moused = null; why = ''; changed(); },
         trace: () => ({ one: trace, two: second }),
         page(lang) {
             const w = T[lang === 'ru' ? 'ru' : 'en'];
-            const head = why === 'park' ? w.park : !test ? w.idle : (test.kind === 'bmw' ? w.bmw : w[test.stage]) + '  ' + (test.shown || Math.ceil(test.end / 1000)) + ' ' + w.left;
+            const head = why === 'park' ? w.park : !test ? w.idle : (test.kind === 'mouse' ? w.mouse : w[test.stage]) + '  ' + (test.shown || Math.ceil(test.end / 1000)) + ' ' + w.left;
             const row = (name, s) => ({ name, good: s.n > 0, text: (s.n ? w.strokes + ': ' + s.n + (s.two ? ', ' + w.two : '') : s.tried ? w.no : w.none) + (s.lost ? '  (' + w.lost + ': ' + s.lost + ')' : '') });
             const rows = [row(w.own, seen.own), row(w.bmwRow, seen.bmw), row(w.carplay, seen.carplay)];
+            const mo = test && test.kind === 'mouse' ? o.mouse.counts() : moused;
+            rows.push({ name: w.mouseRow, good: !!(mo && mo.presses + mo.drags), text: mo ? w.presses + ': ' + mo.presses + ', ' + w.drags + ': ' + mo.drags : w.none });
             rows.push({ name: w.scroll, good: false, text: cp ? w.sent + ': ' + cp.sent + (cp.last ? ', ' + w.answer + ': ' + String(cp.last).replace(/["{}]/g, '').slice(0, 26) : '') : w.none });
             return { head, rows, last: modeError ? w.err + ': ' + modeError : lastKind ? w.lastOne + ': ' + w[lastKind] : '', active: !!test };
         },
     };
 }
 
-module.exports = { createPad, kind, thin, BMW_MS, CP_WAIT, CP_DOWN, CP_LIVE, CP_END };
+module.exports = { createPad, kind, thin, MOUSE_MS, CP_WAIT, CP_DOWN, CP_LIVE, CP_END };
