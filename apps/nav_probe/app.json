@@ -1,11 +1,12 @@
 {
   "id": "nav_probe",
   "title": "NAV Probe",
-  "description": "A test program for the developer: writes down what the car reports for the steering wheel's voice key and track keys, Siri and BMW's assistant. - Press the keys, with and without CarPlay, then open NAV Probe: the page shows the last changes. - Next track and Previous track ask the player that is on (CarPlay, Bluetooth, USB) for the next or the previous song: the only thing sent to the car. - QR codes shows the log as codes: film the screen for one round. - iDrive Buttons Service (installed with it) adds what the car's screen program itself receives. - Switch leads to the other pages of the earlier tests.",
-  "version": "0.5.5",
+  "description": "A test program for the developer: checks the touchpad on top of the iDrive knob. - Draw on the knob while NAV Probe is open: the page shows the finger's trace. - Scroll: only in P, for 90 seconds a finger on the knob scrolls BMW's menus, CarPlay's lists and the map. - Map zoom: only in P, open the map in CarPlay within 15 seconds, then seven gestures run by themselves, each with its number on the screen: note which one zooms. - CarPlay way 2: only in P, first two swipes by itself, then your finger on the knob. - Search maps: only in P, each press opens a maps app in CarPlay with a search. - QR codes shows the log as codes: film the screen for one round. - iDrive Buttons Service (installed with it) adds what the car's screen program itself receives. - Switch leads to the other pages of the earlier tests.",
+  "version": "0.5.6",
   "autostart": true,
   "requires": {
-    "nav-buttongate": "0.2.3"
+    "nav-buttongate": "0.2.3",
+    "idrive7-renderd": "2.1.7"
   },
   "license": "MIT",
   "vendor": "custom",
@@ -23,9 +24,10 @@
   ],
   "signals": {
     "de.bmw.infotainment.controlelements.FrontCCU": {
-      "_optional": "the controller's buttons and knob: which one was pressed, where it is tilted (read only)",
+      "_optional": "the controller's buttons and knob (read), and touch mode of the pad on the knob, on only while the page shows or a test runs",
       "statusPushButtonsState": "rs",
-      "statusRotaryEncoderState": "rs"
+      "statusRotaryEncoderState": "rs",
+      "ccsControlTouchCCU": "w"
     },
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
       "_optional": "whether CarPlay is guiding, speaking or on a call, its screen changes (read), and the Open CarPlay button's one request (requestProjectedScreen, on a press only)",
@@ -104,12 +106,27 @@
       "sources": "rs"
     },
     "de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer": {
-      "_optional": "the next or the previous track (sendButtonEvent, on a press of the page only), and whether the song changed (read)",
+      "_optional": "the next or the previous track (sendButtonEvent), a finger on CarPlay's screen (sendTouchEvent, only in P, only in the test), and whether the song changed (read)",
       "_instances": "*",
       "currentItemMetadata": "rs",
       "_methods": [
-        "sendButtonEvent"
+        "sendButtonEvent",
+        "sendTouchEvent"
       ]
+    },
+    "de.bmw.infotainment.ControllerElements": {
+      "_optional": "the touchpad on top of the iDrive knob: where the finger is (read only)",
+      "_instances": "1",
+      "ZBETouchFrontSide": "rs"
+    },
+    "de.bmw.infrastructure.VehicleInformation": {
+      "_optional": "whether the car is in P (read only)",
+      "statusGearboxDrive": "s",
+      "DataPowerTrain2": "s"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "_optional": "whether the car stands (read only)",
+      "statusCarSpeed2": "rs"
     }
   },
   "screens": [
@@ -119,8 +136,32 @@
       "title": "NAV Probe",
       "buttons": [
         [
+          "BTN_PAD",
+          "Scroll"
+        ],
+        [
+          "BTN_ZOOM",
+          "Map zoom"
+        ],
+        [
+          "BTN_PADCP",
+          "CarPlay way 2"
+        ],
+        [
           "BTN_QR",
           "QR codes"
+        ],
+        [
+          "BTN_FINDMAP",
+          "Search maps"
+        ],
+        [
+          "BTN_PADNEW",
+          "Clear"
+        ],
+        [
+          "BTN_MODE",
+          "Switch"
         ],
         [
           "BTN_TNEXT",
@@ -133,10 +174,6 @@
         [
           "BTN_MARK",
           "Mark"
-        ],
-        [
-          "BTN_MODE",
-          "Switch"
         ],
         [
           "BTN_OPEN",
