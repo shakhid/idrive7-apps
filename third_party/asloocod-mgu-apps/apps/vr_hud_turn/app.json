@@ -559,8 +559,8 @@
           "Scale"
         ],
         [
-          "pump",
-          "Pump as a tank"
+          "bare",
+          "In the cluster, no numbers"
         ],
         [
           "tank",
@@ -618,6 +618,7 @@
         ],
         "fuel_look": [
           "frame",
+          "bare",
           "blocks",
           "pointer",
           "scale",
@@ -670,6 +671,7 @@
         ],
         "fuel_look": [
           "frame",
+          "bare",
           "blocks",
           "pointer",
           "scale",

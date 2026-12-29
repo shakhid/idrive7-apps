@@ -146,6 +146,7 @@ const LOOKS = {
         if (L > 0) part(L, down, 5 * thick, L <= fuel.LOW ? col.red : col.text);
     },
 };
+LOOKS.bare = LOOKS.tank;
 function drawGauge(cv, t, app, g, L, col) {
     LOOKS[app.fuel_look](cv, t, g, app.fuel_thick / 100, L, col);
     (g.labels || []).forEach((l) => put(cv, t, l[0], l[1], l[2], g.label, col.text, 'center'));

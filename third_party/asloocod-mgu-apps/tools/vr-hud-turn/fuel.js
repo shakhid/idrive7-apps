@@ -8,7 +8,7 @@
  *                            their letters' size }, px; as long and as thick as the driver set. Not for the look 'pump':
  *                            that is the pump's sign, filled
  */
-const LOOKS = ['frame', 'blocks', 'pointer', 'scale', 'tank', 'pump'];
+const LOOKS = ['frame', 'blocks', 'pointer', 'scale', 'bare', 'tank', 'pump'];
 const W = 116, LOW = 0.12;
 
 const lookOf = (app) => (app && app.fuel === true && LOOKS.indexOf(app.fuel_look) >= 0 ? app.fuel_look : null);
@@ -103,7 +103,10 @@ function tank(level, w, t) {
     } };
 }
 
-const DRAW = { frame, blocks, pointer, scale, tank };
+/* the same without the numbers */
+const bare = (level, w, t) => { const g = tank(level, w, t); return { w, h: 10.7 + 5 * t, at: g.at }; };
+
+const DRAW = { frame, blocks, pointer, scale, bare, tank };
 const gauge = (app, level) => DRAW[lookOf(app)](level, W * share(app.fuel_long), share(app.fuel_thick));
 
 module.exports = { LOOKS, LOW, lookOf, levelOf, gauge };

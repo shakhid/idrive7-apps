@@ -122,7 +122,7 @@ VR_HUD_TURN = {
     'Blocks': 'Деления',
     'Line with a pointer': 'Линия с указателем',
     'Scale': 'Шкала',
-    'Pump as a tank': 'Заправка-бак',
+    'In the cluster, no numbers': 'Как на приборах, без цифр',
     'As in the cluster': 'Как на приборах',
     'Length, %': 'Длина, %',
     'Thickness, %': 'Толщина, %',
