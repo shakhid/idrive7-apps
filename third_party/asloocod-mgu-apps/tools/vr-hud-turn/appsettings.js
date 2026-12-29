@@ -71,6 +71,7 @@ const KEYS = {
     extra_1: [(v) => ITEMS.indexOf(v) >= 0, 'off'],     // the group of up to three items at a place of its own (extras.js)
     extra_2: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
     extra_3: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
+    extra_4: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
     extra_when: [(v) => v === 'always' || v === 'turn', 'always'],
     extra_layout: [(v) => v === 'row' || v === 'column', 'row'],
     extra_marks: [(v) => v === 'icons' || v === 'words' || v === 'none', 'icons'],      // what says which value it is

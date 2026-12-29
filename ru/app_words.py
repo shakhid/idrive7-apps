@@ -88,6 +88,7 @@ VR_HUD_TURN = {
     'Place 1': 'Место 1',
     'Place 2': 'Место 2',
     'Place 3': 'Место 3',
+    'Place 4': 'Место 4',
     'Layout': 'Расположение',
     'In a row': 'В ряд',
     'In a column': 'Столбиком',

@@ -16,7 +16,7 @@ const SECTIONS = [
     { id: 'fuel', name: () => tr('Fuel', 'Топливо'), keys: ['fuel', 'fuel_look', 'fuel_long', 'fuel_thick', 'tank'], sub: (p) => (p.get('fuel') ? p.name('fuel_look').toLowerCase() : tr('off', 'выключено')) },
     { id: 'blind', name: () => tr('Blind spot', 'Слепая зона'), keys: ['blind', 'blind_look', 'blind_place', 'blind_scale', 'blind_up', 'blind_shift', 'blind_wide', 'blind_high', 'blind_side', 'blind_apart', 'blind_brightness', 'blind_alert', 'blind_flash', 'blind_clear'],
         sub: (p) => (p.get('blind') ? p.name('blind_look').toLowerCase() : tr('off', 'выключена')) },
-    { id: 'extra', name: () => tr('Extra', 'Дополнительно'), keys: ['extra_on', 'extra_1', 'extra_2', 'extra_3', 'extra_when', 'extra_layout', 'extra_marks', 'extra_room'],
+    { id: 'extra', name: () => tr('Extra', 'Дополнительно'), keys: ['extra_on', 'extra_1', 'extra_2', 'extra_3', 'extra_4', 'extra_when', 'extra_layout', 'extra_marks', 'extra_room'],
         sub: (p) => { const n = extras.on(p.app()).length; return !p.get('extra_on') ? tr('off', 'выключено') : n ? tr(n + ' of 3', n + ' из 3') : tr('nothing chosen', 'ничего не выбрано'); } },
     { id: 'extra_look', name: () => tr('Extra: size and place', 'Дополнительно: вид'), keys: ['extra_scale', 'extra_mark_scale', 'extra_brightness', 'extra_color', 'extra_up', 'extra_shift', 'extra_clear'], sub: () => tr('size, colour, place', 'размер, цвет, место') },
     { id: 'log', name: () => tr('Log', 'Лог'), keys: [], sub: () => tr('recording, to your phone', 'запись, на телефон') },

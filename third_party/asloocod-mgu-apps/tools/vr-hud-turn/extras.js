@@ -15,7 +15,7 @@ const layout = require('./layout');
 const fuel = require('./fuel');
 
 const ITEMS = ['off', 'cabin', 'temp', 'oil', 'coolant', 'time', 'date', 'range', 'petrol', 'electric', 'average', 'gauge', 'litres', 'soc', 'aux', 'frost', 'hold'];
-const PLACES = ['extra_1', 'extra_2', 'extra_3'];
+const PLACES = ['extra_1', 'extra_2', 'extra_3', 'extra_4'];
 /* the digits' size at 100 %, px; between an icon and its digits, round the group where the map is cleared (as little as keeps a street
  * off the digits), how round its corners are, how far a ° stands over the digits, all as shares of the size */
 const SIZE = 26, GAP = 0.3, PAD = 0.15, ROUND = 0.46, DEGREE = 0.08;
@@ -199,7 +199,7 @@ function viewOf(app, data) {
     if (!ids.length) return null;
     let S = SIZE * share(app.extra_scale), M = app.extra_marks === 'none' ? S : SIZE * share(app.extra_mark_scale), parts = lay(ids, app, data, S, M, column);
     if (!parts.some((p) => !p.ghost)) return null;
-    // three wide items at a large size: as large as the canvas holds
+    // wide items at a large size: as large as the canvas holds
     const all = boxOf(parts, S), room = 2 * (padOf(Math.max(S, M)) + EDGE), f = Math.min(1, W / (all.x1 - all.x0 + room), H / (all.y1 - all.y0 + room));
     if (f < 1) { S *= f; M *= f; parts = lay(ids, app, data, S, M, column); }
     parts = parts.filter((p) => !p.ghost);

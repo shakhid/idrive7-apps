@@ -2020,6 +2020,87 @@
       }
     },
     {
+      "key": "extra_4",
+      "label": "Place 4",
+      "type": "choice",
+      "default": "off",
+      "options": [
+        [
+          "off",
+          "Nothing"
+        ],
+        [
+          "cabin",
+          "Cabin temperature"
+        ],
+        [
+          "temp",
+          "Outside temperature"
+        ],
+        [
+          "oil",
+          "Engine oil"
+        ],
+        [
+          "coolant",
+          "Coolant"
+        ],
+        [
+          "time",
+          "Time"
+        ],
+        [
+          "date",
+          "Date"
+        ],
+        [
+          "range",
+          "Range, petrol + electric"
+        ],
+        [
+          "petrol",
+          "Range, petrol / diesel"
+        ],
+        [
+          "electric",
+          "Range, electric"
+        ],
+        [
+          "average",
+          "Average consumption"
+        ],
+        [
+          "gauge",
+          "Fuel level"
+        ],
+        [
+          "litres",
+          "Fuel in the tank"
+        ],
+        [
+          "soc",
+          "High-voltage battery"
+        ],
+        [
+          "aux",
+          "12 V battery"
+        ],
+        [
+          "frost",
+          "Snowflake at +3 °C and colder"
+        ],
+        [
+          "hold",
+          "Auto Hold"
+        ]
+      ],
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
       "key": "extra_when",
       "label": "When to show it",
       "type": "choice",

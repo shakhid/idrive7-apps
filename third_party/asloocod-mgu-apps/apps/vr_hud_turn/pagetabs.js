@@ -143,15 +143,19 @@ function blind(cv, p) {
     column(cv, p, C2, 230, 56, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness', 'blind_clear']);
 }
 
-/* three places, how the group looks and where it is; what stands there is in the picture */
+/* the names too long for a place's field; the list has them in full */
+const SHORT = { cabin: ['Cabin', 'Салон'], temp: ['Outside', 'Снаружи'], range: ['Range: total', 'Запас: общий'], petrol: ['Range: petrol', 'Запас: бензин'], electric: ['Range: electric', 'Запас: электро'],
+    average: ['Average', 'Расход'], litres: ['In the tank', 'В баке'], soc: ['Battery', 'Батарея'], aux: ['12 V', '12 В'], frost: ['Snowflake', 'Снежинка'] };
+/* four places, how the group looks and where it is; what stands there is in the picture */
 function extra(cv, p) {
     picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Extra', 'Дополнительно'));
     corner(cv, p, 'extra_on', tr('Show it', 'Показывать'));
-    ['extra_1', 'extra_2', 'extra_3'].forEach((key, i) => pale(cv, p, key, (on) => {
-        const x = C1 + i * 292;
-        D.field(cv, { x, y: 106, w: 280, h: 48, value: p.name(key), on: p.on(key), none: p.get(key) === 'off', size: 23 });
-        if (on) cv.target(x, 106, 280, 48, () => p.choose(key), key, 6);
+    ['extra_1', 'extra_2', 'extra_3', 'extra_4'].forEach((key, i) => pale(cv, p, key, (on) => {
+        const x = C1 + i * 219;
+        const short = SHORT[p.get(key)];
+        D.field(cv, { x, y: 106, w: 207, h: 48, value: short ? tr(short[0], short[1]) : p.name(key), on: p.on(key), none: p.get(key) === 'off', size: 23 });
+        if (on) cv.target(x, 106, 207, 48, () => p.choose(key), key, 6);
     }));
     pale(cv, p, 'extra_color', (on) => {
         D.text(cv, p.label('extra_color'), C1, 200, 24, C.text, { max: 132 });
