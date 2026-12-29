@@ -32,7 +32,11 @@ const roomOf = (app) => ROOMS[app.extra_room] || ROOMS.near;
 const W = 800, H = 480, EDGE = 6;
 
 /* extra_marks 'words': a small word under the value instead of an icon: its size as a share of the digits'; how far р, у and the like reach under the line, as a share of the word's size; its brightness */
-const WORD = 0.62, TAIL = 0.23, PALE = 0.72;
+const WORD = 0.62, TAIL = 0.23;
+/* the words' and the icons' share of the values' brightness; a sign that stands alone without icons is a value itself */
+const part = (v, usual) => (Number.isInteger(v) ? v : usual) / 100;
+const paleOf = (app) => part(app.extra_word_brightness, 75);
+const iconPaleOf = (app) => (app.extra_marks === 'words' || app.extra_marks === 'none' ? 1 : part(app.extra_icon_brightness, 100));
 const WORDS = {
     cabin: ['Cabin', 'Салон'], temp: ['Outside', 'Снаружи'], oil: ['Oil', 'Масло'], coolant: ['Coolant', 'ОЖ'], time: ['Time', 'Время'], date: ['Date', 'Дата'], range: ['Range', 'Запас'], petrol: ['Petrol', 'Бензин'],
     electric: ['Electric', 'Электро'], average: ['Average', 'Средний'], gauge: ['Fuel', 'Топливо'], litres: ['In tank', 'В баке'], soc: ['Battery', 'Батарея'],
@@ -210,4 +214,4 @@ function viewOf(app, data) {
         w: Math.min(W, 2 * Math.ceil(half)), h: Math.min(H, 2 * Math.ceil(high)) };
 }
 
-module.exports = { ITEMS, PLACES, SIZE, PALE, CABIN, SHAPES, ICONS, bolt, on, viewOf };
+module.exports = { ITEMS, PLACES, SIZE, paleOf, iconPaleOf, CABIN, SHAPES, ICONS, bolt, on, viewOf };

@@ -154,16 +154,18 @@ function drawGauge(cv, t, app, g, L, col) {
 
 /* the rows and the fuel level: t's (0, 0) is the middle of the top row */
 function middle(cv, t, app, s, arrows) {
-    const k = app.text_brightness / 100, rgb = app.text_color === 'arrows' ? arrows : TEXT[app.text_color] || config.COLORS[app.text_color] || TEXT.white;
-    const view = s.view, col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) }, ice = mix(ICE, k);
+    const rgb = app.text_color === 'arrows' ? arrows : TEXT[app.text_color] || config.colorNamed(app.text_color) || TEXT.white;
+    const view = s.view, k = app.fuel_brightness / 100, col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) };
+    const rows = [app.top_brightness / 100, app.bottom_brightness / 100].map((b) => ({ text: mix(rgb, b), ice: mix(ICE, b) }));
     const little = view.fuel !== null && view.fuel <= fuel.LOW;
     s.rows.lines.forEach((l) => {
         let x = l.x;
         l.parts.forEach((q) => {
-            if (q.kind === 'text') put(cv, t, q.text, x, l.mid + q.size * layout.CAP / 2, q.size, q.cold ? ice : col.text, 'left', q.font === 'bold' ? 'bold' : 'label');
-            else if (q.kind === 'flake') flake(cv, t, x + layout.flakeR(q.size), l.mid, layout.flakeR(q.size), ice);
-            else if (q.kind === 'icon') sign(cv, t, q.name, x, l.mid, layout.iconH(q.size), col.text, col.text, null);
-            else if (q.kind === 'avg') average(cv, t, x + q.size * 0.38, l.mid, q.size, col.text);
+            const c = rows[q.row || 0];
+            if (q.kind === 'text') put(cv, t, q.text, x, l.mid + q.size * layout.CAP / 2, q.size, q.cold ? c.ice : c.text, 'left', q.font === 'bold' ? 'bold' : 'label');
+            else if (q.kind === 'flake') flake(cv, t, x + layout.flakeR(q.size), l.mid, layout.flakeR(q.size), c.ice);
+            else if (q.kind === 'icon') sign(cv, t, q.name, x, l.mid, layout.iconH(q.size), c.text, c.text, null);
+            else if (q.kind === 'avg') average(cv, t, x + q.size * 0.38, l.mid, q.size, c.text);
             x += q.w;
         });
     });
@@ -206,23 +208,23 @@ const SHAPE = {
 Object.keys(extras.SHAPES).forEach((id) => { EXTRA[id] = (cv, u, c, dark) => extras.SHAPES[id].forEach((s) => (s[0] === 'hole' ? SHAPE.box(cv, u, s, dark) : SHAPE[s[0]](cv, u, s, c))); });
 /* t's (0, 0) is the group's middle; dark: what is behind it */
 function group(cv, t, app, view, dark, arrows) {
-    const k = app.extra_brightness / 100, rgb = app.extra_color === 'arrows' ? arrows : TEXT[app.extra_color] || config.COLORS[app.extra_color] || TEXT.white;
-    const col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) }, ice = mix(ICE, k), S = view.S;
+    const k = app.extra_brightness / 100, rgb = app.extra_color === 'arrows' ? arrows : TEXT[app.extra_color] || config.colorNamed(app.extra_color) || TEXT.white;
+    const col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) }, ice = mix(ICE, k), S = view.S, pk = k * extras.iconPaleOf(app), lit = mix(rgb, pk);
     view.parts.forEach((p) => {
-        const low = p.level <= fuel.LOW ? col.red : col.text;
+        const low = p.level <= fuel.LOW ? mix(RED, pk) : lit;
         if (p.text) put(cv, t, p.text, p.tx, p.mid + S * layout.CAP / 2, S, p.cold ? ice : col.text, 'left', 'bold');
-        if (p.word) put(cv, t, p.word, p.wx, p.wy, p.ws, mix(rgb, k * extras.PALE), 'left', 'regular');
+        if (p.word) put(cv, t, p.word, p.wx, p.wy, p.ws, mix(rgb, k * extras.paleOf(app)), 'left', 'regular');
         if (p.gauge) drawGauge(cv, at(t, p.x, p.mid - p.ih / 2, p.k), app, p.gauge, p.level, col);
         else if (p.id === 'hold') {
-            const r = layout.ringR(p.u), x = p.x + p.iw / 2, w = Math.max(1.8, r * 0.17), c = mix(HOLD, k);
+            const r = layout.ringR(p.u), x = p.x + p.iw / 2, w = Math.max(1.8, r * 0.17), c = mix(HOLD, pk);
             cv.arc(t.x + x * t.k, t.y + p.mid * t.k, (r - w) * t.k, r * t.k, 0, 360, c);
             put(cv, t, 'A', x, p.mid + r * 1.3 * layout.CAP / 2, r * 1.3, c, 'center', 'bold');
         } else if (p.text && !p.iw) return;
-        else if (p.cold) flake(cv, t, p.x + p.iw / 2, p.mid, layout.flakeR(p.u), ice);
-        else if (p.id === 'average') average(cv, t, p.x + p.iw / 2, p.mid, p.u, col.text);
-        else if (p.id === 'gauge' || p.id === 'litres') sign(cv, t, 'petrol', p.x, p.mid, p.ih, col.text, low, p.level);
-        else if (layout.ICONS[p.id]) sign(cv, t, p.id, p.x, p.mid, p.ih, col.text, col.text, null);
-        else if (EXTRA[p.id]) EXTRA[p.id](cv, at(t, p.x, p.mid - p.ih / 2, p.ih), col.text, dark, p.level);
+        else if (p.cold) flake(cv, t, p.x + p.iw / 2, p.mid, layout.flakeR(p.u), mix(ICE, pk));
+        else if (p.id === 'average') average(cv, t, p.x + p.iw / 2, p.mid, p.u, lit);
+        else if (p.id === 'gauge' || p.id === 'litres') sign(cv, t, 'petrol', p.x, p.mid, p.ih, lit, low, p.level);
+        else if (layout.ICONS[p.id]) sign(cv, t, p.id, p.x, p.mid, p.ih, lit, lit, null);
+        else if (EXTRA[p.id]) EXTRA[p.id](cv, at(t, p.x, p.mid - p.ih / 2, p.ih), lit, dark, p.level);
     });
 }
 /* the glass: a dark sky and a road */
@@ -301,6 +303,6 @@ function gauge(cv, b, app, look) {
 
 const css = (rgb) => rgb.map((v) => Math.round(v * 255));
 /* a colour of the settings by its name, 0-255 */
-const colorOf = (name, app) => css(name === 'arrows' ? config.baseColor(config.DEFAULTS, app) : name === 'gray' ? [0.6, 0.63, 0.66] : TEXT[name] || config.COLORS[name] || TEXT.white);
+const colorOf = (name, app) => css(name === 'arrows' ? config.baseColor(config.DEFAULTS, app) : name === 'gray' ? [0.6, 0.63, 0.66] : TEXT[name] || config.colorNamed(name) || TEXT.white);
 
 module.exports = { scene, draw, gauge, arrow, mark, colorOf, AMBER: css(AMBER), LOOKS, drawGauge };

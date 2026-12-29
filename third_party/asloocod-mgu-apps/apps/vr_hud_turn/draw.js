@@ -104,12 +104,14 @@ function pill(cv, x, y, w, h, s, on) {
 
 /**
  * The list of a setting's values over the page (the kit's sheet and its scrolling rows). values: [[value, English label]];
+ * lit: the row marked, where it is not the current value (one that opens something when pressed again).
  * done(value) runs once the sheet is closed, with the value chosen (nothing chosen: it does not run).
  */
-function choiceSheet(title, values, current, done) {
+function choiceSheet(title, values, current, done, lit) {
     const key = 'choice', TOP = 46;
     delete list.scroll[key];
-    const at = values.findIndex((v) => v[0] === current);
+    if (lit === undefined || lit === null) lit = current;
+    const at = values.findIndex((v) => v[0] === lit);
     let chosen = null;
     return {
         focus: Math.max(0, at), controller: false,
@@ -118,7 +120,7 @@ function choiceSheet(title, values, current, done) {
             text(r, title, 44, TOP + 40, 32, C.text, { bold: true, max: 1300 });
             const bx = 1410, targets = [{ x: bx - 10, y: TOP + 2, w: 170, h: 58, act: () => 'close' }];
             kitPill(r, th, bx, TOP + 8, 150, 46, 'Back', this.controller && this.focus === -1);
-            list(r, th, key, values.map((v) => ({ label: v[1], kind: 'radio', on: v[0] === current })), this.focus, TOP + 74, this.controller)
+            list(r, th, key, values.map((v) => ({ label: v[1], kind: 'radio', on: v[0] === lit })), this.focus, TOP + 74, this.controller)
                 .forEach((q) => targets.push(Object.assign(q, { act: () => { this.focus = q.i; return this.choose(); } })));
             return targets;
         },

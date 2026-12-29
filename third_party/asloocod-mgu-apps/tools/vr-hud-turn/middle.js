@@ -27,6 +27,7 @@ const { IW, IH, CAP, ICONS, textWidth, iconH, flakeR, ringR, clamp01 } = layout;
 const ICE = [0.7, 0.89, 1], HOLD = [0, 0.85, 0.3];
 const RED = [1, 0.23, 0.15];
 const COLORS = { white: [1, 1, 1], gray: [0.45, 0.47, 0.48] };
+const { ownColor } = require('./config');
 const TEXT_COLORS = Object.assign({}, require('./config').COLORS, COLORS, { green: [0, 0.85, 0.3] });
 const alpha = {};
 
@@ -156,7 +157,7 @@ function putGauge(px, g, x0, y0, rgb) {
 /* the colours at a brightness (%): name: the setting's; arrows: the arrows' own */
 function palette(name, brightness, arrows) {
     const k = (Number.isInteger(brightness) ? brightness : 100) / 100, lit = (c) => c.map((v) => v * k);
-    const text = lit(name === 'arrows' && arrows ? arrows : TEXT_COLORS[name] || COLORS.white);
+    const text = lit(name === 'arrows' && arrows ? arrows : TEXT_COLORS[name] || ownColor(name) || COLORS.white);
     return { text, dim: text.map((v) => v * 0.38), red: lit(RED), ice: lit(ICE), hold: lit(HOLD) };
 }
 
@@ -221,12 +222,13 @@ function clear(px, cx, room) {
 function draw(app, view, at, arrows, room) {
     const px = Buffer.alloc(IW * IH * 4);
     if (!view) return px;
-    const { text, dim, red, ice, hold } = palette(app.text_color, app.text_brightness, arrows);
+    const lit = (key) => palette(app.text_color, app[key], arrows), rows = [lit('top_brightness'), lit('bottom_brightness')], { text, dim, red } = lit('fuel_brightness');
     const { lines, bar } = layout.place(app, view), cy = IH / 2 + at.dy, cx = IW / 2 + at.dx;
     lines.forEach((l) => {
         const mid = cy + l.mid;
         let x = cx + l.x;
         l.parts.forEach((p) => {
+            const { text, ice, hold } = rows[p.row || 0];
             if (p.kind === 'text') putText(px, p.text, x, Math.round(mid + p.size * CAP / 2), p.size, p.cold ? ice : text, p.font);
             else if (p.kind === 'flake') putFlake(px, x + flakeR(p.size), mid, flakeR(p.size), ice);
             else if (p.kind === 'icon') putIcon(px, ICONS[p.name], x, mid, iconH(p.size), text);

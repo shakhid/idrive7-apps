@@ -6,11 +6,10 @@
 const D = require('./draw');
 const hud = require('./hudview');
 const { t } = require('./kit/i18n');
+const color = require('./pagecolor');
 const { tr } = require('./request');
 
 const C = D.C, PX = 676, PW = 900, CW = 410, FW = 200, C1 = PX + 18, C2 = PX + PW - 18 - CW;
-const COLORS = ['green', 'white', 'yellow', 'amber', 'orange', 'pink', 'violet', 'deepblue', 'blue', 'turquoise'];
-const TEXT_COLORS = ['white', 'gray', 'arrows'].concat(COLORS.filter((c) => c !== 'white'));
 
 /* the same on every tab: the whole HUD with everything in its place, a turn to the left, a car in both blind spots */
 function picture(cv, p) {
@@ -52,15 +51,25 @@ function column(cv, p, x, y, dy, keys, labels) {
         else pick(cv, p, key, x + CW - FW, yy, FW, on);
     }));
 }
-/* the colours, all in sight; draw(x, y, colour) puts what is coloured into a field */
-function swatches(cv, p, key, names, x, y, w, dx, body, off) {
+/* the ready colours, all in sight, and one's own behind them; body(x, y, name, colour) puts what is coloured into a field */
+function swatches(cv, p, key, x, y, w, dx, body, off) {
+    const names = color.READY[key], app = p.app(), v = p.get(key);
+    const field = (k, xx, ww, on) => {
+        cv.roundRect(xx, y, ww, 44, 6, p.on(k) ? C.sel : on ? '#3a4250' : C.box);
+        cv.strokeRoundRect(xx, y, ww, 44, 6, on ? 2.5 : 1, on ? '#ffffff' : [255, 255, 255, 48]);
+    };
     names.forEach((name, i) => {
-        const xx = x + i * dx, on = p.get(key) === name, k = key + ':' + name;
-        cv.roundRect(xx, y, w, 44, 6, p.on(k) ? C.sel : on ? '#3a4250' : C.box);
-        cv.strokeRoundRect(xx, y, w, 44, 6, on ? 2.5 : 1, on ? '#ffffff' : [255, 255, 255, 48]);
-        body(xx + w / 2, y + 22, name, hud.colorOf(name, p.app()));
-        if (!off) cv.target(xx, y, w, 44, () => p.set(key, name), k, 6);
+        const xx = x + i * dx, k = key + ':' + name;
+        field(k, xx, w, v === name);
+        body(xx + w / 2, y + 22, name, hud.colorOf(name, app));
+        if (!off) cv.target(xx, y, w, 44, () => color.choose(p, key, name), k, 6);
     });
+    const k = key + ':own', bx = x + names.length * dx + 8, bw = C1 + PW - 36 - bx;
+    field(k, bx, bw, color.isOwn(key, v));
+    cv.roundRect(bx + 12, y + 9, 54, 26, 5, hud.colorOf(color.ownOf(p, key), app));
+    D.text(cv, color.label(), bx + 80, y + 31, 24, C.text, { max: bw - 116 });
+    D.chevron(cv, bx + bw - 18, y + 22, 1, p.on(k) ? '#ffffff' : C.dim, 7);
+    if (!off) cv.target(bx, y, bw, 44, () => p.own(key, k), k, 6);
 }
 const arrowAt = (cv, x, y, s, d, c) => { const len = Math.round(s * 0.55) + Math.round(s * 0.5); hud.arrow(cv, { x: 0, y: 0, k: 1 }, x + d * len / 2, y, s, d, c); };
 /* a page's own switch in the corner of its panel */
@@ -79,16 +88,20 @@ function tile(cv, p, key, value, x, y, w, h, name, on, body) {
     D.text(cv, name, x + w / 2, y + h - 12, 22, sel ? '#ffffff' : '#c3cad4', { a: 'center', max: w - 20 });
     if (on) cv.target(x, y, w, h, () => p.set(key, value), k, 6);
 }
-const textColors = (cv, p, key, y0, on) => swatches(cv, p, key, TEXT_COLORS, C1 + 140, y0, 52, 56, (x, y, name, c) => {
+const textColors = (cv, p, key, y0, on) => swatches(cv, p, key, C1 + 140, y0, 52, 56, (x, y, name, c) => {
     if (name === 'arrows') { arrowAt(cv, x - 11, y, 17, -1, c); arrowAt(cv, x + 11, y, 17, 1, c); } else D.text(cv, '12', x, y + 9, 26, c, { a: 'center', bold: true });
 }, on === false);
 const rule = (cv, y) => cv.fillRect(C1, y, PW - 36, 1, C.line);
+
+/* the names too long for a narrow field; the list has them in full */
+const SHORT = { cabin: ['Cabin', 'Салон'], temp: ['Outside', 'Снаружи'], range: ['Range: total', 'Запас: общий'], petrol: ['Range: petrol', 'Запас: бензин'], electric: ['Range: electric', 'Запас: электро'],
+    average: ['Average', 'Расход'], litres: ['In the tank', 'В баке'], soc: ['Battery', 'Батарея'], aux: ['12 V', '12 В'], frost: ['Snowflake', 'Снежинка'] };
 
 function arrows(cv, p) {
     picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Arrows', 'Стрелки'));
     D.text(cv, p.label('color'), C1, 132, 24, C.text, { max: 72 });
-    swatches(cv, p, 'color', COLORS, C1 + 80, 102, 70, 79.3, (x, y, name, c) => arrowAt(cv, x, y, 27, -1, c));
+    swatches(cv, p, 'color', C1 + 80, 102, 70, 79.3, (x, y, name, c) => arrowAt(cv, x, y, 27, -1, c));
     rule(cv, 164);
     column(cv, p, C1, 184, 78, ['up', 'shift', 'gap', 'scale'], { gap: tr('Distance', 'Расстояние') });
     column(cv, p, C2, 184, 78, ['brightness', 'ghost', 'ghost_brightness', 'clear'], { ghost_brightness: tr('Its brightness', 'Её яркость') });
@@ -97,17 +110,22 @@ function arrows(cv, p) {
 function middle(cv, p) {
     picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Between the arrows', 'Между стрелками'));
-    [['top', 'top_scale'], ['bottom', 'bottom_scale']].forEach((k, i) => {
+    D.text(cv, tr('Size', 'Размер'), C1 + 539, 88, 21, C.dim, { a: 'center' });
+    D.text(cv, tr('Brightness', 'Яркость'), C1 + 761, 88, 21, C.dim, { a: 'center' });
+    [['top', 'top_scale', 'top_brightness'], ['bottom', 'bottom_scale', 'bottom_brightness']].forEach((k, i) => {
         const y = 100 + i * 54;
         D.text(cv, p.label(k[0]), C1, y + 31, 24, C.text, { max: 172 });
-        pick(cv, p, k[0], C1 + 180, y, 456, true);
-        step(cv, p, k[1], C1 + 650, y, 214, true);
+        const name = SHORT[p.get(k[0])];
+        D.field(cv, { x: C1 + 180, y, w: 240, h: 44, value: name ? tr(name[0], name[1]) : p.name(k[0]), on: p.on(k[0]) });
+        cv.target(C1 + 180, y, 240, 44, () => p.choose(k[0]), k[0], 6);
+        step(cv, p, k[1], C1 + 436, y, 206, true);
+        step(cv, p, k[2], C1 + 658, y, 206, true);
     });
     rule(cv, 206);
     D.text(cv, p.label('text_color'), C1, 248, 24, C.text, { max: 132 });
     textColors(cv, p, 'text_color', 217);
     rule(cv, 272);
-    column(cv, p, C1, 284, 56, ['layout', 'text_level', 'middle_when', 'text_brightness']);
+    column(cv, p, C1, 284, 56, ['layout', 'text_level', 'middle_when']);
     column(cv, p, C2, 284, 56, ['range_icon', 'frost', 'hold', 'fuel_room']);
 }
 
@@ -118,11 +136,11 @@ function fuel(cv, p) {
     const app = p.app();
     pale(cv, p, 'fuel_look', (on) => p.values('fuel_look').forEach((v, i) => tile(cv, p, 'fuel_look', v[0], C1 + (i % 3) * 292, 104 + (i > 2 ? 134 : 0), 280, 124, t(v[1]), on,
         (b) => hud.gauge(cv, { x: b.x + 32, y: b.y + 7, w: b.w - 64, h: b.h - 14 }, app, v[0]))));
-    ['fuel_long', 'fuel_thick', 'tank'].forEach((key, i) => pale(cv, p, key, (on) => {
-        const x = C1 + i * 292;
-        cv.roundRect(x, 378, 280, 118, 6, [255, 255, 255, 8]);
-        D.text(cv, p.label(key), x + 16, 412, 24, C.text, { max: 250 });
-        step(cv, p, key, x + 14, 434, 252, on);
+    ['fuel_long', 'fuel_thick', 'fuel_brightness', 'tank'].forEach((key, i) => pale(cv, p, key, (on) => {
+        const x = C1 + i * 219;
+        cv.roundRect(x, 378, 207, 118, 6, [255, 255, 255, 8]);
+        D.text(cv, p.label(key), x + 16, 412, 24, C.text, { max: 180 });
+        step(cv, p, key, x + 10, 434, 187, on);
     }));
 }
 
@@ -143,14 +161,14 @@ function blind(cv, p) {
     column(cv, p, C2, 230, 56, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness', 'blind_clear']);
 }
 
-/* the names too long for a place's field; the list has them in full */
-const SHORT = { cabin: ['Cabin', 'Салон'], temp: ['Outside', 'Снаружи'], range: ['Range: total', 'Запас: общий'], petrol: ['Range: petrol', 'Запас: бензин'], electric: ['Range: electric', 'Запас: электро'],
-    average: ['Average', 'Расход'], litres: ['In the tank', 'В баке'], soc: ['Battery', 'Батарея'], aux: ['12 V', '12 В'], frost: ['Snowflake', 'Снежинка'] };
 /* four places, how the group looks and where it is; what stands there is in the picture */
 function extra(cv, p) {
     picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Extra', 'Дополнительно'));
-    corner(cv, p, 'extra_on', tr('Show it', 'Показывать'));
+    D.text(cv, tr('Show it', 'Показывать'), 1262, 86, 24, C.dim, { a: 'right' });
+    pale(cv, p, 'extra_when', (on) => pick(cv, p, 'extra_when', 1276, 56, FW, on));
+    D.toggle(cv, 1494, 62, !!p.get('extra_on'));
+    cv.target(1486, 54, 80, 50, () => p.flip('extra_on'), 'extra_on', 6);
     ['extra_1', 'extra_2', 'extra_3', 'extra_4'].forEach((key, i) => pale(cv, p, key, (on) => {
         const x = C1 + i * 219;
         const short = SHORT[p.get(key)];
@@ -162,10 +180,10 @@ function extra(cv, p) {
         textColors(cv, p, 'extra_color', 169, on);
     });
     rule(cv, 224);
-    const words = p.get('extra_marks') === 'words';
+    const marks = p.get('extra_marks'), words = marks === 'words', plain = marks === 'none';
     column(cv, p, C1, 234, 55, ['extra_layout', 'extra_marks', 'extra_scale', 'extra_up', 'extra_shift'], { extra_scale: tr('Size of values', 'Размер значений') });
-    column(cv, p, C2, 234, 55, ['extra_when', 'extra_room', 'extra_mark_scale', 'extra_brightness', 'extra_clear'],
-        { extra_room: tr('Distance', 'Расстояние'), extra_mark_scale: words ? tr('Size of words', 'Размер подписей') : tr('Size of icons', 'Размер значков') });
+    column(cv, p, C2, 234, 55, ['extra_room', 'extra_mark_scale'].concat(plain ? [] : words ? 'extra_word_brightness' : 'extra_icon_brightness', 'extra_brightness', 'extra_clear'),
+        { extra_room: tr('Distance', 'Расстояние'), extra_brightness: plain ? p.label('extra_brightness') : tr('Value brightness', 'Яркость значений'), extra_mark_scale: words ? tr('Size of words', 'Размер подписей') : tr('Size of icons', 'Размер значков') });
 }
 
-module.exports = { extra, arrows, middle, fuel, blind, COLORS, TEXT_COLORS };
+module.exports = { extra, arrows, middle, fuel, blind };

@@ -245,12 +245,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.4.7');
+        assert.strictEqual(comp.version, '0.4.8');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.3.6');
+        assert.strictEqual(app.version, '0.3.7');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -352,7 +352,7 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(menus.map((s) => [s.name, s.title, s.credits !== false]), [['MENU', 'HUD Signals', true], ['ARROWS', 'Arrows', false], ['BLIND', 'Blind spot', false], ['MIDDLE', 'Between the arrows', false], ['FUEL', 'Fuel', false], ['LOG', 'Log', false]]);
         const names = list.filter((x) => Array.isArray(x)).map((x) => x[1]);
         assert.strictEqual(new Set(names).size, names.length, 'no name twice: the kit finds a row by its name');
-        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^extra_|clear$|^blind_(alert|flash)$/.test(k)).sort(), 'the extra items and the map switches are on the drawn screen only: 1024 strings are the most an app may bring');
+        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^own_|^extra_|clear$|^blind_(alert|flash)$|^fuel_(room|brightness)$/.test(k)).sort(), 'the extra items and the map switches are on the drawn screen only: 1024 strings are the most an app may bring');
         assert.ok(!/as now|As before/.test(JSON.stringify(app)));
         const { wireMenu } = require(path.join(APP, 'menu.js'));
         let now = 0, timers = [], replies = {}, sent = [], change = null;
@@ -1125,6 +1125,19 @@ const OFF = 'BLINKEN_AUS';
         }));
     });
 
+    await test('дополнительно: своя яркость у подписей (75 %) и у значков (100 %, как было); значения она не трогает', () => {
+        const D = Object.assign({}, ALL, { outside: 2, hold: true });
+        const top = (o, x0, x1, y0, y1) => { const a = extraApp(Object.assign({ extra_1: 'cabin', extra_scale: 200, extra_mark_scale: 200, extra_clear: false }, o)), v = extras.viewOf(a, D), px = extradraw.draw(a, v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3]), p = v.parts[0]; let m = 0;
+            const r = [x0(p), x1(p), y0(p), y1(p)]; for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) { const X = x + 0.5 - v.w / 2, Y = y + 0.5 - v.h / 2; if (X >= r[0] && X <= r[1] && Y >= r[2] && Y <= r[3]) m = Math.max(m, px[(y * v.w + x) * 4 + 1]); } return m; };
+        const all = [() => -1e3, () => 1e3], icon = (o) => top(o, (p) => p.x - 1, (p) => p.x + p.iw + 1, ...all), value = (o) => top(o, (p) => p.tx, (p) => p.tx + p.tw, () => -1e3, (p) => p.mid + 10);
+        const word = (o) => top(Object.assign({ extra_marks: 'words' }, o), ...all, (p) => p.wy - 6, () => 1e3), near = (a, b) => assert.ok(Math.abs(a - b) <= 2, a + ' ' + b);
+        assert.deepStrictEqual([read({}).extra_word_brightness, read({}).extra_icon_brightness], [75, 100]);
+        near(icon({}), 255); near(icon({ extra_icon_brightness: 60 }), 153); near(value({ extra_icon_brightness: 60 }), 255); near(icon({ extra_icon_brightness: 75, extra_brightness: 90 }), 172);
+        near(word({}), 191); near(word({ extra_word_brightness: 100 }), 255); near(word({ extra_icon_brightness: 50 }), 191); near(value({ extra_marks: 'words', extra_word_brightness: 40 }), 255);
+        // без значков знак сам и есть значение: яркость значков его не трогает
+        near(icon({ extra_1: 'frost', extra_marks: 'words', extra_icon_brightness: 50 }), icon({ extra_1: 'frost' })); assert.ok(icon({ extra_1: 'frost', extra_icon_brightness: 50 }) < 130);
+    });
+
     await test('дополнительно: четыре расстояния между ними, каждое шире прежнего; подпись всегда ближе к своему значению, соседние не сливаются', () => {
         const sets = [['cabin', 'temp', 'soc'], ['electric', 'average', 'hold'], ['range', 'hold', 'gauge'], ['litres', 'frost', 'petrol']], D = Object.assign({}, ALL, { outside: 2, hold: true });
         assert.strictEqual(read({}).extra_room, 'near');
@@ -1286,9 +1299,26 @@ const OFF = 'BLINKEN_AUS';
         const bright = (app) => { const a = rows(Object.assign({ middle: 'time' }, app)), px = middle.draw(a, middle.viewOf(a, { clock: '22:30' }), { dx: 0, dy: 0 }, [0, 0.85, 0.3]);
             for (let i = 0; i < px.length; i += 4) if (px[i + 3] === 255) return Array.from(px.slice(i, i + 3)); return null; };
         assert.deepStrictEqual(bright({}), [255, 255, 255]);
-        assert.deepStrictEqual(bright({ text_brightness: 40, brightness: 100 }), [102, 102, 102]);
+        assert.deepStrictEqual(bright({ top_brightness: 40, brightness: 100 }), [102, 102, 102]);
+        // своя у верхней строки, у нижней и у шкалы топлива; прежняя общая переходит во все три
+        const three = (o) => ['top_brightness', 'bottom_brightness', 'fuel_brightness'].map((k) => read(o)[k]);
+        assert.deepStrictEqual([three({}), three({ text_brightness: 60 }), three({ text_brightness: 60, bottom_brightness: 80 }), three({ text_brightness: 'x', top_brightness: 5 })], [[100, 100, 100], [60, 60, 60], [60, 80, 60], [100, 100, 100]]);
+        let file = JSON.stringify({ text_brightness: 60, color: 'green' });
+        const move = () => require(path.join(APP, 'oldsettings.js')).moveOldSettings('f', { readFileSync: () => file, writeFileSync: (f, x) => { file = x; } });
+        assert.strictEqual(move(), true); assert.deepStrictEqual(JSON.parse(file), { color: 'green', top_brightness: 60, bottom_brightness: 60, fuel_brightness: 60 }); assert.strictEqual(move(), false);
+        const levels = (o) => { const a = read(Object.assign({ fuel: true, tank: 42, top: 'time', bottom: 'petrol', fuel_look: 'frame', fuel_room: 13 }, o)), v = middle.viewOf(a, { clock: '22:30', petrol: { n: 430, unit: 'km' }, litres: 26 }), px = middle.draw(a, v, { dx: 0, dy: 0 }), p = require(path.join(TOOL, 'layout.js')).place(a, v);
+            const peak = (y0, y1) => { let m = 0; for (let y = Math.floor(y0); y <= y1; y++) for (let x = 0; x < middle.IW; x++) m = Math.max(m, px[(y * middle.IW + x) * 4 + 1]); return m; }, c = middle.IH / 2, b = p.bar;
+            return [peak(0, c + b.mid - b.h / 2 - 4), peak(c + b.mid + b.h / 2 + 4, middle.IH - 1), peak(c + b.mid - b.h / 2 + 1, c + b.mid + b.h / 2 - 1)]; };
+        assert.deepStrictEqual([levels({}), levels({ top_brightness: 60 }), levels({ bottom_brightness: 60 }), levels({ fuel_brightness: 60 })], [[255, 255, 255], [153, 255, 255], [255, 153, 255], [255, 255, 153]]);
         assert.deepStrictEqual(bright({ text_color: 'arrows' }), [0, 217, 77]);
         assert.deepStrictEqual(bright({ text_color: 'gray' }), [115, 120, 122]);
+        // свой цвет: в строках, у стрелок, в «Дополнительно»; неверный не принимается, прежние названия остаются
+        assert.deepStrictEqual([bright({ text_color: 'h240s5' }), bright({ text_color: 'h240s5', top_brightness: 50 })], [[128, 128, 255], [64, 64, 128]]);
+        assert.deepStrictEqual(config.look(config.DEFAULTS, read({ color: 'h30s10', brightness: 50 })), [0.5, 0.25, 0]);
+        for (const k of ['color', 'text_color', 'extra_color']) {
+            for (const v of ['h0s1', 'h5s10', 'h355s10', 'amber', 'pink', 'violet', 'deepblue', 'turquoise']) assert.strictEqual(read({ [k]: v })[k], v);
+            for (const v of ['h360s5', 'h7s5', 'h05s5', 'h10s0', 'h10s11', 'h10', '', null, 10, 'constructor', '__proto__', ['h10s5']]) assert.strictEqual(read({ [k]: v })[k], k === 'color' ? 'green' : 'white', String(v));
+        }
         const log = [];
         await main.run({ cfg: config.merge(config.DEFAULTS, {}), log: (l) => log.push(l), now: () => 0, setTimeout: () => 1, clearTimeout() {}, appSettings: () => read({}),
             client: { effect: () => 1, image: () => 2, uniform() {}, set() {}, pixels() {}, on() {}, connect() {} },
@@ -1298,7 +1328,7 @@ const OFF = 'BLINKEN_AUS';
 
     await test('настройки программы и сервиса согласованы; файлы сервиса в component.json', () => {
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')), d = {};
-        app.settings = app.settings.filter((s) => s.key !== 'language');      // of the app only: the service has its `lang`
+        app.settings = app.settings.filter((s) => s.key !== 'language' && !s.hidden);      // of the app only: the service has its `lang`
         app.settings.forEach((s) => { d[s.key] = s.default; });
         const got = read(d);
         assert.deepStrictEqual(Object.assign({}, got, { wide: undefined }), Object.assign({ wide: undefined, lang: 'en' }, d));

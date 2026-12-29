@@ -144,10 +144,19 @@ const COLORS = Object.freeze({
     turquoise: Object.freeze([0, 0.88, 0.82]),
 });
 
+/* a colour of the driver's own, "h<hue, 0-355 in steps of 5>s<saturation, 1-10>": [r, g, b] 0-1, or null: not one */
+const HUE_STEP = 5;
+function ownColor(v) {
+    const m = typeof v === 'string' ? /^h(0|[1-9]\d{0,2})s([1-9]|10)$/.exec(v) : null, h = m ? Number(m[1]) : 360;
+    if (h >= 360 || h % HUE_STEP) return null;
+    return [5, 3, 1].map((n) => { const k = (n + h / 60) % 6; return Math.round(1000 * (1 - m[2] / 10 * Math.max(0, Math.min(k, 4 - k, 1)))) / 1000; });
+}
+/* a colour of the app by its name or an own one, [r, g, b] 0-1; undefined: neither */
+const colorNamed = (name) => ownColor(name) || (typeof name === 'string' && Object.prototype.hasOwnProperty.call(COLORS, name) && COLORS[name]) || undefined;
+
 /* the arrows' colour without its brightness, [r, g, b] 0-1: the app's colour, else `color` */
 function baseColor(cfg, app) {
-    const name = app && typeof app.color === 'string' && Object.prototype.hasOwnProperty.call(COLORS, app.color) ? app.color : 'green';
-    return COLORS[name] || cfg.color;
+    return (app && colorNamed(app.color)) || cfg.color;
 }
 
 /* the arrows' colour times its brightness (% , else 100) */
@@ -173,4 +182,4 @@ function ghostLook(app) {
     return base.map((v) => Math.round(clamp(v * k, 0, 1) * 1000) / 1000);
 }
 
-module.exports = { CAR, CLEAR, DEFAULTS, COLORS, GHOSTS, merge, load, placement, marksPlace, baseColor, look, ghostLook };
+module.exports = { CAR, CLEAR, DEFAULTS, COLORS, HUE_STEP, GHOSTS, ownColor, colorNamed, merge, load, placement, marksPlace, baseColor, look, ghostLook };

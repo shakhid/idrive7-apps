@@ -118,7 +118,7 @@ function wireMenu(deps) {
         return ask('show');
     }
     ui.onClick('BTN_RESET', reset);
-    settings.onChange((key) => { if (key === 'lang') deps.request('reload'); else if (key !== 'language' && !resetting) ask(commandFor(key)); });
+    settings.onChange((key) => { if (key === 'lang') deps.request('reload'); else if (key !== 'language' && key.indexOf('own_') !== 0 && !resetting) ask(commandFor(key)); });
     // the units on the HUD are in the app's language (the car's, or the one chosen in it), which only the app knows: written for the service. Right after the start it is
     // not known yet and reads as English (main.js calls units() when the car tells it, and a minute later)
     const units = () => { const lang = tr('en', 'ru'); if (settings.get('lang') !== lang) settings.set('lang', lang); };

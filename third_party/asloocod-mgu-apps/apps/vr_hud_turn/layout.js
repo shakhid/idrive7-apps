@@ -137,7 +137,9 @@ function rowParts(view, n, size, font) {
     if (text && view.what[n] === 'average') out.push({ kind: 'avg', size, w: size * 0.98 });
     if (view.flake[n]) out.push({ kind: 'flake', size, w: 2 * flakeR(size) + (text ? size * 0.25 : 0) });
     if (text) out.push(textPart(text, size, font, view.flake[n] && view.what[n] === 'temp'));
-    return n === 1 && view.hold ? [{ kind: 'hold', size, w: Math.max(2 * ringR(size), sum(out)) }] : out;
+    const all = n === 1 && view.hold ? [{ kind: 'hold', size, w: Math.max(2 * ringR(size), sum(out)) }] : out;
+    all.forEach((p) => { p.row = n; });       // whose brightness it has
+    return all;
 }
 
 /* the view's lines: [{ size, parts }], one or two (size: of its digits); k: scalesOf */

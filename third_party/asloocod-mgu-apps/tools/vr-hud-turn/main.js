@@ -46,7 +46,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.4.7';
+const VERSION = '0.4.8';
 /* one flash of a blind spot mark, lit + dark, by blind_flash: 2.5, 3 or 4 a second (the car does not tell how fast the lamps in the mirrors are) */
 const MARK_FLASH_MS = { '2.5': 400, '3': 334, '4': 250 };
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
@@ -118,7 +118,7 @@ async function run(deps) {
         if (view) {
             const room = p.cx - p.margin - Math.round(p.size * 0.55) - Math.round(p.size * 0.5);     // up to the arrows
             const at = middlePlace(p.cx, p.y - middle.liftOf(app, view), middle.IW, middle.IH), arrows = config.baseColor(cfg, app);
-            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.text_brightness, app.fuel_long, app.fuel_thick, app.fuel_room, arrows, app.clear, room]);
+            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.top_brightness, app.bottom_brightness, app.fuel_brightness, app.fuel_long, app.fuel_thick, app.fuel_room, arrows, app.clear, room]);
             hud.setMiddle({ at, key, draw: () => middle.draw(app, view, at, arrows, room) });
         } else hud.setMiddle(null);
         // the time and the range's number are left out: a line a minute would push everything else out of events.log
@@ -135,7 +135,7 @@ async function run(deps) {
         const view = ids.length && now ? extras.viewOf(app, middleData(t)) : null;
         if (view) {
             const arrows = config.baseColor(cfg, app);
-            const key = JSON.stringify([view.S, view.M, view.parts.map((p) => [p.id, p.text, p.cold, p.level, p.x, p.mid, p.word]), app.extra_color, app.extra_brightness, app.extra_clear, app.fuel_look, app.fuel_long, app.fuel_thick, arrows]);
+            const key = JSON.stringify([view.S, view.M, view.parts.map((p) => [p.id, p.text, p.cold, p.level, p.x, p.mid, p.word]), app.extra_color, app.extra_brightness, app.extra_word_brightness, app.extra_icon_brightness, app.extra_clear, app.fuel_look, app.fuel_long, app.fuel_thick, arrows]);
             hud.setExtra({ cx: view.cx, cy: view.cy, w: view.w, h: view.h, key, draw: (w, h, at) => extradraw.draw(app, view, w, h, at, arrows) });
         } else hud.setExtra(null, !ids.length);
         const text = view ? view.parts.map((p) => p.id).join(' ') + ' at ' + view.cx + ',' + view.cy : 'nothing';

@@ -6,7 +6,7 @@
  */
 const { palette, paint } = require('./middle');
 const { CAP, ICONS: SIGNS, tankPump, flakeR, ringR, clamp01 } = require('./layout');
-const { CABIN, ICONS, PALE } = require('./extras');
+const { CABIN, ICONS, paleOf, iconPaleOf } = require('./extras');
 const fuel = require('./fuel');
 
 function putRing(px, cx, cy, r0, r1, rgb) {
@@ -67,22 +67,24 @@ function clear(px, b, r) {
 /* at: { dx, dy } as middle.js draw(); arrows: the arrows' colour */
 function draw(app, view, w, h, at, arrows) {
     const px = blank(w, h), next = {}, col = palette(app.extra_color, app.extra_brightness, arrows), S = view.S, cx = w / 2 + at.dx, cy = h / 2 + at.dy;
+    const pale = iconPaleOf(app), sign = {};
+    Object.keys(col).forEach((c) => { sign[c] = col[c].map((v) => v * pale); });
     view.parts.forEach((p) => {
-        const x = cx + p.x, mid = cy + p.mid, y = mid - p.ih / 2, main = p.cold ? col.ice : col.text, low = p.level <= fuel.LOW ? col.red : col.text;
+        const x = cx + p.x, mid = cy + p.mid, y = mid - p.ih / 2, main = p.cold ? col.ice : col.text, low = p.level <= fuel.LOW ? sign.red : sign.text;
         const icon = (name, rgb, draw1) => stamp(px, next, name, x, y, p.iw, p.ih, rgb, draw1), W1 = [1, 1, 1];
         if (p.text) paint.putText(px, p.text, cx + p.tx, Math.round(mid + S * CAP / 2), S, main, 'bold');
-        if (p.word) paint.putText(px, p.word, cx + p.wx, Math.round(cy + p.wy), p.ws, col.text.map((v) => v * PALE), 'regular');
+        if (p.word) paint.putText(px, p.word, cx + p.wx, Math.round(cy + p.wy), p.ws, col.text.map((v) => v * paleOf(app)), 'regular');
         if (p.text && !p.iw) return;
         if (p.gauge) {
             const g = p.gauge, k = p.k;
             paint.putGauge(px, { w: g.w * k, h: g.h * k, label: g.label * k, labels: (g.labels || []).map((l) => [l[0], l[1] * k, l[2] * k]), at: (a, b) => g.at(a / k, b / k) }, x, y, col);
-        } else if (p.id === 'hold') paint.putHold(px, x + p.iw / 2, mid, ringR(p.u), col.hold);
-        else if (p.cold) paint.putFlake(px, x + p.iw / 2, mid, flakeR(p.u), col.ice);
-        else if (p.id === 'average') paint.putAvg(px, x + p.iw / 2, mid, p.u, col.text);
-        else if (p.id === 'cabin') icon('cabin', col.text, (s, a, b) => putCabin(s, a, b, p.ih, W1));
+        } else if (p.id === 'hold') paint.putHold(px, x + p.iw / 2, mid, ringR(p.u), sign.hold);
+        else if (p.cold) paint.putFlake(px, x + p.iw / 2, mid, flakeR(p.u), sign.ice);
+        else if (p.id === 'average') paint.putAvg(px, x + p.iw / 2, mid, p.u, sign.text);
+        else if (p.id === 'cabin') icon('cabin', sign.text, (s, a, b) => putCabin(s, a, b, p.ih, W1));
         else if (p.id === 'gauge' || p.id === 'litres') icon('pump' + p.level, low, (s, a, b) => paint.putIcon(s, { w: SIGNS.petrol.w, on: tankPump(p.level) }, a, b + p.ih / 2, p.ih, W1));
-        else if (SIGNS[p.id]) icon(p.id, col.text, (s, a, b) => paint.putIcon(s, SIGNS[p.id], a, b + p.ih / 2, p.ih, W1));
-        else if (ICONS[p.id]) icon(p.id === 'soc' ? 'soc' + p.level : p.id, col.text, (s, a, b) => paint.putIcon(s, { w: ICONS[p.id].w, on: p.id === 'soc' ? ICONS.soc.on(p.level) : ICONS[p.id].on }, a, b + p.ih / 2, p.ih, W1));
+        else if (SIGNS[p.id]) icon(p.id, sign.text, (s, a, b) => paint.putIcon(s, SIGNS[p.id], a, b + p.ih / 2, p.ih, W1));
+        else if (ICONS[p.id]) icon(p.id === 'soc' ? 'soc' + p.level : p.id, sign.text, (s, a, b) => paint.putIcon(s, { w: ICONS[p.id].w, on: p.id === 'soc' ? ICONS.soc.on(p.level) : ICONS[p.id].on }, a, b + p.ih / 2, p.ih, W1));
     });
     kept = next;
     const b = view.box, pad = view.pad;
