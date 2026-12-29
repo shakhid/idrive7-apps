@@ -50,7 +50,7 @@ const KEYS = {
     fuel_look: [(v) => LOOKS.indexOf(v) >= 0, 'tank'],
     fuel_long: [isInt(60, 200), 100],   // % of its length
     fuel_thick: [isInt(60, 200), 100],  // % of its thickness
-    fuel_room: [(v) => ['touch', 'near', 'middle', 'far'].indexOf(v) >= 0, 'near'],     // the rows' distance from it (layout.js)
+    fuel_room: [isInt(0, 20), 10],      // px, the rows' distance from it (layout.js)
     tank: [isInt(20, 120), 60],         // the size of the tank, litres
     lang: [(v) => v === 'en' || v === 'ru', 'en'],      // the language of the units; the app writes it when it runs
     blind: [isBool, true],              // the blind spot marks (blindspot.js, config.js marksPlace)
@@ -71,6 +71,7 @@ const KEYS = {
     extra_1: [(v) => ITEMS.indexOf(v) >= 0, 'off'],     // the group of up to three items at a place of its own (extras.js)
     extra_2: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
     extra_3: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
+    extra_4: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
     extra_when: [(v) => v === 'always' || v === 'turn', 'always'],
     extra_layout: [(v) => v === 'row' || v === 'column', 'row'],
     extra_marks: [(v) => v === 'icons' || v === 'words' || v === 'none', 'icons'],      // what says which value it is
@@ -131,6 +132,10 @@ function noCurrent(s) {
 /* the look "pump" was there up to 0.4.5: the one that took its place (the app does the same to its file) */
 const noPump = (s) => (s.fuel_look === 'pump' ? { fuel_look: 'bare' } : {});
 
+/* the rows' distance from the fuel level was one of four up to 0.4.6 (the app does the same to its file) */
+const ROOMS = { touch: 2, near: 4, middle: 8, far: 13 };
+const roomPx = (s) => (Object.prototype.hasOwnProperty.call(ROOMS, s.fuel_room) ? { fuel_room: ROOMS[s.fuel_room] } : {});
+
 /* every key of KEYS from the app's settings; no app: nothing in the middle and no blind spot marks (they could not be
  * switched off) */
 function read(appDir, fs) {
@@ -138,7 +143,7 @@ function read(appDir, fs) {
     if (appDir) {
         try { s = JSON.parse(fs.readFileSync(path.join(appDir, 'data', 'settings.json'), 'utf8')); } catch (e) { s = null; }
     }
-    s = s && typeof s === 'object' ? Object.assign({}, s, fromOld(s), noCurrent(s), noPump(s)) : null;
+    s = s && typeof s === 'object' ? Object.assign({}, s, fromOld(s), noCurrent(s), noPump(s), roomPx(s)) : null;
     const out = {};
     Object.keys(KEYS).forEach((k) => {
         const v = s ? s[k] : undefined;

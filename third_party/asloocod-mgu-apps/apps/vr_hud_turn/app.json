@@ -2,7 +2,7 @@
   "id": "vr_hud_turn",
   "title": "HUD Signals",
   "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows the blind spot, frost and Auto Hold.",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "vendor": "custom",
   "loggingId": "VRHT",
@@ -672,27 +672,55 @@
     },
     {
       "key": "fuel_room",
-      "label": "Distance from the level",
-      "type": "choice",
-      "default": "near",
-      "options": [
-        [
-          "touch",
-          "Tight"
-        ],
-        [
-          "near",
-          "Close to it"
-        ],
-        [
-          "middle",
-          "Medium"
-        ],
-        [
-          "far",
-          "Far"
-        ]
+      "label": "Distance from the level, px",
+      "type": "number",
+      "default": 10,
+      "steps": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
       ],
+      "labels": {
+        "0": "0",
+        "1": "1",
+        "2": "2",
+        "3": "3",
+        "4": "4",
+        "5": "5",
+        "6": "6",
+        "7": "7",
+        "8": "8",
+        "9": "9",
+        "10": "10",
+        "11": "11",
+        "12": "12",
+        "13": "13",
+        "14": "14",
+        "15": "15",
+        "16": "16",
+        "17": "17",
+        "18": "18",
+        "19": "19",
+        "20": "20"
+      },
       "when": {
         "fuel": [
           true
@@ -1941,6 +1969,87 @@
     {
       "key": "extra_3",
       "label": "Place 3",
+      "type": "choice",
+      "default": "off",
+      "options": [
+        [
+          "off",
+          "Nothing"
+        ],
+        [
+          "cabin",
+          "Cabin temperature"
+        ],
+        [
+          "temp",
+          "Outside temperature"
+        ],
+        [
+          "oil",
+          "Engine oil"
+        ],
+        [
+          "coolant",
+          "Coolant"
+        ],
+        [
+          "time",
+          "Time"
+        ],
+        [
+          "date",
+          "Date"
+        ],
+        [
+          "range",
+          "Range, petrol + electric"
+        ],
+        [
+          "petrol",
+          "Range, petrol / diesel"
+        ],
+        [
+          "electric",
+          "Range, electric"
+        ],
+        [
+          "average",
+          "Average consumption"
+        ],
+        [
+          "gauge",
+          "Fuel level"
+        ],
+        [
+          "litres",
+          "Fuel in the tank"
+        ],
+        [
+          "soc",
+          "High-voltage battery"
+        ],
+        [
+          "aux",
+          "12 V battery"
+        ],
+        [
+          "frost",
+          "Snowflake at +3 °C and colder"
+        ],
+        [
+          "hold",
+          "Auto Hold"
+        ]
+      ],
+      "when": {
+        "extra_on": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "extra_4",
+      "label": "Place 4",
       "type": "choice",
       "default": "off",
       "options": [
