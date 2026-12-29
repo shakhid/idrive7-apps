@@ -127,20 +127,20 @@ function fuel(cv, p) {
 }
 
 /* the marks on their cards: shape, width, height */
-const MARKS = { triangle: [1, 62, 55], bar: [0, 11, 66], car: [2, 43, 90] };
+const MARKS = { triangle: [1, 46, 41], bar: [0, 9, 50], car: [2, 28, 58] };
 function blind(cv, p) {
     picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Blind spot', 'Слепая зона'));
     corner(cv, p, 'blind', p.label('blind'));
     const app = p.app(), green = hud.colorOf('arrows', app);
-    pale(cv, p, 'blind_look', (on) => p.values('blind_look').forEach((v, i) => tile(cv, p, 'blind_look', v[0], C1 + i * 292, 104, 280, 150, t(v[1]), on, (b) => {
+    pale(cv, p, 'blind_look', (on) => p.values('blind_look').forEach((v, i) => tile(cv, p, 'blind_look', v[0], C1 + i * 292, 104, 280, 112, t(v[1]), on, (b) => {
         const cx = b.x + b.w / 2, cy = b.y + b.h / 2, m = MARKS[v[0]];
-        arrowAt(cv, cx - 44, cy, 52, 1, green);
-        hud.mark(cv, { x: 0, y: 0, k: 1 }, cx + 40, cy, m[1], m[2], m[0], hud.AMBER);
+        arrowAt(cv, cx - 34, cy, 38, 1, green);
+        hud.mark(cv, { x: 0, y: 0, k: 1 }, cx + 32, cy, m[1], m[2], m[0], hud.AMBER);
     })));
     const free = p.get('blind_place') === 'free';
-    column(cv, p, C1, 274, 58, ['blind_place'].concat(free ? ['blind_high', 'blind_side'] : ['blind_up', 'blind_shift'], 'blind_alert'));
-    column(cv, p, C2, 274, 58, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness', 'blind_clear']);
+    column(cv, p, C1, 230, 56, ['blind_place'].concat(free ? ['blind_high', 'blind_side'] : ['blind_up', 'blind_shift'], 'blind_alert', p.get('blind_alert') === 'flash' ? 'blind_flash' : []));
+    column(cv, p, C2, 230, 56, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness', 'blind_clear']);
 }
 
 /* three places, how the group looks and where it is; what stands there is in the picture */

@@ -47,8 +47,8 @@ const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
 const VERSION = '0.4.5';
-/* one flash of a blind spot mark, lit + dark: about as fast as the lamps in the mirrors, the car does not tell how fast they are */
-const MARK_FLASH_MS = 400;
+/* one flash of a blind spot mark, lit + dark, by blind_flash: 2.5, 3 or 4 a second (the car does not tell how fast the lamps in the mirrors are) */
+const MARK_FLASH_MS = { '2.5': 400, '3': 334, '4': 250 };
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
 const RECORD_LIMITS = { maxBytes: 512 * 1024, maxMs: 15 * 60 * 1000 };
 
@@ -172,10 +172,10 @@ async function run(deps) {
      * (without waiting for the car's own urgent warning) flashing, or red (blind_alert). True: one is on */
     function placeMarks(t, p) {
         const on = app.blind === true, both = on && (showing(t) || cfg.test_pattern), l = blind.levels(), dir = blinker.direction();
-        const urgent = (side) => on && !!l[side] && (l[side] === 'acute' || dir === side), red = app.blind_alert === 'red';
+        const urgent = (side) => on && !!l[side] && (l[side] === 'acute' || dir === side), red = app.blind_alert === 'red', ms = MARK_FLASH_MS[app.blind_flash];
         // the flashing starts with the lit half; both sides in step
         if (red || !(urgent('left') || urgent('right'))) flashFrom = null; else if (flashFrom === null) flashFrom = t;
-        const dark = flashFrom !== null && (t - flashFrom) % MARK_FLASH_MS >= MARK_FLASH_MS / 2;
+        const dark = flashFrom !== null && (t - flashFrom) % ms >= ms / 2;
         const level = (side) => (!on ? 0 : urgent(side) ? (red ? 2 : dark ? 3 : 1) : l[side] || both ? 1 : 0);
         const left = level('left'), right = level('right'), k = Number.isInteger(app.blind_brightness) ? app.blind_brightness / 100 : 1;
         hud.setMarks(config.marksPlace(p, app), left, right, k, app.blind_clear === true);
@@ -222,7 +222,7 @@ async function run(deps) {
         timer = null;
         let next = blinker.nextChange(t);
         if (flashFrom !== null) {
-            const half = MARK_FLASH_MS / 2, turn = t + half - (t - flashFrom) % half;
+            const half = MARK_FLASH_MS[app.blind_flash] / 2, turn = t + half - (t - flashFrom) % half;
             if (next === null || turn < next) next = turn;
         }
         if (show && isFinite(showUntil) && (next === null || next > showUntil)) next = showUntil;

@@ -1765,7 +1765,7 @@
       "options": [
         [
           "flash",
-          "Flashes"
+          "As in BMW"
         ],
         [
           "red",
@@ -1775,6 +1775,34 @@
       "when": {
         "blind": [
           true
+        ]
+      }
+    },
+    {
+      "key": "blind_flash",
+      "label": "Flashing",
+      "type": "choice",
+      "default": "3",
+      "options": [
+        [
+          "2.5",
+          "2.5 times/s"
+        ],
+        [
+          "3",
+          "3 times/s"
+        ],
+        [
+          "4",
+          "4 times/s"
+        ]
+      ],
+      "when": {
+        "blind": [
+          true
+        ],
+        "blind_alert": [
+          "flash"
         ]
       }
     },

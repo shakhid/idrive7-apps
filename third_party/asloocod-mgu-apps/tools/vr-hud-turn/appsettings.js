@@ -66,6 +66,7 @@ const KEYS = {
     blind_scale: [isInt(50, 200), 100],         // %
     blind_brightness: [isInt(10, 100), 100],    // %
     blind_alert: [(v) => v === 'flash' || v === 'red', 'flash'],     // signalling towards a car: it flashes, as BMW's mirror lamps do, or is red
+    blind_flash: [(v) => ['2.5', '3', '4'].indexOf(v) >= 0, '3'],     // how many times a second it flashes
     blind_clear: [isBool, false],       // the same round the marks
     extra_on: [isBool, true],           // off: the choice is kept, nothing is shown or asked of the car
     extra_1: [(v) => ITEMS.indexOf(v) >= 0, 'off'],     // the group of up to three items at a place of its own (extras.js)
