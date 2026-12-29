@@ -211,7 +211,7 @@ function riseOf(view, app, bar, size) {
 
 const LEVELS = ['above', 'time', 'below', 'both', 'bottom', 'under'];
 // px between the fuel level and the rows above and under it (more with larger rows)
-const FUEL_ROOM = 4;
+const FUEL_ROOM = 10;
 
 function place(app, view) {
     const sizes = scalesOf(app), lines = linesOf(view, sizes), bar = fuelOf(view, app);

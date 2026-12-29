@@ -50,7 +50,7 @@ const KEYS = {
     fuel_look: [(v) => LOOKS.indexOf(v) >= 0, 'tank'],
     fuel_long: [isInt(60, 200), 100],   // % of its length
     fuel_thick: [isInt(60, 200), 100],  // % of its thickness
-    fuel_room: [isInt(0, 20), 4],       // px, the rows' distance from it (layout.js)
+    fuel_room: [isInt(0, 20), 10],      // px, the rows' distance from it (layout.js)
     tank: [isInt(20, 120), 60],         // the size of the tank, litres
     lang: [(v) => v === 'en' || v === 'ru', 'en'],      // the language of the units; the app writes it when it runs
     blind: [isBool, true],              // the blind spot marks (blindspot.js, config.js marksPlace)

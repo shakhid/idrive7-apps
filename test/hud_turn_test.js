@@ -245,12 +245,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.4.6');
+        assert.strictEqual(comp.version, '0.4.7');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.3.5');
+        assert.strictEqual(app.version, '0.3.6');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -802,7 +802,7 @@ const OFF = 'BLINKEN_AUS';
         // «Отступ от шкалы»: 0–20 px кнопками, прежние четыре переходят в числа, строки не слипаются со шкалой; крупно, толсто и далеко — не обрезано
         assert.deepStrictEqual(app0().settings.find((o) => o.key === 'fuel_room').steps, Array.from({ length: 21 }, (x, i) => i));
         const rooms = [0, 2, 4, 8, 13, 20];
-        assert.deepStrictEqual([undefined, 'x', 0, 20, 21, 'touch', 'near', 'middle', 'far'].map((fuel_room) => read({ fuel_room }).fuel_room), [4, 4, 0, 20, 4, 2, 4, 8, 13]);
+        assert.deepStrictEqual([undefined, 'x', 0, 20, 21, 'touch', 'near', 'middle', 'far'].map((fuel_room) => read({ fuel_room }).fuel_room), [10, 10, 0, 20, 10, 2, 4, 8, 13]);
         let kept = JSON.stringify({ fuel_room: 'far' });
         require(path.join(APP, 'oldsettings.js')).moveOldSettings('f', { readFileSync: () => kept, writeFileSync: (f, x) => { kept = x; } });
         assert.strictEqual(JSON.parse(kept).fuel_room, 13);
@@ -1142,17 +1142,17 @@ const OFF = 'BLINKEN_AUS';
     });
 
     await test('дополнительно: в ряд и столбиком ничего не наезжает, не обрезано и на проекции при любом месте и размере; карта за надписью закрыта', () => {
-        const sets = [['cabin', 'temp', 'soc'], ['range', 'petrol', 'electric'], ['gauge', 'litres', 'aux'], ['time', 'average', 'hold'], ['oil', 'coolant', 'date'], ['gauge', 'range', 'cabin'], ['off', 'aux', 'off']];
+        const sets = [['cabin', 'temp', 'soc'], ['range', 'petrol', 'electric'], ['gauge', 'litres', 'aux'], ['time', 'average', 'hold'], ['oil', 'coolant', 'date'], ['gauge', 'range', 'cabin'], ['off', 'aux', 'off'], ['range', 'date', 'cabin', 'electric'], ['temp', 'oil', 'gauge', 'coolant']];
         for (const s of sets) for (const extra_marks of ['icons', 'words', 'none']) for (const lang of ['ru', 'en']) for (const extra_layout of ['row', 'column']) for (const [extra_scale, extra_mark_scale] of [[50, 50], [100, 100], [200, 200], [50, 200], [200, 50]]) for (const at of [[0, 0], [230, -380], [-230, 380]]) for (const fuel_look of ['bare', 'scale']) {
             if (extra_marks === 'none' && extra_scale !== extra_mark_scale) continue;
             if (lang === 'en' && (extra_marks !== 'words' || extra_scale !== 100)) continue;
-            const app = extraApp({ extra_1: s[0], extra_2: s[1], extra_3: s[2], extra_layout, extra_marks, extra_scale, extra_mark_scale, extra_up: at[0], extra_shift: at[1], fuel_look, fuel_long: 200, fuel_thick: 200, lang }), v = extras.viewOf(app, ALL), what = JSON.stringify([s, extra_marks, lang, extra_layout, extra_scale, extra_mark_scale, at, fuel_look]);
+            const app = extraApp({ extra_1: s[0], extra_2: s[1], extra_3: s[2], extra_4: s[3] || 'off', extra_layout, extra_marks, extra_scale, extra_mark_scale, extra_up: at[0], extra_shift: at[1], fuel_look, fuel_long: 200, fuel_thick: 200, lang }), v = extras.viewOf(app, ALL), what = JSON.stringify([s, extra_marks, lang, extra_layout, extra_scale, extra_mark_scale, at, fuel_look]);
             assert.strictEqual(v.parts.length, s.filter((x) => x !== 'off').length, what);
             assert.ok(v.cx + v.box.x0 - v.pad >= -1 && v.cx + v.box.x1 + v.pad <= 801 && v.cy + v.box.y0 - v.pad >= -1 && v.cy + v.box.y1 + v.pad <= 481, 'on the canvas ' + what);
             v.parts.slice(1).forEach((p, i) => { const q = v.parts[i]; if (p.box) assert.ok(extra_layout === 'row' ? p.box.x0 > q.box.x1 + 3 : p.box.y0 > q.box.y1 + 1, 'apart ' + what); else assert.ok(extra_layout === 'row' ? p.x > q.x + q.w : p.mid - p.h / 2 > q.mid + q.h / 2, 'apart ' + what); });
             if (at[0] || fuel_look === 'bare') continue;
             const px = Buffer.from(extradraw.draw(app, v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3])), bare = extradraw.draw(Object.assign({}, app, { extra_clear: false }), v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3]);
-            const solid = (x, y) => px[(y * v.w + x) * 4 + 3] === 255;
+            const solid = (x, y) => px[(y * v.w + x) * 4 + 3] >= 245;      // the soft edge of a rounded corner beside a last letter: 96 % black is black
             let holes = 0, out = 0, lit = 0;
             for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) {
                 const i = (y * v.w + x) * 4, X = x + 0.5 - v.w / 2, Y = y + 0.5 - v.h / 2;
@@ -1241,7 +1241,7 @@ const OFF = 'BLINKEN_AUS';
         await r.reload({ extra_1: 'soc', extra_2: 'aux', extra_3: 'time' }); assert.deepStrictEqual([!!r.handlers[EF], !!r.handlers[CDS]], [true, true]);
         r.handlers[EF].statusChargeOfBatteryHybrid({ displayChargingConditionHighVoltageStorage: 64 }); r.handlers[CDS].statusBattery2({ conditionBatteryChargingCondition: 91 });
         r.clock(12, 0, 0); const n = r.more.pic.sent; r.advance(59000); assert.strictEqual(r.more.pic.sent, n); r.advance(2000); assert.strictEqual(r.more.pic.sent, n + 1, 'the next minute, with nothing between the arrows');
-        await r.reload({ extra_1: 'off', extra_2: 'off', extra_3: 'off' });
+        await r.reload({ extra_1: 'off', extra_2: 'off', extra_3: 'off', extra_4: 'off' });
         assert.deepStrictEqual([r.more.pic, r.more.made - r.more.dropped], [null, 0], 'nothing chosen: the picture and its memory given back');
     });
 

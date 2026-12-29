@@ -65,7 +65,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         const items = require(path.join(APP, 'extras')).ITEMS;
         const choices = [{}, { fuel: true, bottom: 'petrol' }, { blind: false, ghost: 'off' }, { top: 'off', bottom: 'off', fuel: true, fuel_look: 'bare' }, { blind_place: 'free', blind_look: 'bar', text_color: 'arrows', color: 'violet' },
             { top: 'range', bottom: 'electric', layout: 'one', top_scale: 160, bottom_scale: 160, up: -120, shift: 250, fuel: true, fuel_look: 'cluster', fuel_long: 200, fuel_thick: 200 }]
-            .concat(items.map((id, i) => ({ extra_1: id, extra_2: items[(i + 1) % items.length], extra_3: items[(i + 2) % items.length], extra_layout: i % 2 ? 'row' : 'column', extra_scale: 50 + i * 10, extra_color: i % 3 ? 'arrows' : 'gray', fuel_look: i % 2 ? 'bare' : 'scale' })))
+            .concat(items.map((id, i) => ({ extra_1: id, extra_2: items[(i + 1) % items.length], extra_3: items[(i + 2) % items.length], extra_4: items[(i + 3) % items.length], extra_layout: i % 2 ? 'row' : 'column', extra_scale: 50 + i * 10, extra_color: i % 3 ? 'arrows' : 'gray', fuel_look: i % 2 ? 'bare' : 'scale' })))
             .concat(spec.settings.find((s) => s.key === 'text_level').options.map((o) => ({ text_level: o[0], bottom: 'average', fuel: true, fuel_look: 'pointer', color: 'white' })));
         for (const l of ['en', 'ru']) {
             lang = l;
@@ -102,7 +102,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
 
     await test('the picture follows a change at once: colour, place, size, look', async () => {
         const r = make({ bottom: 'petrol', fuel: true }); r.screen.show(); r.go('arrows');
-        for (const [k, v] of [['color', 'orange'], ['up', 60], ['shift', 100], ['scale', 160], ['ghost_brightness', 100], ['fuel_look', 'blocks'], ['text_level', 'under'], ['top_scale', 150], ['extra_2', 'cabin'], ['extra_3', 'hold'], ['extra_1', 'soc'], ['extra_layout', 'column'], ['extra_up', 60], ['extra_color', 'blue']]) {
+        for (const [k, v] of [['color', 'orange'], ['up', 60], ['shift', 100], ['scale', 160], ['ghost_brightness', 100], ['fuel_look', 'blocks'], ['text_level', 'under'], ['top_scale', 150], ['extra_2', 'cabin'], ['extra_4', 'cabin'], ['extra_3', 'hold'], ['extra_1', 'soc'], ['extra_layout', 'column'], ['extra_up', 60], ['extra_color', 'blue']]) {
             const was = r.words(), n = r.frames;
             r.cfg[k] = v; r.ls.forEach((f) => f(k, v));
             await wait(15);
