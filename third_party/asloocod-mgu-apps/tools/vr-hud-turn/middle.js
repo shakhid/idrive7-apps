@@ -14,13 +14,14 @@
  *   widthOf(app, data)    -> the room it takes between the arrows, px (0: the middle is off); the same for every time of
  *                            day and for Auto Hold, so the arrows do not move with them
  *   liftOf(app, view)     -> how far the arrows are under the top row's middle, px ("Arrows level with")
- *   draw(app, view, at)   -> the picture, RGBA, IW x IH, the top row's middle at.dx px right of and at.dy px below the picture's own
+ *   draw(app, view, at, arrows, room)   -> the picture, RGBA, IW x IH, the top row's middle at.dx px right of and at.dy px below the picture's own
  * All but the drawing is in layout.js. The writing is glyphs.json (out of the kit's fonts), scaled to the size asked for.
  */
 const zlib = require('zlib');
 const FONT = require('./glyphs.json');
 const fuel = require('./fuel');
 const layout = require('./layout');
+const { CLEAR } = require('./config');
 
 const { IW, IH, CAP, ICONS, textWidth, iconOf, iconH, flakeR, ringR, clamp01 } = layout;
 const ICE = [0.7, 0.89, 1], HOLD = [0, 0.85, 0.3];
@@ -159,8 +160,65 @@ function palette(name, brightness, arrows) {
     return { text, dim: text.map((v) => v * 0.38), red: lit(RED), ice: lit(ICE), hold: lit(HOLD) };
 }
 
-/* arrows: the arrows' colour without their brightness, [r, g, b] 0-1 */
-function draw(app, view, at, arrows) {
+/* the squared distance of every pixel of a w x h field to the nearest one where on[i] is 1 (Felzenszwalb and Huttenlocher), columns then rows */
+function distances(on, w, h) {
+    const FAR = 1e6, d = new Float32Array(w * h), n = Math.max(w, h), f = new Float32Array(n), v = new Int32Array(n), z = new Float32Array(n + 1);
+    for (let i = 0; i < d.length; i++) d[i] = on[i] ? 0 : FAR;
+    const pass = (start, step, len) => {
+        let k = 0;
+        for (let q = 0; q < len; q++) f[q] = d[start + q * step];
+        v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+        for (let q = 1; q < len; q++) {
+            let s;
+            for (;;) {
+                s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+                if (s > z[k]) break;
+                k--;
+            }
+            v[++k] = q; z[k] = s; z[k + 1] = Infinity;
+        }
+        k = 0;
+        for (let q = 0; q < len; q++) {
+            while (z[k + 1] < q) k++;
+            d[start + q * step] = (q - v[k]) * (q - v[k]) + f[v[k]];
+        }
+    };
+    for (let x = 0; x < w; x++) pass(x, w, h);
+    for (let y = 0; y < h; y++) pass(y * w, 1, w);
+    return d;
+}
+/* black under what is drawn and CLEAR px round it, the gaps between letters and rows filled: no map of another app there. Not further than
+ * room px from cx: the arrows are there, under this picture */
+const GAPS = 9;
+function clear(px, cx, room) {
+    let x0 = IW, y0 = IH, x1 = -1, y1 = -1;
+    for (let i = 3; i < px.length; i += 4) {
+        if (px[i] < 40) continue;
+        const p = (i - 3) / 4, x = p % IW, y = (p - x) / IW;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+    }
+    if (x1 < 0) return;
+    const m = CLEAR + GAPS + 2, w = x1 - x0 + 1 + 2 * m, h = y1 - y0 + 1 + 2 * m, on = new Uint8Array(w * h);    // may reach over the picture's edge
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (px[(y * IW + x) * 4 + 3] >= 40) on[(y - y0 + m) * w + x - x0 + m] = 1;
+    let d = distances(on, w, h);
+    for (let i = 0; i < on.length; i++) on[i] = d[i] > (CLEAR + GAPS) * (CLEAR + GAPS) ? 1 : 0;
+    d = distances(on, w, h);
+    for (let y = Math.max(0, y0 - m); y < Math.min(IH, y1 + m + 1); y++) {
+        for (let x = Math.max(0, x0 - m); x < Math.min(IW, x1 + m + 1); x++) {
+            if (Math.abs(x + 0.5 - cx) > room) continue;
+            const under = clamp01(Math.sqrt(d[(y - y0 + m) * w + x - x0 + m]) - GAPS), i = (y * IW + x) * 4, a = px[i + 3] / 255, all = a + under * (1 - a);
+            if (all <= a) continue;
+            for (let c = 0; c < 3; c++) px[i + c] = Math.round(px[i + c] * a / all);
+            px[i + 3] = Math.round(all * 255);
+        }
+    }
+}
+
+/* arrows: the arrows' colour without their brightness, [r, g, b] 0-1; room: from the middle to the arrows, px */
+function draw(app, view, at, arrows, room) {
     const px = Buffer.alloc(IW * IH * 4);
     if (!view) return px;
     const { text, dim, red, ice, hold } = palette(app.text_color, app.text_brightness, arrows);
@@ -182,6 +240,7 @@ function draw(app, view, at, arrows) {
         if (bar.pump) putIcon(px, bar.gauge ? ICONS.petrol : iconOf(view, 'petrol'), x, mid, bar.pump, little ? red : text);
         if (bar.gauge) putGauge(px, bar.gauge, x + bar.w - bar.gauge.w, mid - bar.gauge.h / 2, { text, dim, red });
     }
+    if (app.clear === true) clear(px, cx, room === undefined ? IW : room);
     return px;
 }
 

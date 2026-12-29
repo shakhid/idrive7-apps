@@ -2,7 +2,7 @@
   "id": "vr_hud_turn",
   "title": "HUD Signals",
   "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows the blind spot, frost and Auto Hold.",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "vendor": "custom",
   "loggingId": "VRHT",
@@ -1758,6 +1758,66 @@
       }
     },
     {
+      "key": "blind_alert",
+      "label": "On danger",
+      "type": "choice",
+      "default": "flash",
+      "options": [
+        [
+          "flash",
+          "As in BMW"
+        ],
+        [
+          "red",
+          "Turns red"
+        ]
+      ],
+      "when": {
+        "blind": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "blind_flash",
+      "label": "Flashing",
+      "type": "choice",
+      "default": "3",
+      "options": [
+        [
+          "2.5",
+          "2.5 times/s"
+        ],
+        [
+          "3",
+          "3 times/s"
+        ],
+        [
+          "4",
+          "4 times/s"
+        ]
+      ],
+      "when": {
+        "blind": [
+          true
+        ],
+        "blind_alert": [
+          "flash"
+        ]
+      }
+    },
+    {
+      "key": "blind_clear",
+      "label": "Clear the map behind",
+      "type": "bool",
+      "default": false,
+      "when": {
+        "blind": [
+          true
+        ]
+      }
+    },
+    {
       "key": "extra_on",
       "label": "Show them",
       "type": "bool",
@@ -2952,6 +3012,12 @@
         "40": "40",
         "30": "30"
       }
+    },
+    {
+      "key": "clear",
+      "label": "Clear the map behind",
+      "type": "bool",
+      "default": false
     },
     {
       "key": "language",

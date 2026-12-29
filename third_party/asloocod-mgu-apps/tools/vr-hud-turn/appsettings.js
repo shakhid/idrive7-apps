@@ -31,6 +31,7 @@ const KEYS = {
     ghost: [(v) => GHOST_NAMES.indexOf(v) >= 0, 'gray'],   // the arrow that is not flashing: gray, white or none
     ghost_brightness: [isInt(10, 100), 50],    // % of that arrow's colour, its own, apart from `brightness`
     brightness: [isInt(10, 100), 100],  // %
+    clear: [isBool, false],             // black round the arrows and what is between them: no map of another app there
     top: [(v) => ROWS.indexOf(v) >= 0, 'time'],         // what stands between the arrows (middle.js): the top row
     bottom: [(v) => ROWS.indexOf(v) >= 0, 'temp'],      // and the bottom one
     layout: [(v) => v === 'two' || v === 'one', 'two'], // one under the other, or side by side
@@ -64,6 +65,9 @@ const KEYS = {
     blind_apart: [isInt(60, 760), 480], // px between the two marks
     blind_scale: [isInt(50, 200), 100],         // %
     blind_brightness: [isInt(10, 100), 100],    // %
+    blind_alert: [(v) => v === 'flash' || v === 'red', 'flash'],     // signalling towards a car: it flashes, as BMW's mirror lamps do, or is red
+    blind_flash: [(v) => ['2.5', '3', '4'].indexOf(v) >= 0, '3'],     // how many times a second it flashes
+    blind_clear: [isBool, false],       // the same round the marks
     extra_on: [isBool, true],           // off: the choice is kept, nothing is shown or asked of the car
     extra_1: [(v) => ITEMS.indexOf(v) >= 0, 'off'],     // the group of up to three items at a place of its own (extras.js)
     extra_2: [(v) => ITEMS.indexOf(v) >= 0, 'off'],

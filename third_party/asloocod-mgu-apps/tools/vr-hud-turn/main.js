@@ -46,7 +46,9 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.4.4';
+const VERSION = '0.4.5';
+/* one flash of a blind spot mark, lit + dark, by blind_flash: 2.5, 3 or 4 a second (the car does not tell how fast the lamps in the mirrors are) */
+const MARK_FLASH_MS = { '2.5': 400, '3': 334, '4': 250 };
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
 const RECORD_LIMITS = { maxBytes: 512 * 1024, maxMs: 15 * 60 * 1000 };
 
@@ -102,6 +104,7 @@ async function run(deps) {
     const own = { cabin: null, soc: null, aux: null }, watched = {};      // cardata.js EXTRA
     let lastExtra = '';
     let outside = null, hold = null, midTimer = null, kombi = null, clockRead = 0, lastMiddle = '';
+    let flashFrom = null;           // when the marks began to flash
     const showing = (t) => t < showUntil && blinker.direction() === 'none';
 
     const middleData = (t) => ({ clock: clock.text(), outside: outside && t - outside.at < cardata.TEMP_MS ? outside.c : null,
@@ -113,9 +116,10 @@ async function run(deps) {
         const data = middleData(t), on = app.middle_when !== 'turn' || blinker.direction() !== 'none' || showing(t) || cfg.test_pattern;
         const view = on ? middle.viewOf(app, data) : null;
         if (view) {
+            const room = p.cx - p.margin - Math.round(p.size * 0.55) - Math.round(p.size * 0.5);     // up to the arrows
             const at = middlePlace(p.cx, p.y - middle.liftOf(app, view), middle.IW, middle.IH), arrows = config.baseColor(cfg, app);
-            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.text_brightness, app.fuel_long, app.fuel_thick, app.fuel_scale, app.fuel_room, arrows]);
-            hud.setMiddle({ at, key, draw: () => middle.draw(app, view, at, arrows) });
+            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.text_brightness, app.fuel_long, app.fuel_thick, app.fuel_scale, app.fuel_room, arrows, app.clear, room]);
+            hud.setMiddle({ at, key, draw: () => middle.draw(app, view, at, arrows, room) });
         } else hud.setMiddle(null);
         // the time and the range's number are left out: a line a minute would push everything else out of events.log
         const text = view ? [view.layout].concat(view.what.map((w, n) => (view.rows[n] ? (w === 'temp' ? view.rows[n] : w) : '')), view.flake[0] || view.flake[1] ? 'snowflake' : '', view.hold ? 'Auto Hold' : '', view.fuel !== null ? 'fuel level' : '').filter(Boolean).join(' ') : 'nothing';
@@ -164,13 +168,17 @@ async function run(deps) {
         }, Math.min.apply(null, waits));
     }
 
-    /* the blind spot marks beside the arrows at p; both amber while "show" or the test picture is on, red on the side
-     * signalled to (without waiting for the car's own urgent warning). True: one is lit */
+    /* the blind spot marks beside the arrows at p; both amber while "show" or the test picture is on; on the side signalled to
+     * (without waiting for the car's own urgent warning) flashing, or red (blind_alert). True: one is on */
     function placeMarks(t, p) {
         const on = app.blind === true, both = on && (showing(t) || cfg.test_pattern), l = blind.levels(), dir = blinker.direction();
-        const level = (side) => (!on ? 0 : l[side] ? (l[side] === 'acute' || dir === side ? 2 : 1) : both ? 1 : 0);
+        const urgent = (side) => on && !!l[side] && (l[side] === 'acute' || dir === side), red = app.blind_alert === 'red', ms = MARK_FLASH_MS[app.blind_flash];
+        // the flashing starts with the lit half; both sides in step
+        if (red || !(urgent('left') || urgent('right'))) flashFrom = null; else if (flashFrom === null) flashFrom = t;
+        const dark = flashFrom !== null && (t - flashFrom) % ms >= ms / 2;
+        const level = (side) => (!on ? 0 : urgent(side) ? (red ? 2 : dark ? 3 : 1) : l[side] || both ? 1 : 0);
         const left = level('left'), right = level('right'), k = Number.isInteger(app.blind_brightness) ? app.blind_brightness / 100 : 1;
-        hud.setMarks(config.marksPlace(p, app), left, right, k);
+        hud.setMarks(config.marksPlace(p, app), left, right, k, app.blind_clear === true);
         return left + right > 0;
     }
 
@@ -206,11 +214,17 @@ async function run(deps) {
         const marked = place(t);
         const lit = show ? { left: true, right: true } : blinker.state(t);
         // the arrow that is not flashing stays on, gray or white, for as long as a turn signal or the hazard lights are on
-        hud.show({ left: lit.left, right: lit.right, ghost: blinker.direction() !== 'none' });
+        // the map stays away in the dark half of a flash too
+        const dir = blinker.direction(), all = show || cfg.test_pattern || dir === 'both' || (dir !== 'none' && config.ghostLook(app) !== null);
+        hud.show({ left: lit.left, right: lit.right, ghost: dir !== 'none', clearLeft: app.clear === true && (all || dir === 'left'), clearRight: app.clear === true && (all || dir === 'right') });
         hud.setActive(blinker.direction() !== 'none' || cfg.test_pattern || show || marked);
         if (timer !== null) deps.clearTimeout(timer);
         timer = null;
         let next = blinker.nextChange(t);
+        if (flashFrom !== null) {
+            const half = MARK_FLASH_MS[app.blind_flash] / 2, turn = t + half - (t - flashFrom) % half;
+            if (next === null || turn < next) next = turn;
+        }
         if (show && isFinite(showUntil) && (next === null || next > showUntil)) next = showUntil;
         if (next !== null) timer = deps.setTimeout(() => { timer = null; update(); }, Math.max(0, next - t));
     }
@@ -485,7 +499,7 @@ function listenForApp(handle, findApp, log) {
 
 function main() {
     const fs = require('fs');
-    const events = createEventLog(PATHS.events, 256 * 1024, fs, Date.now);
+    const events = createEventLog(PATHS.events, 128 * 1024, fs, Date.now);
     const recorder = createRecorder(PATHS.record, fs, Date.now, RECORD_LIMITS);
     const log = (line) => { console.log(line); events.write(line); recorder.write(line); };
     const loaded = config.load(PATHS.config, fs.readFileSync);

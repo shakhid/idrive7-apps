@@ -103,6 +103,8 @@ function placement(cfg, mode, app, middle) {
  * centres), y, w, h }, px; by themselves MARK_GAP outside the tips, moved and sized by the app's blind_... Kept on the
  * canvas and apart from each other. blind_place 'free': not beside the arrows but blind_apart px from each other, their middle
  * blind_high px above and blind_side px right of the HUD's centre. */
+/* how far round an arrow, a row or a mark the map behind is taken away (clear, blind_clear), px */
+const CLEAR = 8;
 const MARK_GAP = 12, SHAPES = ['bar', 'triangle', 'car'], SIZES = [[8, 56], [34, 30], [27, 56]];
 function marksPlace(p, app) {
     const at = SHAPES.indexOf(app && app.blind_look), shape = at < 0 ? 1 : at, k = offset(app, 'blind_scale', 100) / 100;
@@ -171,4 +173,4 @@ function ghostLook(app) {
     return base.map((v) => Math.round(clamp(v * k, 0, 1) * 1000) / 1000);
 }
 
-module.exports = { CAR, DEFAULTS, COLORS, GHOSTS, merge, load, placement, marksPlace, baseColor, look, ghostLook };
+module.exports = { CAR, CLEAR, DEFAULTS, COLORS, GHOSTS, merge, load, placement, marksPlace, baseColor, look, ghostLook };
