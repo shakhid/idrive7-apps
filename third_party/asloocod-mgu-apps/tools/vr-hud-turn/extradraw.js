@@ -5,7 +5,7 @@
  * whatever lies under this picture on the HUD (a map of another app) is not seen there.
  */
 const { palette, paint } = require('./middle');
-const { CAP, ICONS: SIGNS, iconOf, flakeR, ringR, clamp01 } = require('./layout');
+const { CAP, ICONS: SIGNS, tankPump, flakeR, ringR, clamp01 } = require('./layout');
 const { CABIN, ICONS, PALE } = require('./extras');
 const fuel = require('./fuel');
 
@@ -80,7 +80,7 @@ function draw(app, view, w, h, at, arrows) {
         else if (p.cold) paint.putFlake(px, x + p.iw / 2, mid, flakeR(p.u), col.ice);
         else if (p.id === 'average') paint.putAvg(px, x + p.iw / 2, mid, p.u, col.text);
         else if (p.id === 'cabin') icon('cabin', col.text, (s, a, b) => putCabin(s, a, b, p.ih, W1));
-        else if (p.id === 'gauge' || p.id === 'litres') icon('pump' + p.level, low, (s, a, b) => paint.putIcon(s, iconOf({ look: 'pump', fuel: p.level }, 'petrol'), a, b + p.ih / 2, p.ih, W1));
+        else if (p.id === 'gauge' || p.id === 'litres') icon('pump' + p.level, low, (s, a, b) => paint.putIcon(s, { w: SIGNS.petrol.w, on: tankPump(p.level) }, a, b + p.ih / 2, p.ih, W1));
         else if (SIGNS[p.id]) icon(p.id, col.text, (s, a, b) => paint.putIcon(s, SIGNS[p.id], a, b + p.ih / 2, p.ih, W1));
         else if (ICONS[p.id]) icon(p.id === 'soc' ? 'soc' + p.level : p.id, col.text, (s, a, b) => paint.putIcon(s, { w: ICONS[p.id].w, on: p.id === 'soc' ? ICONS.soc.on(p.level) : ICONS[p.id].on }, a, b + p.ih / 2, p.ih, W1));
     });

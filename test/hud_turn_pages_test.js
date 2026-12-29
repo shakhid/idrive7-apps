@@ -63,9 +63,9 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
 
     await test('every tab is drawn with any choice, in English and in Russian, and its fields are inside the picture, none over another', async () => {
         const items = require(path.join(APP, 'extras')).ITEMS;
-        const choices = [{}, { fuel: true, bottom: 'petrol' }, { blind: false, ghost: 'off' }, { top: 'off', bottom: 'off', fuel: true, fuel_look: 'pump' }, { blind_place: 'free', blind_look: 'bar', text_color: 'arrows', color: 'violet' },
+        const choices = [{}, { fuel: true, bottom: 'petrol' }, { blind: false, ghost: 'off' }, { top: 'off', bottom: 'off', fuel: true, fuel_look: 'bare' }, { blind_place: 'free', blind_look: 'bar', text_color: 'arrows', color: 'violet' },
             { top: 'range', bottom: 'electric', layout: 'one', top_scale: 160, bottom_scale: 160, up: -120, shift: 250, fuel: true, fuel_look: 'cluster', fuel_long: 200, fuel_thick: 200 }]
-            .concat(items.map((id, i) => ({ extra_1: id, extra_2: items[(i + 1) % items.length], extra_3: items[(i + 2) % items.length], extra_layout: i % 2 ? 'row' : 'column', extra_scale: 50 + i * 10, extra_color: i % 3 ? 'arrows' : 'gray', fuel_look: i % 2 ? 'pump' : 'scale' })))
+            .concat(items.map((id, i) => ({ extra_1: id, extra_2: items[(i + 1) % items.length], extra_3: items[(i + 2) % items.length], extra_layout: i % 2 ? 'row' : 'column', extra_scale: 50 + i * 10, extra_color: i % 3 ? 'arrows' : 'gray', fuel_look: i % 2 ? 'bare' : 'scale' })))
             .concat(spec.settings.find((s) => s.key === 'text_level').options.map((o) => ({ text_level: o[0], bottom: 'average', fuel: true, fuel_look: 'pointer', color: 'white' })));
         for (const l of ['en', 'ru']) {
             lang = l;
@@ -91,7 +91,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         const { SECTIONS } = require(path.join(S, 'pagesettings'));
         assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').sort(), spec.settings.filter((s) => !s.hidden && s.key !== 'lang').map((s) => s.key).sort());
         const on = new Set();
-        [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'pump' }, { blind_place: 'free' }].forEach((c) => {
+        [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'bare' }, { blind_place: 'free' }].forEach((c) => {
             const r = make(c); r.screen.show();
             ['arrows', 'middle', 'fuel', 'blind', 'extra'].forEach((tab) => r.go(tab).forEach((k) => on.add(k)));
             r.screen.hide();

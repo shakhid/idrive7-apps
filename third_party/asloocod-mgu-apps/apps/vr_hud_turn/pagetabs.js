@@ -118,7 +118,7 @@ function fuel(cv, p) {
     const app = p.app();
     pale(cv, p, 'fuel_look', (on) => p.values('fuel_look').forEach((v, i) => tile(cv, p, 'fuel_look', v[0], C1 + (i % 3) * 292, 104 + (i > 2 ? 134 : 0), 280, 124, t(v[1]), on,
         (b) => hud.gauge(cv, { x: b.x + 32, y: b.y + 7, w: b.w - 64, h: b.h - 14 }, app, v[0]))));
-    (p.get('fuel_look') === 'pump' ? ['fuel_scale', 'tank'] : ['fuel_long', 'fuel_thick', 'tank']).forEach((key, i) => pale(cv, p, key, (on) => {
+    ['fuel_long', 'fuel_thick', 'tank'].forEach((key, i) => pale(cv, p, key, (on) => {
         const x = C1 + i * 292;
         cv.roundRect(x, 378, 280, 118, 6, [255, 255, 255, 8]);
         D.text(cv, p.label(key), x + 16, 412, 24, C.text, { max: 250 });

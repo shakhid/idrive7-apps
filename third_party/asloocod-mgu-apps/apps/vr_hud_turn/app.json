@@ -2,7 +2,7 @@
   "id": "vr_hud_turn",
   "title": "HUD Signals",
   "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows the blind spot, frost and Auto Hold.",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "vendor": "custom",
   "loggingId": "VRHT",
@@ -156,7 +156,6 @@
         "fuel_look",
         "fuel_long",
         "fuel_thick",
-        "fuel_scale",
         "tank"
       ],
       "items": []
@@ -208,6 +207,10 @@
           "Time"
         ],
         [
+          "date",
+          "Date"
+        ],
+        [
           "temp",
           "Outside temperature"
         ],
@@ -242,6 +245,10 @@
         [
           "time",
           "Time"
+        ],
+        [
+          "date",
+          "Date"
         ],
         [
           "temp",
@@ -559,8 +566,8 @@
           "Scale"
         ],
         [
-          "pump",
-          "Pump as a tank"
+          "bare",
+          "In the cluster, no numbers"
         ],
         [
           "tank",
@@ -615,13 +622,6 @@
       "when": {
         "fuel": [
           true
-        ],
-        "fuel_look": [
-          "frame",
-          "blocks",
-          "pointer",
-          "scale",
-          "tank"
         ]
       }
     },
@@ -667,53 +667,6 @@
       "when": {
         "fuel": [
           true
-        ],
-        "fuel_look": [
-          "frame",
-          "blocks",
-          "pointer",
-          "scale",
-          "tank"
-        ]
-      }
-    },
-    {
-      "key": "fuel_scale",
-      "label": "Size with no range beside it, %",
-      "type": "number",
-      "default": 100,
-      "steps": [
-        60,
-        70,
-        80,
-        90,
-        100,
-        110,
-        120,
-        130,
-        140,
-        150,
-        160
-      ],
-      "labels": {
-        "60": "60",
-        "70": "70",
-        "80": "80",
-        "90": "90",
-        "100": "100",
-        "110": "110",
-        "120": "120",
-        "130": "130",
-        "140": "140",
-        "150": "150",
-        "160": "160"
-      },
-      "when": {
-        "fuel": [
-          true
-        ],
-        "fuel_look": [
-          "pump"
         ]
       }
     },
@@ -1842,8 +1795,20 @@
           "Outside temperature"
         ],
         [
+          "oil",
+          "Engine oil"
+        ],
+        [
+          "coolant",
+          "Coolant"
+        ],
+        [
           "time",
           "Time"
+        ],
+        [
+          "date",
+          "Date"
         ],
         [
           "range",
@@ -1911,8 +1876,20 @@
           "Outside temperature"
         ],
         [
+          "oil",
+          "Engine oil"
+        ],
+        [
+          "coolant",
+          "Coolant"
+        ],
+        [
           "time",
           "Time"
+        ],
+        [
+          "date",
+          "Date"
         ],
         [
           "range",
@@ -1980,8 +1957,20 @@
           "Outside temperature"
         ],
         [
+          "oil",
+          "Engine oil"
+        ],
+        [
+          "coolant",
+          "Coolant"
+        ],
+        [
           "time",
           "Time"
+        ],
+        [
+          "date",
+          "Date"
         ],
         [
           "range",

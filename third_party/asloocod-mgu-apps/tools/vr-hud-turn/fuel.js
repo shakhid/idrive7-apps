@@ -1,14 +1,13 @@
 'use strict';
 /*
- * fuel.js - the fuel level between the arrows (middle.js): six looks. The car tells litres (fluidLevelFuelTank), so
+ * fuel.js - the fuel level between the arrows (middle.js): six looks ('bare': 'tank' without its numbers). The car tells litres (fluidLevelFuelTank), so
  * the size of the tank is a setting of the driver's.
  *
  *   levelOf(app, litres)  -> 0-1, or null: off, or not known
  *   gauge(app, level)     -> { w, h, at(x, y): 'text' | 'dim' | 'red' | null, labels: [[text, centre x, base y]], label:
- *                            their letters' size }, px; as long and as thick as the driver set. Not for the look 'pump':
- *                            that is the pump's sign, filled
+ *                            their letters' size }, px; as long and as thick as the driver set
  */
-const LOOKS = ['frame', 'blocks', 'pointer', 'scale', 'tank', 'pump'];
+const LOOKS = ['frame', 'blocks', 'pointer', 'scale', 'bare', 'tank'];
 const W = 116, LOW = 0.12;
 
 const lookOf = (app) => (app && app.fuel === true && LOOKS.indexOf(app.fuel_look) >= 0 ? app.fuel_look : null);
@@ -103,7 +102,9 @@ function tank(level, w, t) {
     } };
 }
 
-const DRAW = { frame, blocks, pointer, scale, tank };
+const bare = (level, w, t) => { const g = tank(level, w, t); return { w, h: 10.7 + 5 * t, at: g.at }; };
+
+const DRAW = { frame, blocks, pointer, scale, bare, tank };
 const gauge = (app, level) => DRAW[lookOf(app)](level, W * share(app.fuel_long), share(app.fuel_thick));
 
 module.exports = { LOOKS, LOW, lookOf, levelOf, gauge };

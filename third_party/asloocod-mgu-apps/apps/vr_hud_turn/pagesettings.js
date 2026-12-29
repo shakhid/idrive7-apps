@@ -13,7 +13,7 @@ const SECTIONS = [
     { id: 'arrows', name: () => tr('Arrows', 'Стрелки'), keys: ['color', 'up', 'shift', 'gap', 'scale', 'brightness', 'ghost', 'ghost_brightness', 'clear'], sub: () => tr('colour, place, size', 'цвет, место, размер') },
     { id: 'rows', name: () => tr('Rows', 'Строки'), keys: ['top', 'top_scale', 'bottom', 'bottom_scale', 'layout', 'text_level', 'fuel_room', 'middle_when'], sub: () => tr('what and where', 'что в них и где') },
     { id: 'text', name: () => tr('Text and signs', 'Текст и значки'), keys: ['text_color', 'text_brightness', 'range_icon', 'frost', 'hold'], sub: (p) => p.name('text_color').toLowerCase() + ', ' + p.get('text_brightness') + ' %' },
-    { id: 'fuel', name: () => tr('Fuel', 'Топливо'), keys: ['fuel', 'fuel_look', 'fuel_long', 'fuel_thick', 'fuel_scale', 'tank'], sub: (p) => (p.get('fuel') ? p.name('fuel_look').toLowerCase() : tr('off', 'выключено')) },
+    { id: 'fuel', name: () => tr('Fuel', 'Топливо'), keys: ['fuel', 'fuel_look', 'fuel_long', 'fuel_thick', 'tank'], sub: (p) => (p.get('fuel') ? p.name('fuel_look').toLowerCase() : tr('off', 'выключено')) },
     { id: 'blind', name: () => tr('Blind spot', 'Слепая зона'), keys: ['blind', 'blind_look', 'blind_place', 'blind_scale', 'blind_up', 'blind_shift', 'blind_wide', 'blind_high', 'blind_side', 'blind_apart', 'blind_brightness', 'blind_alert', 'blind_flash', 'blind_clear'],
         sub: (p) => (p.get('blind') ? p.name('blind_look').toLowerCase() : tr('off', 'выключена')) },
     { id: 'extra', name: () => tr('Extra', 'Дополнительно'), keys: ['extra_on', 'extra_1', 'extra_2', 'extra_3', 'extra_when', 'extra_layout', 'extra_marks', 'extra_room'],

@@ -27,7 +27,7 @@ const MANIFEST = {
         'de.bmw.chassis.VehicleStabilizationManagement': { attributes: { StandStillFunction: 's' }, instances: '1' },
         'de.bmw.infotainment.climate.Climate2': { attributes: { statusTemperatureInside: 'rs' }, instances: '1' },
         'de.bmw.infotainment.drivingexcitement.Efficiencytainment2': { attributes: { statusChargeOfBatteryHybrid: 'rs' }, instances: '1' },
-        'de.bmw.infotainment.vehicle.CDS': { attributes: { statusBattery2: 'rs' }, instances: '1' },
+        'de.bmw.infotainment.vehicle.CDS': { attributes: { statusBattery2: 'rs', statusEngineTemperature: 'rs' }, instances: '1' },
         'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance': { attributes: { lateralCollisionAvoidanceQualifiers: 's' },
             broadcasts: ['requestWarningSteeringWheelExteriorMirror'], instances: '1' },
         'com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu': { methods: ['sendTasuRequest'], broadcasts: ['sendTasuResponse'],
