@@ -197,9 +197,21 @@ function widthOf(app, data) {
 }
 
 /* where the arrows stand against two rows: `lift` px under the top one's middle */
+/* how much closer the row under the fuel level may stand: a level with bent ends leaves room between them. By the widest the row gets
+ * (up to 999 km), so that it does not jump with the value */
+const BESIDE = 3;
+function riseOf(view, app, bar, size) {
+    if (!bar || !bar.gauge.under || !view.rows[1]) return 0;
+    const what = view.what[1], text = view.rows[1], wide = what === 'temp' ? text.replace(/^\D?\d+/, '–00') : what === 'average' ? text.replace(/^\d+/, '00') : text.replace(/^\d{1,2} /, '000 ');
+    const row = Object.assign({}, view, { rows: [view.rows[0], wide], flake: [view.flake[0], what === 'temp' && !!app && app.frost !== false] });
+    const half = sum(rowParts(row, 1, size, 'regular')) / 2 + BESIDE, g = bar.gauge;
+    if (bar.pump && half > bar.w / 2 - bar.pump * 0.86) return 0;
+    return (bar.h + g.h) / 2 - g.under(Math.min(bar.w / 2 - half, g.w - bar.w / 2 - half));
+}
+
 const LEVELS = ['above', 'time', 'below', 'both', 'bottom', 'under'];
 // px between the fuel level and the rows above and under it (more with larger rows)
-const FUEL_ROOMS = { touch: 2, near: 4, middle: 8, far: 13 };
+const FUEL_ROOM = 4;
 
 function place(app, view) {
     const sizes = scalesOf(app), lines = linesOf(view, sizes), bar = fuelOf(view, app);
@@ -214,10 +226,10 @@ function place(app, view) {
     let low = lines.length ? half(lines[0], 0) : 0, fuelMid = 0;
     // (the largest rows and level: less room, so that the lower half of the picture holds them)
     const spare = bar && lines[1] ? (IH / 2 - 4 - low - bar.h - 2 * half(lines[1], 1)) / (Math.max(1, sizes[0]) + Math.max(1, sizes[1])) : Infinity;
-    const space = Math.min(FUEL_ROOMS[app.fuel_room] || FUEL_ROOMS.near, spare);
+    const space = Math.min(Number.isInteger(app.fuel_room) ? app.fuel_room : FUEL_ROOM, spare);
     if (bar && lines.length) {
         fuelMid = low + space * Math.max(1, sizes[0]) + bar.h / 2;
-        low = fuelMid + bar.h / 2;
+        low = fuelMid + bar.h / 2 - (lines[1] ? riseOf(view, app, bar, lines[1].size) : 0);
     }
     if (lines[1]) mids.push(low + (bar ? space * Math.max(1, sizes[1]) : room) + half(lines[1], 1));
     let lift = 0;

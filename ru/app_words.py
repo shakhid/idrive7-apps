@@ -53,7 +53,7 @@ VR_HUD_TURN = {
     'One under the other': 'Одна под другой',
     'Side by side': 'В одну линию',
     'Arrows level with': 'Стрелки на уровне',
-    'Distance from the level': 'Отступ от шкалы',
+    'Distance from the level, px': 'Отступ от шкалы, px',
     'Tight': 'Вплотную',
     'Close to it': 'Близко',
     'Near': 'Близко',

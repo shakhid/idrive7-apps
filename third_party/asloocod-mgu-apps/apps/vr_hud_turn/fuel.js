@@ -5,7 +5,7 @@
  *
  *   levelOf(app, litres)  -> 0-1, or null: off, or not known
  *   gauge(app, level)     -> { w, h, at(x, y): 'text' | 'dim' | 'red' | null, labels: [[text, centre x, base y]], label:
- *                            their letters' size }, px; as long and as thick as the driver set
+ *                            their letters' size, under: see bare }, px; as long and as thick as the driver set
  */
 const LOOKS = ['frame', 'blocks', 'pointer', 'scale', 'bare', 'tank'];
 const W = 116, LOW = 0.12;
@@ -102,7 +102,11 @@ function tank(level, w, t) {
     } };
 }
 
-const bare = (level, w, t) => { const g = tank(level, w, t); return { w, h: 10.7 + 5 * t, at: g.at }; };
+/* under(x): how far down it reaches from x px inside its ends on: between the bent ends there is room for a row closer to the line */
+const bare = (level, w, t) => {
+    const g = tank(level, w, t), h = 10.7 + 5 * t, flat = 3.7 + 5 * t, m = 7 / (10 - 0.5 * t), round = 2.5 * t * (Math.sqrt(1 + m * m) - 1);
+    return { w, h, at: g.at, under: (x) => Math.min(h, flat + Math.max(0, (10 + 2 * t - x) * m + round)) };
+};
 
 const DRAW = { frame, blocks, pointer, scale, bare, tank };
 const gauge = (app, level) => DRAW[lookOf(app)](level, W * share(app.fuel_long), share(app.fuel_thick));

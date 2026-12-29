@@ -799,20 +799,33 @@ const OFF = 'BLINKEN_AUS';
             assert.strictEqual(runs(p) >= 3, true, 'between the rows ' + fuel_look + runs(p));
         });
         assert.strictEqual(seen.size, 6);
-        // «Отступ от шкалы»: четыре по порядку, строки не слипаются со шкалой; крупно, толсто и далеко — не обрезано
-        const rooms = app0().settings.find((o) => o.key === 'fuel_room').options.map((o) => o[0]);
-        assert.deepStrictEqual(rooms, ['touch', 'near', 'middle', 'far']);
-        assert.strictEqual(read({}).fuel_room, 'near'); assert.strictEqual(read({ fuel_room: 'x' }).fuel_room, 'near');
+        // «Отступ от шкалы»: 0–20 px кнопками, прежние четыре переходят в числа, строки не слипаются со шкалой; крупно, толсто и далеко — не обрезано
+        assert.deepStrictEqual(app0().settings.find((o) => o.key === 'fuel_room').steps, Array.from({ length: 21 }, (x, i) => i));
+        const rooms = [0, 2, 4, 8, 13, 20];
+        assert.deepStrictEqual([undefined, 'x', 0, 20, 21, 'touch', 'near', 'middle', 'far'].map((fuel_room) => read({ fuel_room }).fuel_room), [4, 4, 0, 20, 4, 2, 4, 8, 13]);
+        let kept = JSON.stringify({ fuel_room: 'far' });
+        require(path.join(APP, 'oldsettings.js')).moveOldSettings('f', { readFileSync: () => kept, writeFileSync: (f, x) => { kept = x; } });
+        assert.strictEqual(JSON.parse(kept).fuel_room, 13);
         looks.forEach((fuel_look) => [70, 100, 160].forEach((k) => ['above', 'time', 'both', 'under'].forEach((text_level) => {
             const high = rooms.map((fuel_room) => {
                 const q = pic({ fuel_look, top: 'time', bottom: 'temp', fuel_room, text_level, top_scale: k, bottom_scale: k, fuel_long: Math.min(200, k * 1.25), fuel_thick: Math.min(200, k * 1.25), frost: false }), what = [fuel_look, k, text_level, fuel_room, JSON.stringify(q.b)].join();
                 assert.ok(q.b.y0 > 0 && q.b.y1 < middle.IH - 1, 'not cut ' + what);
-                assert.ok(runs(q) >= (fuel_room === 'touch' ? 2 : 3), 'apart ' + what);
+                assert.ok(runs(q) >= (fuel_room <= 2 || fuel_look === 'bare' ? fuel_room ? 2 : 1 : 3), 'apart ' + what);
                 return q.b.y1 - q.b.y0;
             });
             // (the largest of all: «Далеко» gives way, so that nothing is cut)
-            high.reduce((x, y, i) => { assert.ok(y > x || (k === 160 && i === 3 && y === x), 'further and further ' + [fuel_look, k, high]); return y; });
+            high.reduce((x, y, i) => { assert.ok(y > x || (k === 160 && i >= 3 && y === x), 'further and further ' + [fuel_look, k, high]); return y; });
         })));
+        // «Как на приборах, без цифр»: нижняя строка поднята между загнутыми концами и нигде их не касается, высота не зависит от числа и уровня
+        const lay = require(path.join(TOOL, 'layout.js'));
+        for (const bottom of ['date', 'time', 'temp', 'petrol', 'range', 'average']) for (const range_icon of [true, false]) for (const bottom_scale of [70, 100, 130, 160]) for (const [long, thick] of [[60, 60], [100, 100], [130, 130], [200, 200]]) for (const lang of ['ru', 'en']) {
+            const what = [bottom, range_icon, bottom_scale, long, thick, lang].join(), more = { date: { wd: 2, d: 29, m: 12 }, range: { n: 458, unit: 'km' } };
+            const at = (d) => { const q = pic({ fuel_look: 'bare', top: 'time', bottom, range_icon, bottom_scale, fuel_long: long, fuel_thick: thick, lang }, Object.assign({}, more, d)); return { q, p: lay.place(q.a, q.v) }; };
+            const { p } = at({ litres: 42 }), l = p.lines[1], b = p.bar, g = b.gauge, half = l.parts.reduce((w, x) => w + x.w, 0) / 2, top = l.mid - l.parts[0].size * lay.CAP / 2;
+            for (let x = 0; x <= g.w; x++) for (let y = 0; y <= g.h; y++) if (g.at(x, y)) { const X = b.x + b.w - g.w + x, Y = b.mid - g.h / 2 + y; assert.ok(Math.abs(X) > half + 1 || Y < top - 1.5, 'free ' + what); }
+            if (b.pump) assert.ok(b.x + b.pump * 0.86 <= -half || b.mid + b.pump / 2 < top, 'the pump is free ' + what);
+            [{ litres: 4 }, { petrol: { n: 7, unit: 'km' }, range: { n: 61, unit: 'km' }, outside: -21.5, average: { n: 17.2, litres: true } }].forEach((d) => assert.strictEqual(at(Object.assign({ litres: 42 }, d)).p.lines[1].mid, l.mid, 'does not jump ' + what));
+        }
         // «Значок перед запасом хода» выключен: колонки нет и перед шкалой
         const { place } = require(path.join(TOOL, 'layout.js'));
         looks.forEach((fuel_look) => ['petrol', 'temp'].forEach((bottom) => [true, false].forEach((range_icon) => {
@@ -1190,7 +1203,7 @@ const OFF = 'BLINKEN_AUS';
 
     await test('убирать карту сзади: строки между стрелками, чёрное по их форме без дыр, до стрелок не доходит, сами строки прежние', () => {
         const D = { clock: '14:46', outside: 9, range: { n: 458, unit: 'km' }, petrol: { n: 430, unit: 'km' }, electric: { n: 28, unit: 'km' }, litres: 26, average: { n: 7.2, litres: true }, hold: false };
-        for (const o of [{ top: 'time', bottom: 'petrol', fuel: true, fuel_look: 'pointer' }, { top: 'time', bottom: 'off' }, { top: 'time', bottom: 'temp', layout: 'one' }, { top: 'range', bottom: 'average', fuel: true, fuel_look: 'scale', fuel_long: 200, top_scale: 160, bottom_scale: 160, fuel_room: 'far' }]) for (const room of [undefined, 60]) for (const at of [{ dx: 0, dy: 0 }, { dx: 100, dy: -90 }]) {
+        for (const o of [{ top: 'time', bottom: 'petrol', fuel: true, fuel_look: 'pointer' }, { top: 'time', bottom: 'off' }, { top: 'time', bottom: 'temp', layout: 'one' }, { top: 'range', bottom: 'average', fuel: true, fuel_look: 'scale', fuel_long: 200, top_scale: 160, bottom_scale: 160, fuel_room: 13 }]) for (const room of [undefined, 60]) for (const at of [{ dx: 0, dy: 0 }, { dx: 100, dy: -90 }]) {
             const app = appsettings.read('/x', { readFileSync: () => JSON.stringify(o) }), v = middle.viewOf(app, D), what = JSON.stringify([o, room, at]);
             const bare = middle.draw(app, v, at, [0, 1, 0], room), px = middle.draw(Object.assign({}, app, { clear: true }), v, at, [0, 1, 0], room), W = middle.IW, H = middle.IH, C = config.CLEAR;
             const a = (p, x, y) => p[(y * W + x) * 4 + 3];
