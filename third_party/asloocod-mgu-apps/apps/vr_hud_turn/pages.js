@@ -9,6 +9,7 @@ const { t } = require('./kit/i18n');
 const D = require('./draw');
 const hud = require('./hudview');
 const tabsOf = require('./pagetabs');
+const color = require('./pagecolor');
 const pageSettings = require('./pagesettings');
 const { tr } = require('./request');
 
@@ -51,6 +52,7 @@ function createPages(o) {
         },
         label: (key) => t(item(key).label).replace(/, [^, ]*$/, ''),
         name(key) {
+            if (color.READY[key] && color.isOwn(key, settings.get(key))) return color.label();
             const v = settings.get(key), q = values(key).find((x) => x[0] === v);
             return t(q ? q[1] : String(v));
         },
@@ -66,7 +68,16 @@ function createPages(o) {
             const n = by > 0 ? list.find((x) => x > now) : list.reverse().find((x) => x < now);
             if (n !== undefined) p.set(key, n);
         },
-        choose(key) { p.sheet(D.choiceSheet(p.label(key), values(key), settings.get(key), (v) => settings.set(key, v))); },
+        /* the colours: the ready ones, then one's own */
+        choose(key) {
+            if (color.READY[key]) {
+                const all = values(key), by = p.on(key), v = settings.get(key), mine = color.isOwn(key, v);
+                p.sheet(D.choiceSheet(p.label(key), color.READY[key].map((n) => all.find((q) => q[0] === n)).concat([['own', color.label()]]), mine ? null : v, (n) => (n === 'own' ? p.own(key, null, by) : color.choose(p, key, n)), mine ? 'own' : null));
+                return;
+            }
+            p.sheet(D.choiceSheet(p.label(key), values(key), settings.get(key), (v) => settings.set(key, v)));
+        },
+        own(key, k, by) { p.sheet(color.sheet(p, key, { by: by || (k && p.on(k)), touchX: () => (d.downAt ? d.downAt.x : 0) }, (v) => color.choose(p, key, v))); },
         sheet(sh) { if (!d.openSheet(sh)) ctx.log.warn('pages: no list here (the renderer is away)'); },
         /* a section of the "Settings" page; opened with the controller, it goes on to the section's first row */
         open(id, key) {

@@ -53,7 +53,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 
 After installation NAV and MAP open CarPlay, and holding them opens the BMW map; the rest is up to you. iDrive Buttons Service installs with the app and starts working the next time the car starts. Tested on one BMW G30; on other iDrive versions some screens may not open.
 
-## HUD Signals (app 0.3.6 + service 0.4.7)
+## HUD Signals (app 0.3.7 + service 0.4.8)
 
 <img src="docs/screenshots/hud_signals_en.jpg" alt="HUD Signals: the first screen, the Arrows tab with a picture of the projection" width="640">
 
@@ -65,11 +65,11 @@ After installation NAV and MAP open CarPlay, and holding them opens the BMW map;
 
 * **Placement**: move the pair anywhere on the projection and set the distance between the arrows; with two rows the arrows stand at one of six heights, from just above the top row to just below the bottom one, and the distance of the rows from the fuel level is set in pixels, 0 to 20;
 * **a gray or white arrow** that does not flash while a signal is on;
-* **two rows between the arrows**: time, date with the weekday, outside temperature, range (total, petrol / diesel or electric), average consumption in each, every row with its own size, a pump or plug icon before the range that can be switched off, with a snowflake at +3 °C and colder and a green A for Auto Hold;
-* **the fuel level** between the rows, off by default: six looks, length and thickness, the tank size in litres (the car only tells the litres left); red at 12 % and less;
-* **ten colours** for the arrows and for the text;
+* **two rows between the arrows**: time, date with the weekday, outside temperature, range (total, petrol / diesel or electric), average consumption in each, every row with its own size and brightness, a pump or plug icon before the range that can be switched off, with a snowflake at +3 °C and colder and a green A for Auto Hold;
+* **the fuel level** between the rows, off by default: six looks, length, thickness and brightness, the tank size in litres (the car only tells the litres left); red at 12 % and less;
+* **any colour**: five ready ones for the arrows, and for the text also gray and "as the arrows", or your own from two strips, hue and saturation; chosen separately for the arrows, the rows between them and the extra items;
 * **blind spot marks** beside the arrows or apart from them, on a car with BMW's lane change warning: a triangle as in BMW mirrors, a bar or a car from above, amber while a car is there; when you signal towards it they flash like the lamps in BMW mirrors, 2.5, 3 or 4 times a second, or turn red if you choose that, with their own size; they move with the arrows or stand on their own anywhere on the projection. The signal comes from the car itself: it is the one of the blind spot lamps in the side mirrors, so the car must have that system. The marks light up a little later than the lamps and do not replace them;
-* **extra items** at a place of their own, nothing after installation: up to four of the cabin, outside, engine oil or coolant temperature, time, date, range, consumption, fuel, the charge of the high-voltage and the 12 V battery, the snowflake and Auto Hold; in a row or a column, always or only with a turn signal, with icons, words or nothing, the values and their icons or words each with their own size; a map under them can be cut away so that they read well. An item the car sends no value for is not shown;
+* **extra items** at a place of their own, nothing after installation: up to four of the cabin, outside, engine oil or coolant temperature, time, date, range, consumption, fuel, the charge of the high-voltage and the 12 V battery, the snowflake and Auto Hold; in a row or a column, always or only with a turn signal, with icons, words or nothing, the values and their icons or words each with their own size and brightness; a map under them can be cut away so that they read well. An item the car sends no value for is not shown;
 * **the map taken away behind**, by shape: a switch each for the arrows with the rows between them, for the blind spot marks (both off by default) and for the extra items;
 * **the language**: as in the car, Russian or English.
 
@@ -115,7 +115,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | **Live Data**: live ECU data, trip computer, custom screens, widget | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline**: tachometer, shift lights, HUD | 2.2.12 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.12 |
 | **Engine Config**: exhaust flap, BM3 / MHD engine maps | 0.9.35 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.35 |
-| **HUD Signals**: turn signal arrows, time, temperature, range, consumption and fuel level on the projection | 0.3.6, service 0.4.7 | my own app, based on [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3 |
+| **HUD Signals**: turn signal arrows, time, temperature, range, consumption and fuel level on the projection | 0.3.7, service 0.4.8 | my own app, based on [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3 |
 
 Apps by other authors come with a Russian translation. Authors and licences are in the notices of each folder in `third_party/`. The Cockpit and Cluster Centre / Cluster Info / Cluster Layouts code is PolyForm Noncommercial 1.0.0 (noncommercial use only).
 
@@ -176,7 +176,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 После установки NAV и MAP открывают CarPlay, а их удержание карту BMW, остальное настраиваете сами. iDrive Buttons Service ставится вместе с программой и начинает работать со следующего запуска машины. Проверено на одной BMW G30; в других версиях iDrive некоторые экраны могут не открыться.
 
-## HUD Signals (приложение 0.3.6 + сервис 0.4.7)
+## HUD Signals (приложение 0.3.7 + сервис 0.4.8)
 
 <img src="docs/screenshots/hud_signals_ru.jpg" alt="HUD Signals: первый экран, вкладка «Стрелки» с видом на HUD" width="640">
 
@@ -188,11 +188,11 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 * **Положение**: пару стрелок можно поставить в любое место проекции и выбрать расстояние между ними; при двух строках стрелки стоят на одной из шести высот, от чуть выше верхней строки до чуть ниже нижней, а отступ строк от шкалы топлива задаётся в пикселях, от 0 до 20;
 * **серую или белую не мигающую стрелку**, пока горит поворотник;
-* **две строки между стрелками**: в каждой время, дата с днём недели, температура снаружи, запас хода (общий, бензин / дизель или электричество), средний расход, размер у каждой свой, перед запасом хода значок колонки или вилки, его можно выключить, со снежинкой при +3 °C и ниже и зелёной A для Auto Hold;
-* **уровень топлива** между строками, по умолчанию выключен: шесть видов, длина и толщина, объём бака в литрах (машина передаёт только остаток в литрах); красный при 12 % и меньше;
-* **десять цветов** для стрелок и для текста;
+* **две строки между стрелками**: в каждой время, дата с днём недели, температура снаружи, запас хода (общий, бензин / дизель или электричество), средний расход, размер и яркость у каждой свои, перед запасом хода значок колонки или вилки, его можно выключить, со снежинкой при +3 °C и ниже и зелёной A для Auto Hold;
+* **уровень топлива** между строками, по умолчанию выключен: шесть видов, длина, толщина и яркость, объём бака в литрах (машина передаёт только остаток в литрах); красный при 12 % и меньше;
+* **любой цвет**: пять готовых для стрелок, для текста ещё серый и «как у стрелок», или свой на двух полосах, оттенок и насыщенность; выбирается отдельно для стрелок, строк между ними и дополнительных показаний;
 * **метки слепой зоны** рядом со стрелками или отдельно от них, если в машине есть предупреждение о смене полосы: треугольник, как в зеркалах BMW, полоска или машинка сверху, жёлтые, пока рядом машина; при поворотнике в её сторону мигают, как лампы в зеркалах BMW, 2,5, 3 или 4 раза в секунду, или краснеют, если выбрать это, размер у них свой; двигаются вместе со стрелками или стоят отдельно в любом месте проекции. Сигнал берётся у самой машины: это тот же сигнал, по которому горят лампы слепой зоны в боковых зеркалах, поэтому такая система в машине должна быть. Метки загораются чуть позже ламп и не заменяют их;
-* **дополнительные показания** на своём месте, после установки пусто: до четырёх на выбор из температуры в салоне, снаружи, масла и охлаждающей жидкости, времени, даты, запаса хода, расхода, топлива, заряда тяговой батареи и аккумулятора 12 В, снежинки и Auto Hold; в ряд или столбиком, всегда или только с поворотником, со значками, подписями или без ничего, размер значений и размер значков или подписей свой; карту за ними можно убрать, чтобы они хорошо читались. Если машина не передаёт значение, его место не показывается;
+* **дополнительные показания** на своём месте, после установки пусто: до четырёх на выбор из температуры в салоне, снаружи, масла и охлаждающей жидкости, времени, даты, запаса хода, расхода, топлива, заряда тяговой батареи и аккумулятора 12 В, снежинки и Auto Hold; в ряд или столбиком, всегда или только с поворотником, со значками, подписями или без ничего, размер и яркость значений и значков или подписей свои; карту за ними можно убрать, чтобы они хорошо читались. Если машина не передаёт значение, его место не показывается;
 * **карту сзади можно убрать**, по форме: отдельный выключатель у стрелок со строками между ними, у меток слепой зоны (оба по умолчанию выключены) и у дополнительных показаний;
 * **выбор языка**: как в машине, русский или английский.
 
@@ -238,6 +238,6 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 | **Live Data** — живые данные блоков, бортовой компьютер, свои экраны, виджет | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline** — тахометр, индикаторы переключения, HUD | 2.2.12 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.12 |
 | **Engine Config** — заслонка выхлопа, карты двигателя BM3 / MHD | 0.9.35 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.35 |
-| **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход и уровень топлива на проекции | 0.3.6, сервис 0.4.7 | моё приложение, на основе [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3 |
+| **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход и уровень топлива на проекции | 0.3.7, сервис 0.4.8 | моё приложение, на основе [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3 |
 
 Приложения других авторов идут с русским переводом. Авторы и лицензии в уведомлениях каждой папки в `third_party/`. Код Cockpit и Cluster Centre / Cluster Info / Cluster Layouts под PolyForm Noncommercial 1.0.0 (только некоммерческое использование).

@@ -1,7 +1,7 @@
 {
   "id": "vr-hud-turn",
   "kind": "tool",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "title": "HUD Signals, service",
   "description": "Needed for HUD Signals: draws on the head-up display and only reads the car.",
   "mguHmi": [

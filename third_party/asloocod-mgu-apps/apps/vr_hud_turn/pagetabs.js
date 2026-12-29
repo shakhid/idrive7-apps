@@ -6,11 +6,10 @@
 const D = require('./draw');
 const hud = require('./hudview');
 const { t } = require('./kit/i18n');
+const color = require('./pagecolor');
 const { tr } = require('./request');
 
 const C = D.C, PX = 676, PW = 900, CW = 410, FW = 200, C1 = PX + 18, C2 = PX + PW - 18 - CW;
-const COLORS = ['green', 'white', 'yellow', 'amber', 'orange', 'pink', 'violet', 'deepblue', 'blue', 'turquoise'];
-const TEXT_COLORS = ['white', 'gray', 'arrows'].concat(COLORS.filter((c) => c !== 'white'));
 
 /* the same on every tab: the whole HUD with everything in its place, a turn to the left, a car in both blind spots */
 function picture(cv, p) {
@@ -52,15 +51,25 @@ function column(cv, p, x, y, dy, keys, labels) {
         else pick(cv, p, key, x + CW - FW, yy, FW, on);
     }));
 }
-/* the colours, all in sight; draw(x, y, colour) puts what is coloured into a field */
-function swatches(cv, p, key, names, x, y, w, dx, body, off) {
+/* the ready colours, all in sight, and one's own behind them; body(x, y, name, colour) puts what is coloured into a field */
+function swatches(cv, p, key, x, y, w, dx, body, off) {
+    const names = color.READY[key], app = p.app(), v = p.get(key);
+    const field = (k, xx, ww, on) => {
+        cv.roundRect(xx, y, ww, 44, 6, p.on(k) ? C.sel : on ? '#3a4250' : C.box);
+        cv.strokeRoundRect(xx, y, ww, 44, 6, on ? 2.5 : 1, on ? '#ffffff' : [255, 255, 255, 48]);
+    };
     names.forEach((name, i) => {
-        const xx = x + i * dx, on = p.get(key) === name, k = key + ':' + name;
-        cv.roundRect(xx, y, w, 44, 6, p.on(k) ? C.sel : on ? '#3a4250' : C.box);
-        cv.strokeRoundRect(xx, y, w, 44, 6, on ? 2.5 : 1, on ? '#ffffff' : [255, 255, 255, 48]);
-        body(xx + w / 2, y + 22, name, hud.colorOf(name, p.app()));
-        if (!off) cv.target(xx, y, w, 44, () => p.set(key, name), k, 6);
+        const xx = x + i * dx, k = key + ':' + name;
+        field(k, xx, w, v === name);
+        body(xx + w / 2, y + 22, name, hud.colorOf(name, app));
+        if (!off) cv.target(xx, y, w, 44, () => color.choose(p, key, name), k, 6);
     });
+    const k = key + ':own', bx = x + names.length * dx + 8, bw = C1 + PW - 36 - bx;
+    field(k, bx, bw, color.isOwn(key, v));
+    cv.roundRect(bx + 12, y + 9, 54, 26, 5, hud.colorOf(color.ownOf(p, key), app));
+    D.text(cv, color.label(), bx + 80, y + 31, 24, C.text, { max: bw - 116 });
+    D.chevron(cv, bx + bw - 18, y + 22, 1, p.on(k) ? '#ffffff' : C.dim, 7);
+    if (!off) cv.target(bx, y, bw, 44, () => p.own(key, k), k, 6);
 }
 const arrowAt = (cv, x, y, s, d, c) => { const len = Math.round(s * 0.55) + Math.round(s * 0.5); hud.arrow(cv, { x: 0, y: 0, k: 1 }, x + d * len / 2, y, s, d, c); };
 /* a page's own switch in the corner of its panel */
@@ -79,7 +88,7 @@ function tile(cv, p, key, value, x, y, w, h, name, on, body) {
     D.text(cv, name, x + w / 2, y + h - 12, 22, sel ? '#ffffff' : '#c3cad4', { a: 'center', max: w - 20 });
     if (on) cv.target(x, y, w, h, () => p.set(key, value), k, 6);
 }
-const textColors = (cv, p, key, y0, on) => swatches(cv, p, key, TEXT_COLORS, C1 + 140, y0, 52, 56, (x, y, name, c) => {
+const textColors = (cv, p, key, y0, on) => swatches(cv, p, key, C1 + 140, y0, 52, 56, (x, y, name, c) => {
     if (name === 'arrows') { arrowAt(cv, x - 11, y, 17, -1, c); arrowAt(cv, x + 11, y, 17, 1, c); } else D.text(cv, '12', x, y + 9, 26, c, { a: 'center', bold: true });
 }, on === false);
 const rule = (cv, y) => cv.fillRect(C1, y, PW - 36, 1, C.line);
@@ -92,7 +101,7 @@ function arrows(cv, p) {
     picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Arrows', 'Стрелки'));
     D.text(cv, p.label('color'), C1, 132, 24, C.text, { max: 72 });
-    swatches(cv, p, 'color', COLORS, C1 + 80, 102, 70, 79.3, (x, y, name, c) => arrowAt(cv, x, y, 27, -1, c));
+    swatches(cv, p, 'color', C1 + 80, 102, 70, 79.3, (x, y, name, c) => arrowAt(cv, x, y, 27, -1, c));
     rule(cv, 164);
     column(cv, p, C1, 184, 78, ['up', 'shift', 'gap', 'scale'], { gap: tr('Distance', 'Расстояние') });
     column(cv, p, C2, 184, 78, ['brightness', 'ghost', 'ghost_brightness', 'clear'], { ghost_brightness: tr('Its brightness', 'Её яркость') });
@@ -177,4 +186,4 @@ function extra(cv, p) {
         { extra_room: tr('Distance', 'Расстояние'), extra_brightness: plain ? p.label('extra_brightness') : tr('Value brightness', 'Яркость значений'), extra_mark_scale: words ? tr('Size of words', 'Размер подписей') : tr('Size of icons', 'Размер значков') });
 }
 
-module.exports = { extra, arrows, middle, fuel, blind, COLORS, TEXT_COLORS };
+module.exports = { extra, arrows, middle, fuel, blind };

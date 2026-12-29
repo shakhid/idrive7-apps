@@ -8,6 +8,7 @@
 const path = require('path');
 
 const { LOOKS } = require('./fuel');
+const { ownColor } = require('./config');
 const { LEVELS } = require('./layout');
 const { ITEMS } = require('./extras');
 
@@ -27,7 +28,7 @@ const KEYS = {
     // stays that); -1: by itself, to fit the middle
     gap: [isInt(-1, 760), -1],
     scale: [(v) => v === 0 || isInt(50, 200)(v), 0],    // % of the size; 0: by itself (larger with something in the middle)
-    color: [(v) => COLOR_NAMES.indexOf(v) >= 0, 'green'],
+    color: [(v) => COLOR_NAMES.indexOf(v) >= 0 || !!ownColor(v), 'green'],
     ghost: [(v) => GHOST_NAMES.indexOf(v) >= 0, 'gray'],   // the arrow that is not flashing: gray, white or none
     ghost_brightness: [isInt(10, 100), 50],    // % of that arrow's colour, its own, apart from `brightness`
     brightness: [isInt(10, 100), 100],  // %
@@ -42,7 +43,7 @@ const KEYS = {
     // two lines: the arrows a little above the top one, level with it, a little under it, level with the middle of both, with
     // the bottom one, a little under it
     text_level: [(v) => LEVELS.indexOf(v) >= 0, 'time'],
-    text_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0, 'white'],
+    text_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0 || !!ownColor(v), 'white'],
     top_scale: [isInt(70, 160), 100],   // % of the top row's size
     bottom_scale: [isInt(70, 160), 100],    // % of the bottom row's, Auto Hold's sign's with it
     top_brightness: [isInt(10, 100), 100],      // %, apart from the arrows' and from each other
@@ -86,7 +87,7 @@ const KEYS = {
     extra_brightness: [isInt(10, 100), 100],    // %
     extra_word_brightness: [isInt(10, 100), 75],    // % of that, the words
     extra_icon_brightness: [isInt(10, 100), 100],   // % of that, the icons
-    extra_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0, 'white'],
+    extra_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0 || !!ownColor(v), 'white'],
 };
 
 /* { dir, gid } of the installed app named appId under oapRoot, or null */

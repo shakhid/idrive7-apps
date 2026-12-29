@@ -154,7 +154,7 @@ function drawGauge(cv, t, app, g, L, col) {
 
 /* the rows and the fuel level: t's (0, 0) is the middle of the top row */
 function middle(cv, t, app, s, arrows) {
-    const rgb = app.text_color === 'arrows' ? arrows : TEXT[app.text_color] || config.COLORS[app.text_color] || TEXT.white;
+    const rgb = app.text_color === 'arrows' ? arrows : TEXT[app.text_color] || config.colorNamed(app.text_color) || TEXT.white;
     const view = s.view, k = app.fuel_brightness / 100, col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) };
     const rows = [app.top_brightness / 100, app.bottom_brightness / 100].map((b) => ({ text: mix(rgb, b), ice: mix(ICE, b) }));
     const little = view.fuel !== null && view.fuel <= fuel.LOW;
@@ -208,7 +208,7 @@ const SHAPE = {
 Object.keys(extras.SHAPES).forEach((id) => { EXTRA[id] = (cv, u, c, dark) => extras.SHAPES[id].forEach((s) => (s[0] === 'hole' ? SHAPE.box(cv, u, s, dark) : SHAPE[s[0]](cv, u, s, c))); });
 /* t's (0, 0) is the group's middle; dark: what is behind it */
 function group(cv, t, app, view, dark, arrows) {
-    const k = app.extra_brightness / 100, rgb = app.extra_color === 'arrows' ? arrows : TEXT[app.extra_color] || config.COLORS[app.extra_color] || TEXT.white;
+    const k = app.extra_brightness / 100, rgb = app.extra_color === 'arrows' ? arrows : TEXT[app.extra_color] || config.colorNamed(app.extra_color) || TEXT.white;
     const col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) }, ice = mix(ICE, k), S = view.S, pk = k * extras.iconPaleOf(app), lit = mix(rgb, pk);
     view.parts.forEach((p) => {
         const low = p.level <= fuel.LOW ? mix(RED, pk) : lit;
@@ -303,6 +303,6 @@ function gauge(cv, b, app, look) {
 
 const css = (rgb) => rgb.map((v) => Math.round(v * 255));
 /* a colour of the settings by its name, 0-255 */
-const colorOf = (name, app) => css(name === 'arrows' ? config.baseColor(config.DEFAULTS, app) : name === 'gray' ? [0.6, 0.63, 0.66] : TEXT[name] || config.COLORS[name] || TEXT.white);
+const colorOf = (name, app) => css(name === 'arrows' ? config.baseColor(config.DEFAULTS, app) : name === 'gray' ? [0.6, 0.63, 0.66] : TEXT[name] || config.colorNamed(name) || TEXT.white);
 
 module.exports = { scene, draw, gauge, arrow, mark, colorOf, AMBER: css(AMBER), LOOKS, drawGauge };

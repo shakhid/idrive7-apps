@@ -144,6 +144,47 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         r.press('ghost'); assert.ok(r.sheet); r.screen.hide();
     });
 
+    await test('a colour of one\'s own: every row of colours has it, by finger and with the controller; an old colour stays as it was', () => {
+        const color = require(path.join(S, 'pagecolor')), config = require(path.join(S, 'config')), hud = require(path.join(S, 'hudview')), th = themes.theme();
+        const draw = (r) => r.sheet.draw(new Recorder(1600, 520, {}), th);
+        const closed = (r, v) => { assert.strictEqual(v, 'close'); const sh = r.sheet; r.sheet = null; sh.onClose(); };
+        for (const l of ['en', 'ru']) for (const [tab, key] of [['arrows', 'color'], ['middle', 'text_color'], ['extra', 'extra_color']]) {
+            lang = l;
+            const r = make({ extra_1: 'oil', [key]: 'amber' }); r.screen.show(); r.go(tab);
+            assert.ok(color.isOwn(key, 'amber') && color.ownOf({ get: (k) => r.cfg[k] }, key) === 'amber');
+            // nothing moved: the old shade itself
+            r.press(key + ':own'); assert.ok(r.sheet, tab);
+            let t = draw(r); closed(r, t[t.length - 1].act()); assert.strictEqual(r.cfg[key], 'amber');
+            // back: nothing changes
+            r.press(key + ':own'); t = draw(r); t[3].act(); closed(r, draw(r)[0].act()); assert.strictEqual(r.cfg[key], 'amber');
+            // a ready colour: the own one stays on its button
+            r.press(key + ':orange'); assert.deepStrictEqual([r.cfg[key], r.cfg['own_' + key]], ['orange', 'amber']);
+            // a finger on the strips, then + and -
+            r.go(tab); r.press(key + ':own'); t = draw(r);
+            assert.strictEqual(t.length, 8); t.forEach((q) => assert.ok(q.x >= 0 && q.y >= 40 && q.x + q.w <= 1600 && q.y + q.h <= 520));
+            const at = (q, f) => { r.d.downAt = { x: q.x + q.w * f, y: q.y + 9 }; q.act(); t = draw(r); };
+            at(t[3], (52 + 0.5) / 72); at(t[6], 0.55); t[2].act(); t = draw(r); t[1].act(); t[1].act(); t[5].act();
+            closed(r, t[t.length - 1].act());
+            assert.deepStrictEqual([r.cfg[key], r.cfg['own_' + key]], ['h255s7', 'h255s7']);
+            // the controller: hue, press, saturation, press; left goes a step back
+            r.go(tab); r.d.gpu = {}; r.d.focusKey = 'tgt:' + key + ':own'; r.press(key + ':own'); const sh = r.sheet; assert.ok(sh.controller);
+            sh.move(-3); sh.press(); assert.strictEqual(sh.back(), undefined); sh.move(1); sh.press(); sh.move(9); draw(r); closed(r, sh.press());
+            assert.strictEqual(r.cfg[key], 'h245s10');
+            // in the list of "Settings": the ready ones and the own one, which opens the same sheet
+            r.screen.state.section = { color: 'arrows', text_color: 'text', extra_color: 'extra_look' }[key]; r.go('settings'); r.press(key);
+            t = draw(r); assert.ok(t.length >= 6); r.sheet.focus = color.READY[key].length;
+            const list = r.sheet; r.sheet = null; assert.strictEqual(list.press(), 'close'); list.onClose(); assert.ok(r.sheet && r.sheet !== list); draw(r);
+            assert.deepStrictEqual(r.warns, []); r.screen.hide();
+        }
+        lang = 'en';
+        // the hue goes round; every cell is a colour and comes back as itself; a ready one lies near its cell
+        for (let h = 0; h < 72; h++) for (let s = 1; s <= 10; s++) {
+            const n = color.nameOf(h, s), c = config.ownColor(n); assert.ok(c && c.every((v) => v >= 0 && v <= 1) && Math.max.apply(null, c) === 1, n);
+            assert.deepStrictEqual(color.cellsOf(hud.colorOf(n, {})), { h, s }, n);
+        }
+        assert.deepStrictEqual([color.nameOf(0, 10), color.nameOf(24, 10), color.nameOf(48, 5)].map(config.ownColor), [[1, 0, 0], [0, 1, 0], [0.5, 0.5, 1]]);
+    });
+
     await test('the buttons do what those of the car\'s menu do: show, log, reset on a second press', async () => {
         const r = make({ up: 50 }, { share: 'share http://1.2.3.4:8471/', toggle: 'ok normal' }); r.screen.show(); r.go('arrows'); await wait(5);
         r.press('show'); await wait(5); assert.ok(r.sent.indexOf('toggle') >= 0 && r.menu.isShown());
