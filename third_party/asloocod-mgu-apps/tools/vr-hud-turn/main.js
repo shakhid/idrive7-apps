@@ -118,7 +118,7 @@ async function run(deps) {
         if (view) {
             const room = p.cx - p.margin - Math.round(p.size * 0.55) - Math.round(p.size * 0.5);     // up to the arrows
             const at = middlePlace(p.cx, p.y - middle.liftOf(app, view), middle.IW, middle.IH), arrows = config.baseColor(cfg, app);
-            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.text_brightness, app.fuel_long, app.fuel_thick, app.fuel_room, arrows, app.clear, room]);
+            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.top_brightness, app.bottom_brightness, app.fuel_brightness, app.fuel_long, app.fuel_thick, app.fuel_room, arrows, app.clear, room]);
             hud.setMiddle({ at, key, draw: () => middle.draw(app, view, at, arrows, room) });
         } else hud.setMiddle(null);
         // the time and the range's number are left out: a line a minute would push everything else out of events.log

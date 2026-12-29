@@ -154,16 +154,18 @@ function drawGauge(cv, t, app, g, L, col) {
 
 /* the rows and the fuel level: t's (0, 0) is the middle of the top row */
 function middle(cv, t, app, s, arrows) {
-    const k = app.text_brightness / 100, rgb = app.text_color === 'arrows' ? arrows : TEXT[app.text_color] || config.COLORS[app.text_color] || TEXT.white;
-    const view = s.view, col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) }, ice = mix(ICE, k);
+    const rgb = app.text_color === 'arrows' ? arrows : TEXT[app.text_color] || config.COLORS[app.text_color] || TEXT.white;
+    const view = s.view, k = app.fuel_brightness / 100, col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) };
+    const rows = [app.top_brightness / 100, app.bottom_brightness / 100].map((b) => ({ text: mix(rgb, b), ice: mix(ICE, b) }));
     const little = view.fuel !== null && view.fuel <= fuel.LOW;
     s.rows.lines.forEach((l) => {
         let x = l.x;
         l.parts.forEach((q) => {
-            if (q.kind === 'text') put(cv, t, q.text, x, l.mid + q.size * layout.CAP / 2, q.size, q.cold ? ice : col.text, 'left', q.font === 'bold' ? 'bold' : 'label');
-            else if (q.kind === 'flake') flake(cv, t, x + layout.flakeR(q.size), l.mid, layout.flakeR(q.size), ice);
-            else if (q.kind === 'icon') sign(cv, t, q.name, x, l.mid, layout.iconH(q.size), col.text, col.text, null);
-            else if (q.kind === 'avg') average(cv, t, x + q.size * 0.38, l.mid, q.size, col.text);
+            const c = rows[q.row || 0];
+            if (q.kind === 'text') put(cv, t, q.text, x, l.mid + q.size * layout.CAP / 2, q.size, q.cold ? c.ice : c.text, 'left', q.font === 'bold' ? 'bold' : 'label');
+            else if (q.kind === 'flake') flake(cv, t, x + layout.flakeR(q.size), l.mid, layout.flakeR(q.size), c.ice);
+            else if (q.kind === 'icon') sign(cv, t, q.name, x, l.mid, layout.iconH(q.size), c.text, c.text, null);
+            else if (q.kind === 'avg') average(cv, t, x + q.size * 0.38, l.mid, q.size, c.text);
             x += q.w;
         });
     });

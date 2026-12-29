@@ -45,7 +45,9 @@ const KEYS = {
     text_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0, 'white'],
     top_scale: [isInt(70, 160), 100],   // % of the top row's size
     bottom_scale: [isInt(70, 160), 100],    // % of the bottom row's, Auto Hold's sign's with it
-    text_brightness: [isInt(10, 100), 100],     // % of its own, apart from the arrows'
+    top_brightness: [isInt(10, 100), 100],      // %, apart from the arrows' and from each other
+    bottom_brightness: [isInt(10, 100), 100],
+    fuel_brightness: [isInt(10, 100), 100],
     fuel: [isBool, false],              // the fuel level (fuel.js)
     fuel_look: [(v) => LOOKS.indexOf(v) >= 0, 'tank'],
     fuel_long: [isInt(60, 200), 100],   // % of its length
@@ -138,6 +140,13 @@ const noPump = (s) => (s.fuel_look === 'pump' ? { fuel_look: 'bare' } : {});
 const ROOMS = { touch: 2, near: 4, middle: 8, far: 13 };
 const roomPx = (s) => (Object.prototype.hasOwnProperty.call(ROOMS, s.fuel_room) ? { fuel_room: ROOMS[s.fuel_room] } : {});
 
+/* the rows and the fuel level had one brightness up to 0.4.7 (the app does the same to its file) */
+const oneBrightness = (s) => {
+    const out = {};
+    if (Number.isInteger(s.text_brightness)) ['top_brightness', 'bottom_brightness', 'fuel_brightness'].forEach((k) => { if (s[k] === undefined) out[k] = s.text_brightness; });
+    return out;
+};
+
 /* every key of KEYS from the app's settings; no app: nothing in the middle and no blind spot marks (they could not be
  * switched off) */
 function read(appDir, fs) {
@@ -145,7 +154,7 @@ function read(appDir, fs) {
     if (appDir) {
         try { s = JSON.parse(fs.readFileSync(path.join(appDir, 'data', 'settings.json'), 'utf8')); } catch (e) { s = null; }
     }
-    s = s && typeof s === 'object' ? Object.assign({}, s, fromOld(s), noCurrent(s), noPump(s), roomPx(s)) : null;
+    s = s && typeof s === 'object' ? Object.assign({}, s, fromOld(s), noCurrent(s), noPump(s), roomPx(s), oneBrightness(s)) : null;
     const out = {};
     Object.keys(KEYS).forEach((k) => {
         const v = s ? s[k] : undefined;

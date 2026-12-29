@@ -84,6 +84,10 @@ const textColors = (cv, p, key, y0, on) => swatches(cv, p, key, TEXT_COLORS, C1 
 }, on === false);
 const rule = (cv, y) => cv.fillRect(C1, y, PW - 36, 1, C.line);
 
+/* the names too long for a narrow field; the list has them in full */
+const SHORT = { cabin: ['Cabin', 'Салон'], temp: ['Outside', 'Снаружи'], range: ['Range: total', 'Запас: общий'], petrol: ['Range: petrol', 'Запас: бензин'], electric: ['Range: electric', 'Запас: электро'],
+    average: ['Average', 'Расход'], litres: ['In the tank', 'В баке'], soc: ['Battery', 'Батарея'], aux: ['12 V', '12 В'], frost: ['Snowflake', 'Снежинка'] };
+
 function arrows(cv, p) {
     picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Arrows', 'Стрелки'));
@@ -97,17 +101,22 @@ function arrows(cv, p) {
 function middle(cv, p) {
     picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Between the arrows', 'Между стрелками'));
-    [['top', 'top_scale'], ['bottom', 'bottom_scale']].forEach((k, i) => {
+    D.text(cv, tr('Size', 'Размер'), C1 + 539, 88, 21, C.dim, { a: 'center' });
+    D.text(cv, tr('Brightness', 'Яркость'), C1 + 761, 88, 21, C.dim, { a: 'center' });
+    [['top', 'top_scale', 'top_brightness'], ['bottom', 'bottom_scale', 'bottom_brightness']].forEach((k, i) => {
         const y = 100 + i * 54;
         D.text(cv, p.label(k[0]), C1, y + 31, 24, C.text, { max: 172 });
-        pick(cv, p, k[0], C1 + 180, y, 456, true);
-        step(cv, p, k[1], C1 + 650, y, 214, true);
+        const name = SHORT[p.get(k[0])];
+        D.field(cv, { x: C1 + 180, y, w: 240, h: 44, value: name ? tr(name[0], name[1]) : p.name(k[0]), on: p.on(k[0]) });
+        cv.target(C1 + 180, y, 240, 44, () => p.choose(k[0]), k[0], 6);
+        step(cv, p, k[1], C1 + 436, y, 206, true);
+        step(cv, p, k[2], C1 + 658, y, 206, true);
     });
     rule(cv, 206);
     D.text(cv, p.label('text_color'), C1, 248, 24, C.text, { max: 132 });
     textColors(cv, p, 'text_color', 217);
     rule(cv, 272);
-    column(cv, p, C1, 284, 56, ['layout', 'text_level', 'middle_when', 'text_brightness']);
+    column(cv, p, C1, 284, 56, ['layout', 'text_level', 'middle_when']);
     column(cv, p, C2, 284, 56, ['range_icon', 'frost', 'hold', 'fuel_room']);
 }
 
@@ -118,11 +127,11 @@ function fuel(cv, p) {
     const app = p.app();
     pale(cv, p, 'fuel_look', (on) => p.values('fuel_look').forEach((v, i) => tile(cv, p, 'fuel_look', v[0], C1 + (i % 3) * 292, 104 + (i > 2 ? 134 : 0), 280, 124, t(v[1]), on,
         (b) => hud.gauge(cv, { x: b.x + 32, y: b.y + 7, w: b.w - 64, h: b.h - 14 }, app, v[0]))));
-    ['fuel_long', 'fuel_thick', 'tank'].forEach((key, i) => pale(cv, p, key, (on) => {
-        const x = C1 + i * 292;
-        cv.roundRect(x, 378, 280, 118, 6, [255, 255, 255, 8]);
-        D.text(cv, p.label(key), x + 16, 412, 24, C.text, { max: 250 });
-        step(cv, p, key, x + 14, 434, 252, on);
+    ['fuel_long', 'fuel_thick', 'fuel_brightness', 'tank'].forEach((key, i) => pale(cv, p, key, (on) => {
+        const x = C1 + i * 219;
+        cv.roundRect(x, 378, 207, 118, 6, [255, 255, 255, 8]);
+        D.text(cv, p.label(key), x + 16, 412, 24, C.text, { max: 180 });
+        step(cv, p, key, x + 10, 434, 187, on);
     }));
 }
 
@@ -143,9 +152,6 @@ function blind(cv, p) {
     column(cv, p, C2, 230, 56, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness', 'blind_clear']);
 }
 
-/* the names too long for a place's field; the list has them in full */
-const SHORT = { cabin: ['Cabin', 'Салон'], temp: ['Outside', 'Снаружи'], range: ['Range: total', 'Запас: общий'], petrol: ['Range: petrol', 'Запас: бензин'], electric: ['Range: electric', 'Запас: электро'],
-    average: ['Average', 'Расход'], litres: ['In the tank', 'В баке'], soc: ['Battery', 'Батарея'], aux: ['12 V', '12 В'], frost: ['Snowflake', 'Снежинка'] };
 /* four places, how the group looks and where it is; what stands there is in the picture */
 function extra(cv, p) {
     picture(cv, p);
