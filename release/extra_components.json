@@ -173,7 +173,7 @@
       "path": "third_party/asloocod-mgu-apps/apps/vr_hud_turn",
       "title": "HUD Signals",
       "requires": {
-        "vr-hud-turn": "0.4.5",
+        "vr-hud-turn": "0.4.6",
         "idrive7-renderd": "2.1.7",
         "mgu-inputgate": "1.0.0"
       },

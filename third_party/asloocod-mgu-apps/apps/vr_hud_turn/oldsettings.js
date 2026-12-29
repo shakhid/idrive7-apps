@@ -33,6 +33,9 @@ function noCurrent(s) {
     return out;
 }
 
+/* the look "pump" of the fuel level, up to 0.3.4: the one that took its place */
+const noPump = (s) => (s.fuel_look === 'pump' ? { fuel_look: 'bare' } : {});
+
 /* The distance between the arrows saved as 0 ("As before", up to 0.2.6) or, in the first versions, as `wide`: what the
  * service makes of it (its config.js placement: the canvas less twice the margin and the arrow's length) as a number the
  * menu has; past the menu's last one it stays as it is. undefined: nothing to change. */
@@ -49,7 +52,7 @@ function gapOf(s) {
 /* true: the file was written */
 function moveOldSettings(file, fs) {
     try {
-        const s = JSON.parse(fs.readFileSync(file, 'utf8')), out = Object.assign(fromOld(s), noCurrent(s)), gap = gapOf(Object.assign({}, s, out));
+        const s = JSON.parse(fs.readFileSync(file, 'utf8')), out = Object.assign(fromOld(s), noCurrent(s), noPump(s)), gap = gapOf(Object.assign({}, s, out));
         if (gap !== undefined) out.gap = gap;
         if (!Object.keys(out).length) return false;
         fs.writeFileSync(file, JSON.stringify(Object.assign(s, out), null, 1));

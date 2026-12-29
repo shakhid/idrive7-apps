@@ -14,7 +14,7 @@
 const layout = require('./layout');
 const fuel = require('./fuel');
 
-const ITEMS = ['off', 'cabin', 'temp', 'time', 'range', 'petrol', 'electric', 'average', 'gauge', 'litres', 'soc', 'aux', 'frost', 'hold'];
+const ITEMS = ['off', 'cabin', 'temp', 'oil', 'coolant', 'time', 'date', 'range', 'petrol', 'electric', 'average', 'gauge', 'litres', 'soc', 'aux', 'frost', 'hold'];
 const PLACES = ['extra_1', 'extra_2', 'extra_3'];
 /* the digits' size at 100 %, px; between an icon and its digits, round the group where the map is cleared (as little as keeps a street
  * off the digits), how round its corners are, how far a ° stands over the digits, all as shares of the size */
@@ -34,7 +34,7 @@ const W = 800, H = 480, EDGE = 6;
 /* extra_marks 'words': a small word under the value instead of an icon: its size as a share of the digits'; how far р, у and the like reach under the line, as a share of the word's size; its brightness */
 const WORD = 0.62, TAIL = 0.23, PALE = 0.72;
 const WORDS = {
-    cabin: ['Cabin', 'Салон'], temp: ['Outside', 'Снаружи'], time: ['Time', 'Время'], range: ['Range', 'Запас'], petrol: ['Petrol', 'Бензин'],
+    cabin: ['Cabin', 'Салон'], temp: ['Outside', 'Снаружи'], oil: ['Oil', 'Масло'], coolant: ['Coolant', 'ОЖ'], time: ['Time', 'Время'], date: ['Date', 'Дата'], range: ['Range', 'Запас'], petrol: ['Petrol', 'Бензин'],
     electric: ['Electric', 'Электро'], average: ['Average', 'Средний'], gauge: ['Fuel', 'Топливо'], litres: ['In tank', 'В баке'], soc: ['Battery', 'Батарея'],
     aux: ['12 V', '12 В'], frost: ['Ice', 'Лёд'], hold: ['Auto Hold', 'Auto Hold'],
 };
@@ -76,10 +76,30 @@ const aux = (x, y) => (layout.inBox(x, y, 0, 0.17, 1.35, 1, 0.12) && !layout.inB
     layout.inBox(x, y, 0.2, 0.03, 0.46, 0.2, 0) || layout.inBox(x, y, 0.89, 0.03, 1.15, 0.2, 0) ||
     layout.inBox(x, y, 0.2, 0.54, 0.5, 0.63, 0) || layout.inBox(x, y, 0.85, 0.54, 1.15, 0.63, 0) || layout.inBox(x, y, 0.955, 0.435, 1.045, 0.735, 0);
 
-const ICONS = { cabin: { w: CABIN.w, h: 0.8 }, temp: { w: 0.52, h: 0.95, on: outside }, soc: { w: 1.86, h: 0.78, on: battery }, aux: { w: 1.35, h: 0.85, on: aux } };
+/* an oil can, a thermometer in water and a leaf of a calendar, out of simple shapes (the app's hudview.js draws the same list):
+ * box: x0, y0, x1, y1, round; hole: the same, dark; quad: four points; line: its points, thick; dot: x, y, r */
+const wave = (y, x0, n) => { const p = []; for (let i = 0; i <= n; i++) p.push(x0 + i * 0.055, y + Math.sin((x0 + i * 0.055) * Math.PI * 4) * 0.045); return p; };
+const SHAPES = {
+    oil: [['quad', [[0.36, 0.42], [1.02, 0.42], [1.02, 0.92], [0.36, 0.92]]], ['quad', [[1, 0.6], [1.36, 0.24], [1.42, 0.34], [1, 0.92]]], ['line', [1.32, 0.3, 1.48, 0.21], 0.1],
+        ['box', 0.62, 0.24, 0.76, 0.44, 0], ['box', 0.5, 0.2, 0.88, 0.29, 0], ['line', [0.36, 0.5, 0.08, 0.42, 0.14, 0.72, 0.36, 0.82], 0.09],
+        ['dot', 1.52, 0.63, 0.085], ['quad', [[1.52, 0.42], [1.52, 0.42], [1.6, 0.6], [1.44, 0.6]]]],
+    coolant: [['box', 0.42, 0, 0.58, 0.62, 0.06], ['dot', 0.5, 0.66, 0.17], ['box', 0.56, 0.06, 0.78, 0.14, 0], ['box', 0.56, 0.22, 0.78, 0.3, 0], ['box', 0.56, 0.38, 0.78, 0.46, 0],
+        ['line', wave(0.74, 0, 5), 0.08], ['line', wave(0.74, 0.76, 6), 0.08], ['line', wave(0.94, 0, 20), 0.08]],
+    date: [['box', 0, 0.1, 0.9, 0.95, 0.12], ['hole', 0.1, 0.38, 0.8, 0.85, 0.02], ['box', 0.2, 0, 0.3, 0.2, 0], ['box', 0.6, 0, 0.7, 0.2, 0]]
+        .concat([[0.19, 0.47], [0.39, 0.47], [0.59, 0.47], [0.19, 0.67], [0.39, 0.67]].map((q) => ['box', q[0], q[1], q[0] + 0.12, q[1] + 0.12, 0])),
+};
+const HIT = {
+    box: (x, y, s) => layout.inBox(x, y, s[1], s[2], s[3], s[4], s[5]), quad: (x, y, s) => inQuad(x, y, s[1]),
+    line: (x, y, s) => layout.onLine(x, y, s[1], s[2]), dot: (x, y, s) => inCircle(x, y, s[1], s[2], s[3]),
+};
+/* the last shape at a point counts: what stands in a hole is lit again */
+const drawn = (shapes) => (x, y) => { for (let i = shapes.length - 1; i >= 0; i--) { if (shapes[i][0] === 'hole') { if (HIT.box(x, y, shapes[i])) return false; } else if (HIT[shapes[i][0]](x, y, shapes[i])) return true; } return false; };
+
+const ICONS = { oil: { w: 1.62, h: 0.92, on: drawn(SHAPES.oil) }, coolant: { w: 1.1, h: 1, on: drawn(SHAPES.coolant) }, date: { w: 0.9, h: 0.88, on: drawn(SHAPES.date) }, cabin: { w: CABIN.w, h: 0.8 }, temp: { w: 0.52, h: 0.95, on: outside }, soc: { w: 1.86, h: 0.78, on: battery }, aux: { w: 1.35, h: 0.85, on: aux } };
 const SIGN = layout.CAP * 1.3;      // the signs before a range, as in the rows
 
 const percent = (v) => (typeof v === 'number' && v >= 0 && v <= 100 ? Math.round(v) + ' %' : null);
+const degrees = (v) => (typeof v === 'number' ? (v < 0 ? '–' : '') + Math.abs(v) + '°C' : null);
 const levelOf = (app, litres) => fuel.levelOf(Object.assign({}, app, { fuel: true }), litres);
 
 /* one item, the digits' size S, the icons' M, or null: no value now. Without icons a sign that stands alone is itself the value: S */
@@ -94,7 +114,6 @@ function partOf(id, app, data, S, M) {
         p.level = levelOf(app, data.litres);
         if (p.level === null) return null;
         if (id === 'litres') { icon(layout.ICONS.petrol.w, SIGN); p.text = Math.round(data.litres) + (app.lang === 'ru' ? ' л' : ' l'); return p; }
-        if (app.fuel_look === 'pump') { icon(layout.ICONS.petrol.w, SIGN); return p; }
         p.gauge = fuel.gauge(Object.assign({}, app, { fuel: true }), p.level);
         p.k = S / SIZE; p.iw = p.gauge.w * p.k; p.ih = p.gauge.h * p.k;
         return p;
@@ -106,6 +125,8 @@ function partOf(id, app, data, S, M) {
         p.text = layout.tempText(data.outside);
         if (p.text) p.text += 'C';
     }
+    if (id === 'oil' || id === 'coolant') { icon(ICONS[id].w, ICONS[id].h); p.text = degrees(data[id]); }
+    if (id === 'date') { icon(ICONS.date.w, ICONS.date.h); p.text = layout.dateText(data.date, app); }
     if (id === 'time') p.text = data.clock || null;
     if (layout.ICONS[id]) { icon(layout.ICONS[id].w, SIGN); p.text = layout.rangeText(data[id], app); }
     if (id === 'average') { icon(1, 0.54); p.text = layout.useText(data.average, app); }
@@ -132,7 +153,7 @@ function stack(parts, app, S, M, column) {
         const c = column ? 0 : x + p.w / 2, top = column ? y : -(tall + low) / 2, high = column ? p.top : tall;
         p.x = p.tx = c - p.half; p.mid = top + high / 2;
         if (words) { p.wx = c - p.ww / 2; p.wy = top + high + low; }
-        p.box = { x0: c - p.w / 2, x1: c + p.w / 2, y0: p.mid - p.top / 2 - p.over, y1: words ? p.wy + (/[руgyp]/.test(p.word) ? TAIL : 0) * p.ws : p.mid + p.top / 2 };
+        p.box = { x0: c - p.w / 2, x1: c + p.w / 2, y0: p.mid - p.top / 2 - p.over, y1: words ? p.wy + (/[руgypД]/.test(p.word) ? TAIL : 0) * p.ws : p.mid + p.top / 2 };
         x += p.w + beside * R; y += p.top + low + between;
     });
     return parts;
@@ -189,4 +210,4 @@ function viewOf(app, data) {
         w: Math.min(W, 2 * Math.ceil(half)), h: Math.min(H, 2 * Math.ceil(high)) };
 }
 
-module.exports = { ITEMS, PLACES, SIZE, PALE, CABIN, ICONS, bolt, on, viewOf };
+module.exports = { ITEMS, PLACES, SIZE, PALE, CABIN, SHAPES, ICONS, bolt, on, viewOf };

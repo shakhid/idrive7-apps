@@ -17,7 +17,7 @@ const OAP_ROOT = '/var/opt/public/oap';
 const isInt = (lo, hi) => (v) => Number.isInteger(v) && v >= lo && v <= hi;
 const COLOR_NAMES = ['green', 'white', 'yellow', 'amber', 'orange', 'pink', 'violet', 'deepblue', 'blue', 'turquoise'];     // config.js COLORS
 const GHOST_NAMES = ['gray', 'white', 'off'];                          // config.js GHOSTS
-const ROWS = ['time', 'temp', 'range', 'petrol', 'electric', 'average', 'off'];   // middle.js ROWS
+const ROWS = ['time', 'date', 'temp', 'range', 'petrol', 'electric', 'average', 'off'];   // middle.js ROWS
 const isBool = (v) => typeof v === 'boolean';
 const KEYS = {
     up: [isInt(-200, 200), 0],          // px higher on the HUD
@@ -50,7 +50,6 @@ const KEYS = {
     fuel_look: [(v) => LOOKS.indexOf(v) >= 0, 'tank'],
     fuel_long: [isInt(60, 200), 100],   // % of its length
     fuel_thick: [isInt(60, 200), 100],  // % of its thickness
-    fuel_scale: [isInt(60, 160), 100],  // % of the size of the look 'pump', where no range stands beside it
     fuel_room: [(v) => ['touch', 'near', 'middle', 'far'].indexOf(v) >= 0, 'near'],     // the rows' distance from it (layout.js)
     tank: [isInt(20, 120), 60],         // the size of the tank, litres
     lang: [(v) => v === 'en' || v === 'ru', 'en'],      // the language of the units; the app writes it when it runs
@@ -129,6 +128,9 @@ function noCurrent(s) {
     return out;
 }
 
+/* the look "pump" was there up to 0.4.5: the one that took its place (the app does the same to its file) */
+const noPump = (s) => (s.fuel_look === 'pump' ? { fuel_look: 'bare' } : {});
+
 /* every key of KEYS from the app's settings; no app: nothing in the middle and no blind spot marks (they could not be
  * switched off) */
 function read(appDir, fs) {
@@ -136,7 +138,7 @@ function read(appDir, fs) {
     if (appDir) {
         try { s = JSON.parse(fs.readFileSync(path.join(appDir, 'data', 'settings.json'), 'utf8')); } catch (e) { s = null; }
     }
-    s = s && typeof s === 'object' ? Object.assign({}, s, fromOld(s), noCurrent(s)) : null;
+    s = s && typeof s === 'object' ? Object.assign({}, s, fromOld(s), noCurrent(s), noPump(s)) : null;
     const out = {};
     Object.keys(KEYS).forEach((k) => {
         const v = s ? s[k] : undefined;

@@ -15,7 +15,7 @@ const config = require('./config');
 const extras = require('./extras');
 
 /* an example: the car's own values are with the service */
-const DATA = { clock: '14:46', outside: 9, range: { n: 458, unit: 'km' }, petrol: { n: 430, unit: 'km' }, electric: { n: 28, unit: 'km' },
+const DATA = { clock: '14:46', date: { wd: 2, d: 29, m: 12 }, oil: 104, coolant: 92, outside: 9, range: { n: 458, unit: 'km' }, petrol: { n: 430, unit: 'km' }, electric: { n: 28, unit: 'km' },
     average: { n: 7.2, litres: true }, hold: false, cabin: 21.5, soc: 64, aux: 91 };
 const LEVEL = 0.62;
 const SKY = [16, 24, 36], RED = [1, 0.23, 0.15], AMBER = [1, 0.69, 0.125], ICE = [0.7, 0.89, 1];
@@ -156,20 +156,20 @@ function drawGauge(cv, t, app, g, L, col) {
 function middle(cv, t, app, s, arrows) {
     const k = app.text_brightness / 100, rgb = app.text_color === 'arrows' ? arrows : TEXT[app.text_color] || config.COLORS[app.text_color] || TEXT.white;
     const view = s.view, col = { text: mix(rgb, k), dim: mix(rgb, k * 0.38), red: mix(RED, k) }, ice = mix(ICE, k);
-    const little = view.fuel !== null && view.fuel <= fuel.LOW, filled = view.look === 'pump' ? view.fuel : null;
+    const little = view.fuel !== null && view.fuel <= fuel.LOW;
     s.rows.lines.forEach((l) => {
         let x = l.x;
         l.parts.forEach((q) => {
             if (q.kind === 'text') put(cv, t, q.text, x, l.mid + q.size * layout.CAP / 2, q.size, q.cold ? ice : col.text, 'left', q.font === 'bold' ? 'bold' : 'label');
             else if (q.kind === 'flake') flake(cv, t, x + layout.flakeR(q.size), l.mid, layout.flakeR(q.size), ice);
-            else if (q.kind === 'icon') sign(cv, t, q.name, x, l.mid, layout.iconH(q.size), col.text, filled !== null && little ? col.red : col.text, filled);
+            else if (q.kind === 'icon') sign(cv, t, q.name, x, l.mid, layout.iconH(q.size), col.text, col.text, null);
             else if (q.kind === 'avg') average(cv, t, x + q.size * 0.38, l.mid, q.size, col.text);
             x += q.w;
         });
     });
     const b = s.rows.bar;
     if (!b) return;
-    if (b.pump) sign(cv, t, 'petrol', b.x, b.mid, b.pump, col.text, little ? col.red : col.text, b.gauge ? null : view.fuel);
+    if (b.pump) sign(cv, t, 'petrol', b.x, b.mid, b.pump, col.text, little ? col.red : col.text, null);
     if (b.gauge) drawGauge(cv, at(t, b.x + b.w - b.gauge.w, b.mid - b.gauge.h / 2), app, b.gauge, view.fuel, col);
 }
 
@@ -197,6 +197,13 @@ const EXTRA = {
         [[0.2, 0.03, 0.26, 0.17], [0.89, 0.03, 0.26, 0.17], [0.2, 0.54, 0.3, 0.09], [0.85, 0.54, 0.3, 0.09], [0.955, 0.435, 0.09, 0.3]].forEach((q) => rect(cv, u, q[0], q[1], q[2], q[3], c));
     },
 };
+/* extras.js SHAPES */
+const SHAPE = {
+    box: (cv, u, s, c) => cv.roundRect(u.x + s[1] * u.k, u.y + s[2] * u.k, (s[3] - s[1]) * u.k, (s[4] - s[2]) * u.k, s[5] * u.k, c), quad: (cv, u, s, c) => quad(cv, u, s[1], c),
+    line: (cv, u, s, c) => { line(cv, u, s[1], s[2], c); for (let i = 0; i < s[1].length; i += 2) cv.circle(u.x + s[1][i] * u.k, u.y + s[1][i + 1] * u.k, s[2] / 2 * u.k, c); },
+    dot: (cv, u, s, c) => cv.circle(u.x + s[1] * u.k, u.y + s[2] * u.k, s[3] * u.k, c),
+};
+Object.keys(extras.SHAPES).forEach((id) => { EXTRA[id] = (cv, u, c, dark) => extras.SHAPES[id].forEach((s) => (s[0] === 'hole' ? SHAPE.box(cv, u, s, dark) : SHAPE[s[0]](cv, u, s, c))); });
 /* t's (0, 0) is the group's middle; dark: what is behind it */
 function group(cv, t, app, view, dark, arrows) {
     const k = app.extra_brightness / 100, rgb = app.extra_color === 'arrows' ? arrows : TEXT[app.extra_color] || config.COLORS[app.extra_color] || TEXT.white;
@@ -288,7 +295,6 @@ function draw(cv, b, app, o) {
 
 function gauge(cv, b, app, look) {
     const a = Object.assign({}, app, { fuel: true, fuel_look: look, fuel_long: 150, fuel_thick: 150 }), col = { text: [255, 255, 255], dim: [98, 100, 104], red: mix(RED, 1) };
-    if (look === 'pump') { const h = b.h * 0.8; sign(cv, { x: b.x + b.w / 2 - h * 0.43, y: b.y + b.h / 2, k: 1 }, 'petrol', 0, 0, h, col.text, col.text, LEVEL); return; }
     const g = fuel.gauge(a, LEVEL), k = Math.min(b.w / g.w, b.h / g.h, 1.15);
     drawGauge(cv, { x: b.x + (b.w - g.w * k) / 2, y: b.y + (b.h - g.h * k) / 2, k }, a, g, LEVEL, col);
 }

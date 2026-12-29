@@ -3,6 +3,7 @@
  * cardata.js - what the middle between the arrows shows, out of the car's values:
  *   the car's clock   de.bmw.infotainment.KombiIF statusShowTimeDate (the head unit's own clock runs in UTC, so its hours
  *                     are not the driver's); kept running on the monotonic clock between two values
+ *   the date          the same value (displayDateYear, Month, Day); without it from the unit's clock (UTC) and the time shown
  *   outside           de.bmw.infrastructure.EnvironmentalInformation ExteriorTemperature temperatureExterior,
  *                     °C = raw * 0.5 - 40, 255: no value; good for TEMP_MS (as Redline takes it)
  *   Auto Hold         de.bmw.chassis.VehicleStabilizationManagement StandStillFunction statusAutoH (as Redline's
@@ -17,11 +18,17 @@
  *                     up: no value (this and the two batteries as Cluster+ takes them; not yet seen on the owner's car)
  *   the batteries     high-voltage: Efficiencytainment2 statusChargeOfBatteryHybrid displayChargingConditionHighVoltageStorage; 12 V:
  *                     CDS statusBattery2 conditionBatteryChargingCondition; both %, above 100: no value
+ *   oil and coolant   CDS statusEngineTemperature temperatureEngineOilDrive, temperatureEngineDrive, °C = raw - 48, 255: no value
+ *                     (as Live Data takes them; not yet seen on the owner's car)
  */
 const TEMP_MS = 10 * 60 * 1000;
-const DAY_S = 86400;
+const DAY_S = 86400, DAY_MS = DAY_S * 1000;
 /* the wall clock and the monotonic one apart by more than this since the last value: the unit slept, or its clock was set */
 const DRIFT_MS = 2000;
+/* the unit's wall clock before this (2024) was not set yet: no date */
+const WALL_SET_MS = Date.UTC(2024, 0, 1);
+/* the car's time is up to this far ahead of UTC, else behind it */
+const AHEAD_MS = (14 * 60 + 7) * 60000;
 
 /* °C, or null: no value */
 function tempOf(v) {
@@ -45,16 +52,24 @@ function clockOf(v) {
     return (h * 60 + m) * 60 + (Number.isInteger(s) && s >= 0 && s < 60 ? s : 0);
 }
 
+/* the day the cluster shows, its midnight in ms as if in UTC, or null: not filled in, or no such day */
+function dayOf(v) {
+    const y = v.displayDateYear, m = v.displayDateMonth, d = v.displayDateDay;
+    if (![y, m, d].every(Number.isInteger) || y < 2024 || y > 2099) return null;
+    const t = Date.UTC(y, m - 1, d), at = new Date(t);
+    return at.getUTCMonth() === m - 1 && at.getUTCDate() === d ? t : null;
+}
+
 /* now(): monotonic ms, wall(): the unit's wall clock, ms */
 function createClock(now, wall) {
-    let base = null;    // { sec, mono, wall }
+    let base = null;    // { sec, day, mono, wall }
     const secondsAt = (t) => ((base.sec + (t - base.mono) / 1000) % DAY_S + DAY_S) % DAY_S;
     return {
         /* a value of statusShowTimeDate; true when it was a time */
         set(v) {
             const sec = clockOf(v);
             if (sec === null) return false;
-            base = { sec, mono: now(), wall: wall() };
+            base = { sec, day: dayOf(v), mono: now(), wall: wall() };
             return true;
         },
         /* 'HH:MM', 24 h, or null while the car has not told the time */
@@ -62,6 +77,21 @@ function createClock(now, wall) {
             if (!base) return null;
             const min = Math.floor(secondsAt(now()) / 60), two = (n) => (n < 10 ? '0' : '') + n;
             return two(Math.floor(min / 60)) + ':' + two(min % 60);
+        },
+        /* { wd: 0-6 from Sunday, d, m }: the day of the time shown, or null. The cluster's date; without one the unit's clock (UTC) has
+         * it, and the time shown says how far the driver's time is from UTC */
+        date() {
+            if (!base) return null;
+            const utc = wall();
+            let at = base.day === null ? null : base.day + base.sec * 1000 + now() - base.mono;
+            if (at === null) {
+                if (!(utc >= WALL_SET_MS)) return null;
+                let ahead = ((secondsAt(now()) * 1000 - utc) % DAY_MS + DAY_MS) % DAY_MS;
+                if (ahead > AHEAD_MS) ahead -= DAY_MS;
+                at = utc + ahead;
+            }
+            const t = new Date(Math.round(at));
+            return { wd: t.getUTCDay(), d: t.getUTCDate(), m: t.getUTCMonth() + 1 };
         },
         /* ms until the minute changes, or null */
         untilMinute() {
@@ -126,9 +156,15 @@ const percentOf = (key) => (v) => {
     const raw = v !== null && typeof v === 'object' ? v[key] : v;
     return typeof raw === 'number' && raw >= 0 && raw <= 100 ? Math.round(raw) : null;
 };
+const engineOf = (key) => (v) => {
+    const raw = field(v, key);
+    return typeof raw === 'number' && raw >= 0 && raw < 255 ? Math.round(raw) - 48 : null;
+};
 /* the values that only the extra items show: asked for when one of them is chosen */
 const EXTRA = {
     cabin: { iface: 'de.bmw.infotainment.climate.Climate2', field: 'statusTemperatureInside', of: cabinOf },
+    oil: { iface: 'de.bmw.infotainment.vehicle.CDS', field: 'statusEngineTemperature', of: engineOf('temperatureEngineOilDrive') },
+    coolant: { iface: 'de.bmw.infotainment.vehicle.CDS', field: 'statusEngineTemperature', of: engineOf('temperatureEngineDrive') },
     soc: { iface: 'de.bmw.infotainment.drivingexcitement.Efficiencytainment2', field: 'statusChargeOfBatteryHybrid', of: percentOf('displayChargingConditionHighVoltageStorage') },
     aux: { iface: 'de.bmw.infotainment.vehicle.CDS', field: 'statusBattery2', of: percentOf('conditionBatteryChargingCondition') },
 };

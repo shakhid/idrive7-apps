@@ -5,7 +5,7 @@
  * nothing. The top row is level with the arrows, the bottom one under it, smaller and thinner; or both side by side; a row alone is level with the arrows. When it is cold a snowflake stands before the temperature (in ice blue), or
  * at the bottom row where no temperature is shown. Before a range stands its sign: a pump, a plug, or both for the total. While Auto Hold holds the car an "A" in a ring takes the bottom row.
  * The fuel level (fuel.js) stands between the two rows, under the only one, or alone level with the arrows; with no petrol
- * range beside it a small pump stands before it, if the signs are on (range_icon). Its look 'pump' is the sign before the range itself, filled.
+ * range beside it a small pump stands before it, if the signs are on (range_icon).
  * It is a picture of its own (an image layer, hud.js); the arrows stay the shader's. Black is see-through on the glass,
  * so a lower brightness is a darker colour.
  *
@@ -23,7 +23,7 @@ const fuel = require('./fuel');
 const layout = require('./layout');
 const { CLEAR } = require('./config');
 
-const { IW, IH, CAP, ICONS, textWidth, iconOf, iconH, flakeR, ringR, clamp01 } = layout;
+const { IW, IH, CAP, ICONS, textWidth, iconH, flakeR, ringR, clamp01 } = layout;
 const ICE = [0.7, 0.89, 1], HOLD = [0, 0.85, 0.3];
 const RED = [1, 0.23, 0.15];
 const COLORS = { white: [1, 1, 1], gray: [0.45, 0.47, 0.48] };
@@ -229,7 +229,7 @@ function draw(app, view, at, arrows, room) {
         l.parts.forEach((p) => {
             if (p.kind === 'text') putText(px, p.text, x, Math.round(mid + p.size * CAP / 2), p.size, p.cold ? ice : text, p.font);
             else if (p.kind === 'flake') putFlake(px, x + flakeR(p.size), mid, flakeR(p.size), ice);
-            else if (p.kind === 'icon') putIcon(px, iconOf(view, p.name), x, mid, iconH(p.size), view.look === 'pump' && view.fuel !== null && view.fuel <= fuel.LOW && p.name !== 'electric' ? red : text);
+            else if (p.kind === 'icon') putIcon(px, ICONS[p.name], x, mid, iconH(p.size), text);
             else if (p.kind === 'avg') putAvg(px, x + p.size * 0.38, mid, p.size, text);
             else putHold(px, x + p.w / 2, mid, ringR(p.size), hold);
             x += p.w;
@@ -237,7 +237,7 @@ function draw(app, view, at, arrows, room) {
     });
     if (bar) {
         const mid = cy + bar.mid, x = cx + bar.x, little = view.fuel <= fuel.LOW;
-        if (bar.pump) putIcon(px, bar.gauge ? ICONS.petrol : iconOf(view, 'petrol'), x, mid, bar.pump, little ? red : text);
+        if (bar.pump) putIcon(px, ICONS.petrol, x, mid, bar.pump, little ? red : text);
         if (bar.gauge) putGauge(px, bar.gauge, x + bar.w - bar.gauge.w, mid - bar.gauge.h / 2, { text, dim, red });
     }
     if (app.clear === true) clear(px, cx, room === undefined ? IW : room);

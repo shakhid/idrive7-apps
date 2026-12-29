@@ -245,12 +245,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.4.5');
+        assert.strictEqual(comp.version, '0.4.6');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.3.4');
+        assert.strictEqual(app.version, '0.3.5');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -786,7 +786,7 @@ const OFF = 'BLINKEN_AUS';
         looks.forEach((fuel_look) => {
             for (const [top, bottom] of [['time', 'petrol'], ['time', 'temp'], ['time', 'off'], ['off', 'petrol'], ['off', 'off']]) for (const k of [60, 100, 200]) for (const s of [70, 160]) for (const more of [{}, { layout: 'one' }, { text_level: 'both' }]) {
                 if ((more.layout || more.text_level) && (top === 'off' || bottom === 'off')) continue;
-                const p = pic(Object.assign({ fuel_look, top, bottom, fuel_long: k, fuel_thick: k, fuel_scale: Math.min(k, 160), top_scale: s, bottom_scale: s, frost: false }, more)), what = JSON.stringify([fuel_look, top, bottom, k, s, more, p.b, p.w]);
+                const p = pic(Object.assign({ fuel_look, top, bottom, fuel_long: k, fuel_thick: k, top_scale: s, bottom_scale: s, frost: false }, more)), what = JSON.stringify([fuel_look, top, bottom, k, s, more, p.b, p.w]);
                 assert.ok(p.b.x1 - p.b.x0 <= p.w + 3 && p.w <= middle.LINE_MAX, 'as wide as said ' + what);
                 assert.ok(p.b.y0 > 0 && p.b.y1 < middle.IH - 1, 'not cut ' + what);
                 assert.strictEqual(p.w, middle.widthOf(p.a, Object.assign({}, p.d, { litres: null })), 'the arrows do not move ' + what);
@@ -796,7 +796,7 @@ const OFF = 'BLINKEN_AUS';
             seen.add(p.px.toString('base64'));
             assert.ok(low.n.red > p.n.red || fuel_look === 'blocks' || fuel_look === 'pointer', 'red when low ' + fuel_look);
             assert.ok(low.n.red > 0, fuel_look);
-            assert.strictEqual(runs(p) >= (fuel_look === 'pump' ? 2 : 3), true, 'between the rows ' + fuel_look + runs(p));
+            assert.strictEqual(runs(p) >= 3, true, 'between the rows ' + fuel_look + runs(p));
         });
         assert.strictEqual(seen.size, 6);
         // «Отступ от шкалы»: четыре по порядку, строки не слипаются со шкалой; крупно, толсто и далеко — не обрезано
@@ -805,7 +805,7 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(read({}).fuel_room, 'near'); assert.strictEqual(read({ fuel_room: 'x' }).fuel_room, 'near');
         looks.forEach((fuel_look) => [70, 100, 160].forEach((k) => ['above', 'time', 'both', 'under'].forEach((text_level) => {
             const high = rooms.map((fuel_room) => {
-                const q = pic({ fuel_look, top: 'time', bottom: 'temp', fuel_room, text_level, top_scale: k, bottom_scale: k, fuel_long: Math.min(200, k * 1.25), fuel_thick: Math.min(200, k * 1.25), fuel_scale: k, frost: false }), what = [fuel_look, k, text_level, fuel_room, JSON.stringify(q.b)].join();
+                const q = pic({ fuel_look, top: 'time', bottom: 'temp', fuel_room, text_level, top_scale: k, bottom_scale: k, fuel_long: Math.min(200, k * 1.25), fuel_thick: Math.min(200, k * 1.25), frost: false }), what = [fuel_look, k, text_level, fuel_room, JSON.stringify(q.b)].join();
                 assert.ok(q.b.y0 > 0 && q.b.y1 < middle.IH - 1, 'not cut ' + what);
                 assert.ok(runs(q) >= (fuel_room === 'touch' ? 2 : 3), 'apart ' + what);
                 return q.b.y1 - q.b.y0;
@@ -813,11 +813,10 @@ const OFF = 'BLINKEN_AUS';
             // (the largest of all: «Далеко» gives way, so that nothing is cut)
             high.reduce((x, y, i) => { assert.ok(y > x || (k === 160 && i === 3 && y === x), 'further and further ' + [fuel_look, k, high]); return y; });
         })));
-        // «Значок перед запасом хода» выключен: колонки нет и перед шкалой (кроме вида «Заправка-бак», там она сама и есть уровень)
+        // «Значок перед запасом хода» выключен: колонки нет и перед шкалой
         const { place } = require(path.join(TOOL, 'layout.js'));
         looks.forEach((fuel_look) => ['petrol', 'temp'].forEach((bottom) => [true, false].forEach((range_icon) => {
             const q = pic({ fuel_look, top: 'time', bottom, range_icon, frost: false }), bar = place(q.a, q.v).bar, what = [fuel_look, bottom, range_icon].join();
-            if (fuel_look === 'pump') { assert.strictEqual(!bar, bottom === 'petrol' && range_icon, what); return; }
             assert.strictEqual(bar.pump > 0, range_icon && bottom === 'temp', what);
         })));
         // сервис: уровень приходит с запасом хода, рисуется заново только когда меняется; без данных его нет
@@ -1018,9 +1017,52 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual([c.text(), c.doubtful()], ['00:00', true], 'the unit setting its clock does not move the time');
     });
 
+    await test('дата: день того времени, что показывает машина, часы блока идут по UTC; меняется в полночь; до времени и без даты в блоке её нет', async () => {
+        let mono = 0, wall = Date.UTC(2026, 11, 29, 20, 30);
+        const at = (h, m) => ({ statusDisplayClockTimeDate: 1, displayHour: h, displayMinute: m, displaySecond: 0 });
+        const c = cardata.createClock(() => mono, () => wall), day = () => { const d = c.date(); return d && [d.wd, d.d, d.m].join(); };
+        assert.strictEqual(day(), null);
+        c.set(at(23, 30)); assert.strictEqual(day(), '2,29,12');
+        mono += 30 * 60000; wall += 30 * 60000; assert.strictEqual(day(), '3,30,12', 'midnight in the car, 21:00 UTC');
+        // the clock in the car set a little wrong, and the ends of the world
+        [[20, 27, '2,29,12'], [20, 33, '2,29,12'], [10, 30, '3,30,12'], [11, 0, '2,29,12']].forEach(([h, m, want]) => { wall = Date.UTC(2026, 11, 29, 20, 30); c.set(at(h, m)); assert.strictEqual(day(), want, h + ':' + m); });
+        wall = Date.UTC(2026, 11, 31, 23, 0); c.set(at(2, 0)); assert.strictEqual(day(), '5,1,1', 'New Year');
+        wall = Date.UTC(1970, 0, 1, 3, 0); c.set(at(2, 0)); assert.strictEqual(day(), null, 'the unit without a date');
+        // дата самой приборки главнее часов блока; негодная не берётся
+        const on = (h, m, y, mo, d) => Object.assign(at(h, m), { displayDateYear: y, displayDateMonth: mo, displayDateDay: d });
+        c.set(on(23, 59, 2028, 2, 28)); assert.strictEqual(day(), '1,28,2'); mono += 60000; assert.strictEqual(day(), '2,29,2');
+        [[65535, 255, 255], [2026, 2, 30], [2026, 13, 1], [0, 0, 0], [2000, 1, 1]].forEach((x) => { c.set(on(2, 0, x[0], x[1], x[2])); assert.strictEqual(day(), null, x.join()); });
+        const { dateText, widthOf } = require(path.join(TOOL, 'layout.js'));
+        assert.deepStrictEqual([dateText({ wd: 2, d: 29, m: 12 }, { lang: 'ru' }), dateText({ wd: 0, d: 3, m: 1 }, { lang: 'en' }), dateText(null, {})], ['Вт 29.12', 'Sun 03.01', null]);
+        // между стрелками: рисуется, а стрелки не сдвигаются ни от дня, ни от того, что даты ещё нет
+        for (const lang of ['ru', 'en']) for (const row of ['top', 'bottom']) {
+            const a = read({ lang, [row]: 'date', frost: false, hold: false }), D = { clock: '22:30', outside: 9 }, w = widthOf(a, Object.assign({ date: { wd: 1, d: 11, m: 1 } }, D));
+            for (let wd = 0; wd < 7; wd++) assert.strictEqual(widthOf(a, Object.assign({ date: { wd, d: 28, m: 12 } }, D)), w, lang + row + wd);
+            const v = middle.viewOf(a, Object.assign({ date: { wd: 3, d: 30, m: 12 } }, D));
+            assert.strictEqual(v.rows[row === 'top' ? 0 : 1], lang === 'ru' ? 'Ср 30.12' : 'Wed 30.12');
+            assert.ok(middle.draw(a, v, { x: 0, y: 0, dx: 0, dy: 0 }));
+        }
+        const r = await rig(read({ top: 'date', bottom: 'off', frost: false, hold: false }));
+        r.kombi('statusShowTimeDate', on(22, 8, 2026, 12, 29));
+        assert.ok(r.pic && r.pic.sent > 0, 'drawn by the service');
+        const drawn = r.pic.sent;
+        r.advance(3600000); assert.strictEqual(r.pic.sent, drawn, 'the same day is not drawn again');
+        r.advance(3600000); assert.strictEqual(r.pic.sent, drawn + 1, 'the next day');
+    });
+
+    await test('вид «Заправка-бак» убран: сохранённый становится «Как на приборах, без цифр» и в сервисе, и в файле программы', () => {
+        const old = require(path.join(APP, 'oldsettings.js')), { LOOKS } = require(path.join(TOOL, 'fuel.js'));
+        assert.ok(LOOKS.indexOf('pump') < 0 && LOOKS.indexOf('bare') >= 0);
+        assert.strictEqual(read({ fuel_look: 'pump', fuel_scale: 130 }).fuel_look, 'bare');
+        assert.strictEqual(read({ fuel_look: 'tank' }).fuel_look, 'tank');
+        let file = JSON.stringify({ fuel_look: 'pump', color: 'green' });
+        old.moveOldSettings('f', { readFileSync: () => file, writeFileSync: (f, x) => { file = x; } });
+        assert.deepStrictEqual(JSON.parse(file), { fuel_look: 'bare', color: 'green' });
+    });
+
     /* ---- дополнительно: до трёх показаний на своём месте ---- */
     const C2 = 'de.bmw.infotainment.climate.Climate2', EF = 'de.bmw.infotainment.drivingexcitement.Efficiencytainment2', CDS = 'de.bmw.infotainment.vehicle.CDS';
-    const ALL = { clock: '22:30', outside: 9, range: { n: 1458, unit: 'km' }, petrol: { n: 1430, unit: 'km' }, electric: { n: 28, unit: 'km' }, average: { n: 17.2, litres: true }, litres: 26, hold: true, cabin: 21.5, soc: 100, aux: 91 };
+    const ALL = { clock: '22:30', outside: 9, range: { n: 1458, unit: 'km' }, petrol: { n: 1430, unit: 'km' }, electric: { n: 28, unit: 'km' }, average: { n: 17.2, litres: true }, litres: 26, hold: true, cabin: 21.5, oil: 104, coolant: 92, date: { wd: 2, d: 29, m: 12 }, soc: 100, aux: 91 };
     const extraApp = (o) => Object.assign(read({}), o);
     const ids = (o, d) => { const v = extras.viewOf(extraApp(o), d); return v && v.parts.map((p) => p.id + (p.text ? '=' + p.text : '')); };
 
@@ -1029,12 +1071,15 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual([155, 0, 250, 251, 255, null, undefined, 'x'].map((v) => E.cabin.of({ temperatureInside: v })), [21.5, 6, 31, null, null, null, null, null]);
         assert.deepStrictEqual([64, 0, 100, 101, 255, null].map((v) => E.soc.of({ displayChargingConditionHighVoltageStorage: v })), [64, 0, 100, null, null, null]);
         assert.deepStrictEqual([91, 255].map((v) => E.aux.of({ conditionBatteryChargingCondition: v })), [91, null]);
+        assert.deepStrictEqual([152, 0, 48, 254, 255, null, undefined, 'x'].map((v) => E.oil.of({ temperatureEngineOilDrive: v })), [104, -48, 0, 206, null, null, null, null]);
+        assert.deepStrictEqual([140, 255].map((v) => E.coolant.of({ temperatureEngineDrive: v })), [92, null]);
+        assert.strictEqual(extras.viewOf(extraApp({ extra_1: 'oil' }), Object.assign({}, ALL, { oil: -5 })).parts[0].text, '–5°C');
         const { MANIFEST } = require(path.join(TOOL, 'oapgen.js'));
         Object.keys(E).forEach((k) => assert.strictEqual(MANIFEST.proxies[E[k].iface].attributes[E[k].field], 'rs'));
     });
 
     await test('дополнительно: всё из списка в каждом из трёх мест; чего нет, того не видно; снежинка и Auto Hold по делу', () => {
-        const want = { cabin: 'cabin=21.5°C', temp: 'temp=+9.0°C', time: 'time=22:30', range: 'range=1458 km', petrol: 'petrol=1430 km', electric: 'electric=28 km', average: 'average=17.2 l', gauge: 'gauge', litres: 'litres=26 l', soc: 'soc=100 %', aux: 'aux=91 %', hold: 'hold' };
+        const want = { cabin: 'cabin=21.5°C', temp: 'temp=+9.0°C', oil: 'oil=104°C', coolant: 'coolant=92°C', date: 'date=Tue 29.12', time: 'time=22:30', range: 'range=1458 km', petrol: 'petrol=1430 km', electric: 'electric=28 km', average: 'average=17.2 l', gauge: 'gauge', litres: 'litres=26 l', soc: 'soc=100 %', aux: 'aux=91 %', hold: 'hold' };
         extras.PLACES.forEach((k) => Object.keys(want).forEach((id) => assert.deepStrictEqual(ids({ [k]: id }, ALL), [want[id]], k)));
         assert.deepStrictEqual(ids({ extra_1: 'litres', extra_2: 'petrol', extra_3: 'average', lang: 'ru' }, ALL), ['litres=26 л', 'petrol=1430 км', 'average=17.2 л']);
         assert.strictEqual(ids({}, ALL), null);
@@ -1058,8 +1103,8 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(all({}).every((p) => !p.word));
         ['words', 'none'].forEach((extra_marks) => assert.deepStrictEqual(all({ extra_marks }).filter((p) => p.iw).map((p) => p.id), ['gauge', 'frost', 'hold']));
         assert.ok(all({ extra_marks: 'none' }).every((p) => !p.word));
-        assert.deepStrictEqual(all({ extra_marks: 'words', lang: 'ru' }).map((p) => p.word), ['Салон', 'Снаружи', 'Время', 'Запас', 'Бензин', 'Электро', 'Средний', 'Топливо', 'В баке', 'Батарея', '12 В', 'Лёд', 'Auto Hold']);
-        assert.deepStrictEqual(all({ extra_marks: 'words', lang: 'en' }).map((p) => p.word), ['Cabin', 'Outside', 'Time', 'Range', 'Petrol', 'Electric', 'Average', 'Fuel', 'In tank', 'Battery', '12 V', 'Ice', 'Auto Hold']);
+        assert.deepStrictEqual(all({ extra_marks: 'words', lang: 'ru' }).map((p) => p.word), ['Салон', 'Снаружи', 'Масло', 'ОЖ', 'Время', 'Дата', 'Запас', 'Бензин', 'Электро', 'Средний', 'Топливо', 'В баке', 'Батарея', '12 В', 'Лёд', 'Auto Hold']);
+        assert.deepStrictEqual(all({ extra_marks: 'words', lang: 'en' }).map((p) => p.word), ['Cabin', 'Outside', 'Oil', 'Coolant', 'Time', 'Date', 'Range', 'Petrol', 'Electric', 'Average', 'Fuel', 'In tank', 'Battery', '12 V', 'Ice', 'Auto Hold']);
         // one small item reaches every edge
         ['icons', 'words', 'none'].forEach((extra_marks) => [-1, 1].forEach((d) => {
             const v = extras.viewOf(extraApp({ extra_1: 'soc', extra_marks, extra_shift: d * 380, extra_up: d * 230 }), D);
@@ -1084,15 +1129,15 @@ const OFF = 'BLINKEN_AUS';
     });
 
     await test('дополнительно: в ряд и столбиком ничего не наезжает, не обрезано и на проекции при любом месте и размере; карта за надписью закрыта', () => {
-        const sets = [['cabin', 'temp', 'soc'], ['range', 'petrol', 'electric'], ['gauge', 'litres', 'aux'], ['time', 'average', 'hold'], ['gauge', 'range', 'cabin'], ['off', 'aux', 'off']];
-        for (const s of sets) for (const extra_marks of ['icons', 'words', 'none']) for (const lang of ['ru', 'en']) for (const extra_layout of ['row', 'column']) for (const [extra_scale, extra_mark_scale] of [[50, 50], [100, 100], [200, 200], [50, 200], [200, 50]]) for (const at of [[0, 0], [230, -380], [-230, 380]]) for (const fuel_look of ['pump', 'scale']) {
+        const sets = [['cabin', 'temp', 'soc'], ['range', 'petrol', 'electric'], ['gauge', 'litres', 'aux'], ['time', 'average', 'hold'], ['oil', 'coolant', 'date'], ['gauge', 'range', 'cabin'], ['off', 'aux', 'off']];
+        for (const s of sets) for (const extra_marks of ['icons', 'words', 'none']) for (const lang of ['ru', 'en']) for (const extra_layout of ['row', 'column']) for (const [extra_scale, extra_mark_scale] of [[50, 50], [100, 100], [200, 200], [50, 200], [200, 50]]) for (const at of [[0, 0], [230, -380], [-230, 380]]) for (const fuel_look of ['bare', 'scale']) {
             if (extra_marks === 'none' && extra_scale !== extra_mark_scale) continue;
             if (lang === 'en' && (extra_marks !== 'words' || extra_scale !== 100)) continue;
             const app = extraApp({ extra_1: s[0], extra_2: s[1], extra_3: s[2], extra_layout, extra_marks, extra_scale, extra_mark_scale, extra_up: at[0], extra_shift: at[1], fuel_look, fuel_long: 200, fuel_thick: 200, lang }), v = extras.viewOf(app, ALL), what = JSON.stringify([s, extra_marks, lang, extra_layout, extra_scale, extra_mark_scale, at, fuel_look]);
             assert.strictEqual(v.parts.length, s.filter((x) => x !== 'off').length, what);
             assert.ok(v.cx + v.box.x0 - v.pad >= -1 && v.cx + v.box.x1 + v.pad <= 801 && v.cy + v.box.y0 - v.pad >= -1 && v.cy + v.box.y1 + v.pad <= 481, 'on the canvas ' + what);
             v.parts.slice(1).forEach((p, i) => { const q = v.parts[i]; if (p.box) assert.ok(extra_layout === 'row' ? p.box.x0 > q.box.x1 + 3 : p.box.y0 > q.box.y1 + 1, 'apart ' + what); else assert.ok(extra_layout === 'row' ? p.x > q.x + q.w : p.mid - p.h / 2 > q.mid + q.h / 2, 'apart ' + what); });
-            if (at[0] || fuel_look === 'pump') continue;
+            if (at[0] || fuel_look === 'bare') continue;
             const px = Buffer.from(extradraw.draw(app, v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3])), bare = extradraw.draw(Object.assign({}, app, { extra_clear: false }), v, v.w, v.h, { dx: 0, dy: 0 }, [0, 0.85, 0.3]);
             const solid = (x, y) => px[(y * v.w + x) * 4 + 3] === 255;
             let holes = 0, out = 0, lit = 0;

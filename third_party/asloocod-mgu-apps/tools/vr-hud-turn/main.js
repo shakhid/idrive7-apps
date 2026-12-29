@@ -15,7 +15,7 @@
  *   StandStillFunction -> the time, the outside temperature and Auto Hold between the arrows (cardata.js, middle.js):
  *   a picture of its own, always there or with the arrows only (the app's settings); each optional
  *   KombiIF statusRangeTankStatus, statusBordcomputerAverage -> the range, the fuel level and the consumption there too
- *   the extra items at a place of their own (extras.js): the same values, and the cabin's temperature and the two batteries'
+ *   the extra items at a place of their own (extras.js): the same values, and the temperatures of the cabin, the oil and the coolant and the two batteries'
  *   charge, each subscribed to only once it is chosen
  *   the car's lane change warning -> a mark beside the arrows while a car is in the blind spot (blindspot.js), with or
  *   without a turn signal
@@ -46,7 +46,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.4.5';
+const VERSION = '0.4.6';
 /* one flash of a blind spot mark, lit + dark, by blind_flash: 2.5, 3 or 4 a second (the car does not tell how fast the lamps in the mirrors are) */
 const MARK_FLASH_MS = { '2.5': 400, '3': 334, '4': 250 };
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
@@ -101,15 +101,15 @@ async function run(deps) {
     const clock = cardata.createClock(now, deps.wall || Date.now);
     const range = cardata.createRange();
     let average = null;
-    const own = { cabin: null, soc: null, aux: null }, watched = {};      // cardata.js EXTRA
+    const own = { cabin: null, oil: null, coolant: null, soc: null, aux: null }, watched = {};      // cardata.js EXTRA
     let lastExtra = '';
     let outside = null, hold = null, midTimer = null, kombi = null, clockRead = 0, lastMiddle = '';
     let flashFrom = null;           // when the marks began to flash
     const showing = (t) => t < showUntil && blinker.direction() === 'none';
 
-    const middleData = (t) => ({ clock: clock.text(), outside: outside && t - outside.at < cardata.TEMP_MS ? outside.c : null,
+    const middleData = (t) => ({ clock: clock.text(), date: clock.date(), outside: outside && t - outside.at < cardata.TEMP_MS ? outside.c : null,
         range: range.value(), petrol: range.petrol(), electric: range.electric(), litres: range.litres(), average,
-        hold: hold === 'holding', cabin: own.cabin, soc: own.soc, aux: own.aux });
+        hold: hold === 'holding', cabin: own.cabin, oil: own.oil, coolant: own.coolant, soc: own.soc, aux: own.aux });
 
     /* the picture between the arrows, centred on the pair p; with the arrows only: while a turn signal or "show" is on */
     function placeMiddle(t, p) {
@@ -118,7 +118,7 @@ async function run(deps) {
         if (view) {
             const room = p.cx - p.margin - Math.round(p.size * 0.55) - Math.round(p.size * 0.5);     // up to the arrows
             const at = middlePlace(p.cx, p.y - middle.liftOf(app, view), middle.IW, middle.IH), arrows = config.baseColor(cfg, app);
-            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.text_brightness, app.fuel_long, app.fuel_thick, app.fuel_scale, app.fuel_room, arrows, app.clear, room]);
+            const key = JSON.stringify([view, at.dx, at.dy, app.text_color, app.top_scale, app.bottom_scale, app.text_brightness, app.fuel_long, app.fuel_thick, app.fuel_room, arrows, app.clear, room]);
             hud.setMiddle({ at, key, draw: () => middle.draw(app, view, at, arrows, room) });
         } else hud.setMiddle(null);
         // the time and the range's number are left out: a line a minute would push everything else out of events.log
@@ -305,7 +305,7 @@ async function run(deps) {
         const known = clock.text() !== null;
         if (!clock.set(v)) { once('car clock: no time in', v); return; }
         clockRead = now();
-        if (!known) log('car clock: ' + clock.text());
+        if (!known) log('car clock: ' + clock.text() + ', date ' + [v.displayDateYear, v.displayDateMonth, v.displayDateDay].join('-'));
         update();
     }
     function onTemperature(v) {

@@ -13,7 +13,7 @@ const fuel = require('./fuel');
 /* the picture, px */
 const IW = 400, IH = 256;
 const RANGES = ['range', 'petrol', 'electric'], USES = ['average'];
-const ROWS = ['time', 'temp'].concat(RANGES, USES, 'off');
+const ROWS = ['time', 'date', 'temp'].concat(RANGES, USES, 'off');
 const FROST_C = 3;
 /* px at 100 %: the letters' size (the top row; the bottom one under it; both in one line; the temperature or the
  * snowflake alone), how far the second line's middle is under the first's; a digit's height as a share of its size.
@@ -25,9 +25,11 @@ const SEP = ' · ', SPACE = 0.25;
 
 /* how wide the signs of glyphs.json are (a test compares), so that whoever only lays the lines out does not load the glyphs */
 const WIDE = {
-    bold: { size: 64, w: { '0': 30.59, '1': 30.59, '2': 30.59, '3': 30.59, '4': 30.59, '5': 30.59, '6': 30.59, '7': 30.59, '8': 30.59, '9': 30.59, ':': 15.61, '+': 30.59, '–': 27.64, '°': 20.48, '·': 15.61, 'A': 37.56, 'k': 31.3, 'm': 49.59, 'i': 17.22, '.': 15.61, 'l': 18.17, 'л': 37.04, 'к': 32.51, 'м': 45.04, 'C': 34.94, '%': 49.22 } },
+    bold: { size: 64, w: { '0': 30.59, '1': 30.59, '2': 30.59, '3': 30.59, '4': 30.59, '5': 30.59, '6': 30.59, '7': 30.59, '8': 30.59, '9': 30.59, ':': 15.61, '+': 30.59, '–': 27.64, '°': 20.48, '·': 15.61, 'A': 37.56, 'k': 31.3, 'm': 49.59, 'i': 17.22, '.': 15.61, 'l': 18.17, 'л': 37.04, 'к': 32.51, 'м': 45.04, 'C': 34.94, '%': 49.22,
+        'П': 42.48, 'н': 36.77, 'В': 39.27, 'т': 29.11, 'С': 36.77, 'р': 36.08, 'Ч': 38.63, 'б': 35.93, 'с': 28.97, 'S': 30.66, 'u': 34.05, 'n': 34.05, 'M': 50.94, 'o': 33.8, 'T': 32.77, 'e': 32.19, 'W': 51.78, 'd': 34.05, 'h': 34.05, 'F': 31.3, 'r': 24, 'a': 30.97, 't': 24.45 } },
     regular: { size: 44, w: { '0': 21.03, '1': 21.03, '2': 21.03, '3': 21.03, '4': 21.03, '5': 21.03, '6': 21.03, '7': 21.03, '8': 21.03, '9': 21.03, '+': 21.03, '–': 18.7, '°': 12.89, ':': 9.91, 'k': 19.23, 'm': 33.12, 'i': 10.2, '.': 9.91, 'l': 10.69, 'л': 23.63, 'к': 20.51, 'м': 29.13,
-        'С': 23.44, 'а': 20.72, 'о': 22.87, 'н': 23.44, 'р': 22.97, 'у': 19.45, 'ж': 28.94, 'и': 23.97, 'В': 25.16, 'е': 21.74, 'я': 21.38, 'З': 21.87, 'п': 23.01, 'с': 18.08, 'Б': 24.46, 'з': 18.7, 'Э': 23.75, 'т': 18.17, 'д': 24.06, 'й': 23.97, 'Т': 21.59, 'в': 22.17, 'б': 22.87, 'Л': 28.06, 'ё': 21.51, 'C': 23.06, 'a': 20.23, 'b': 22.36, 'n': 22.48, 'O': 29.27, 'u': 22.44, 't': 15, 's': 16.55, 'd': 22.36, 'e': 21.03, 'T': 20.91, 'R': 24.2, 'g': 22.17, 'P': 23.06, 'r': 14.92, 'o': 22.36, 'E': 21.64, 'c': 17.52, 'A': 24.16, 'v': 18.78, 'F': 20.11, 'I': 10.83, 'B': 24.69, 'y': 18.66, 'H': 27.19, 'V': 23.77 } },
+        'С': 23.44, 'а': 20.72, 'о': 22.87, 'н': 23.44, 'р': 22.97, 'у': 19.45, 'ж': 28.94, 'и': 23.97, 'В': 25.16, 'е': 21.74, 'я': 21.38, 'З': 21.87, 'п': 23.01, 'с': 18.08, 'Б': 24.46, 'з': 18.7, 'Э': 23.75, 'т': 18.17, 'д': 24.06, 'й': 23.97, 'Т': 21.59, 'в': 22.17, 'б': 22.87, 'Л': 28.06, 'ё': 21.51, 'C': 23.06, 'a': 20.23, 'b': 22.36, 'n': 22.48, 'O': 29.27, 'u': 22.44, 't': 15, 's': 16.55, 'd': 22.36, 'e': 21.03, 'T': 20.91, 'R': 24.2, 'g': 22.17, 'P': 23.06, 'r': 14.92, 'o': 22.36, 'E': 21.64, 'c': 17.52, 'A': 24.16, 'v': 18.78, 'F': 20.11, 'I': 10.83, 'B': 24.69, 'y': 18.66, 'H': 27.19, 'V': 23.77,
+        'П': 27.36, 'Ч': 24.72, 'Д': 28.77, 'М': 34.58, 'О': 29.56, 'Ж': 34.18, 'S': 19.53, 'M': 34.23, 'W': 35.42, 'h': 22.48, 'D': 27.41 } },
 };
 
 function textWidth(s, size, font) {
@@ -44,6 +46,13 @@ function tempText(c) {
     return (c < 0 && t !== '0.0' ? '–' : '+') + t + '°';
 }
 
+/* { wd: 0-6 from Sunday, d, m } -> 'Tue 29.12', in Russian 'Вт 29.12', or null */
+const DAYS = { en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], ru: ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] };
+const daysOf = (app) => DAYS[app && app.lang === 'ru' ? 'ru' : 'en'], two = (n) => (n < 10 ? '0' : '') + n;
+const dateText = (v, app) => (v ? daysOf(app)[v.wd] + ' ' + two(v.d) + '.' + two(v.m) : null);
+/* the date that takes the most room */
+const wideDate = (app) => ({ wd: daysOf(app).reduce((best, day, i, all) => (textWidth(day, 1, 'bold') > textWidth(all[best], 1, 'bold') ? i : best), 0), d: 28, m: 12 });
+
 /* { n, unit: 'km' | 'mi' } -> '480 km', or null */
 const rangeText = (r, app) => (r && Number.isInteger(r.n) ? r.n + ' ' + (r.unit === 'km' && app && app.lang === 'ru' ? 'км' : r.unit) : null);
 
@@ -58,17 +67,17 @@ const scalesOf = (app) => [share(app && app.top_scale), share(app && app.bottom_
 /* from the first line's middle to the second's: half a digit of each and the room between them, which grows with both */
 const stepOf = (k) => (TOP * k[0] + UNDER * k[1]) * CAP / 2 + (LINE_STEP - (TOP + UNDER) * CAP / 2) * (k[0] + k[1]) / 2;
 
-/* data: { clock: 'HH:MM' | null, outside: °C | null, range, petrol, electric: { n, unit } | null, hold: true while Auto Hold holds the car,
+/* data: { clock: 'HH:MM' | null, date: { wd, d, m } | null, outside: °C | null, range, petrol, electric: { n, unit } | null, hold: true while Auto Hold holds the car,
  * litres: in the tank | null, average: { n, litres: true for l/100 km } | null } */
 function viewOf(app, data) {
-    const what = rowsOf(app), text = { time: data.clock || null, temp: tempText(data.outside), off: false };
+    const what = rowsOf(app), text = { time: data.clock || null, date: dateText(data.date, app), temp: tempText(data.outside), off: false };
     RANGES.forEach((r) => { text[r] = rangeText(data[r], app); });
     USES.forEach((u) => { text[u] = useText(data[u], app); });
     const cold = !!app && app.frost !== false && typeof data.outside === 'number' && data.outside <= FROST_C;
     const rows = what.map((w) => text[w]), temp = what.indexOf('temp') >= 0;
     const view = { layout: app && app.layout === 'one' && what.indexOf('off') < 0 ? 'one' : 'two', what, rows,
         flake: [cold && what[0] === 'temp', cold && (what[1] === 'temp' || !temp)], hold: !!app && app.hold !== false && !!data.hold, icons: !!app && app.range_icon !== false,
-        fuel: fuel.levelOf(app, data.litres), look: fuel.lookOf(app) };
+        fuel: fuel.levelOf(app, data.litres) };
     return rows.some(Boolean) || view.fuel !== null || view.flake[1] || view.hold ? view : null;
 }
 
@@ -102,25 +111,15 @@ const ICONS = {
     electric: { w: 0.7, on: plug },
     range: { w: 1.72, on: (x, y) => plug(x, y) || pump(x - 0.86, y) },
 };
-/* the sign before a range; with the look 'pump' its pump shows the level */
-function iconOf(view, name) {
-    if (view.look !== 'pump' || view.fuel === null || name === 'electric') return ICONS[name];
-    const on = tankPump(view.fuel);
-    return { w: ICONS[name].w, on: name === 'petrol' ? on : (x, y) => plug(x, y) || on(x - 0.86, y) };
-}
 /* a petrol pump stands before one of the rows (Auto Hold's sign takes the bottom one's place) */
 const hasPump = (view) => !!view.icons && view.what.some((w, n) => (w === 'petrol' || w === 'range') && !!view.rows[n] && !(n === 1 && view.hold));
 
-/* the fuel level's own line: { w, h, gauge (none for the look 'pump'), pump: the small pump's height before it (0:
+/* the fuel level's own line: { w, h, gauge, pump: the small pump's height before it (0:
  * a range beside it has the sign, or the signs are switched off) }, or
- * null: none (off, not known, or shown by the pump before the range) */
+ * null: none (off or not known) */
 const PUMP_GAP = 6;
 function fuelOf(view, app) {
     if (view.fuel === null || view.fuel === undefined) return null;
-    if (view.look === 'pump') {
-        const h = 30 * share(app && app.fuel_scale);
-        return hasPump(view) ? null : { w: h * 0.86, h, gauge: null, pump: h };
-    }
     const g = fuel.gauge(app, view.fuel), pump = !view.icons || hasPump(view) ? 0 : 20 * (1 + share(app.fuel_thick)) / 2;
     return { w: g.w + (pump ? pump * 0.86 + PUMP_GAP : 0), h: Math.max(g.h, pump), gauge: g, pump };
 }
@@ -187,12 +186,12 @@ function widthOf(app, data) {
     } else {
         // (the consumption: room for two digits before the point, known or not)
         USES.forEach((u) => { ranges[u] = { n: Math.max(10, data[u] ? data[u].n : 0), litres: !data[u] || data[u].litres }; });
-        const full = Object.assign({}, data, { clock: '00:00', litres: 30 }, ranges);
-        views.push(viewOf(app, Object.assign({}, full, { hold: false })) || viewOf(app, Object.assign({ clock: '00:00', outside: 10, litres: 30 }, some, { average: ranges.average })));
+        const full = Object.assign({}, data, { clock: '00:00', date: wideDate(app), litres: 30 }, ranges);
+        views.push(viewOf(app, Object.assign({}, full, { hold: false })) || viewOf(app, Object.assign({ clock: '00:00', date: wideDate(app), outside: 10, litres: 30 }, some, { average: ranges.average })));
         // the sign alone in the bottom row can be wider than the row above it
         if (what[1] === 'off' && hold) views.push(viewOf(app, Object.assign({}, full, { hold: true })));
         // (what is shown now too: Auto Hold beside the time with no temperature known is wider)
-        views.push(viewOf(app, Object.assign({}, full, { clock: data.clock ? '00:00' : null })));
+        views.push(viewOf(app, Object.assign({}, full, { clock: data.clock ? '00:00' : null, date: data.date ? wideDate(app) : null })));
     }
     return Math.ceil(Math.max.apply(null, views.filter(Boolean).map((v) => widest(v, app))) - 1e-6);
 }
@@ -233,4 +232,4 @@ function place(app, view) {
     };
 }
 
-module.exports = { inBox, rangeText, useText, IW, IH, ROWS, LEVELS, FROST_C, LINE_MAX, CAP, ICONS, WIDE, tempText, viewOf, widthOf, linesOf, place, textWidth, iconOf, iconH, flakeR, ringR, clamp01 };
+module.exports = { inBox, rangeText, useText, IW, IH, ROWS, LEVELS, FROST_C, LINE_MAX, CAP, ICONS, WIDE, tempText, viewOf, widthOf, linesOf, place, textWidth, dateText, onLine, tankPump, iconH, flakeR, ringR, clamp01 };
