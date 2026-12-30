@@ -21,8 +21,8 @@ function font(name) {
     if (fonts[name]) return fonts[name];
     const glyphs = {};
     let f;
-    if (name === 'gear') {
-        f = require('./gearfont.json').sizes[0];
+    if (name === 'gear' || name === 'gearwings') {
+        f = require(name === 'gear' ? './gearfont.json' : './gearwings.json').sizes[0];
         Object.keys(f.glyphs).forEach((k) => { glyphs[String.fromCharCode(k)] = f.glyphs[k]; });
     } else {
         f = require('./glyphs.json')[name];

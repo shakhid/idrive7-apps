@@ -231,11 +231,11 @@ function group(cv, t, app, view, dark, arrows) {
     });
 }
 /* ---- the rev scale and the temperatures beside it (tacho.js) ---- */
-/* tachodraw.js on the kit's recorder; its gear stands in the app's own font (gearfont.json) */
+/* tachodraw.js on the kit's recorder; its gear stands in the app's own font (gearfont.json), on the wings in the kit's "gear" */
 const surface = (cv) => ({
     fillRect: (x, y, w, h, c) => cv.fillRect(x, y, w, h, c), circle: (x, y, r, c) => cv.circle(x, y, r, c), arc: (x, y, r0, r1, a0, a1, c) => cv.arc(x, y, r0, r1, a0, a1, c),
     line: (xa, ya, xb, yb, w, c) => cv.line(xa, ya, xb, yb, w, c), polyline: (pts, w, c) => cv.polyline(pts, w, c), quad: (pts, c) => cv.quad(pts, c),
-    text: (s, x, y, size, c, align, font) => cv.text(s, x, y, size, c, { font: font === 'gear' ? '../../gearfont' : 'bold', align: align || 'left', literal: true }),
+    text: (s, x, y, size, c, align, font) => cv.text(s, x, y, size, c, { font: font === 'gear' ? '../../gearfont' : font === 'gearwings' ? 'gear' : 'bold', align: align || 'left', literal: true }),
 });
 /* an example that shows all there is: shortly before the shift point; the temperatures cold where the normal ones are not shown */
 const heatOf = (app) => (app.temps_hide === false ? { oil: 98, coolant: 92 } : { oil: 64, coolant: 52 });

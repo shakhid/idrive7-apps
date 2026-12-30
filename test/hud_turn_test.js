@@ -263,12 +263,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.4.9');
+        assert.strictEqual(comp.version, '0.5.0');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.3.8');
+        assert.strictEqual(app.version, '0.3.9');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -1434,6 +1434,15 @@ const OFF = 'BLINKEN_AUS';
         for (const [v, want] of [[15, true], [18, false], [2, true], [10, false], [23, true], [255, true], ['ECO_PRO', false], ['SPORT_INDIVIDUAL', true], [null, true], [4, false]]) { drive(r, v); r.advance(100); assert.strictEqual(on(), want, String(v)); }
         const n = q.pic.sent; revs(r, 3000); r.advance(500); assert.strictEqual(q.pic.sent, n, 'not in Sport: nothing is drawn');
         r.svc.handle('show'); assert.strictEqual(on(), true, '«Показать на HUD»');
+    });
+
+    await test('передача на G80 квадратная, как в Redline: у каждой свой рисунок; на «Крыльях» свой шрифт', () => {
+        const { Canvas } = require(path.join(TOOL, 'tachocanvas.js')), drawing = require(path.join(TOOL, 'tachodraw.js')), cue = { from: 4500, at: 6000, limiter: false };
+        const pic = (look, gear) => { const cv = new Canvas(400, 134); drawing.draw(cv, { look, rpm: null, gear, mode: null, redline: 6500, max: 8000, blink: true, peak: 0, lights: false, lightLook: 'm', cue, power: null, digits: 1 }, 'fg'); return cv.d; };
+        for (const look of drawing.LOOKS) {
+            const none = pic(look, null), all = ['P', 'R', 'N', 'D', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((g) => pic(look, g));
+            all.forEach((p, i) => assert.ok(!p.equals(none) && all.every((q, k) => k === i || !p.equals(q)), look + ' ' + i));
+        }
     });
 
     await test('масло и ОЖ у тахометра: норма скрыта, холодное и перегрев видны, столбиком и в ряд, пара гаснет со шкалой', async () => {
