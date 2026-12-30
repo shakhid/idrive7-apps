@@ -50,7 +50,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.5.4';
+const VERSION = '0.5.5';
 /* one flash of a blind spot mark, lit + dark, by blind_flash: 2.5, 3 or 4 a second (the car does not tell how fast the lamps in the mirrors are) */
 const MARK_FLASH_MS = { '2.5': 400, '3': 334, '4': 250 };
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */

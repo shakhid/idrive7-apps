@@ -83,6 +83,24 @@ function createSmooth() {
 }
 
 /*
+ * The scale with a weight, as a needle has it (tacho_move 'smooth'): it is pulled to the revs and braked just enough never to swing past them. A jump is there after
+ * about 0.4 s, a steady climb is followed 2 / PULL s behind, and the small unrest of steady driving is gone. After a pause it begins where the revs are.
+ */
+const PULL = 9, PAUSE_MS = 500;
+function createNeedle() {
+    let x = null, v = 0, at = 0;
+    return (target, t) => {
+        const dt = (t - at) / 1000;
+        at = t;
+        if (target === null || x === null || dt * 1000 > PAUSE_MS) { x = target; v = 0; return x; }
+        const off = x - target, k = v + PULL * off, e = Math.exp(-PULL * dt);
+        x = target + (off + k * dt) * e;
+        v = (v - PULL * k * dt) * e;
+        return x;
+    };
+}
+
+/*
  * The battery's power as the strip shows it: from one reading to the next (POWER_MS apart) in one even move, and nothing about zero, where a parked car's own needs
  * keep it moving: it leaves zero from POWER_ON kW and is back there under POWER_OFF. Small changes count half.
  */
@@ -224,7 +242,7 @@ function createPower(d, wanted, fresh) {
 
 /* d: { hud, app(), showing(), speed() (km/h or null), read (optional), now, setTimeout, clearTimeout, log, watch(iface, handlers, onAvailability), temps(): { oil, coolant } } */
 function createTacho(d) {
-    const cue = {}, smooth = createSmooth(), glide = createGlide();
+    const cue = {}, smooth = createSmooth(), glide = createGlide(), needle = createNeedle();
     let rpm = null, gear = null, stage = null, selected = false, mode = null, type = null, sport = null;
     let started = false, modes = false, timer = null, due = 0, frames = false, runs = false, lowSince = null, peak = 0, peakAt = 0, picture = null, pictureKey = '', lastKey = '', lastText = '', failed = false;
     /* driving, or in gear, whatever the engine does */
@@ -289,14 +307,15 @@ function createTacho(d) {
         const oil = d.temps().oil, l = tacho.limits(app, type, oil), show = smooth.now(t, l.redline - 50), c = shiftCue(cue, rpm, show, t, l.shift, l.redline, gear);
         if (isNum(rpm) && rpm >= STOPPED && rpm >= peak) { peak = rpm; peakAt = t; } else if (peak && t - peakAt > PEAK_MS) peak = 0;
         const p = tacho.place(app), pk = JSON.stringify([p, app.tacho_clear, app.tacho_brightness]);
-        const kw = power.value(), k = d.now();
+        const soft = needle(show, t), kw = power.value(), k = d.now();
         glide.set(kw, power.at(), k);
-        const f = example() ? tacho.example(app, type) : tacho.frame(app, { rpm: show, gear: cardata.gearText(gear, stage), mode, type, oil, blink: t % (2 * BLINK_MS) < BLINK_MS, peak: Math.round(peak / 25) * 25,
+        const f = example() ? tacho.example(app, type) : tacho.frame(app, { rpm: app.tacho_move === 'quick' ? show : soft, now: show, gear: cardata.gearText(gear, stage), mode, type, oil, blink: t % (2 * BLINK_MS) < BLINK_MS, peak: Math.round(peak / 25) * 25,
             cue: { from: Math.round(c.from / 25) * 25, at: Math.round(c.at / 25) * 25, shift: c.shift, limiter: c.limiter }, power: isNum(kw) ? Math.round(glide.now(k) * 4) / 4 : kw, runs, alone });
         if (!f.cue.flash && !f.cue.limiter) f.blink = false;
         if (pk !== pictureKey) { picture = createPicture(p, app.tacho_clear !== false, (Number.isInteger(app.tacho_brightness) ? app.tacho_brightness : 100) / 100); pictureKey = pk; lastKey = ''; }
-        // 25 rpm are about a pixel: less is no new picture, but one that is drawn has the revs as they are
-        const key = JSON.stringify(Object.assign({}, f, { rpm: isNum(f.rpm) ? Math.round(f.rpm / 25) : null }));
+        // 25 rpm are about a pixel: less is no new picture, but one that is drawn has the revs as they are. The revs themselves count for the lights and the peak mark only
+        const step = (n) => (isNum(n) ? Math.round(n / 25) : null);
+        const key = JSON.stringify(Object.assign({}, f, { rpm: step(f.rpm), now: isNum(f.now) && [f.now >= f.cue.from && step(f.now), f.now >= f.peak - 50] }));
         // parked behind something of BMW's: the last picture stays, nothing is drawn or sent
         if (d.hud.paused() && lastKey) return;
         if (key !== lastKey) { lastKey = key; picture.draw(f); d.hud.setTacho({ x: p.x, y: p.y, w: p.w, h: p.h, key: pictureKey, take: picture.take }); } else d.hud.setTacho({ x: p.x, y: p.y, w: p.w, h: p.h, key: pictureKey, take: () => null });
@@ -368,4 +387,4 @@ function createTacho(d) {
     };
 }
 
-module.exports = { createTacho, createPower, createPicture, createSmooth, createGlide, shiftCue, changed, pack };
+module.exports = { createTacho, createPower, createPicture, createSmooth, createGlide, createNeedle, shiftCue, changed, pack };

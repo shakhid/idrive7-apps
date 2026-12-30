@@ -263,12 +263,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.5.4');
+        assert.strictEqual(comp.version, '0.5.5');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.4.3');
+        assert.strictEqual(app.version, '0.4.4');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -1393,7 +1393,7 @@ const OFF = 'BLINKEN_AUS';
             assert.strictEqual(p.sent, n, 'the same revs: nothing is sent');
             revs(r, 5000); r.advance(60); revs(r, 5000); r.advance(60);
             assert.ok(lit(p) !== low && p.sent > n && p.bytes - b < full * (p.sent - n), look + ' only the boxes that changed');
-            revs(r, 6900); r.advance(500);
+            revs(r, 6900); r.advance(1200);
             const s = p.sent; r.advance(1000);
             assert.ok(p.sent - s >= 8 && p.sent - s <= 12, look + ' flashes: ' + (p.sent - s));
             revs(r, 0); r.advance(2000); assert.strictEqual(p.visible, 1, 'start-stop: not at once');
@@ -1597,6 +1597,26 @@ const OFF = 'BLINKEN_AUS';
             const sent = (r.layers[-3].pic.sent - n) / 2;
             assert.ok(sent >= low && sent <= high, fps + ': ' + sent + ' a second');
         }
+    });
+
+    await test('реакция шкалы: плавная догоняет без перелёта и гасит мелочь, чувствительная идёт сразу, лампочки не ждут', async () => {
+        const { createNeedle } = require(path.join(TOOL, 'tachorun.js')), T = require(path.join(TOOL, 'tacho.js'));
+        for (const every of [33, 50, 100]) {
+            const go = createNeedle(), out = []; go(4000, 0);
+            for (let t = every; t <= 1200; t += every) out.push([t, go(2000, t)]);
+            out.forEach((q, i) => assert.ok(q[1] >= 2000 && (!i || q[1] <= out[i - 1][1]), 'down, never past it'));
+            const at = (ms) => out.find((q) => q[0] >= ms)[1]; assert.ok(at(100) > 3000 && at(450) < 2300 && at(1000) < 2015, every + ': ' + [at(100), at(450), at(1000)]);
+        }
+        const go = createNeedle(); let lo = 1e9, hi = 0;
+        for (let t = 0; t < 5000; t += 50) { const v = go(2500 + (t % 300 < 150 ? 40 : -40), t); if (t > 1000) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+        assert.ok(hi - lo < 25, 'the unrest of steady driving: ' + (hi - lo));
+        assert.strictEqual(go(900, 9000), 900, 'after a pause: where the revs are'); assert.strictEqual(go(null, 9050), null); assert.strictEqual(go(1000, 9100), 1000);
+        // on the glass: the same revs, the lights at once either way
+        const bar = async (o) => { const r = await rig(Object.assign({ tacho: true, tacho_look: 'wings', tacho_max: 7000, tacho_red: 6500, tacho_gear: false, tacho_peak: false, tacho_flash: false }, o)); revs(r, 1000); r.advance(1500); revs(r, 6400); r.advance(60); const p = r.layers[-3].pic, a = Buffer.from(p.px); r.advance(1500);
+            const h = Math.floor(p.ih * 0.45), same = (y0, y1) => { let n = 0; for (let i = y0 * p.iw * 4; i < y1 * p.iw * 4; i += 4) if (a.readUInt32LE(i) !== p.px.readUInt32LE(i)) n++; return n; }; return [same(0, h), same(h, p.ih)]; };
+        const soft = await bar({}), quick = await bar({ tacho_move: 'quick' });
+        assert.deepStrictEqual([soft[0], quick[0], quick[1]], [0, 0, 0]); assert.ok(soft[1] > 1000, String(soft));
+        assert.strictEqual(T.frame({ tacho: true }, { rpm: 1, gear: null, cue: {} }).now, 1);
     });
 
     await test('полоса мощности: ровно от показания к показанию, около нуля пусто, на границе не мигает', async () => {

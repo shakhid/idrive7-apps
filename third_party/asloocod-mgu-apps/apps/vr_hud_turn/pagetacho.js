@@ -28,7 +28,7 @@ module.exports = (u) => (cv, p) => {
         const app = p.app();
         u.pale(cv, p, 'tacho_look', (on) => p.values('tacho_look').forEach((v, i) => u.tile(cv, p, 'tacho_look', v[0], C1 + i * 219, 160, 207, 122, t(v[1]), on, (b) => hud.scale(cv, b, app, v[0]))));
         u.column(cv, p, C1, 298, 54, ['tacho_up', 'tacho_shift', 'tacho_scale', 'tacho_digits'], { tacho_digits: tr('Size of numbers', 'Размер цифр') });
-        u.column(cv, p, C2, 298, 54, ['tacho_brightness', 'tacho_fps', 'tacho_clear']);
+        u.column(cv, p, C2, 298, 54, ['tacho_brightness', 'tacho_move', 'tacho_fps', 'tacho_clear']);
     } else if (at === 1) {
         u.column(cv, p, C1, 176, 62, ['tacho_engine', 'tacho_max', 'tacho_red', 'tacho_cold']);
         u.column(cv, p, C2, 176, 62, ['tacho_lights', 'tacho_light_look', 'tacho_light_tall', 'tacho_shift_at', 'tacho_flash']);

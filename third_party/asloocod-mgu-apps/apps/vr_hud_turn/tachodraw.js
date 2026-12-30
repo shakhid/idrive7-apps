@@ -11,7 +11,7 @@
  *   wings  lights on both sides of the gear over a slanted bar
  *
  *   draw(cv, f, layer)   one picture of W x H; layer 'bg': what does not follow the revs, 'fg': the rest over it, neither: both.
- *     f = { look, rpm (or null), gear (text or null), mode (a letter or null), redline, max, shift, cold, blink, peak (rpm, 0: none), lights, lightLook 'm' | 'race',
+ *     f = { look, rpm (where the scale stands, or null), now (the revs themselves: for the lights and the peak mark, never late), gear (text or null), mode (a letter or null), redline, max, shift, cold, blink, peak (rpm, 0: none), lights, lightLook 'm' | 'race',
  *           cue: { from, at, flash, limiter, full (at the shift point, not flashing) }, digits (the size of the ramp's numbers, 1: as in Redline), letter (the mode's),
  *           tall (the height of the lights, on the wings their size, 1: as in Redline),
  *           power: { v, lo, hi } kW or null: no meter, room: keep the ramp's room for it, alone: the meter and nothing else }
@@ -25,8 +25,8 @@ const COL = { low: '#2fd27a', mid: '#ffc21a', high: '#ff2a2a', text: '#ffffff', 
 /* a light's colour at f (0 the first, 1 the last) in the two looks that are not a scale's own */
 const lightCol = (look, f) => (look === 'race' ? (f < 0.42 ? COL.low : f < 0.84 ? COL.high : COL.blue) : f < 0.34 ? COL.low : f < 0.67 ? COL.mid : COL.high);
 const flashCol = (f, red) => (!f.cue.limiter && f.lightLook === 'race' ? COL.blue : red);
-const counted = (f) => (f.cue.full ? 1 : isNum(f.rpm) ? clamp((f.rpm - f.cue.from) / Math.max(1, f.cue.at - f.cue.from), 0, 1) : 0);
-const peaked = (f) => isNum(f.peak) && f.peak > 0 && !(isNum(f.rpm) && f.rpm >= f.peak - 50);
+const counted = (f) => (f.cue.full ? 1 : isNum(f.now) ? clamp((f.now - f.cue.from) / Math.max(1, f.cue.at - f.cue.from), 0, 1) : 0);
+const peaked = (f) => isNum(f.peak) && f.peak > 0 && !(isNum(f.now) && f.now >= f.peak - 50);
 const turning = (f) => isNum(f.rpm) && f.rpm > 50;
 
 /*
@@ -432,7 +432,7 @@ function drawRamp(cv, f, layer) {
     }
     if (fg && peaked(f)) rTick(cv, rS(f.peak, max), RP.rt, RP.rt + RP.ft, 2.2, COL.text);
     // the lights: not there until the count begins, then those not lit as outlines
-    if (fg && f.lights && ((isNum(f.rpm) && f.rpm >= cue.from) || cue.flash || cue.full)) {
+    if (fg && f.lights && ((isNum(f.now) && f.now >= cue.from) || cue.flash || cue.full)) {
         const lit = cue.flash ? (f.blink ? RL.n : 0) : Math.max(1, Math.ceil(counted(f) * RL.n));
         rBars(f.tall).forEach((q, i) => {
             const red = i >= RL.n - 2;
