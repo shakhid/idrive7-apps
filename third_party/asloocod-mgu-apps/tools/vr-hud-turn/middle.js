@@ -249,4 +249,4 @@ function draw(app, view, at, arrows, room) {
 const liftOf = (app, view) => layout.place(app, view).lift;
 
 module.exports = { IW, IH, ROWS: layout.ROWS, FROST_C: layout.FROST_C, LINE_MAX: layout.LINE_MAX, tempText: layout.tempText, viewOf: layout.viewOf, widthOf: layout.widthOf,
-    linesOf: layout.linesOf, liftOf, draw, palette, paint: { put, putText, putBar, putFlake, putAvg, putHold, putIcon, putGauge } };
+    linesOf: layout.linesOf, liftOf, draw, palette, distances, paint: { put, putText, putBar, putFlake, putAvg, putHold, putIcon, putGauge } };

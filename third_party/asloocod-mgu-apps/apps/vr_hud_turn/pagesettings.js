@@ -16,6 +16,12 @@ const SECTIONS = [
     { id: 'fuel', name: () => tr('Fuel', 'Топливо'), keys: ['fuel', 'fuel_look', 'fuel_long', 'fuel_thick', 'fuel_brightness', 'tank'], sub: (p) => (p.get('fuel') ? p.name('fuel_look').toLowerCase() : tr('off', 'выключено')) },
     { id: 'blind', name: () => tr('Blind spot', 'Слепая зона'), keys: ['blind', 'blind_look', 'blind_place', 'blind_scale', 'blind_up', 'blind_shift', 'blind_wide', 'blind_high', 'blind_side', 'blind_apart', 'blind_brightness', 'blind_alert', 'blind_flash', 'blind_clear'],
         sub: (p) => (p.get('blind') ? p.name('blind_look').toLowerCase() : tr('off', 'выключена')) },
+    { id: 'tacho', name: () => tr('Tachometer', 'Тахометр'), keys: ['tacho', 'tacho_look', 'tacho_up', 'tacho_shift', 'tacho_scale', 'tacho_digits', 'tacho_brightness', 'tacho_clear', 'tacho_gear', 'tacho_mode', 'tacho_peak', 'tacho_power', 'tacho_when', 'tacho_stop'],
+        sub: (p) => (p.get('tacho') ? p.name('tacho_look') : tr('off', 'выключен')) },
+    { id: 'tacho_engine', name: () => tr('Engine and lights', 'Мотор и лампочки'), keys: ['tacho_engine', 'tacho_max', 'tacho_red', 'tacho_cold', 'tacho_lights', 'tacho_light_look', 'tacho_shift_at', 'tacho_flash'], sub: () => tr('of the tachometer', 'у тахометра') },
+    { id: 'temps', name: () => tr('Oil and coolant', 'Масло и ОЖ'), keys: ['temps_oil', 'temps_coolant', 'temps_hide', 'temps_layout', 'temps_up', 'temps_shift', 'temps_marks', 'temps_scale', 'temps_mark_scale', 'temps_brightness', 'temps_mark_brightness'],
+        sub: () => tr('beside the tachometer', 'у тахометра') },
+    { id: 'tyres', name: () => tr('Tyres', 'Шины'), keys: ['tyres_show', 'tyres_temp', 'tyres_target', 'tyres_brightness', 'tyres_scale', 'tyres_up', 'tyres_shift', 'tyres_clear'], sub: (p) => p.name('tyres_show').toLowerCase() },
     { id: 'extra', name: () => tr('Extra', 'Дополнительно'), keys: ['extra_on', 'extra_1', 'extra_2', 'extra_3', 'extra_4', 'extra_when', 'extra_layout', 'extra_marks', 'extra_room'],
         sub: (p) => { const n = extras.on(p.app()).length; return !p.get('extra_on') ? tr('off', 'выключено') : n ? tr(n + ' of ' + extras.PLACES.length, n + ' из ' + extras.PLACES.length) : tr('nothing chosen', 'ничего не выбрано'); } },
     { id: 'extra_look', name: () => tr('Extra: size and place', 'Дополнительно: вид'), keys: ['extra_scale', 'extra_mark_scale', 'extra_brightness', 'extra_word_brightness', 'extra_icon_brightness', 'extra_color', 'extra_up', 'extra_shift', 'extra_clear'], sub: () => tr('size, colour, place', 'размер, цвет, место') },
@@ -43,16 +49,17 @@ function log(cv, p, x, w) {
 function draw(cv, p) {
     const cur = SECTIONS.find((s) => s.id === p.state.section) || SECTIONS[0];
     D.box(cv, 24, 44, 392, 468);
-    const dy = Math.min(77, 462 / SECTIONS.length);                       // nine sections: a little closer
+    const dy = Math.min(77, 462 / SECTIONS.length);                       // thirteen sections: closer, a name each
     SECTIONS.forEach((s, i) => {
         const y = 48 + i * dy, on = s === cur;
         if (on) { cv.fillRect(24, y, 392, dy - 3, [239, 43, 45, 56]); cv.fillRect(24, y, 5, dy - 3, '#ef2b2d'); }
-        D.text(cv, s.name(), 48, y + dy * 0.43, 25, on ? '#ffffff' : '#c3cad4', { bold: on, max: 350 });
-        D.text(cv, s.sub(p), 48, y + dy * 0.78, 19, C.dim, { max: 350 });
+        D.text(cv, s.name(), 48, y + (dy > 45 ? dy * 0.43 : dy / 2 + 7), dy > 45 ? 25 : 24, on ? '#ffffff' : '#c3cad4', { bold: on, max: 350 });
+        if (dy > 45) D.text(cv, s.sub(p), 48, y + dy * 0.78, 19, C.dim, { max: 350 });
         cv.target(28, y + 2, 384, dy - 7, () => p.open(s.id, 'sec:' + s.id), 'sec:' + s.id, 8);
     });
     const x = 428, w = 1148, bw = 530, bx = x + w - 18 - bw;
     D.panel(cv, x, 44, w, 468, cur.name());
+    D.text(cv, cur.sub(p), x + w - 18, 84, 21, C.dim, { a: 'right', max: 500 });
     if (cur.id === 'log') { log(cv, p, x, w); return; }
     const keys = keysOf(cur, p), step = Math.min(51.5, 412 / keys.length), h = Math.min(42, step - 4), up = h / 2;   // a long section: closer rows
     keys.forEach((key, i) => {

@@ -8,7 +8,8 @@
  * What stands between the arrows (middle.js) is an image layer of its own beside it, shown and hidden by itself
  * (setMiddle): shown all the time it keeps the HUD slot all the time.
  * The extra items (extradraw.js) are one more image layer, as large as they need and made only once something is chosen
- * (setExtra), under the arrows and the middle.
+ * (setExtra), under the arrows and the middle. The rev scale and the temperatures beside it (tachorun.js) are two more, under these, made only while
+ * the scale is switched on (setTacho, setTemps); of the scale only the boxes that changed are sent.
  * The black round the arrows and the marks (no map of another app there) is in the arrows' layer, that round the rows in their
  * picture, which lies over the arrows' layer and leaves the arrows' own room free.
  * Only changes are sent. The client reconnects by itself and makes the layer again with its last settings.
@@ -35,10 +36,9 @@ function createHud(client, fragmentShader, log, opts) {
     let visible = 0;
     const sent = { u_left: null, u_right: null, u_y: null, u_margin: null, u_cx: null, u_size: null, u_r: null, u_g: null, u_b: null, u_ghost: null, u_gr: null, u_gg: null, u_gb: null,
         u_ml: null, u_mr: null, u_mxl: null, u_mxr: null, u_my: null, u_mw: null, u_mh: null, u_mt: null, u_mk: null, u_cl: null, u_cr: null, u_cm: null };
-    let refusedExtra = false;
+    let refusedTacho = false, tach = null, away = false;       // tach: { ref, w, h, x, y, visible }
     let geom = null, rgb = null, ghostRgb = null, marks = null;
     let mid = 0, midVisible = 0, midKey = null, midAt = '';
-    let extra = null;       // { ref, w, h, key, at, visible }
 
     function sendValue(name, v) {
         if (!ref || sent[name] === v) return;
@@ -66,6 +66,32 @@ function createHud(client, fragmentShader, log, opts) {
         if (marks) Object.keys(marks).forEach((k) => sendValue(k, marks[k]));
     }
 
+    /* a small picture as large as what is in it, its middle anywhere: a layer of its own, made when there is something to show */
+    function createGroup(z, what) {
+        let own = null, refused = false;        // own: { ref, w, h, key, at, visible }
+        return (m, off) => {
+            if (!m) {
+                if (own && off && client.drop) { client.drop(own.ref); own = null; } else if (own && own.visible) { own.visible = 0; client.set(own.ref, { visible: 0 }); }
+                return;
+            }
+            if (!ref || !client.image) return;
+            // a picture of another size is another layer: made again when it is too small, or more than twice as large as needed
+            if (own && client.drop && (m.w > own.w || m.h > own.h || own.w * own.h > 2.5 * m.w * m.h)) { client.drop(own.ref); own = null; }
+            if (!own) {
+                // some room to grow (a value one digit longer)
+                const w = Math.min(W, Math.ceil((m.w + 24) / 16) * 16), h = Math.min(H, Math.ceil(m.h / 8) * 8);
+                const made = client.image({ target: 'hud', klass: 'overlay', z, visible: 0, x: 0, y: 0, w, h, iw: w, ih: h, fps: 5 });
+                if (!made) { if (!refused) { refused = true; log('hud: cluster-render client refused the picture ' + what); } return; }
+                own = { ref: made, w, h, key: null, at: '0,0', visible: 0 };
+            }
+            const place = middlePlace(m.cx, m.cy, own.w, own.h), at = place.x + ',' + place.y, key = m.key + ' ' + place.dx + ' ' + place.dy, set = {};
+            if (key !== own.key) { own.key = key; client.pixels(own.ref, null, m.draw(own.w, own.h, place)); }
+            if (at !== own.at) { own.at = at; set.x = place.x; set.y = place.y; }
+            if (!own.visible) { own.visible = 1; set.visible = 1; }
+            if (Object.keys(set).length) client.set(own.ref, set);
+        };
+    }
+
     return {
         start() {
             ref = client.effect({ target: 'hud', klass: 'overlay', fs: fragmentShader, visible: 0 });
@@ -90,6 +116,7 @@ function createHud(client, fragmentShader, log, opts) {
             client.on('disconnected', () => { ready = false; log('hud: cluster-render disconnected, reconnecting'); });
             client.on('target', (name, state, holder, reason, guideDisabled, disabled) => {
                 if (name !== 'hud') return;
+                away = !!disabled || state === 'parked' || state === 'waiting' || state === 'unavailable';
                 log('hud: target ' + state + (holder ? ' holder=' + holder : '') + (reason ? ' (' + reason + ')' : '') +
                     (disabled ? ' disabled by the mapping guard' : ''));
             });
@@ -153,27 +180,29 @@ function createHud(client, fragmentShader, log, opts) {
         },
         /* the extra items: cx, cy (their middle), w, h (a picture that holds them), key, draw(w, h, at) -> RGBA; null: hidden; off: the
          * layer is not needed any more */
-        setExtra(m, off) {
-            if (!m) {
-                if (extra && off && client.drop) { client.drop(extra.ref); extra = null; } else if (extra && extra.visible) { extra.visible = 0; client.set(extra.ref, { visible: 0 }); }
-                return;
+        setExtra: createGroup(-1, 'of the extra items'),
+        /* the temperatures beside the rev scale, the same way */
+        setTemps: createGroup(-2, 'of the temperatures'),
+        /* the tyre pressures, the same way */
+        setTyres: createGroup(-4, 'of the tyre pressures'),
+        /* the rev scale: { x, y, w, h, key, take() -> { rects (null: all), px } or null: nothing new }; a new key: a picture that begins with all of it */
+        setTacho(m, off) {
+            if (!m) { if (tach) { if (off && client.drop) { client.drop(tach.ref); tach = null; } else if (tach.visible) { tach.visible = 0; client.set(tach.ref, { visible: 0 }); } } return; }
+            if (!ref || !client.image || refusedTacho) return;
+            if (tach && client.drop && (tach.w !== m.w || tach.h !== m.h)) { client.drop(tach.ref); tach = null; }
+            if (!tach) {
+                const made = client.image({ target: 'hud', klass: 'overlay', z: -3, visible: 0, x: m.x, y: m.y, w: m.w, h: m.h, iw: m.w, ih: m.h, fps: 20 });
+                if (!made) { refusedTacho = true; log('hud: cluster-render client refused the picture of the rev scale'); return; }
+                tach = { ref: made, w: m.w, h: m.h, x: m.x, y: m.y, visible: 0 };
             }
-            if (!ref || !client.image) return;
-            // a picture of another size is another layer: made again when it is too small, or more than twice as large as needed
-            if (extra && client.drop && (m.w > extra.w || m.h > extra.h || extra.w * extra.h > 2.5 * m.w * m.h)) { client.drop(extra.ref); extra = null; }
-            if (!extra) {
-                // some room to grow (a value one digit longer)
-                const w = Math.min(W, Math.ceil((m.w + 24) / 16) * 16), h = Math.min(H, Math.ceil(m.h / 8) * 8);
-                const made = client.image({ target: 'hud', klass: 'overlay', z: -1, visible: 0, x: 0, y: 0, w, h, iw: w, ih: h, fps: 5 });
-                if (!made) { if (!refusedExtra) { refusedExtra = true; log('hud: cluster-render client refused the picture of the extra items'); } return; }
-                extra = { ref: made, w, h, key: null, at: '0,0', visible: 0 };
-            }
-            const place = middlePlace(m.cx, m.cy, extra.w, extra.h), at = place.x + ',' + place.y, key = m.key + ' ' + place.dx + ' ' + place.dy, set = {};
-            if (key !== extra.key) { extra.key = key; client.pixels(extra.ref, null, m.draw(extra.w, extra.h, place)); }
-            if (at !== extra.at) { extra.at = at; set.x = place.x; set.y = place.y; }
-            if (!extra.visible) { extra.visible = 1; set.visible = 1; }
-            if (Object.keys(set).length) client.set(extra.ref, set);
+            const p = m.take(), set = {};
+            if (p) client.pixels(tach.ref, p.rects, p.px);
+            if (m.x !== tach.x || m.y !== tach.y) { set.x = tach.x = m.x; set.y = tach.y = m.y; }
+            if (!tach.visible) set.visible = tach.visible = 1;
+            if (Object.keys(set).length) client.set(tach.ref, set);
         },
+        /* something of BMW's has the place, or the HUD is off: a picture sent now would not be seen */
+        paused: () => away,
         show(s) {
             send('u_left', s.left);
             send('u_right', s.right);

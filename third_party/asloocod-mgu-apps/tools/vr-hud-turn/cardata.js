@@ -20,6 +20,8 @@
  *                     CDS statusBattery2 conditionBatteryChargingCondition; both %, above 100: no value
  *   oil and coolant   CDS statusEngineTemperature temperatureEngineOilDrive, temperatureEngineDrive, °C = raw - 48, 255: no value
  *                     (as Live Data takes them; not yet seen on the owner's car)
+ *   the rev scale     CDS statusEngineSpeed2, VehicleInformation statusGearboxDrive and DataPowerTrain2, MDrive dataDisplayGearbox, Vehicle2
+ *                     statusVehiclePartType (tachorun.js says which when)
  */
 const TEMP_MS = 10 * 60 * 1000;
 const DAY_S = 86400, DAY_MS = DAY_S * 1000;
@@ -170,4 +172,37 @@ const EXTRA = {
 };
 const averageOf = (v) => useOf(field(v, 'consumptionAverage1BC1'), field(v, 'statusUnitOfMeasurementConsumptionBC'));
 
-module.exports = { averageOf, EXTRA, TEMP_MS, createRange, tempOf, autoHoldOf, clockOf, createClock };
+/* ---- for the rev scale (tachorun.js), as Redline of idrive7-apps takes them ---- */
+/* rpm, or null: no value */
+const rpmOf = (v) => {
+    const raw = v !== null && typeof v === 'object' ? v.actualValueRPMEngineCrankshaft : v;
+    return typeof raw === 'number' && raw >= 0 && raw < 65535 ? raw * 0.25 : null;
+};
+/* the gear in use from statusActualGearDrive: 1-10, -1 R, 0 N or P, or null; the lever's place from statusActualStageDrive; both by name or by number */
+const gearOf = (x) => (typeof x === 'number' ? (x >= 3 && x <= 12 ? x - 2 : x === 1 ? -1 : x === 2 ? 0 : null) : /^G([1-9]|10)$/.test(x) ? Number(x.slice(1)) : x === 'R' ? -1 : x === 'N_OR_P' ? 0 : null);
+const STAGES = { P: 'P', R: 'R', N: 'N', D: 'D', 1: 'P', 2: 'R', 3: 'N', 4: 'D' };
+const stageOf = (x) => STAGES[x] || null;
+/* both in one, DataPowerTrain2 statusGearSelectionDrive: { stage, gear }, or null: says nothing */
+function selectionOf(x) {
+    const n = typeof x === 'number' ? x : { N: 1, R: 2, P: 3, NP: 4 }[x] || (/^_[1-9]$/.test(String(x)) ? 4 + Number(String(x).slice(1)) : 0);
+    if (n >= 5 && n <= 13) return { stage: 'D', gear: n - 4 };
+    return n >= 1 && n <= 4 ? { stage: [null, 'N', 'R', 'P', null][n], gear: n === 2 ? -1 : 0 } : null;
+}
+/* what stands in the scale: P, R, N, the gear, D while none is engaged, or null */
+const gearText = (gear, stage) => (stage === 'P' || stage === 'R' || stage === 'N' ? stage : gear === -1 ? 'R' : gear > 0 ? String(gear) : stage === 'D' ? 'D' : gear === 0 ? 'N' : null);
+/* the gearbox's programme, MDrive dataDisplayGearbox displayProgramGearbox: 'D', 'S', 'M', or null */
+const PROGRAMS = { S_MINUS_PROGRAMM: 'S', 1: 'S', M_MINUS_PROGRAMM: 'M', 2: 'M' };
+const programOf = (raw) => PROGRAMS[raw] || (raw === 0 || /^D/i.test(String(raw)) ? 'D' : null);
+/* 'petrol', 'diesel', or null, Vehicle2 statusVehiclePartType typeEngine */
+const engineTypeOf = (raw) => (raw === 6 || raw === 7 || /^DIESEL/.test(String(raw)) ? 'diesel' : [4, 5, 8, 9].indexOf(raw) >= 0 || /^(BENZIN|HYBRID|ELEKTRO)/.test(String(raw)) ? 'petrol' : null);
+
+/* is the driving mode a Sport one, FES statusFESVehicleDynamicSwitchHMI actualValueModeDrivingExperience, by name or by number (as Redline takes it): 1-3 Sport, 15, 16, 23 those
+ * of a plug-in hybrid, 28 XtraBoost; null: not a mode */
+const sportOf = (raw) => {
+    if (raw === null || raw === undefined || raw === '') return null;
+    const n = Number(raw);
+    if (!isNaN(n)) return [1, 2, 3, 15, 16, 23, 28].indexOf(n) >= 0 ? true : (n >= 4 && n <= 10) || (n >= 17 && n <= 22) ? false : null;
+    return /SPORT|BOOST/i.test(raw) ? true : /HYBRID|ELECTRIC|BATTERY|ADAPTIV|ECO|COMFORT|TRAFFIC/i.test(raw) ? false : null;
+};
+
+module.exports = { sportOf, rpmOf, gearOf, stageOf, selectionOf, gearText, programOf, engineTypeOf, averageOf, EXTRA, TEMP_MS, createRange, tempOf, autoHoldOf, clockOf, createClock };

@@ -11,6 +11,7 @@ const { LOOKS } = require('./fuel');
 const { ownColor } = require('./config');
 const { LEVELS } = require('./layout');
 const { ITEMS } = require('./extras');
+const { LOOKS: SCALES } = require('./tacho');
 
 const APP_ID = 'vr_hud_turn';
 const OAP_ROOT = '/var/opt/public/oap';
@@ -88,6 +89,47 @@ const KEYS = {
     extra_word_brightness: [isInt(10, 100), 75],    // % of that, the words
     extra_icon_brightness: [isInt(10, 100), 100],   // % of that, the icons
     extra_color: [(v) => ['gray', 'arrows'].concat(COLOR_NAMES).indexOf(v) >= 0 || !!ownColor(v), 'white'],
+    tacho: [isBool, false],             // the rev scale (tacho.js); off: nothing of it is asked of the car
+    tacho_look: [(v) => SCALES.indexOf(v) >= 0, 'ramp'],
+    tacho_up: [isInt(-230, 230), 80],   // px, its middle from the HUD's centre
+    tacho_shift: [isInt(-380, 380), -110],
+    tacho_scale: [isInt(40, 200), 85],  // %
+    tacho_digits: [isInt(70, 200), 140],        // %, the numbers of the look 'ramp'
+    tacho_brightness: [isInt(10, 100), 100],
+    tacho_clear: [isBool, true],        // black behind it and the temperatures: no map there
+    tacho_engine: [(v) => ['auto', 'petrol', 'diesel'].indexOf(v) >= 0, 'auto'],
+    tacho_max: [(v) => v === 0 || isInt(5000, 10000)(v), 0],    // rpm, the end of the scale, the red zone and where the lights flash; 0: by the engine
+    tacho_red: [(v) => v === 0 || isInt(4000, 9000)(v), 0],
+    tacho_shift_at: [(v) => v === 0 || isInt(2500, 9000)(v), 0],
+    tacho_cold: [isBool, true],         // the lights come earlier while the oil is cold
+    tacho_lights: [isBool, true],
+    tacho_light_look: [(v) => v === 'm' || v === 'race', 'm'],
+    tacho_flash: [isBool, true],
+    tacho_gear: [isBool, true],
+    tacho_mode: [isBool, true],         // D, S or M beside the gear
+    tacho_peak: [isBool, true],         // a mark at the highest revs
+    tacho_power: [isBool, true],        // the high-voltage battery's power
+    tacho_stop: [isBool, true],         // not there while the engine is off
+    tacho_when: [(v) => v === 'always' || v === 'sport', 'always'],
+    tyres_show: [(v) => ['low', 'always', 'off'].indexOf(v) >= 0, 'low'],       // the tyre pressures (tyres.js), without the rev scale too
+    tyres_temp: [isBool, true],
+    tyres_target: [isBool, false],      // what the car wants beside each
+    tyres_brightness: [isInt(10, 100), 100],
+    tyres_scale: [isInt(40, 200), 100],
+    tyres_up: [isInt(-230, 230), -120], // px, their middle from the HUD's centre
+    tyres_shift: [isInt(-380, 380), 250],
+    tyres_clear: [isBool, true],
+    temps_oil: [isBool, true],
+    temps_coolant: [isBool, true],
+    temps_hide: [isBool, true],         // not there while normal
+    temps_layout: [(v) => v === 'column' || v === 'row', 'column'],
+    temps_up: [isInt(-300, 300), 0],    // px, from their place beside the scale
+    temps_shift: [isInt(-400, 400), 0],
+    temps_marks: [(v) => v === 'words' || v === 'icons' || v === 'none', 'words'],
+    temps_scale: [isInt(40, 200), 100],         // %, the values
+    temps_mark_scale: [isInt(40, 200), 100],    // %, the words or the icons
+    temps_brightness: [isInt(10, 100), 100],
+    temps_mark_brightness: [isInt(10, 100), 60],
 };
 
 /* { dir, gid } of the installed app named appId under oapRoot, or null */
@@ -163,7 +205,7 @@ function read(appDir, fs) {
     });
     // settings older than `gap`: the distance `wide` gave
     if (out.wide !== 0 && s.gap === undefined) out.gap = 0;
-    if (!appDir) Object.assign(out, OLD_MIDDLE.off, { blind: false });
+    if (!appDir) Object.assign(out, OLD_MIDDLE.off, { blind: false, tacho: false, tyres_show: 'off' });
     return out;
 }
 

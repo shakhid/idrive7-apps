@@ -17,6 +17,9 @@
  *   KombiIF statusRangeTankStatus, statusBordcomputerAverage -> the range, the fuel level and the consumption there too
  *   the extra items at a place of their own (extras.js): the same values, and the temperatures of the cabin, the oil and the coolant and the two batteries'
  *   charge, each subscribed to only once it is chosen
+ *   the rev scale with the oil and coolant temperatures (tachorun.js): a picture of its own up to 20 times a second while the engine runs; what it
+ *   needs of the car is subscribed to only once it is switched on
+ *   the tyre pressures (tyrerun.js): a picture of their own, there while a tyre is low, or always
  *   the car's lane change warning -> a mark beside the arrows while a car is in the blind spot (blindspot.js), with or
  *   without a turn signal
  *   the app's "rec start / stop" -> every event into record.log (recorder.js); "share" -> a page on the car's hotspot
@@ -36,6 +39,9 @@ const middle = require('./middle');
 const cardata = require('./cardata');
 const extras = require('./extras');
 const extradraw = require('./extradraw');
+const tacho = require('./tacho');
+const { createTacho } = require('./tachorun');
+const { createTyres } = require('./tyrerun');
 const { createSomeip } = require('./someip');
 const { createDiagRead } = require('./diagread');
 const { createBlindSpot } = require('./blindspot');
@@ -46,7 +52,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.4.8';
+const VERSION = '0.4.9';
 /* one flash of a blind spot mark, lit + dark, by blind_flash: 2.5, 3 or 4 a second (the car does not tell how fast the lamps in the mirrors are) */
 const MARK_FLASH_MS = { '2.5': 400, '3': 334, '4': 250 };
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
@@ -218,6 +224,8 @@ async function run(deps) {
         const dir = blinker.direction(), all = show || cfg.test_pattern || dir === 'both' || (dir !== 'none' && config.ghostLook(app) !== null);
         hud.show({ left: lit.left, right: lit.right, ghost: dir !== 'none', clearLeft: app.clear === true && (all || dir === 'left'), clearRight: app.clear === true && (all || dir === 'right') });
         hud.setActive(blinker.direction() !== 'none' || cfg.test_pattern || show || marked);
+        tach.update();
+        tyres.update();
         if (timer !== null) deps.clearTimeout(timer);
         timer = null;
         let next = blinker.nextChange(t);
@@ -228,6 +236,10 @@ async function run(deps) {
         if (show && isFinite(showUntil) && (next === null || next > showUntil)) next = showUntil;
         if (next !== null) timer = deps.setTimeout(() => { timer = null; update(); }, Math.max(0, next - t));
     }
+
+    const tach = createTacho({ hud, app: () => app, showing: () => showing(now()) || cfg.test_pattern, speed: () => speedKmh, read: deps.readDid, now, setTimeout: deps.setTimeout, clearTimeout: deps.clearTimeout, log,
+        watch: (iface, handlers, onAvail) => watchOptional(iface, handlers, onAvail), temps: () => ({ oil: own.oil, coolant: own.coolant }) });
+    const tyres = createTyres({ hud, app: () => app, showing: () => showing(now()) || cfg.test_pattern, now, setTimeout: deps.setTimeout, clearTimeout: deps.clearTimeout, log, watch: (iface, handlers, onAvail) => watchOptional(iface, handlers, onAvail) });
 
     function setDirection(dir, why) {
         const t = now();
@@ -289,6 +301,7 @@ async function run(deps) {
         if (after !== before) trace('speed ' + (after === null ? 'none' : after + ' km/h') + ' at ' + Math.round(now()));
         speedForShow();
         blind.check();
+        if ((before > 0) !== (after > 0)) tach.update();
     }
 
     /* each new raw value logged once: the names and numbers differ by car */
@@ -398,13 +411,16 @@ async function run(deps) {
         });
     }
 
-    /* what only the extra items show: subscribed to when it is chosen first, kept until the service ends (the binding has no unsubscribing); not looked at while it is not shown */
+    /* what only the extra items, or the rev scale, show: subscribed to when it is chosen first, kept until the service ends (the binding has no unsubscribing); not looked at while it is not shown */
     function watchExtras() {
-        extras.on(app).filter((id) => cardata.EXTRA[id] && !watched[id]).forEach((id) => {
+        tach.start();
+        tyres.start();
+        extras.on(app).concat(tacho.temps(app), tacho.on(app) ? 'oil' : []).filter((id) => cardata.EXTRA[id] && !watched[id]).forEach((id) => {
             const q = cardata.EXTRA[id];
             let told = false;
+            if (watched[id]) return;            // named twice
             watched[id] = true;
-            const take = (v) => { if (v !== own[id]) { own[id] = v; if (extras.on(app).indexOf(id) >= 0) update(); } };
+            const take = (v) => { if (v !== own[id]) { own[id] = v; if (extras.on(app).indexOf(id) >= 0) update(); else tach.update(); } };
             watchOptional(q.iface, { [q.field]: (v) => {
                 const n = q.of(v);
                 if (n === null) once('extra ' + id + ': no value in', v);

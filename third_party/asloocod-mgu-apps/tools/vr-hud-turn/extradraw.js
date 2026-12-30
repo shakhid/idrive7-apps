@@ -92,4 +92,18 @@ function draw(app, view, w, h, at, arrows) {
     return px;
 }
 
-module.exports = { draw };
+/* the oil and coolant temperatures beside the rev scale (tacho.js tempsView), over black with ground: true */
+function drawTemps(view, w, h, at, ground) {
+    const px = Buffer.alloc(w * h * 4), cx = w / 2 + at.dx, cy = h / 2 + at.dy, b = view.box, pad = view.pad;
+    px.w = w; px.h = h;
+    view.parts.forEach((p) => {
+        const mid = cy + p.mid, m = p.mark;
+        paint.putText(px, p.text, cx + p.tx, Math.round(mid + p.S * CAP / 2), p.S, p.color, 'bold');
+        if (m && m.icon) paint.putIcon(px, { w: ICONS[m.icon].w / ICONS[m.icon].h, on: (x, y) => ICONS[m.icon].on(x * ICONS[m.icon].h, y * ICONS[m.icon].h) }, cx + m.x, mid, m.h, p.markColor);
+        else if (m) paint.putText(px, m.word, cx + m.x, Math.round(mid + m.size * CAP / 2), m.size, p.markColor, 'bold');
+    });
+    if (ground) clear(px, { x0: cx + b.x0 - pad, y0: cy + b.y0 - pad, x1: cx + b.x1 + pad, y1: cy + b.y1 + pad }, view.round);
+    return px;
+}
+
+module.exports = { draw, drawTemps };

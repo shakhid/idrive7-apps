@@ -84,9 +84,9 @@ const aux = (x, y) => (layout.inBox(x, y, 0, 0.17, 1.35, 1, 0.12) && !layout.inB
  * box: x0, y0, x1, y1, round; hole: the same, dark; quad: four points; line: its points, thick; dot: x, y, r */
 const wave = (y, x0, n) => { const p = []; for (let i = 0; i <= n; i++) p.push(x0 + i * 0.055, y + Math.sin((x0 + i * 0.055) * Math.PI * 4) * 0.045); return p; };
 const SHAPES = {
-    oil: [['quad', [[0.36, 0.42], [1.02, 0.42], [1.02, 0.92], [0.36, 0.92]]], ['quad', [[1, 0.6], [1.36, 0.24], [1.42, 0.34], [1, 0.92]]], ['line', [1.32, 0.3, 1.48, 0.21], 0.1],
-        ['box', 0.62, 0.24, 0.76, 0.44, 0], ['box', 0.5, 0.2, 0.88, 0.29, 0], ['line', [0.36, 0.5, 0.08, 0.42, 0.14, 0.72, 0.36, 0.82], 0.09],
-        ['dot', 1.52, 0.63, 0.085], ['quad', [[1.52, 0.42], [1.52, 0.42], [1.6, 0.6], [1.44, 0.6]]]],
+    oil: [['quad', [[0.34, 0.4], [1.08, 0.4], [1.08, 0.88], [0.46, 0.88]]], ['quad', [[1.06, 0.62], [1.58, 0.22], [1.64, 0.32], [1.06, 0.88]]], ['line', [1.52, 0.27, 1.72, 0.27], 0.1],
+        ['line', [0.38, 0.44, 0.06, 0.3, 0.04, 0.5, 0.42, 0.74], 0.09], ['line', [0.72, 0.42, 0.72, 0.24], 0.1], ['line', [0.54, 0.22, 0.9, 0.22], 0.1],
+        ['dot', 1.72, 0.72, 0.1], ['quad', [[1.72, 0.42], [1.814, 0.687], [1.72, 0.72], [1.626, 0.687]]]],
     coolant: [['box', 0.42, 0, 0.58, 0.62, 0.06], ['dot', 0.5, 0.66, 0.17], ['box', 0.56, 0.06, 0.78, 0.14, 0], ['box', 0.56, 0.22, 0.78, 0.3, 0], ['box', 0.56, 0.38, 0.78, 0.46, 0],
         ['line', wave(0.74, 0, 5), 0.08], ['line', wave(0.74, 0.76, 6), 0.08], ['line', wave(0.94, 0, 20), 0.08]],
     date: [['box', 0, 0.1, 0.9, 0.95, 0.12], ['hole', 0.1, 0.38, 0.8, 0.85, 0.02], ['box', 0.2, 0, 0.3, 0.2, 0], ['box', 0.6, 0, 0.7, 0.2, 0]]
@@ -99,7 +99,7 @@ const HIT = {
 /* the last shape at a point counts: what stands in a hole is lit again */
 const drawn = (shapes) => (x, y) => { for (let i = shapes.length - 1; i >= 0; i--) { if (shapes[i][0] === 'hole') { if (HIT.box(x, y, shapes[i])) return false; } else if (HIT[shapes[i][0]](x, y, shapes[i])) return true; } return false; };
 
-const ICONS = { oil: { w: 1.62, h: 0.92, on: drawn(SHAPES.oil) }, coolant: { w: 1.1, h: 1, on: drawn(SHAPES.coolant) }, date: { w: 0.9, h: 0.88, on: drawn(SHAPES.date) }, cabin: { w: CABIN.w, h: 0.8 }, temp: { w: 0.52, h: 0.95, on: outside }, soc: { w: 1.86, h: 0.78, on: battery }, aux: { w: 1.35, h: 0.85, on: aux } };
+const ICONS = { oil: { w: 1.83, h: 0.92, on: drawn(SHAPES.oil) }, coolant: { w: 1.1, h: 1, on: drawn(SHAPES.coolant) }, date: { w: 0.9, h: 0.88, on: drawn(SHAPES.date) }, cabin: { w: CABIN.w, h: 0.8 }, temp: { w: 0.52, h: 0.95, on: outside }, soc: { w: 1.86, h: 0.78, on: battery }, aux: { w: 1.35, h: 0.85, on: aux } };
 const SIGN = layout.CAP * 1.3;      // the signs before a range, as in the rows
 
 const percent = (v) => (typeof v === 'number' && v >= 0 && v <= 100 ? Math.round(v) + ' %' : null);

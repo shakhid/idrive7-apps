@@ -8,11 +8,15 @@
  *   draw(cv, box, app, o)       -> the picture in box { x, y, w, h }: the whole HUD with everything in its place, and the arrows
  *                                  and rows close up in a frame where it is free; o: at the function
  *   gauge(cv, box, app, look)   -> a fuel look alone, for its tile
+ *   scale(cv, box, app, look)   -> a rev scale alone, for its tile
  */
 const layout = require('./layout');
 const fuel = require('./fuel');
 const config = require('./config');
 const extras = require('./extras');
+const tacho = require('./tacho');
+const drawing = require('./tachodraw');
+const tyres = require('./tyres');
 
 /* an example: the car's own values are with the service */
 const DATA = { clock: '14:46', date: { wd: 2, d: 29, m: 12 }, oil: 104, coolant: 92, outside: 9, range: { n: 458, unit: 'km' }, petrol: { n: 430, unit: 'km' }, electric: { n: 28, unit: 'km' },
@@ -227,6 +231,70 @@ function group(cv, t, app, view, dark, arrows) {
         else if (EXTRA[p.id]) EXTRA[p.id](cv, at(t, p.x, p.mid - p.ih / 2, p.ih), lit, dark, p.level);
     });
 }
+/* ---- the rev scale and the temperatures beside it (tacho.js) ---- */
+/* tachodraw.js on the kit's recorder; its gear stands in the app's own font (gearfont.json) */
+const surface = (cv) => ({
+    fillRect: (x, y, w, h, c) => cv.fillRect(x, y, w, h, c), circle: (x, y, r, c) => cv.circle(x, y, r, c), arc: (x, y, r0, r1, a0, a1, c) => cv.arc(x, y, r0, r1, a0, a1, c),
+    line: (xa, ya, xb, yb, w, c) => cv.line(xa, ya, xb, yb, w, c), polyline: (pts, w, c) => cv.polyline(pts, w, c), quad: (pts, c) => cv.quad(pts, c),
+    text: (s, x, y, size, c, align, font) => cv.text(s, x, y, size, c, { font: font === 'gear' ? '../../gearfont' : 'bold', align: align || 'left', literal: true }),
+});
+/* an example that shows all there is: shortly before the shift point; the temperatures cold where the normal ones are not shown */
+const heatOf = (app) => (app.temps_hide === false ? { oil: 98, coolant: 92 } : { oil: 64, coolant: 52 });
+function revs(app) {
+    const oil = heatOf(app).oil, l = tacho.limits(app, null, oil), rpm = Math.min(l.redline * 0.84, l.shift - 100);
+    return tacho.frame(app, { rpm, gear: '4', mode: 'D', blink: true, peak: rpm + 350, cue: { from: l.shift - tacho.COUNT, at: l.shift, shift: false, limiter: false }, power: 22, type: null, oil });
+}
+function tachoOf(app) {
+    if (!tacho.on(app)) return null;
+    const p = tacho.place(app), v = tacho.tempsView(app, heatOf(app), false);
+    const box = { x0: p.x, y0: p.y, x1: p.x + p.w, y1: p.y + p.h }, warm = v && { x0: v.cx + v.box.x0 - v.pad, y0: v.cy + v.box.y0 - v.pad, x1: v.cx + v.box.x1 + v.pad, y1: v.cy + v.box.y1 + v.pad };
+    return { p, v, box, warm, all: warm ? { x0: Math.min(box.x0, warm.x0), y0: Math.min(box.y0, warm.y0), x1: Math.max(box.x1, warm.x1), y1: Math.max(box.y1, warm.y1) } : box, f: revs(app), dim: app.tacho_brightness / 100 };
+}
+function drawTacho(cv, t, m) {
+    const p = m.p;
+    drawing.draw(drawing.scaled(surface(cv), p.k * t.k, t.x + (p.x + p.ox) * t.k, t.y + (p.y + p.oy) * t.k, m.dim), m.f);
+    if (!m.v) return;
+    const u = at(t, m.v.cx, m.v.cy);
+    m.v.parts.forEach((q) => {
+        const c = css(q.markColor), k = q.mark;
+        put(cv, u, q.text, q.tx, q.mid + q.S * layout.CAP / 2, q.S, css(q.color));
+        if (k && k.icon) EXTRA[k.icon](cv, at(u, k.x, q.mid - k.h / 2, k.unit), c, DARK);
+        else if (k) put(cv, u, k.word, k.x, q.mid + k.size * layout.CAP / 2, k.size, c);
+    });
+}
+/* a scale alone, for its tile */
+const TILE = { ramp: [22, 2, 376, 94], arc: [28, 2, 372, 127], dial: [124, -4, 276, 116], wings: [0, 8, 400, 133] };
+function scale(cv, b, app, look) {
+    const f = Object.assign({}, revs(Object.assign({}, app, { tacho_look: look, tacho_digits: 140, tacho_lights: true })), { power: null, peak: 0 }), q = TILE[look], k = Math.min((b.w - 12) / (q[2] - q[0]), (b.h - 6) / (q[3] - q[1]));
+    drawing.draw(drawing.scaled(surface(cv), k, b.x + b.w / 2 - (q[0] + q[2]) / 2 * k, b.y + b.h / 2 - (q[1] + q[3]) / 2 * k), f);
+}
+/* the close-up of the scale, over the picture's half that it is not in: with its temperatures, or, where that is no larger, one of them */
+function closeUpTacho(cv, b, t, m, what) {
+    const q0 = frameOf(cv, b.x + (b.w - 480) / 2, t.y + (m.p.y + m.p.h / 2) * t.k < b.y + b.h / 2 ? b.y + b.h - 178 : b.y + 10, 480, 168), x = q0.x, y = q0.y, w = q0.w, h = q0.h;
+    const fit = (q) => { const k = Math.min((w - 24) / (q.x1 - q.x0), (h - 16) / (q.y1 - q.y0), 2.4); return { k, x: x + w / 2 - (q.x0 + q.x1) / 2 * k, y: y + h / 2 - (q.y0 + q.y1) / 2 * k }; };
+    const u = [m.all, what === 'temps' && m.warm ? m.warm : m.box].map(fit).find((q) => q.k >= t.k * 1.25);
+    if (!u) return;
+    q0.open();
+    drawTacho(cv, u, m);
+    cv.noclip();
+}
+
+/* the tyre pressures, an example with a low one */
+const TYRES = { p: { FL: 2.4, FR: 2.4, RL: 2.5, RR: 1.8 }, tgt: { FL: 2.4, FR: 2.4, RL: 2.5, RR: 2.5 }, t: { FL: 32, FR: 33, RL: 35, RR: 37 }, unit: 'bar' };
+const drawTyres = (cv, t, app, v) => tyres.draw(drawing.scaled(surface(cv), v.k * t.k, t.x + v.cx * t.k, t.y + v.cy * t.k, v.dim), app, TYRES);
+/* a box for a close-up */
+function frameOf(cv, x, y, w, h) {
+    return { x, y, w, h, open() { cv.roundRect(x, y, w, h, 8, '#0b0f15'); cv.strokeRoundRect(x, y, w, h, 8, 1.2, [255, 255, 255, 70]); cv.clip(x + 2, y + 2, w - 4, h - 4); } };
+}
+function closeUpTyres(cv, b, t, app, v) {
+    // under the arrows, on the other side
+    const q = frameOf(cv, v.cx > 400 ? b.x + 12 : b.x + b.w - 352, b.y + b.h - 160, 340, 150), k = Math.min((q.w - 30) / v.w, (q.h - 16) / v.h, 2.4 / v.k);
+    if (k < t.k * 1.25) return;
+    q.open();
+    drawTyres(cv, { x: q.x + q.w / 2 - v.cx * k, y: q.y + q.h / 2 - v.cy * k, k }, app, v);
+    cv.noclip();
+}
+
 /* the glass: a dark sky and a road */
 function glass(cv, b) {
     const x = (v) => b.x + v * b.w / 616, y = (v) => b.y + v * b.h / 338;
@@ -247,18 +315,20 @@ function extent(s) {
     return { half, y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys) };
 }
 
-/* a box for the close-up: under the arrows or over them, where more is free; null: no room, or a blind spot mark or the extra items are there */
-function closeUpBox(b, s, e, t, marks, more) {
+/* a box for the close-up: under the arrows or over them, where more is free; null: no room, or a blind spot mark, the extra items the rev scale or the tyres are there */
+function closeUpBox(b, s, e, t, marks, more, others) {
     const gap = 10, top = t.y + (s.p.y + e.y0) * t.k - gap, low = t.y + (s.p.y + e.y1) * t.k + gap, w = 340;
     const boxes = [[low, b.y + b.h - gap], [b.y + gap, top]].map((y) => ({ x: b.x + (b.w - w) / 2, y0: y[0], y1: y[1], w }))
         .sort((a, c) => (c.y1 - c.y0) - (a.y1 - a.y0)).filter((q) => q.y1 - q.y0 >= 84);
     boxes.forEach((q, i) => { q.h = Math.min(150, q.y1 - q.y0); q.y = q.y0 >= low ? q.y1 - q.h : q.y0; });
     const m = s.marks, hit = (q) => marks && [m.xl, m.xr].some((x) => Math.abs(t.x + x * t.k - (q.x + w / 2)) < (w + m.w * t.k) / 2 && Math.abs(t.y + m.y * t.k - (q.y + q.h / 2)) < (q.h + m.h * t.k) / 2);
+    const under = (q) => (others || []).some((r) => r && q.x < t.x + r.x1 * t.k && q.x + w > t.x + r.x0 * t.k && q.y < t.y + r.y1 * t.k && q.y + q.h > t.y + r.y0 * t.k);
     const over = (q) => more && q.x < t.x + (more.cx + more.box.x1) * t.k && q.x + w > t.x + (more.cx + more.box.x0) * t.k && q.y < t.y + (more.cy + more.box.y1) * t.k && q.y + q.h > t.y + (more.cy + more.box.y0) * t.k;
-    return boxes.filter((q) => !hit(q) && !over(q))[0] || null;
+    return boxes.filter((q) => !hit(q) && !over(q) && !under(q))[0] || null;
 }
 
-/* o: near (only the arrows and the rows, as large as they fit), left, right (which arrow is lit), marks (the blind spot marks too) */
+/* o: near (only the arrows and the rows, as large as they fit), left, right (which arrow is lit), marks (the blind spot marks too),
+ * tacho ('scale', 'temps', 'tyres'): the close-up is of the rev scale, of the temperatures beside it, or of the tyre pressures */
 function draw(cv, b, app, o) {
     const s = scene(app), p = s.p, lift = s.rows ? s.rows.lift : 0, e = extent(s);
     const lit = config.baseColor(config.DEFAULTS, app), c = mix(lit, app.brightness / 100), ghost = config.GHOSTS[app.ghost] || null;
@@ -282,11 +352,17 @@ function draw(cv, b, app, o) {
     }
     // Auto Hold and the snowflake, which come and go in the car, are shown when chosen
     const cold = extras.on(app).indexOf('frost') >= 0 ? { outside: 2 } : {};
+    const wheels = !o.near && tyres.wanted(app) && (o.tacho === 'tyres' || app.tyres_show === 'always') ? tyres.view(app, TYRES) : null;
+    if (wheels) drawTyres(cv, t, app, wheels);
+    const revScale = o.near ? null : tachoOf(app);
+    if (revScale) drawTacho(cv, t, revScale);
     const more = o.near ? null : extras.viewOf(app, Object.assign(dataOf(app), { hold: true }, cold));
     if (more) group(cv, at(t, more.cx, more.cy), app, more, DARK, lit);
     pair(t);
     cv.noclip();
-    const q = o.near ? null : closeUpBox(b, s, e, t, o.marks && app.blind, more), u = q && near(q, 12);
+    if (o.tacho === 'tyres') { if (wheels) closeUpTyres(cv, b, t, app, wheels); return; }
+    if (o.tacho && revScale) { closeUpTacho(cv, b, t, revScale, o.tacho); return; }
+    const q = o.near ? null : closeUpBox(b, s, e, t, o.marks && app.blind, more, [revScale && revScale.all, wheels && wheels.box]), u = q && near(q, 12);
     if (!q || u.k < t.k * 1.25) return;
     cv.roundRect(q.x, q.y, q.w, q.h, 8, '#0b0f15');
     cv.strokeRoundRect(q.x, q.y, q.w, q.h, 8, 1.2, [255, 255, 255, 70]);
@@ -305,4 +381,4 @@ const css = (rgb) => rgb.map((v) => Math.round(v * 255));
 /* a colour of the settings by its name, 0-255 */
 const colorOf = (name, app) => css(name === 'arrows' ? config.baseColor(config.DEFAULTS, app) : name === 'gray' ? [0.6, 0.63, 0.66] : TEXT[name] || config.colorNamed(name) || TEXT.white);
 
-module.exports = { scene, draw, gauge, arrow, mark, colorOf, AMBER: css(AMBER), LOOKS, drawGauge };
+module.exports = { scene, draw, gauge, scale, arrow, mark, colorOf, AMBER: css(AMBER), LOOKS, drawGauge };
