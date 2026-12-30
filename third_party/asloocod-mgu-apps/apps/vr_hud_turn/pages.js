@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pages.js - what is on the drawn screen: the tabs "Arrows", "Between the arrows", "Fuel", "Blind spot", "Extra" and "Settings" (the log is a section of it) in the look of
+ * pages.js - what is on the drawn screen: the tabs "Arrows", "Between the arrows", "Fuel", "Blind spot", "Tachometer", "Extra" and "Settings" (the log is a section of it) in the look of
  * BMW M. Every value is a setting of app.json: the same one on every page and in the car's own menu (the MENU screen).
  * screen.js loads this when the screen opens and throws it away when it is closed: nothing here may outlive that.
  */
@@ -11,10 +11,13 @@ const hud = require('./hudview');
 const tabsOf = require('./pagetabs');
 const color = require('./pagecolor');
 const pageSettings = require('./pagesettings');
+const tacho = require('./tacho');
 const { tr } = require('./request');
 
 const TABS = [['arrows', () => tr('Arrows', 'Стрелки')], ['middle', () => tr('Between the arrows', 'Между стрелками')], ['fuel', () => tr('Fuel', 'Топливо')],
-    ['blind', () => tr('Blind spot', 'Слепая зона')], ['extra', () => tr('Extra', 'Дополнительно')], ['settings', () => tr('Settings', 'Настройки')]];
+    ['blind', () => tr('Blind spot', 'Слепая зона')], ['tacho', () => tr('Tachometer', 'Тахометр')], ['extra', () => tr('Extra', 'Дополнительно')], ['settings', () => tr('Settings', 'Настройки')]];
+/* the numbers whose 0 is "Auto" */
+const AUTO = ['scale', 'tacho_max', 'tacho_red', 'tacho_shift_at'];
 /* choices with less room on their page than in a list */
 const SHORT = {
     text_level: { above: () => tr('Just above top', 'Чуть выше верхней'), time: () => tr('Top row', 'Верхней строки'), below: () => tr('Just below top', 'Чуть ниже верхней'),
@@ -24,7 +27,7 @@ const SHORT = {
     layout: { two: () => tr('One under other', 'Одна под другой') },
 };
 
-/* o: { ctx, menu (menu.js), state { tab, section } (kept from one opening to the next), later() (draw again) } */
+/* o: { ctx, menu (menu.js), state { tab, section, tacho (the section of "Tachometer") } (kept from one opening to the next), later() (draw again) } */
 function createPages(o) {
     const ctx = o.ctx, settings = ctx.settings, d = ctx.display, menu = o.menu, state = o.state;
     if (!TABS.some((k) => k[0] === state.tab)) state.tab = TABS[0][0];
@@ -32,9 +35,9 @@ function createPages(o) {
 
     const item = (key) => (ctx.spec.settings || []).find((s) => s.key === key);
     /* the same English word, another gender in Russian */
-    const LIKE = { text_color: { gray: () => tr('Gray', 'Серый') }, extra_color: { gray: () => tr('Gray', 'Серый') }, ghost: { white: () => tr('White', 'Белая') } };
+    const LIKE = { text_color: { gray: () => tr('Gray', 'Серый') }, extra_color: { gray: () => tr('Gray', 'Серый') }, ghost: { white: () => tr('White', 'Белая') }, temps_marks: { words: () => tr('Words', 'Надписи'), none: () => tr('None', 'Нет') } };
     const values = (key) => { const s = item(key); return s.type === 'choice' ? s.options.map((q) => (LIKE[key] && LIKE[key][q[0]] ? [q[0], LIKE[key][q[0]]()] : q)) : s.steps.map((v) => [v, s.labels && s.labels[v] !== undefined ? s.labels[v] : String(v)]); };
-    const isAuto = (key, v) => (key === 'gap' && v < 0) || (key === 'scale' && v === 0);
+    const isAuto = (key, v) => (key === 'gap' && v < 0) || (v === 0 && AUTO.indexOf(key) >= 0);
     const appOf = () => { const a = {}; ctx.spec.settings.forEach((s) => { a[s.key] = settings.get(s.key); }); a.lang = tr('en', 'ru'); return a; };
     const own = () => typeof d.own === 'function' && d.own();
     const p = {
@@ -42,8 +45,8 @@ function createPages(o) {
         app: appOf,
         get: (key) => settings.get(key),
         set: (key, v) => { if (settings.get(key) !== v) settings.set(key, v); },
-        shown: (key) => settings.shown(item(key)),
-        auto: (key) => key === 'gap' || key === 'scale',
+        shown: (key) => settings.shown(item(key)) && !(/^temps_(?!oil|coolant)/.test(key) && !settings.get('temps_oil') && !settings.get('temps_coolant')),
+        auto: (key) => key === 'gap' || AUTO.indexOf(key) >= 0,
         /* a number as the page shows it: { value, unit } */
         number(key) {
             const v = settings.get(key), s = item(key);
@@ -64,7 +67,7 @@ function createPages(o) {
         step(key, by) {
             const v = settings.get(key), list = item(key).steps.filter((x) => !isAuto(key, x)).sort((a, b) => a - b);
             let now = v;
-            if (isAuto(key, v)) { const q = hud.scene(appOf()).p, len = Math.round(q.size * 0.55) + Math.round(q.size * 0.5); now = key === 'gap' ? 2 * (q.cx - q.margin - len) : q.size * 100 / 40; }
+            if (isAuto(key, v) && /^tacho/.test(key)) { const l = tacho.limits(appOf(), null, null); now = { tacho_max: l.max, tacho_red: l.redline, tacho_shift_at: l.shift }[key]; } else if (isAuto(key, v)) { const q = hud.scene(appOf()).p, len = Math.round(q.size * 0.55) + Math.round(q.size * 0.5); now = key === 'gap' ? 2 * (q.cx - q.margin - len) : q.size * 100 / 40; }
             const n = by > 0 ? list.find((x) => x > now) : list.reverse().find((x) => x < now);
             if (n !== undefined) p.set(key, n);
         },
@@ -87,6 +90,8 @@ function createPages(o) {
             if (by) { const row = pageSettings.firstRow(p, id); if (row) d.focusKey = 'tgt:' + row; }
             o.later();
         },
+        /* a section of the page "Tachometer" */
+        part(i) { state.tacho = i; o.later(); },
         /* a place that only touch reaches */
         tap: (x, y, w, h, run) => taps.push({ x, y, w, h, run }),
     };

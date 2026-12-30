@@ -38,23 +38,41 @@ async function rig(app, readDid) {
     const sets = [];
     let visible = 0;
     const pic = { visible: 0, x: 0, y: 0, sent: 0, px: null }, more = { made: 0, dropped: 0, pic: null };        // more: the extra items' picture
+    const layers = { '-3': { made: 0, dropped: 0, pic: null }, '-2': { made: 0, dropped: 0, pic: null }, '-4': { made: 0, dropped: 0, pic: null } }, of = (ref) => Object.keys(layers).map((z) => layers[z]).find((q) => q.pic && q.pic.ref === ref);       // the rev scale, its temperatures
     let refreshed = 0;
     const client = {
         effect: (o) => { visible = o.visible; return 1; },
         uniform: (ref, name, v) => { uniforms[name] = v[0]; },
         image: (o) => {
             if (o.z === 1) { Object.assign(pic, { iw: o.iw, ih: o.ih, visible: o.visible }); return 2; }
+            if (layers[o.z]) {
+                const q = layers[o.z];
+                assert.ok(!q.pic && o.klass === 'overlay' && o.w === o.iw && o.h === o.ih && o.w <= 800 && o.h <= 480);
+                q.pic = { ref: 1000 * -o.z + q.made++, x: o.x, y: o.y, iw: o.iw, ih: o.ih, visible: o.visible, sent: 0, px: Buffer.alloc(o.iw * o.ih * 4), bytes: 0 };
+                return q.pic.ref;
+            }
             assert.ok(!more.pic && o.klass === 'overlay' && o.z === -1 && o.w === o.iw && o.h === o.ih && o.w <= 800 && o.h <= 480);
             more.pic = { ref: 3 + more.made++, x: 0, y: 0, iw: o.iw, ih: o.ih, visible: o.visible, sent: 0 }; return more.pic.ref;
         },
-        drop: (ref) => { assert.strictEqual(ref, more.pic.ref); more.pic = null; more.dropped++; },
-        pixels: (ref, rects, px) => { if (more.pic && ref === more.pic.ref) { assert.strictEqual(px.length, more.pic.iw * more.pic.ih * 4); more.pic.px = px; more.pic.sent++; return; } assert.strictEqual(ref, 2); assert.strictEqual(px.length, pic.iw * pic.ih * 4); pic.px = px; pic.sent++; },
-        set: (ref, o) => { if (more.pic && ref === more.pic.ref) { Object.assign(more.pic, o); return; } if (ref === 2) { Object.assign(pic, o); return; } sets.push(o); if (o.visible !== undefined) visible = o.visible; },
-        on() {}, connect() {}, close() {},
+        drop: (ref) => { const q = of(ref); if (q) { q.pic = null; q.dropped++; return; } assert.strictEqual(ref, more.pic.ref); more.pic = null; more.dropped++; },
+        pixels: (ref, rects, px) => { const q = of(ref);
+            if (q) {
+                // as cluster-render-client keeps it
+                const p = q.pic, list = rects || [{ x: 0, y: 0, w: p.iw, h: p.ih }];
+                let at = 0;
+                assert.ok(Buffer.isBuffer(px) && list.length <= 16);
+                list.forEach((b) => { assert.ok(b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <= p.iw && b.y + b.h <= p.ih); for (let y = b.y; y < b.y + b.h; y++) { px.copy(p.px, (y * p.iw + b.x) * 4, at, at + b.w * 4); at += b.w * 4; } });
+                assert.strictEqual(at, px.length);
+                p.sent++; p.bytes += px.length;
+                return;
+            }
+            if (more.pic && ref === more.pic.ref) { assert.strictEqual(px.length, more.pic.iw * more.pic.ih * 4); more.pic.px = px; more.pic.sent++; return; } assert.strictEqual(ref, 2); assert.strictEqual(px.length, pic.iw * pic.ih * 4); pic.px = px; pic.sent++; },
+        set: (ref, o) => { const q = of(ref); if (q) { Object.assign(q.pic, o); return; } if (more.pic && ref === more.pic.ref) { Object.assign(more.pic, o); return; } if (ref === 2) { Object.assign(pic, o); return; } sets.push(o); if (o.visible !== undefined) visible = o.visible; },
+        on(name, fn) { if (name === 'target') client.target = fn; }, connect() {}, close() {},
     };
     const handlers = {};
     const avail = {};
-    const someip = { watch: async (iface, inst, h, a) => { handlers[iface] = h; avail[iface] = a; return { available: true, error: null, refresh: () => { refreshed++; } }; } };
+    const someip = { watch: async (iface, inst, h, a) => { const all = handlers[iface] = handlers[iface] || {}; Object.keys(h).forEach((k) => { const old = all[k]; all[k] = old ? (v) => { old(v); h[k](v); } : h[k]; }); const was = avail[iface]; avail[iface] = was && a ? (v) => { was(v); a(v); } : a || was; return { available: true, error: null, refresh: () => { refreshed++; } }; } };
     const deps = {
         cfg: config.merge(config.DEFAULTS, {}), client, someip, now: () => now, wall: () => now, log: (l) => log.push(l),
         setTimeout: (fn, ms) => { const t = { at: now + ms, fn }; timers.push(t); return t; },
@@ -80,7 +98,7 @@ async function rig(app, readDid) {
     const temp = (raw) => handlers['de.bmw.infrastructure.EnvironmentalInformation'].ExteriorTemperature({ temperatureExterior: raw });
     const hold = (raw) => handlers['de.bmw.chassis.VehicleStabilizationManagement'].StandStillFunction({ statusAutoH: raw });
     const kombi = (field, v) => handlers['de.bmw.infotainment.KombiIF'][field](v);
-    return { more, reload: (o) => { app = Object.assign({}, app, o); return svc.handle('reload'); }, avail, svc, advance, light, seen, uniforms, log, handlers, sets, pic, clock, temp, hold, kombi, refreshed: () => refreshed };
+    return { more, layers, client, reload: (o) => { app = Object.assign({}, app, o); return svc.handle('reload'); }, avail, svc, advance, light, seen, uniforms, log, handlers, sets, pic, clock, temp, hold, kombi, refreshed: () => refreshed };
 }
 
 const LEFT = 'DAUER_BLINKEN_LEFT_EIN'.replace('LEFT', 'LINKS');
@@ -245,12 +263,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.4.8');
+        assert.strictEqual(comp.version, '0.4.9');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.3.7');
+        assert.strictEqual(app.version, '0.3.8');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -352,7 +370,7 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(menus.map((s) => [s.name, s.title, s.credits !== false]), [['MENU', 'HUD Signals', true], ['ARROWS', 'Arrows', false], ['BLIND', 'Blind spot', false], ['MIDDLE', 'Between the arrows', false], ['FUEL', 'Fuel', false], ['LOG', 'Log', false]]);
         const names = list.filter((x) => Array.isArray(x)).map((x) => x[1]);
         assert.strictEqual(new Set(names).size, names.length, 'no name twice: the kit finds a row by its name');
-        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^own_|^extra_|clear$|^blind_(alert|flash)$|^fuel_(room|brightness)$/.test(k)).sort(), 'the extra items and the map switches are on the drawn screen only: 1024 strings are the most an app may bring');
+        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^own_|^extra_|^tacho|^temps_|clear$|^blind_(alert|flash)$|^fuel_(room|brightness)$/.test(k)).sort(), 'the tachometer, the extra items and the map switches are on the drawn screen only: 1024 strings are the most an app may bring');
         assert.ok(!/as now|As before/.test(JSON.stringify(app)));
         const { wireMenu } = require(path.join(APP, 'menu.js'));
         let now = 0, timers = [], replies = {}, sent = [], change = null;
@@ -876,7 +894,7 @@ const OFF = 'BLINKEN_AUS';
         const has = (k) => k !== 'displayRangeElectricVehicle';
         const generator = { generate: (db, m) => { const i = Object.keys(m.proxies)[0], a = Object.keys(m.proxies[i].attributes || {}); if (!a.every(has)) throw new Error('unknown attribute'); return { [i]: { fields: a } }; } };
         const n = oapgen.generate('c', 'd', { generator, readFileSync: () => '{}', existsSync: () => true, writeFileSync: (f, t) => { out[f] = JSON.parse(t); }, log: (l) => log.push(l) });
-        assert.strictEqual(n, 11);
+        assert.strictEqual(n, 13);
         assert.deepStrictEqual(out[path.join('d', 'de_bmw_infotainment_KombiIF.json')].fields, ['statusShowTimeDate', 'statusRangeTankStatus', 'statusBordcomputerAverage']);
         assert.strictEqual(log.length, 1);
     });
@@ -1198,7 +1216,7 @@ const OFF = 'BLINKEN_AUS';
     await test('убирать карту сзади: по умолчанию выключено; у стрелок, у меток и в «Дополнительно» отдельно; за стрелкой не мигает', async () => {
         assert.deepStrictEqual(['clear', 'blind_clear', 'extra_clear'].map((k) => appsettings.read('/x', { readFileSync: () => '{}' })[k]), [false, false, true]);
         const set = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')).settings.filter((s) => /clear$/.test(s.key));
-        assert.deepStrictEqual(set.map((s) => [s.key, s.type, s.default]).sort(), [['blind_clear', 'bool', false], ['clear', 'bool', false], ['extra_clear', 'bool', true]]);
+        assert.deepStrictEqual(set.map((s) => [s.key, s.type, s.default]).sort(), [['blind_clear', 'bool', false], ['clear', 'bool', false], ['extra_clear', 'bool', true], ['tacho_clear', 'bool', true]]);
         const u = (r) => [r.uniforms.u_cl, r.uniforms.u_cr, r.uniforms.u_cm];
         const r = await rig({ blind: true, ghost: 'gray' });
         r.light(LEFT); assert.deepStrictEqual(u(r), [0, 0, 0]);
@@ -1340,12 +1358,129 @@ const OFF = 'BLINKEN_AUS';
         const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8')), names = comp.files.map((f) => f.path);
         fs.readdirSync(TOOL).filter((f) => /\.(js|json)$/.test(f) && f !== 'component.json').forEach((f) => assert.ok(names.includes(f), f + ' is not installed'));
         [1, 2, 3].forEach((n) => assert.deepStrictEqual(app.settings.find((s) => s.key === 'extra_' + n).options.map((o) => o[0]), extras.ITEMS));
-        ['layout.js', 'extras.js', 'fuel.js', 'config.js'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(TOOL, f), 'utf8'), f + ' is the same file in the program (its picture of the HUD)'));
+        ['layout.js', 'extras.js', 'fuel.js', 'config.js', 'tacho.js', 'tachodraw.js', 'gearfont.json'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(TOOL, f), 'utf8'), f + ' is the same file in the program (its picture of the HUD)'));
         assert.ok(!fs.existsSync(path.join(APP, '..', '..', 'kit', 'localization', 'credit.ru.json')), 'no line of a translator: the Russian text is our own (ru/app_words.py)');
         const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
         assert.strictEqual(store.find((c) => c.id === 'vr_hud_turn').requires['vr-hud-turn'], comp.version);
         assert.strictEqual(store.find((c) => c.id === 'vr-hud-turn').description, comp.description);
         assert.strictEqual(store.find((c) => c.id === 'vr_hud_turn').description, app.description);
+    });
+
+    const INFO = 'de.bmw.infrastructure.VehicleInformation', MDRIVE = 'de.bmw.infotainment.misc.MDrive';
+    const revs = (r, n) => r.handlers[CDS].statusEngineSpeed2({ actualValueRPMEngineCrankshaft: n * 4 });
+    const heat = (r, oil, coolant) => r.handlers[CDS].statusEngineTemperature({ temperatureEngineDrive: coolant + 48, temperatureEngineOilDrive: oil + 48 });
+    const lit = (p) => { let n = 0; for (let i = 0; i < p.px.length; i += 4) if (p.px[i] + p.px[i + 1] + p.px[i + 2] > 60) n++; return n; };
+
+    await test('тахометр выключен: ни слоёв, ни подписок', async () => {
+        const r = await rig({});
+        r.light(LEFT); r.advance(2000);
+        assert.deepStrictEqual([r.layers[-3].made, r.layers[-2].made], [0, 0]);
+        assert.ok(!r.handlers[CDS] && !r.handlers[INFO] && !r.handlers[MDRIVE]);
+        assert.ok(!r.log.some((l) => /tachometer/.test(l)));
+    });
+
+    await test('тахометр: все четыре шкалы растут с оборотами, шлются только изменения, без двигателя скрыт, выключен: слоя нет', async () => {
+        for (const look of require(path.join(TOOL, 'tacho.js')).LOOKS) {
+            const r = await rig({ tacho: true, tacho_look: look });
+            await null;
+            assert.strictEqual(r.layers[-3].made, 0, 'the engine is off');
+            revs(r, 800);
+            const p = r.layers[-3].pic, full = p.iw * p.ih * 4;
+            assert.deepStrictEqual([p.visible, p.sent, p.bytes], [1, 1, full], look);
+            r.advance(200);
+            const low = lit(p), n = p.sent, b = p.bytes;
+            r.advance(1000);
+            assert.strictEqual(p.sent, n, 'the same revs: nothing is sent');
+            revs(r, 5000); r.advance(60); revs(r, 5000); r.advance(60);
+            assert.ok(lit(p) !== low && p.sent > n && p.bytes - b < full * (p.sent - n), look + ' only the boxes that changed');
+            revs(r, 6900); r.advance(500);
+            const s = p.sent; r.advance(1000);
+            assert.ok(p.sent - s >= 8 && p.sent - s <= 12, look + ' flashes: ' + (p.sent - s));
+            revs(r, 0); r.advance(2000); assert.strictEqual(p.visible, 1, 'start-stop: not at once');
+            r.advance(1500); assert.strictEqual(p.visible, 0);
+            const e = p.sent; r.advance(5000); assert.strictEqual(p.sent, e);
+            revs(r, 900); assert.strictEqual(p.visible, 1);
+            r.reload({ tacho: false });
+            assert.deepStrictEqual([r.layers[-3].pic, r.layers[-3].dropped], [null, 1]);
+            assert.ok(!r.log.some((l) => /Error/.test(l)), r.log.join(' | '));
+        }
+    });
+
+    await test('тахометр: место, размер до 200 %, «скрывать, когда двигатель выключен», чужое на HUD', async () => {
+        const r = await rig({ tacho: true, tacho_stop: false });
+        const q = r.layers[-3];
+        r.svc.handle('reload');
+        assert.deepStrictEqual([q.made, q.pic.visible], [1, 1], 'also with the engine off');
+        revs(r, 2000);
+        const at = [q.pic.x, q.pic.y];
+        r.reload({ tacho_up: 100, tacho_shift: -100 });
+        assert.deepStrictEqual([q.pic.x - at[0], q.pic.y - at[1], q.made], [10, -20, 1], 'only moved');
+        r.reload({ tacho_scale: 200, tacho_digits: 200 });
+        assert.ok(q.made === 2 && q.dropped === 1 && q.pic.iw > 700 && q.pic.x >= 0 && q.pic.x + q.pic.iw <= 800 && q.pic.y >= 0 && q.pic.y + q.pic.ih <= 480);
+        r.client.target('hud', 'parked', 'x', '', false, false);
+        const n = q.pic.sent;
+        revs(r, 4000); r.advance(500);
+        assert.strictEqual(q.pic.sent, n, 'not seen: nothing is sent');
+        r.client.target('hud', 'active', '', '', false, false); r.advance(100);
+        assert.ok(q.pic.sent > n);
+    });
+
+    await test('тахометр «Только в Sport»: виден в Sport и Sport Individual, в остальных режимах нет; режим читается, только когда это выбрано', async () => {
+        const FES = 'de.bmw.infotainment.drivingexcitement.FES', drive = (r, v) => r.handlers[FES].statusFESVehicleDynamicSwitchHMI({ actualValueModeDrivingExperience: v });
+        const a = await rig({ tacho: true }); assert.ok(!a.handlers[FES]);
+        await a.reload({ tacho_when: 'sport' }); assert.ok(a.handlers[FES], 'chosen later');
+        const r = await rig({ tacho: true, tacho_when: 'sport' }), q = r.layers[-3], on = () => !!(q.pic && q.pic.visible);
+        revs(r, 2000); assert.strictEqual(on(), false, 'no mode yet');
+        for (const [v, want] of [[15, true], [18, false], [2, true], [10, false], [23, true], [255, true], ['ECO_PRO', false], ['SPORT_INDIVIDUAL', true], [null, true], [4, false]]) { drive(r, v); r.advance(100); assert.strictEqual(on(), want, String(v)); }
+        const n = q.pic.sent; revs(r, 3000); r.advance(500); assert.strictEqual(q.pic.sent, n, 'not in Sport: nothing is drawn');
+        r.svc.handle('show'); assert.strictEqual(on(), true, '«Показать на HUD»');
+    });
+
+    await test('масло и ОЖ у тахометра: норма скрыта, холодное и перегрев видны, столбиком и в ряд, пара гаснет со шкалой', async () => {
+        const r = await rig({ tacho: true });
+        const q = r.layers[-2];
+        await null; await null;
+        revs(r, 900); heat(r, 40, 65);
+        assert.ok(q.pic && q.pic.visible === 1);
+        const column = [q.pic.iw, q.pic.ih];
+        heat(r, 95, 90); assert.strictEqual(q.pic.visible, 0, 'normal');
+        heat(r, 135, 90); assert.strictEqual(q.pic.visible, 1, 'too hot');
+        r.reload({ temps_hide: false, temps_layout: 'row' });
+        assert.ok(q.pic.iw > column[0] && q.pic.visible === 1);
+        for (const temps_marks of ['words', 'icons', 'none']) for (const temps_scale of [40, 200]) r.reload({ temps_marks, temps_scale, temps_mark_scale: temps_scale });
+        r.reload({ temps_oil: false, temps_coolant: false });
+        assert.strictEqual(q.pic, null);
+        r.reload({ temps_oil: true }); assert.ok(q.pic.visible);
+        r.reload({ tacho: false }); assert.strictEqual(q.pic, null);
+        assert.ok(!r.log.some((l) => /Error/.test(l)), r.log.join(' | '));
+    });
+
+    await test('тахометр: пределы, холодный мотор, момент переключения', () => {
+        const T = require(path.join(TOOL, 'tacho.js')), { shiftCue } = require(path.join(TOOL, 'tachorun.js'));
+        assert.deepStrictEqual(T.limits({}, null, null), { redline: 7000, max: 8000, shift: 6700, cold: false });
+        assert.deepStrictEqual(T.limits({}, 'diesel', null), { redline: 5000, max: 6000, shift: 4700, cold: false });
+        assert.deepStrictEqual(T.limits({ tacho_engine: 'petrol', tacho_max: 7000, tacho_red: 6500, tacho_shift_at: 6000 }, 'diesel', 90), { redline: 6500, max: 7000, shift: 6000, cold: false });
+        assert.strictEqual(T.limits({}, null, 20).shift, 4500); assert.strictEqual(T.limits({}, null, 55).shift, 5600); assert.strictEqual(T.limits({ tacho_cold: false }, null, 20).shift, 6700);
+        const st = {};
+        assert.strictEqual(shiftCue(st, 3000, 3000, 0, 6700, 7000, 3).shift, false);
+        assert.strictEqual(shiftCue(st, 6800, 6800, 5000, 6700, 7000, 3).shift, true);
+        assert.strictEqual(shiftCue(st, 6700, 6700, 5100, 6700, 7000, 4).shift, false, 'the next gear');
+    });
+
+    await test('мощность батареи: только чтение, единицы, машина без неё не спрашивается снова и снова', async () => {
+        const { createPower } = require(path.join(TOOL, 'tachorun.js'));
+        const run = async (read) => {
+            let now = 0, next = null, asked = 0;
+            const p = createPower({ now: () => now, log() {}, setTimeout: (fn, ms) => { next = { fn, at: now + ms }; return next; }, read: (e, did, ms) => { asked++; return Promise.resolve(read(e, did, ms)); } }, () => true);
+            p.check();
+            while (next && next.at < 60000) { const t = next; next = null; now = Math.max(now, t.at); t.fn(); await null; await null; await null; }
+            return { v: p.value(), asked };
+        };
+        const amps = (a) => { const b = Buffer.alloc(4); b.writeInt32BE(a * 100, 0); return { data: b }; }, volts = (did) => (did === 0xDD68 ? { data: Buffer.from([0x8C, 0xA0]) } : { nrc: 0x31 });
+        let r = await run((e, did) => { assert.strictEqual(e, 7); return did === 0xDD69 ? amps(-100) : volts(did); });
+        assert.ok(Math.abs(r.v - 36) < 0.1, String(r.v));
+        r = await run((e, did) => (did === 0xDD69 ? amps(50) : volts(did))); assert.ok(r.v < 0, 'charging');
+        r = await run(() => ({ nrc: 0x31 })); assert.strictEqual(r.v, undefined); assert.ok(r.asked < 30, String(r.asked));
     });
 
     console.log(passed + ' passed' + (process.exitCode ? ', FAILED' : ''));

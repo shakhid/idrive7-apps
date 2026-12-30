@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel", "Blind spot" and "Extra". All the settings of a
+ * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel", "Blind spot", "Tachometer" (pagetacho.js) and "Extra". All the settings of a
  * page are on it at once; one that does nothing now (a gauge's length with the fuel level off) is pale.
  */
 const D = require('./draw');
@@ -12,9 +12,9 @@ const { tr } = require('./request');
 const C = D.C, PX = 676, PW = 900, CW = 410, FW = 200, C1 = PX + 18, C2 = PX + PW - 18 - CW;
 
 /* the same on every tab: the whole HUD with everything in its place, a turn to the left, a car in both blind spots */
-function picture(cv, p) {
+function picture(cv, p, o) {
     D.panel(cv, 24, 44, 640, 468, tr('On the HUD', 'Вид на HUD'));
-    hud.draw(cv, { x: 36, y: 100, w: 616, h: 338 }, p.app(), { left: true, right: false, marks: true });
+    hud.draw(cv, { x: 36, y: 100, w: 616, h: 338 }, p.app(), Object.assign({ left: true, right: false, marks: true }, o));
     D.pill(cv, 36, 448, 616, 54, p.menu.showText(), p.menu.isShown() || p.on('show'));
     cv.target(36, 448, 616, 54, () => p.menu.toggle(), 'show', 27);
 }
@@ -186,4 +186,6 @@ function extra(cv, p) {
         { extra_room: tr('Distance', 'Расстояние'), extra_brightness: plain ? p.label('extra_brightness') : tr('Value brightness', 'Яркость значений'), extra_mark_scale: words ? tr('Size of words', 'Размер подписей') : tr('Size of icons', 'Размер значков') });
 }
 
-module.exports = { extra, arrows, middle, fuel, blind };
+const tacho = require('./pagetacho')({ picture, corner, pale, tile, column, PX, PW, C1, C2 });
+
+module.exports = { extra, arrows, middle, fuel, blind, tacho };

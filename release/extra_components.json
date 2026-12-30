@@ -173,7 +173,7 @@
       "path": "third_party/asloocod-mgu-apps/apps/vr_hud_turn",
       "title": "HUD Signals",
       "requires": {
-        "vr-hud-turn": "0.4.8",
+        "vr-hud-turn": "0.4.9",
         "idrive7-renderd": "2.1.7",
         "mgu-inputgate": "1.0.0"
       },
@@ -186,7 +186,7 @@
         ],
         "output": "third_party/asloocod-mgu-apps/dist/{id}@{version}.tgz"
       },
-      "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows the blind spot, frost and Auto Hold."
+      "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows revs, the blind spot, frost and Auto Hold."
     },
     {
       "id": "auto_drive_mode_basic",

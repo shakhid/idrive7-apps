@@ -15,7 +15,7 @@ const S = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hud_pages_')));
 const copy = (from, to) => { fs.mkdirSync(to); fs.readdirSync(from).forEach((f) => { const a = path.join(from, f), b = path.join(to, f); if (fs.statSync(a).isDirectory()) copy(a, b); else fs.copyFileSync(a, b); }); };
 const drop = (dir) => { fs.readdirSync(dir).forEach((f) => { const a = path.join(dir, f); if (fs.statSync(a).isDirectory()) drop(a); else fs.unlinkSync(a); }); fs.rmdirSync(dir); };
 process.on('exit', () => drop(S));
-fs.readdirSync(APP).filter((f) => /\.js$/.test(f)).forEach((f) => fs.copyFileSync(path.join(APP, f), path.join(S, f)));
+fs.readdirSync(APP).filter((f) => /\.js$|^gearfont/.test(f)).forEach((f) => fs.copyFileSync(path.join(APP, f), path.join(S, f)));
 copy(path.join(BASE, 'kit', 'runtime'), path.join(S, 'kit'));
 
 let passed = 0;
@@ -32,7 +32,7 @@ const { wireMenu } = require(path.join(S, 'menu'));
 const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
 const PAGE_FILES = eval(/const PAGE_FILES = (\[[^\]]*\])/.exec(main)[1]).map((f) => path.join(S, f + '.js'));
 
-const TABS = ['arrows', 'middle', 'fuel', 'blind', 'extra', 'settings'];
+const TABS = ['arrows', 'middle', 'fuel', 'blind', 'tacho', 'extra', 'settings'];
 function make(over, replies) {
     const r = { cfg: {}, warns: [], frames: 0, modes: [], ls: [], opened: [], sent: [], clicks: {}, gcs: 0 };
     spec.settings.forEach((s) => { r.cfg[s.key] = s.default; });
@@ -65,14 +65,15 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         const items = require(path.join(APP, 'extras')).ITEMS;
         const choices = [{}, { fuel: true, bottom: 'petrol' }, { blind: false, ghost: 'off' }, { top: 'off', bottom: 'off', fuel: true, fuel_look: 'bare' }, { blind_place: 'free', blind_look: 'bar', text_color: 'arrows', color: 'violet' },
             { top: 'range', bottom: 'electric', layout: 'one', top_scale: 160, bottom_scale: 160, up: -120, shift: 250, fuel: true, fuel_look: 'cluster', fuel_long: 200, fuel_thick: 200 }]
+            .concat([{ tacho: true }, { tacho: true, tacho_look: 'arc', temps_layout: 'row', temps_marks: 'icons', tacho_scale: 200 }, { tacho: true, tacho_look: 'dial', temps_marks: 'none', temps_hide: false, temps_up: -200 }, { tacho: true, tacho_look: 'wings', temps_oil: false, temps_coolant: false, tacho_scale: 40, tacho_lights: false, tacho_up: -200 }])
             .concat(items.map((id, i) => ({ extra_1: id, extra_2: items[(i + 1) % items.length], extra_3: items[(i + 2) % items.length], extra_4: items[(i + 3) % items.length], extra_layout: i % 2 ? 'row' : 'column', extra_scale: 50 + i * 10, extra_color: i % 3 ? 'arrows' : 'gray', fuel_look: i % 2 ? 'bare' : 'scale' })))
             .concat(spec.settings.find((s) => s.key === 'text_level').options.map((o) => ({ text_level: o[0], bottom: 'average', fuel: true, fuel_look: 'pointer', color: 'white' })));
         for (const l of ['en', 'ru']) {
             lang = l;
             for (const c of choices) {
                 const r = make(c); r.screen.show();
-                TABS.forEach((tab) => (tab === 'settings' ? ['arrows', 'rows', 'text', 'fuel', 'blind', 'extra', 'log', 'about'] : [null]).forEach((section) => {
-                    r.screen.state.section = section; r.go(tab);
+                TABS.forEach((tab) => (tab === 'settings' ? ['arrows', 'rows', 'text', 'fuel', 'blind', 'tacho', 'tacho_engine', 'temps', 'extra', 'extra_look', 'log', 'about'] : tab === 'tacho' ? [0, 1, 2, 3] : [null]).forEach((section) => {
+                    r.screen.state.section = section; r.screen.state.tacho = section; r.go(tab);
                     const what = l + ' ' + tab + ' ' + section + ' ' + JSON.stringify(c);
                     assert.strictEqual(new Set(r.keys).size, r.keys.length, 'one key, one field ' + what);
                     r.targets.forEach((t, i) => {
@@ -91,9 +92,10 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         const { SECTIONS } = require(path.join(S, 'pagesettings'));
         assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').sort(), spec.settings.filter((s) => !s.hidden && s.key !== 'lang').map((s) => s.key).sort());
         const on = new Set();
-        [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'bare' }, { blind_place: 'free' }, { extra_marks: 'words' }].forEach((c) => {
+        [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'bare' }, { blind_place: 'free' }, { extra_marks: 'words' }, { tacho: true }].forEach((c) => {
             const r = make(c); r.screen.show();
             ['arrows', 'middle', 'fuel', 'blind', 'extra'].forEach((tab) => r.go(tab).forEach((k) => on.add(k)));
+            [0, 1, 2, 3].forEach((i) => { r.go('tacho'); r.press('part:' + i); r.go('tacho').forEach((k) => on.add(k)); });
             r.screen.hide();
         });
         const has = Array.from(on);
@@ -102,7 +104,9 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
 
     await test('the picture follows a change at once: colour, place, size, look', async () => {
         const r = make({ bottom: 'petrol', fuel: true }); r.screen.show(); r.go('arrows');
-        for (const [k, v] of [['color', 'orange'], ['up', 60], ['shift', 100], ['scale', 160], ['ghost_brightness', 100], ['fuel_look', 'blocks'], ['text_level', 'under'], ['top_scale', 150], ['extra_2', 'cabin'], ['extra_4', 'cabin'], ['extra_3', 'hold'], ['extra_1', 'soc'], ['extra_layout', 'column'], ['extra_up', 60], ['extra_color', 'blue']]) {
+        for (const [k, v] of [['color', 'orange'], ['up', 60], ['shift', 100], ['scale', 160], ['ghost_brightness', 100], ['fuel_look', 'blocks'], ['text_level', 'under'], ['top_scale', 150], ['extra_2', 'cabin'], ['extra_4', 'cabin'], ['extra_3', 'hold'], ['extra_1', 'soc'], ['extra_layout', 'column'], ['extra_up', 60], ['extra_color', 'blue'],
+            ['tacho', true], ['tacho_look', 'arc'], ['tacho_look', 'ramp'], ['tacho_up', 100], ['tacho_shift', -60], ['tacho_scale', 90], ['tacho_digits', 200], ['tacho_brightness', 60], ['tacho_max', 7000], ['tacho_red', 6000], ['tacho_engine', 'diesel'], ['tacho_cold', false], ['tacho_light_look', 'race'], ['tacho_shift_at', 4000], ['tacho_mode', false], ['tacho_gear', false], ['tacho_peak', false], ['tacho_power', false], ['tacho_lights', false],
+            ['temps_coolant', false], ['temps_hide', false], ['temps_coolant', true], ['temps_layout', 'row'], ['temps_up', 4], ['temps_shift', 8], ['temps_marks', 'icons'], ['temps_scale', 120], ['temps_mark_scale', 130], ['temps_brightness', 70], ['temps_mark_brightness', 90], ['temps_oil', false]]) {
             const was = r.words(), n = r.frames;
             r.cfg[k] = v; r.ls.forEach((f) => f(k, v));
             await wait(15);
@@ -115,7 +119,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         const r = make({ bottom: 'petrol', fuel: true, up: 100, shift: 170 }); r.screen.show(); r.go('arrows');
         const hud = require(path.join(S, 'hudview')), draw = hud.draw, seen = [];
         hud.draw = (cv, b, app, o) => { seen.push(JSON.stringify([b, app, o])); return draw(cv, b, app, o); };
-        TABS.forEach((t) => r.go(t));
+        TABS.filter((t) => t !== 'tacho').forEach((t) => r.go(t));        // there the close-up is of the scale
         hud.draw = draw;
         assert.ok(seen.length >= 5); seen.forEach((x) => assert.strictEqual(x, seen[0]));
         assert.deepStrictEqual(r.warns, []); r.screen.hide();

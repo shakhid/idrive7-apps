@@ -1,7 +1,7 @@
 {
   "id": "vr-hud-turn",
   "kind": "tool",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "title": "HUD Signals, service",
   "description": "Needed for HUD Signals: draws on the head-up display and only reads the car.",
   "mguHmi": [
@@ -74,6 +74,11 @@
       "mode": "0644"
     },
     {
+      "path": "gearfont.json",
+      "from": "gearfont.json",
+      "mode": "0644"
+    },
+    {
       "path": "glyphs.json",
       "from": "glyphs.json",
       "mode": "0644"
@@ -124,8 +129,33 @@
       "mode": "0644"
     },
     {
+      "path": "tacho.js",
+      "from": "tacho.js",
+      "mode": "0644"
+    },
+    {
+      "path": "tachocanvas.js",
+      "from": "tachocanvas.js",
+      "mode": "0644"
+    },
+    {
+      "path": "tachodraw.js",
+      "from": "tachodraw.js",
+      "mode": "0644"
+    },
+    {
+      "path": "tachorun.js",
+      "from": "tachorun.js",
+      "mode": "0644"
+    },
+    {
       "path": "LICENSE.idrive7-apps",
       "from": "LICENSE.idrive7-apps",
+      "mode": "0644"
+    },
+    {
+      "path": "OFL-Barlow.txt",
+      "from": "OFL-Barlow.txt",
       "mode": "0644"
     }
   ],

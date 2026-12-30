@@ -26,3 +26,7 @@ MGU App Kit от cauliflowermossgrape и переводчика).
 Середина (приложение 0.2.0, сервис 0.3.0): между стрелками время, температура снаружи, снежинка и знак Auto Hold отдельным слоем; чтение температуры и Auto Hold по образцу Redline (cauliflowermossgrape, `hud-signals.js`). Глифы `glyphs.json` взяты из шрифтов kit (Ubuntu).
 
 Русский текст программы (с 0.3.1) целиком из `ru/app_words.py`, перевёл shakhid. Русский словарь kit (`kit/runtime/locales/ru.*`, перевод: Иван, GitHub Fieldistor) в пакет больше не входит, поэтому строки о его переводе на экране нет.
+
+Тахометр (приложение 0.3.8, сервис 0.4.9): `tachodraw.js`, `tachocanvas.js`, части `tachorun.js` взяты из Redline (`apps/redline/hud-m.js`, `hud-draw.js`, `hud.js`, `electrical.js`)
+и kit (`canvas.js`), автор cauliflowermossgrape, MIT, `tools/vr-hud-turn/LICENSE.idrive7-apps`. `gearfont.json`: шрифт Barlow, SIL OFL 1.1, `tools/vr-hud-turn/OFL-Barlow.txt`.
+`kit/tools/build.py` кладёт в программу и `gearfont.json`.

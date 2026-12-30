@@ -16,18 +16,20 @@ const APPMGMT = '/usr/lib/oap-mainapp/src/AppManagement/AppManagement.js';
  * driving mode, Vehicle2 for the speed (as vr-start-sound); KombiIF, EnvironmentalInformation and
  * VehicleStabilizationManagement for the middle between the arrows (cardata.js); LateralCollisionAvoidance and
  * InternalTasu, the head unit's diagnostic transport, for the blind spot (blindspot.js, diagread.js); Climate2, Efficiencytainment2 and CDS
- * for the extra items (cardata.js EXTRA) */
+ * for the extra items (cardata.js EXTRA); CDS, VehicleInformation, MDrive and Vehicle2 for the rev scale (tachorun.js) */
 const MANIFEST = {
     proxies: {
         'de.bmw.body.Light': { attributes: { StatusFunctionsIndicators: 's', StatusFunctionsIndicators2: 's' }, instances: '1' },
         'de.bmw.infotainment.drivingexcitement.FES': { attributes: { statusFESVehicleDynamicSwitchHMI: 'rs' }, instances: '1' },
-        'de.bmw.infotainment.vehicle.Vehicle2': { attributes: { statusCarSpeed2: 'rs' }, instances: '1' },
+        'de.bmw.infotainment.vehicle.Vehicle2': { attributes: { statusCarSpeed2: 'rs', statusVehiclePartType: 'rs' }, instances: '1' },
         'de.bmw.infotainment.KombiIF': { attributes: { statusShowTimeDate: 'rs', statusRangeTankStatus: 'rs', displayRangeElectricVehicle: 'rs', statusBordcomputerAverage: 'rs' }, instances: '1' },
         'de.bmw.infrastructure.EnvironmentalInformation': { attributes: { ExteriorTemperature: 's' }, instances: '1' },
         'de.bmw.chassis.VehicleStabilizationManagement': { attributes: { StandStillFunction: 's' }, instances: '1' },
         'de.bmw.infotainment.climate.Climate2': { attributes: { statusTemperatureInside: 'rs' }, instances: '1' },
         'de.bmw.infotainment.drivingexcitement.Efficiencytainment2': { attributes: { statusChargeOfBatteryHybrid: 'rs' }, instances: '1' },
-        'de.bmw.infotainment.vehicle.CDS': { attributes: { statusBattery2: 'rs', statusEngineTemperature: 'rs' }, instances: '1' },
+        'de.bmw.infotainment.vehicle.CDS': { attributes: { statusBattery2: 'rs', statusEngineTemperature: 'rs', statusEngineSpeed2: 'rs' }, instances: '1' },
+        'de.bmw.infrastructure.VehicleInformation': { attributes: { statusGearboxDrive: 's', DataPowerTrain2: 's' }, instances: '1' },
+        'de.bmw.infotainment.misc.MDrive': { attributes: { dataDisplayGearbox: 's' }, instances: '1' },
         'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance': { attributes: { lateralCollisionAvoidanceQualifiers: 's' },
             broadcasts: ['requestWarningSteeringWheelExteriorMirror'], instances: '1' },
         'com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu': { methods: ['sendTasuRequest'], broadcasts: ['sendTasuResponse'],
