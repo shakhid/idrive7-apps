@@ -3,8 +3,8 @@
  * hand.js - fingers on the car's display, for the Sensor page of NAV Probe (since 0.5.6). Each finger is sent the way the display
  * itself sends it: a touch PDU to the HMI's port 30567 on this unit. Two uses:
  *   - Scroll: a finger that moves on the knob becomes a finger dragged over the screen (BMW's menus, CarPlay's lists, its map);
- *   - Start test (0.5.7): made-up gestures one after another (AUTO), each with its number over the screen, on CarPlay's map,
- *     CarPlay's music and BMW's list of apps, which the test opens itself: the person only watches.
+ *   - Start test (0.5.9): presses of the map's own + and - in CarPlay, each with its number over the screen, then the same by two
+ *     fingers moved apart or together on the knob: CarPlay in this car hands the iPhone one finger, so a pinch cannot zoom.
  *
  * The PDU's fields are from Vizualyse's notes (idrive-apps tools/mgu-emu: 12 words of 8 bytes, the HMI reads the second half
  * of each; 6 bytes a finger, so the second one lies across two words), IterioDev's and the kit's renderd/src/touch.c.
@@ -14,7 +14,7 @@
 const dgram = require('dgram');
 const PORT = 30567, W = 1920, H = 720, SIZE = 96;
 const DOWN = 1, MOVE = 2, UP = 3, FRAME_MS = 20, KEEP_MS = 60, START = 14, GAIN = 1.8;
-const MARGIN = 30, AWAY = 170, C = { x: 1150, y: 360 };       // AWAY: a drag starts on the side it comes from, C: the map, right of its panel
+const MARGIN = 30, AWAY = 170;       // AWAY: a drag starts on the side it comes from
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** One frame of the display. fingers = [{ x, y, ev, id }] in screen px, [] = none. 16 bytes of header, 96 of payload. */
@@ -70,27 +70,26 @@ function label(make, frame, log) {
     };
 }
 
-/* The gestures: the fingers down at ms after the start, places from the gesture's centre, null = over. */
-const tapAt = (ms, t0) => (ms >= t0 && ms < t0 + 80 ? [[0, 0]] : []);
-const twice = (ms) => (ms >= 280 ? null : ms < 80 ? tapAt(ms, 0) : tapAt(ms, 180));
-const tapDrag = (dir) => (ms) => (ms >= 1080 ? null : ms < 80 ? [[0, 0]] : ms < 180 ? [] : [[0, dir * 180 * clamp((ms - 280) / 600, 0, 1)]]);
-const pinch = (a, b) => (ms) => { if (ms >= 900) return null; const r = a + (b - a) * clamp((ms - 100) / 600, 0, 1); return [[-r, 0], [r, 0]]; };
-/** a finger drawn along dx, dy (px, its whole way) in half a second */
-const drag = (dx, dy) => (ms) => { if (ms >= 720) return null; const u = clamp((ms - 60) / 500, 0, 1) - 0.5; return [[dx * u, dy * u]]; };
-const MAP = C, LIST = { x: 960, y: 380 }, MENU = { x: 700, y: 380 };
+/** one press: a finger down at the centre for 80 ms; null = over */
+const tap = (ms) => (ms >= 120 ? null : ms < 80 ? [[0, 0]] : []);
 /**
- * Start test's steps, in this order. go: a screen to open (main.js), then settle ms once it is in front; the others: a
- * gesture around c, only while where is in front (elsewhere it might press something). On BMW's screens nothing but drags.
+ * Where the maps have their buttons, screen px, measured on the owner's photos of 2026-12-30. PAN (four arrows) is Waze's, on its
+ * normal screen; it opens the mode with + / - / Done, which has them within 12 px of the same places in Waze, Google Maps
+ * and Apple Maps, and stays until Done is pressed.
+ */
+const PAN = { x: 302, y: 52 }, PLUS = { x: 1864, y: 560 }, MINUS = { x: 1864, y: 664 }, DONE = { x: 1812, y: 56 };
+/**
+ * Start test's steps, in this order (0.5.9; 0.5.8's found that drags scroll CarPlay and BMW, and no gesture zooms). go: a screen
+ * to open (main.js), then settle ms once it is in front; at: a press at c, only while where is in front; live: ms in which the
+ * person's own two fingers on the knob press + and - (pad.js).
  */
 const AUTO = [
     { go: 'map', where: 'carplay', settle: 6000 },
-    { name: 'map left', where: 'carplay', c: MAP, at: drag(-400, 0) }, { name: 'map right', where: 'carplay', c: MAP, at: drag(400, 0) },
-    { name: 'double tap', where: 'carplay', c: MAP, at: twice }, { name: 'tap, drag down', where: 'carplay', c: MAP, at: tapDrag(1) }, { name: 'tap, drag up', where: 'carplay', c: MAP, at: tapDrag(-1) },
-    { name: 'two apart', where: 'carplay', c: MAP, at: pinch(60, 240) }, { name: 'two together', where: 'carplay', c: MAP, at: pinch(240, 60) },
-    { go: 'music', where: 'carplay', settle: 6000 },
-    { name: 'list up', where: 'carplay', c: LIST, at: drag(0, -340) }, { name: 'list down', where: 'carplay', c: LIST, at: drag(0, 340) },
-    { go: 'menu', where: 'bmw', settle: 3000 },
-    { name: 'menu up', where: 'bmw', c: MENU, at: drag(0, -340) }, { name: 'menu down', where: 'bmw', c: MENU, at: drag(0, 340) },
+    { name: 'arrows', where: 'carplay', c: PAN, at: tap },
+    { name: 'plus', where: 'carplay', c: PLUS, at: tap }, { name: 'plus', where: 'carplay', c: PLUS, at: tap },
+    { name: 'minus', where: 'carplay', c: MINUS, at: tap }, { name: 'minus', where: 'carplay', c: MINUS, at: tap },
+    { live: 90000, where: 'carplay' },
+    { name: 'done', where: 'carplay', c: DONE, at: tap },
 ];
 const STEPS = AUTO.filter((x) => x.at).length;
 
@@ -129,7 +128,7 @@ function createHand(o) {
             put([[clamp(f.from[0] + dx * GAIN, MARGIN, W - MARGIN), clamp(f.from[1] + dy * GAIN, MARGIN, H - MARGIN)]]);
             return began;
         },
-        lift() { f = null; if (on) put([]); },
+        lift() { const dragged = f && f.from; f = null; if (on && dragged) put([]); },
         /** the display repeats a finger that rests */
         tick() { if (on && f && held[0] && o.now() - sentAt >= KEEP_MS) put([held[0]]); },
         /** one made-up gesture; at(ms) counts frames, so a late timer makes it slower but never loses a lift */
@@ -147,4 +146,4 @@ function createHand(o) {
     };
 }
 
-module.exports = { createHand, label, stepFrame, sender, pdu, listening, AUTO, STEPS, SIZE, PORT };
+module.exports = { createHand, tap, PLUS, MINUS, label, stepFrame, sender, pdu, listening, AUTO, STEPS, SIZE, PORT };

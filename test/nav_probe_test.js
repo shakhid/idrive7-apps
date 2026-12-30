@@ -85,7 +85,7 @@ assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join(
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.5.8');
+assert.strictEqual(spec.version, '0.5.9');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], f === 'ccsControlTouchCCU' ? 'w' : /VehicleInformation$/.test(k) ? 's' : 'rs', k + '.' + f)));
@@ -174,7 +174,7 @@ async function padTest() {
     assert.deepStrictEqual([thin([1, 2, 3, 4, 5], 3), thin([1], 3)], [[1, 3, 5], [1]]);
     let now = 0, place = 'own', parked = true, setFails = false, goes = true;
     const set = [], went = [], log = [], flags = [], timers = [], sent = [], dots = [];
-    const { createHand, pdu, listening, AUTO, STEPS } = require(path.join(APP_SRC, 'hand'));
+    const { createHand, pdu, listening, STEPS } = require(path.join(APP_SRC, 'hand'));
     // what the HMI reads: the second half of each 8 bytes, 6 bytes a finger
     const read = (b) => { const d = Buffer.concat(Array.from({ length: 12 }, (_, w) => b.slice(20 + 8 * w, 24 + 8 * w))); return Array.from({ length: d[17] & 31 }, (_, i) => [d[23 + 6 * i] >> 4, d.readUInt16BE(18 + 6 * i), d.readUInt16BE(20 + 6 * i), d[23 + 6 * i] & 15]); };
     const hand = createHand({ now: () => now, setTimeout: (fn) => { timers.push(fn); }, log: (l) => log.push(l), send: (b) => sent.push(read(b)) });
@@ -224,24 +224,35 @@ async function padTest() {
     assert.strictEqual(p.testing(), null);
     // a second press leaves a test alone, Clear stops it
     parked = true; place = 'bmw'; p.startScroll(); p.startScroll(); p.startAuto(); assert.strictEqual(p.testing(), 'scroll'); p.clear(); assert.strictEqual(p.testing(), null);
-    // Start test: opens the screens itself, 11 numbered gestures, every finger comes up, nothing but drags on BMW's screens
-    AUTO.filter((z) => z.at).forEach((z) => { let ms = 0, n = 0; while (z.at(ms) && ms < 5000) { n = Math.max(n, z.at(ms).length); ms += 20; } assert(ms < 1500 && n === (/^two/.test(z.name) ? 2 : 1), z.name); assert(z.where === 'carplay' || /^menu (up|down)$/.test(z.name)); });
-    assert.strictEqual(STEPS, 11);
-    const auto = async (from) => { sent.length = dots.length = went.length = 0; now = from; place = 'own'; p.startAuto(); for (; p.testing() && now < from + 200000; now += 50) { p.tick(); await new Promise((r2) => setImmediate(r2)); timers.splice(0).forEach((f) => f()); } await settle(); return now - from; };
-    parked = false; p.startAuto(); assert.strictEqual(p.testing(), null, 'only in P'); parked = true;
-    const took = await auto(5e5);
-    assert(took > 55000 && took < 90000, 'about a minute: ' + took);
-    assert.deepStrictEqual(went, ['map', 'music', 'menu', 'own']);
-    assert.deepStrictEqual(dots.filter((x) => x !== 'hide'), Array.from({ length: 11 }, (_, i) => String(i + 1))); assert.strictEqual(dots[dots.length - 1], 'hide');
+    // Start test: opens the map, presses its buttons with a number each, then 90 s for two fingers on the knob
+    assert.strictEqual(STEPS, 6);
+    let during = null;
+    const auto = async (from) => { sent.length = dots.length = went.length = 0; now = from; place = 'own'; p.startAuto(); for (; p.testing() && now < from + 200000; now += 50) { p.tick(); if (during) during(now - from); await new Promise((r2) => setImmediate(r2)); timers.splice(0).forEach((f) => f()); } await settle(); return now - from; };
+    const downs = () => sent.filter((x) => x.length && x[0][0] === 1).map((x) => x[0].slice(1, 3).join());
     const ev = (k) => sent.reduce((a1, x) => a1 + x.filter((f) => f[0] === k).length, 0);
-    assert.deepStrictEqual([ev(1), ev(3)], [16, 16], 'six drags, three times two taps, twice two fingers: down as often as up');
-    const wide = sent.filter((x) => x.length === 2).map((x) => x[1][1] - x[0][1]);
-    assert.deepStrictEqual([wide[0], Math.max(...wide), wide[wide.length - 1]], [120, 480, 120], 'apart, then together');
-    assert.strictEqual(p.page('ru').rows[4].text, 'показано 11 из 11, какие номера сработали?');
-    // nothing opens: every step is left out, no finger goes down
-    goes = false; await auto(7e5); assert.strictEqual(sent.length, 0); assert(/PAD not opened: map/.test(log.join('\n')) && /step 1 map left skipped/.test(log.join('\n'))); goes = true;
+    const PLUS = '1864,560', MINUS = '1864,664';
+    parked = false; p.startAuto(); assert.strictEqual(p.testing(), null, 'only in P'); parked = true;
+    await settle(); set.length = 0; const took = await auto(5e5);
+    assert(took > 115000 && took < 130000, 'about two minutes: ' + took);
+    assert.deepStrictEqual(went, ['map', 'own']);
+    assert.deepStrictEqual(downs(), ['302,52', PLUS, PLUS, MINUS, MINUS, '1812,56'], 'arrows, + + - -, Done'); assert.strictEqual(ev(3), 6, 'every finger comes up');
+    assert.deepStrictEqual(dots.filter((x) => x !== 'hide').filter((x, k, a1) => k < 5 || k === a1.length - 1), ['1', '2', '3', '4', '5', '6']); assert(dots.includes('90') && dots[dots.length - 1] === 'hide');
+    assert.deepStrictEqual(set, [true, false], 'touch mode only for the 90 s');
+    assert.strictEqual(p.page('ru').rows[4].text, 'показано 6 из 6,  +0  –0');
+    // the person's two fingers: 130 apart is two +, together again two -; one finger drags the map; elsewhere nothing
+    const pads = { 50000: [200, 0], 50050: [260, 0], 50100: [330, 0], 53000: [0], 54000: [330, 0], 54050: [200, 0], 57000: [0], 58000: [100], 58050: [200], 58100: [300], 58150: [0] };
+    during = (ms) => { const v = pads[ms]; if (v) p.feed(v.length > 1 ? at(100, 100, 3, { touchCcoordinatesX2FrontSide: 100 + v[0], touchCoordinatesY2FrontSide: 100 }) : at(v[0], v[0] ? 100 : 0)); else if ((ms > 50100 && ms < 53000) || (ms > 54050 && ms < 57000)) p.feed(at(100, 100, 3, { touchCcoordinatesX2FrontSide: ms < 53000 ? 430 : 300, touchCoordinatesY2FrontSide: 100 })); };
+    await auto(6e5);
+    assert.deepStrictEqual(downs(), ['302,52', PLUS, PLUS, MINUS, MINUS, PLUS, PLUS, MINUS, MINUS, '620,360', '1812,56'], downs().join(' '));
+    assert.deepStrictEqual([ev(1), ev(3)], [11, 11]); assert(dots.includes('+') && dots.includes('–'));
+    assert(/PAD pinch carplay 200 > 330 \(200\.\.330\), presses 2/.test(log.join('\n')) && /two .*\| second: 300,100/.test(log.join('\n')), log.slice(-20).join('\n'));
+    assert.strictEqual(p.page('en').rows[4].text, 'shown 6 of 6,  +2  –2');
+    during = (ms) => { place = ms > 40000 ? 'bmw' : place; if (ms > 50000 && ms < 52000) p.feed(at(100, 100, 3, { touchCcoordinatesX2FrontSide: 150 + (ms - 50000) / 10, touchCoordinatesY2FrontSide: 100 })); };
+    await auto(8e5); assert.deepStrictEqual(downs().slice(1), [PLUS, PLUS, MINUS, MINUS], 'nothing pressed outside CarPlay'); during = null;
+    // the map does not open: every step is left out, no finger goes down
+    goes = false; await auto(11e5); assert.strictEqual(sent.length, 0); assert(/PAD not opened: map/.test(log.join('\n')) && /step 1 arrows skipped/.test(log.join('\n'))); goes = true;
     // leaving P in the middle of a gesture: the finger comes up
-    sent.length = 0; now = 9e5; place = 'own'; p.startAuto(); for (; !sent.length; now += 50) { p.tick(); await new Promise((r2) => setImmediate(r2)); }
+    sent.length = 0; now = 14e5; place = 'own'; p.startAuto(); for (; !sent.length; now += 50) { p.tick(); await new Promise((r2) => setImmediate(r2)); }
     parked = false; p.tick(); await settle(); assert.deepStrictEqual(sent.slice(-2).map((x) => x.map((f) => f[0])), [[3], []]); assert.strictEqual(p.testing(), null); assert.strictEqual(p.page('en').head, 'Only in P');
     parked = true; p.show(false); await settle();
     assert(listening('  sl  local\n  12: 00000000:7767 00000000:0000 07') && !listening('  12: 00000000:7768 00000000:0000 07'));
@@ -298,7 +309,7 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.5\.8 /.test(bg.events()[0]));
+    assert(/^==== start 0\.5\.9 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');

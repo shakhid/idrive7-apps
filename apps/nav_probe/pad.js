@@ -3,8 +3,8 @@
  * pad.js - the Sensor page of NAV Probe: the touchpad on top of the iDrive knob. The car (2026-12-30, 0.5.6): the finger's
  * places arrive on this page and over CarPlay, and BMW leaves touch mode alone; sendTouchEvent moved nothing (removed).
  * Left to find out:
- *   1. does the HMI take a finger from us, on CarPlay's map and lists and in BMW's menus, and what zooms the map
- *      (startAuto(), only in P: opens the screens itself and plays hand.js's AUTO, numbered; the person only watches);
+ *   1. can two fingers on the knob zoom CarPlay's map by presses of its own + and - (startAuto(), only in P: opens the map and
+ *      the mode with the buttons, presses each twice, numbered, then 90 s for the person's fingers: hand.js's AUTO);
  *   2. the same with the finger on the knob (startScroll(), only in P, 90 s);
  *   3. why the owner saw no trace on this page: o.view() is logged after a stroke here.
  * A second press never stops a test (in 0.5.6 it did, and nothing was tested): leaving P, Clear or the time does.
@@ -17,16 +17,18 @@
  * Touch mode is on only while the page shows or a test runs, asked for at most MAX_ASKS times a turn (never a fight with
  * BMW), and off after; o.flag remembers it, so that a start after a crash turns it off.
  */
-const { AUTO, STEPS } = require('./hand');
+const { AUTO, STEPS, tap, PLUS, MINUS } = require('./hand');
 const MODE = 3, MAX_ASKS = 5, ASK_AGAIN_MS = 1500, QUIET_MS = 400, TAP_MS = 250, TAP_MOVE = 14, SWIPE = 90;
 const SCROLL_MS = 90000, GO_MS = 12000, STEP_MS = 4500, PLAY_MS = 1200, VIEW_MS = 3000;
+// two fingers: a press of + / - for every ZOOM_STEP the distance between them grows / shrinks, at most ZOOM_MAX waiting
+const ZOOM_STEP = 60, ZOOM_MAX = 5, PRESS_MS = 350;
 const PLACES = ['own', 'bmw', 'carplay'];
 const T = {
-    en: { idle: 'Draw on top of the knob', scrolling: 'Open BMW menus, CarPlay lists, the map: swipe on the knob', opening: 'Opening the screen, only watch', watching: 'Watch the screen, step',
-        own: 'This page', bmwRow: 'BMW screens', carplay: 'CarPlay', scrollRow: 'Scrolling', autoRow: 'Test by itself', skipped: 'skipped', bmwN: 'BMW', cpN: 'CarPlay', shown: 'shown', of: 'of', which: 'which numbers moved something?', none: 'not checked', no: 'no finger seen', strokes: 'strokes', lost: 'BMW switched it off', park: 'Only in P', left: 's',
+    en: { idle: 'Draw on top of the knob', scrolling: 'Open BMW menus, CarPlay lists, the map: swipe on the knob', opening: 'Opening the screen, only watch', live: 'Two fingers on the knob: apart, together', watching: 'Watch the screen, step',
+        own: 'This page', bmwRow: 'BMW screens', carplay: 'CarPlay', scrollRow: 'Scrolling', autoRow: 'Test by itself', skipped: 'skipped', bmwN: 'BMW', cpN: 'CarPlay', shown: 'shown', of: 'of', none: 'not checked', no: 'no finger seen', strokes: 'strokes', lost: 'BMW switched it off', park: 'Only in P', left: 's',
         tap: 'tap', up1: 'up', down1: 'down', left1: 'left', right1: 'right', drawn: 'drawing', two: 'two fingers', lastOne: 'Last', err: 'error' },
-    ru: { idle: 'Рисуйте пальцем на шайбе', scrolling: 'Откройте меню BMW, списки CarPlay, карту: ведите по шайбе', opening: 'Открываю экран, только смотрите', watching: 'Смотрите на экран, шаг',
-        own: 'Эта страница', bmwRow: 'Экраны BMW', carplay: 'CarPlay', scrollRow: 'Листание', autoRow: 'Сама проверка', skipped: 'пропущено', bmwN: 'BMW', cpN: 'CarPlay', shown: 'показано', of: 'из', which: 'какие номера сработали?', none: 'не проверено', no: 'палец не виден', strokes: 'касаний', lost: 'BMW выключала', park: 'Только в P', left: 'с',
+    ru: { idle: 'Рисуйте пальцем на шайбе', scrolling: 'Откройте меню BMW, списки CarPlay, карту: ведите по шайбе', opening: 'Открываю экран, только смотрите', live: 'Два пальца на шайбе: разведите, сведите', watching: 'Смотрите на экран, шаг',
+        own: 'Эта страница', bmwRow: 'Экраны BMW', carplay: 'CarPlay', scrollRow: 'Листание', autoRow: 'Сама проверка', skipped: 'пропущено', bmwN: 'BMW', cpN: 'CarPlay', shown: 'показано', of: 'из', none: 'не проверено', no: 'палец не виден', strokes: 'касаний', lost: 'BMW выключала', park: 'Только в P', left: 'с',
         tap: 'касание', up1: 'вверх', down1: 'вниз', left1: 'влево', right1: 'вправо', drawn: 'рисунок', two: 'два пальца', lastOne: 'Последнее', err: 'ошибка' },
 };
 
@@ -47,7 +49,7 @@ function kind(pts, ms) {
 const thin = (pts, n) => (pts.length <= n ? pts : Array.from({ length: n }, (_, i) => pts[Math.round(i * (pts.length - 1) / (n - 1))]));
 
 /**
- * o: { now(), setMode(on) -> Promise, go(where) -> opens 'map' | 'music' | 'menu' | 'own', view() -> text, parked() -> bool, place() -> own | bmw | carplay,
+ * o: { now(), setMode(on) -> Promise, go(where) -> opens 'map' | 'own', view() -> text, parked() -> bool, place() -> own | bmw | carplay,
  *      hand: hand.js, label: the number over the screen { show(text, now), hide() }, screen() -> the number in front, log(line), changed(), flag(on), wasOn, setTimeout }
  */
 function createPad(o) {
@@ -55,6 +57,7 @@ function createPad(o) {
     let trace = [], second = [], finger = null, last = null, lastKind = '', mode = -1;
     let visible = false, on = false, asks = 0, askedAt = 0, modeError = '';
     let test = null, why = '', scrolled = null, auto = null, viewAt = -VIEW_MS, ticket = 0;
+    let pinch = null, presses = [], pressAt = 0, zoomed = null;
     PLACES.forEach((p) => { seen[p] = { n: 0, two: 0, lost: 0, tried: false }; });
     const changed = () => { if (o.changed) o.changed(); };
 
@@ -68,7 +71,7 @@ function createPad(o) {
             (e) => { modeError = String(e && e.message || e).slice(0, 60); o.log('PAD touch mode ' + (v ? 'on' : 'off') + ' error: ' + modeError); changed(); });
     };
     const want = () => {
-        const w = visible || !!(test && test.kind === 'scroll');
+        const w = visible || !!(test && (test.kind === 'scroll' || test.live));
         if (w === on) return Promise.resolve();
         on = w; asks = 0;
         if (!w) lift();
@@ -80,12 +83,13 @@ function createPad(o) {
     function lift() {
         const f = finger;
         finger = null; last = null;
-        if (test && test.kind === 'scroll') o.hand.lift();
+        if (test && (test.kind === 'scroll' || test.live)) o.hand.lift();
         if (!f) return;
+        if (pinch) { o.log('PAD pinch ' + f.place + ' ' + pinch.from + ' > ' + pinch.last + ' (' + pinch.min + '..' + pinch.max + '), presses ' + pinch.done); pinch = null; }
         const s = seen[f.place], ms = f.at - f.t, k = f.two ? 'two' : kind(f.pts, ms);
         s.n++; if (f.two) s.two++;
         lastKind = k;
-        o.log('PAD ' + f.place + ' ' + o.screen() + ' ' + k.replace('1', '') + ' ' + ms + ' ms ' + f.pts.length + ' pts: ' + thin(f.pts, 24).map((p) => p.join(',')).join(' '));
+        o.log('PAD ' + f.place + ' ' + o.screen() + ' ' + k.replace('1', '') + ' ' + ms + ' ms ' + f.pts.length + ' pts: ' + thin(f.pts, 24).map((p) => p.join(',')).join(' ') + (f.two ? ' | second: ' + thin(second, 16).map((p) => p.join(',')).join(' ') : ''));
         if (f.place === 'own' && o.view && o.now() - viewAt >= VIEW_MS) { viewAt = o.now(); o.log('PAD view ' + o.view()); }
         changed();
     }
@@ -106,12 +110,35 @@ function createPad(o) {
         if (!finger) { finger = { t: now, at: now, pts: [], two: false, place }; trace = finger.pts; second = []; }
         finger.at = now;
         if (x2 || y2) { finger.two = true; second.push([x2, y2]); if (second.length > 600) second.shift(); }
+        if (test && test.live && place === 'carplay') { if (x2 || y2) zoom(Math.round(Math.hypot(x2 - x1, y2 - y1))); else if (!finger.two && !presses.length) o.hand.finger(x1, y1); }
         // not over this page: a finger there would press our own buttons
         if (test && test.kind === 'scroll' && finger.place !== 'own' && o.hand.finger(x1, y1)) { scrolled[finger.place]++; changed(); }
         if (last && last[0] === x1 && last[1] === y1) return;                       // each sample comes twice
         last = [x1, y1];
         finger.pts.push(last); if (finger.pts.length > 600) finger.pts.shift();
         changed();
+    }
+
+    /** the distance of the two fingers now: each ZOOM_STEP further apart or closer is one press */
+    function zoom(d) {
+        if (!pinch) { o.hand.lift(); pinch = { from: d, last: d, min: d, max: d, done: 0 }; return; }
+        pinch.last = d; pinch.min = Math.min(pinch.min, d); pinch.max = Math.max(pinch.max, d);
+        const n = Math.trunc((d - pinch.from) / ZOOM_STEP);
+        while (pinch.done !== n) {
+            const plus = n > pinch.done;
+            pinch.done += plus ? 1 : -1;
+            // turned back before its press went out: the two cancel out
+            if (presses.length && presses[presses.length - 1] !== plus) presses.pop(); else if (presses.length < ZOOM_MAX) presses.push(plus);
+        }
+    }
+    /** the waiting presses, one every PRESS_MS, the sign over the screen */
+    function press(now) {
+        if (!presses.length || now - pressAt < PRESS_MS) return;
+        const plus = presses.shift();
+        pressAt = now; zoomed[plus ? 'plus' : 'minus']++;
+        test.sign = plus ? '+' : '–'; test.signAt = now;
+        o.log('PAD zoom ' + (plus ? '+' : '-') + ' on ' + o.screen());
+        o.hand.play(tap, plus ? PLUS : MINUS); changed();
     }
 
     /* ---------- the tests ---------- */
@@ -123,6 +150,7 @@ function createPad(o) {
         if (test.kind === 'scroll') o.log('PAD scrolled ' + JSON.stringify(scrolled));
         const back = test.kind === 'auto' && !reason;
         o.hand.stop(); o.label.hide();
+        presses = []; pinch = null;
         test = null; why = reason === 'park' ? 'park' : '';
         const p = want(); changed();
         if (back) o.go('own');
@@ -135,13 +163,14 @@ function createPad(o) {
         return begin(fn());
     };
     const startScroll = starter(() => { o.hand.start(); scrolled = { bmw: 0, carplay: 0 }; return { kind: 'scroll', end: SCROLL_MS }; });
-    const startAuto = starter(() => { auto = { shown: 0, skipped: 0 }; return { kind: 'auto', end: Infinity, at: -1, step: 0 }; });
+    const startAuto = starter(() => { auto = { shown: 0, skipped: 0 }; zoomed = { plus: 0, minus: 0 }; return { kind: 'auto', end: Infinity, at: -1, step: 0 }; });
     /** the next line of AUTO; after the last one the test is over */
     const next = () => {
         const x = AUTO[++test.at];
+        if (test.live) { lift(); test.live = false; presses = []; o.hand.stop(); want(); }
         test.since = o.now(); test.there = test.played = false;
         if (!x) { stop(''); return; }
-        if (x.go) { o.label.hide(); test.step = 0; o.log('PAD open ' + x.go); o.go(x.go); } else test.step++;
+        if (x.go) { o.label.hide(); test.step = 0; o.log('PAD open ' + x.go); o.go(x.go); } else if (x.live) { test.live = true; test.sign = ''; asks = 0; o.hand.start(); o.log('PAD two fingers, ' + x.live + ' ms'); want(); } else test.step++;
         changed();
     };
     const autoTick = (now) => {
@@ -150,6 +179,14 @@ function createPad(o) {
         if (x.go) {
             if (here && !test.there) { test.there = true; test.since = now; o.log('PAD there: ' + x.go + ' ' + o.screen()); }
             if (now - test.since >= (test.there ? x.settle : GO_MS)) { if (!test.there) o.log('PAD not opened: ' + x.go + ', in front ' + o.screen()); next(); }
+            return;
+        }
+        if (x.live) {
+            const left = Math.ceil((x.live - now + test.since) / 1000);
+            if (left <= 0) { next(); return; }
+            o.hand.tick();
+            if (here) { press(now); o.label.show(test.sign && now - test.signAt < 900 ? test.sign : String(left), now); } else { presses = []; o.label.hide(); }
+            if (left !== test.left) { test.left = left; changed(); }
             return;
         }
         const n = AUTO.slice(0, test.at + 1).filter((y) => y.at).length;
@@ -182,11 +219,11 @@ function createPad(o) {
         trace: () => ({ one: trace, two: second }),
         page(lang) {
             const w = T[lang === 'ru' ? 'ru' : 'en'];
-            const head = why === 'park' ? w.park : !test ? w.idle : test.kind === 'auto' ? (test.step ? w.watching + ' ' + test.step + ' ' + w.of + ' ' + STEPS : w.opening) : w.scrolling + ', ' + (test.shown || Math.ceil(test.end / 1000)) + ' ' + w.left;
+            const head = why === 'park' ? w.park : !test ? w.idle : test.kind === 'auto' ? (test.live ? w.live + ', ' + (test.left || '') + ' ' + w.left : test.step ? w.watching + ' ' + test.step + ' ' + w.of + ' ' + STEPS : w.opening) : w.scrolling + ', ' + (test.shown || Math.ceil(test.end / 1000)) + ' ' + w.left;
             const row = (name, s) => ({ name, good: s.n > 0, text: (s.n ? w.strokes + ': ' + s.n + (s.two ? ', ' + w.two : '') : s.tried ? w.no : w.none) + (s.lost ? '  (' + w.lost + ': ' + s.lost + ')' : '') });
             const rows = [row(w.own, seen.own), row(w.bmwRow, seen.bmw), row(w.carplay, seen.carplay)];
             rows.push({ name: w.scrollRow, good: !!(scrolled && scrolled.bmw + scrolled.carplay), text: scrolled ? w.bmwN + ': ' + scrolled.bmw + ', ' + w.cpN + ': ' + scrolled.carplay : w.none });
-            rows.push({ name: w.autoRow, good: !!(auto && auto.shown), text: auto ? w.shown + ' ' + auto.shown + ' ' + w.of + ' ' + STEPS + (auto.skipped ? ', ' + w.skipped + ' ' + auto.skipped : '') + (test ? '' : ', ' + w.which) : w.none });
+            rows.push({ name: w.autoRow, good: !!(auto && auto.shown), text: auto ? w.shown + ' ' + auto.shown + ' ' + w.of + ' ' + STEPS + (auto.skipped ? ', ' + w.skipped + ' ' + auto.skipped : '') + ',  +' + zoomed.plus + '  –' + zoomed.minus : w.none });
             return { head, rows, last: modeError ? w.err + ': ' + modeError : lastKind ? w.lastOne + ': ' + w[lastKind] : '', active: !!test };
         },
     };

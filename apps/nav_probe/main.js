@@ -31,8 +31,8 @@
  *   - Since 0.5.3: Open CarPlay is the first button (the car shows only the first few) and opens its own page: every press
  *     with its time, url and answer in large letters, and the next url, for one photo.
  *   - Since 0.5.6, Sensor (the first page): the touchpad on top of the knob (pad.js): the finger's trace on this page, over
- *     BMW's screens and CarPlay; in P Start test (0.5.7: opens CarPlay's map and music and BMW's list of apps and plays
- *     numbered gestures there) and Scroll (the finger on the knob), sent to the HMI as the display's own touches (hand.js),
+ *     BMW's screens and CarPlay; in P Start test (0.5.9: opens CarPlay's map, presses its + and -, then two fingers on the
+ *     knob do) and Scroll (the finger on the knob), sent to the HMI as the display's own touches (hand.js),
  *     and Search maps: requestProjectedScreen with a search in the url (FIND), one a press.
  *     Writes touch mode of the controller, off again after.
  *   - Interfaces, Details, Types: what the head unit's SOME/IP catalog (/etc/oap/someip/someip-interfaces.json) has
@@ -47,7 +47,7 @@ const path = require('path');
 const mgu = require('./kit/mgu');
 const qr = require('./kit/qr');
 const qrlog = require('./kit/qrlog');
-const { createContexts, INITIATORS } = require('./context');
+const { createContexts } = require('./context');
 const { createButtons } = require('./buttons');
 const { createScreens } = require('./screens');
 const { createMedia } = require('./media');
@@ -89,8 +89,6 @@ const MENU_KEY = 'frontOperationButton1', HOLD_MS = 700;
 const MAX_EVENTS = 600, QR_NEWEST = 200;
 const HMI = 'de.bmw.infotainment.hmi.', DIAG = 'de.bmw.infotainment.systemfunctions.diagnostics.job.HMI.DiagHMI';
 const APPS = { visibleContext: 20588, focusIndex: 23259, listIndex: 1 };     // the Apps screen on a BMW G30, when Find Apps has not learned one
-// BMW's list of apps (the car, 2026-12-30): asked for by Start test, the main menu (APPS) when the HMI refuses
-const APP_LIST = { visibleContext: 20974, focusIndex: 100020, listIndex: 2 };
 const SECTIONS = ['Screens', 'QR events', 'Buttons', 'Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'Apps search', 'QR catalog'];
 const SCREENS_VIEW = 0, QR_EVENTS = 1, BUTTONS_VIEW = 2, EVENTS_VIEW = 3, METHODS_VIEW = 4, SERVICES_VIEW = 8, APPS_VIEW = 9, QR_CATALOG = 10;
 const W = 1600, H = 520, PITCH = 33, TOP = 112, LINES = 12;
@@ -305,17 +303,8 @@ function background(bg) {
         view: () => view(),
         go: (where) => {
             if (where === 'own') { if (openSelf) openSelf(); return; }
-            if (where !== 'menu') {
-                if (where === 'map') { try { padLog('HAND port ' + (listening(fs.readFileSync('/proc/net/udp', 'utf8')) ? 'open' : 'nobody listens')); } catch (e) { padLog('HAND port not known: ' + (e && e.message || e)); } }
-                open(where === 'map' ? 'maps:' : 'music:');
-                return;
-            }
-            const ask = request(HMI + 'hmicontrol.HMIControl', 'HMI_CID');
-            [APP_LIST, APPS].reduce((p, c) => p.then((ok) => ok || INITIATORS.reduce((q, who) => q.then((y) => y || ask(who, c).then((r) => {
-                const a = r && r.errorCode !== undefined ? r.errorCode : r;
-                padLog('PAD asked for ' + c.visibleContext + ' as ' + who + ': ' + json(a === undefined ? null : a));
-                return a === 'E_OK';
-            }, (e) => { padLog('PAD asked for ' + c.visibleContext + ' as ' + who + ' error: ' + String(e && e.message || e).slice(0, 80)); return false; })), Promise.resolve(false))), Promise.resolve(false));
+            try { padLog('HAND port ' + (listening(fs.readFileSync('/proc/net/udp', 'utf8')) ? 'open' : 'nobody listens')); } catch (e) { padLog('HAND port not known: ' + (e && e.message || e)); }
+            open('maps:');
         },
         parked: () => stage === 'P' && !(speed >= 1), screen: front,
         place: () => (front() === CP_WINDOW ? 'carplay' : inFront() ? 'own' : 'bmw'),
