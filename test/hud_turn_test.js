@@ -370,7 +370,7 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(menus.map((s) => [s.name, s.title, s.credits !== false]), [['MENU', 'HUD Signals', true], ['ARROWS', 'Arrows', false], ['BLIND', 'Blind spot', false], ['MIDDLE', 'Between the arrows', false], ['FUEL', 'Fuel', false], ['LOG', 'Log', false]]);
         const names = list.filter((x) => Array.isArray(x)).map((x) => x[1]);
         assert.strictEqual(new Set(names).size, names.length, 'no name twice: the kit finds a row by its name');
-        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^own_|^extra_|^tacho|^temps_|^tyres_|clear$|^blind_(alert|flash)$|^fuel_(room|brightness)$/.test(k)).sort(), 'the tachometer, the extra items and the map switches are on the drawn screen only: 1024 strings are the most an app may bring');
+        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^own_|^extra_|^tacho|^temps_|clear$|^blind_(alert|flash)$|^fuel_(room|brightness)$/.test(k)).sort(), 'the tachometer, the extra items and the map switches are on the drawn screen only: 1024 strings are the most an app may bring');
         assert.ok(!/as now|As before/.test(JSON.stringify(app)));
         const { wireMenu } = require(path.join(APP, 'menu.js'));
         let now = 0, timers = [], replies = {}, sent = [], change = null;
@@ -894,7 +894,7 @@ const OFF = 'BLINKEN_AUS';
         const has = (k) => k !== 'displayRangeElectricVehicle';
         const generator = { generate: (db, m) => { const i = Object.keys(m.proxies)[0], a = Object.keys(m.proxies[i].attributes || {}); if (!a.every(has)) throw new Error('unknown attribute'); return { [i]: { fields: a } }; } };
         const n = oapgen.generate('c', 'd', { generator, readFileSync: () => '{}', existsSync: () => true, writeFileSync: (f, t) => { out[f] = JSON.parse(t); }, log: (l) => log.push(l) });
-        assert.strictEqual(n, 15);
+        assert.strictEqual(n, 13);
         assert.deepStrictEqual(out[path.join('d', 'de_bmw_infotainment_KombiIF.json')].fields, ['statusShowTimeDate', 'statusRangeTankStatus', 'statusBordcomputerAverage']);
         assert.strictEqual(log.length, 1);
     });
@@ -1216,7 +1216,7 @@ const OFF = 'BLINKEN_AUS';
     await test('убирать карту сзади: по умолчанию выключено; у стрелок, у меток и в «Дополнительно» отдельно; за стрелкой не мигает', async () => {
         assert.deepStrictEqual(['clear', 'blind_clear', 'extra_clear'].map((k) => appsettings.read('/x', { readFileSync: () => '{}' })[k]), [false, false, true]);
         const set = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')).settings.filter((s) => /clear$/.test(s.key));
-        assert.deepStrictEqual(set.map((s) => [s.key, s.type, s.default]).sort(), [['blind_clear', 'bool', false], ['clear', 'bool', false], ['extra_clear', 'bool', true], ['tacho_clear', 'bool', true], ['tyres_clear', 'bool', true]]);
+        assert.deepStrictEqual(set.map((s) => [s.key, s.type, s.default]).sort(), [['blind_clear', 'bool', false], ['clear', 'bool', false], ['extra_clear', 'bool', true], ['tacho_clear', 'bool', true]]);
         const u = (r) => [r.uniforms.u_cl, r.uniforms.u_cr, r.uniforms.u_cm];
         const r = await rig({ blind: true, ghost: 'gray' });
         r.light(LEFT); assert.deepStrictEqual(u(r), [0, 0, 0]);
@@ -1255,7 +1255,7 @@ const OFF = 'BLINKEN_AUS';
     });
 
     await test('дополнительно: по умолчанию ничего не занимает; спрашивается у машины только выбранное; картинка своя, под стрелками, по мере изменений', async () => {
-        const r = await rig(extraApp({ middle_when: 'turn' })), base = 8;        // two of them for the tyre pressures, on by default
+        const r = await rig(extraApp({ middle_when: 'turn' })), base = 6;
         assert.deepStrictEqual([r.more.made, Object.keys(r.handlers).length, r.log.some((l) => /^extra/.test(l))], [0, base, false]);
         await r.reload({ extra_1: 'cabin', extra_2: 'temp' });
         assert.deepStrictEqual([r.more.made, Object.keys(r.handlers).length, !!r.handlers[C2], !!r.handlers[EF], !!r.handlers[CDS]], [0, base + 1, true, false, false], 'no value yet: no picture');
@@ -1341,7 +1341,7 @@ const OFF = 'BLINKEN_AUS';
         await main.run({ cfg: config.merge(config.DEFAULTS, {}), log: (l) => log.push(l), now: () => 0, setTimeout: () => 1, clearTimeout() {}, appSettings: () => read({}),
             client: { effect: () => 1, image: () => 2, uniform() {}, set() {}, pixels() {}, on() {}, connect() {} },
             someip: { watch: async (i) => ({ available: false, error: /Light|Vehicle2/.test(i) ? null : 'no config' }) } });
-        assert.strictEqual(log.filter((l) => /\(optional\)$/.test(l)).length, 6);
+        assert.strictEqual(log.filter((l) => /\(optional\)$/.test(l)).length, 4);
     });
 
     await test('настройки программы и сервиса согласованы; файлы сервиса в component.json', () => {
@@ -1358,7 +1358,7 @@ const OFF = 'BLINKEN_AUS';
         const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8')), names = comp.files.map((f) => f.path);
         fs.readdirSync(TOOL).filter((f) => /\.(js|json)$/.test(f) && f !== 'component.json').forEach((f) => assert.ok(names.includes(f), f + ' is not installed'));
         [1, 2, 3].forEach((n) => assert.deepStrictEqual(app.settings.find((s) => s.key === 'extra_' + n).options.map((o) => o[0]), extras.ITEMS));
-        ['layout.js', 'extras.js', 'fuel.js', 'config.js', 'tacho.js', 'tachodraw.js', 'tyres.js', 'gearfont.json'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(TOOL, f), 'utf8'), f + ' is the same file in the program (its picture of the HUD)'));
+        ['layout.js', 'extras.js', 'fuel.js', 'config.js', 'tacho.js', 'tachodraw.js', 'gearfont.json'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(TOOL, f), 'utf8'), f + ' is the same file in the program (its picture of the HUD)'));
         assert.ok(!fs.existsSync(path.join(APP, '..', '..', 'kit', 'localization', 'credit.ru.json')), 'no line of a translator: the Russian text is our own (ru/app_words.py)');
         const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
         assert.strictEqual(store.find((c) => c.id === 'vr_hud_turn').requires['vr-hud-turn'], comp.version);
@@ -1434,24 +1434,6 @@ const OFF = 'BLINKEN_AUS';
         for (const [v, want] of [[15, true], [18, false], [2, true], [10, false], [23, true], [255, true], ['ECO_PRO', false], ['SPORT_INDIVIDUAL', true], [null, true], [4, false]]) { drive(r, v); r.advance(100); assert.strictEqual(on(), want, String(v)); }
         const n = q.pic.sent; revs(r, 3000); r.advance(500); assert.strictEqual(q.pic.sent, n, 'not in Sport: nothing is drawn');
         r.svc.handle('show'); assert.strictEqual(on(), true, '«Показать на HUD»');
-    });
-
-    await test('шины: сами появляются, когда колесо спускает, и уходят; всегда; размер и место; давно ничего не пришло: их нет', async () => {
-        const TPMS = 'de.bmw.infotainment.vehicle.TPMS', send = (r, field, prefix, list) => { const v = {}; ['FLH', 'FRH', 'RLH', 'RRH'].forEach((c, i) => { v[prefix + c] = list[i]; }); r.handlers[TPMS][field](v); };
-        const press = (r, l) => send(r, 'statusTyrePressure', 'actualValuePressureTyre', l), want = (r, l) => send(r, 'statusTargetTyrePressure', 'targetPressureTyre', l), warm = (r, l) => send(r, 'statusTyreTemperature', 'actualValueTemperatureTyre', l);
-        const off = await rig({ tyres_show: 'off' }); assert.ok(!off.handlers[TPMS]);
-        const r = await rig({ tyres_show: 'low' }), q = r.layers[-4], on = () => !!(q.pic && q.pic.visible);
-        press(r, [24, 24, 25, 25]); assert.strictEqual(on(), false, 'no target: nothing to compare with');
-        want(r, [24, 24, 25, 25]); warm(r, [70, 71, 72, 73]); assert.strictEqual(q.made, 0);
-        press(r, [24, 24, 25, 21]); assert.strictEqual(on(), true); assert.ok(lit(q.pic) > 300);
-        press(r, [24, 24, 25, 65535]); press(r, [24, 24, 25, 24]); assert.strictEqual(on(), false);
-        await r.reload({ tyres_show: 'always' }); assert.strictEqual(on(), true);
-        const n = q.pic.sent; press(r, [24, 24, 25, 24]); assert.strictEqual(q.pic.sent, n, 'the same numbers: nothing is sent');
-        for (const o of [{ tyres_scale: 200, tyres_target: true }, { tyres_scale: 40, tyres_temp: false }, { tyres_scale: 100, tyres_up: 230, tyres_shift: -380 }]) { await r.reload(o); assert.ok(on() && q.pic.x >= 0 && q.pic.y >= 0 && q.pic.x + q.pic.iw <= 800 && q.pic.y + q.pic.ih <= 480); }
-        r.advance(11 * 60000); assert.strictEqual(on(), false, 'ten minutes without a word');
-        await r.reload({ tyres_show: 'off' }); assert.strictEqual(q.pic, null);
-        const { pressureOf } = require(path.join(TOOL, 'tyrerun.js'));
-        assert.deepStrictEqual([24, 350, 2400, 65535, null].map((x) => { const v = pressureOf(x, null); return v && [Math.round(v[0] * 10) / 10, v[1]]; }), [[2.4, 'bar'], [2.4, 'psi'], [2.4, 'kpa'], null, null]);
     });
 
     await test('масло и ОЖ у тахометра: норма скрыта, холодное и перегрев видны, столбиком и в ряд, пара гаснет со шкалой', async () => {

@@ -19,7 +19,6 @@
  *   charge, each subscribed to only once it is chosen
  *   the rev scale with the oil and coolant temperatures (tachorun.js): a picture of its own up to 20 times a second while the engine runs; what it
  *   needs of the car is subscribed to only once it is switched on
- *   the tyre pressures (tyrerun.js): a picture of their own, there while a tyre is low, or always
  *   the car's lane change warning -> a mark beside the arrows while a car is in the blind spot (blindspot.js), with or
  *   without a turn signal
  *   the app's "rec start / stop" -> every event into record.log (recorder.js); "share" -> a page on the car's hotspot
@@ -41,7 +40,6 @@ const extras = require('./extras');
 const extradraw = require('./extradraw');
 const tacho = require('./tacho');
 const { createTacho } = require('./tachorun');
-const { createTyres } = require('./tyrerun');
 const { createSomeip } = require('./someip');
 const { createDiagRead } = require('./diagread');
 const { createBlindSpot } = require('./blindspot');
@@ -225,7 +223,6 @@ async function run(deps) {
         hud.show({ left: lit.left, right: lit.right, ghost: dir !== 'none', clearLeft: app.clear === true && (all || dir === 'left'), clearRight: app.clear === true && (all || dir === 'right') });
         hud.setActive(blinker.direction() !== 'none' || cfg.test_pattern || show || marked);
         tach.update();
-        tyres.update();
         if (timer !== null) deps.clearTimeout(timer);
         timer = null;
         let next = blinker.nextChange(t);
@@ -239,7 +236,6 @@ async function run(deps) {
 
     const tach = createTacho({ hud, app: () => app, showing: () => showing(now()) || cfg.test_pattern, speed: () => speedKmh, read: deps.readDid, now, setTimeout: deps.setTimeout, clearTimeout: deps.clearTimeout, log,
         watch: (iface, handlers, onAvail) => watchOptional(iface, handlers, onAvail), temps: () => ({ oil: own.oil, coolant: own.coolant }) });
-    const tyres = createTyres({ hud, app: () => app, showing: () => showing(now()) || cfg.test_pattern, now, setTimeout: deps.setTimeout, clearTimeout: deps.clearTimeout, log, watch: (iface, handlers, onAvail) => watchOptional(iface, handlers, onAvail) });
 
     function setDirection(dir, why) {
         const t = now();
@@ -414,7 +410,6 @@ async function run(deps) {
     /* what only the extra items, or the rev scale, show: subscribed to when it is chosen first, kept until the service ends (the binding has no unsubscribing); not looked at while it is not shown */
     function watchExtras() {
         tach.start();
-        tyres.start();
         extras.on(app).concat(tacho.temps(app), tacho.on(app) ? 'oil' : []).filter((id) => cardata.EXTRA[id] && !watched[id]).forEach((id) => {
             const q = cardata.EXTRA[id];
             let told = false;

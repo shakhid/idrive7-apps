@@ -111,14 +111,6 @@ const KEYS = {
     tacho_power: [isBool, true],        // the high-voltage battery's power
     tacho_stop: [isBool, true],         // not there while the engine is off
     tacho_when: [(v) => v === 'always' || v === 'sport', 'always'],
-    tyres_show: [(v) => ['low', 'always', 'off'].indexOf(v) >= 0, 'low'],       // the tyre pressures (tyres.js), without the rev scale too
-    tyres_temp: [isBool, true],
-    tyres_target: [isBool, false],      // what the car wants beside each
-    tyres_brightness: [isInt(10, 100), 100],
-    tyres_scale: [isInt(40, 200), 100],
-    tyres_up: [isInt(-230, 230), -120], // px, their middle from the HUD's centre
-    tyres_shift: [isInt(-380, 380), 250],
-    tyres_clear: [isBool, true],
     temps_oil: [isBool, true],
     temps_coolant: [isBool, true],
     temps_hide: [isBool, true],         // not there while normal
@@ -205,7 +197,7 @@ function read(appDir, fs) {
     });
     // settings older than `gap`: the distance `wide` gave
     if (out.wide !== 0 && s.gap === undefined) out.gap = 0;
-    if (!appDir) Object.assign(out, OLD_MIDDLE.off, { blind: false, tacho: false, tyres_show: 'off' });
+    if (!appDir) Object.assign(out, OLD_MIDDLE.off, { blind: false, tacho: false });
     return out;
 }
 

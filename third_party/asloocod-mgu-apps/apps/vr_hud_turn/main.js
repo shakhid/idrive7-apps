@@ -34,7 +34,7 @@ const LANGUAGE_MS = 60000;
 moveOldSettings(path.resolve(__dirname, '..', '..', 'data', 'settings.json'), fs);
 
 /* what pages.js loads; forgotten when the screen is closed */
-const PAGE_FILES = ['pages', 'pagetabs', 'pagetacho', 'pagesettings', 'pagecolor', 'draw', 'hudview', 'layout', 'tacho', 'tachodraw', 'tyres', 'extras', 'fuel', 'config'].map((f) => path.join(__dirname, f + '.js'));
+const PAGE_FILES = ['pages', 'pagetabs', 'pagetacho', 'pagesettings', 'pagecolor', 'draw', 'hudview', 'layout', 'tacho', 'tachodraw', 'extras', 'fuel', 'config'].map((f) => path.join(__dirname, f + '.js'));
 /* the memory of a closed screen given back at once: Node by itself would keep it for hours. One run of a few ms */
 function collect() {
     v8.setFlagsFromString('--expose_gc');

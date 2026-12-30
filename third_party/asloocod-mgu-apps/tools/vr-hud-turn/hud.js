@@ -183,8 +183,6 @@ function createHud(client, fragmentShader, log, opts) {
         setExtra: createGroup(-1, 'of the extra items'),
         /* the temperatures beside the rev scale, the same way */
         setTemps: createGroup(-2, 'of the temperatures'),
-        /* the tyre pressures, the same way */
-        setTyres: createGroup(-4, 'of the tyre pressures'),
         /* the rev scale: { x, y, w, h, key, take() -> { rects (null: all), px } or null: nothing new }; a new key: a picture that begins with all of it */
         setTacho(m, off) {
             if (!m) { if (tach) { if (off && client.drop) { client.drop(tach.ref); tach = null; } else if (tach.visible) { tach.visible = 0; client.set(tach.ref, { visible: 0 }); } } return; }

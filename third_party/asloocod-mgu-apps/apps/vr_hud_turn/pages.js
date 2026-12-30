@@ -24,7 +24,6 @@ const SHORT = {
         both: () => tr('Middle of both', 'Середины строк'), bottom: () => tr('Bottom row', 'Нижней строки'), under: () => tr('Just below bottom', 'Чуть ниже нижней') },
     middle_when: { turn: () => tr('While flashing', 'При мигании') },
     extra_when: { turn: () => tr('While flashing', 'При мигании') },
-    tyres_show: { low: () => tr('When low', 'Когда спускает') },
     layout: { two: () => tr('One under other', 'Одна под другой') },
 };
 

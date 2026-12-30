@@ -16,7 +16,6 @@ const config = require('./config');
 const extras = require('./extras');
 const tacho = require('./tacho');
 const drawing = require('./tachodraw');
-const tyres = require('./tyres');
 
 /* an example: the car's own values are with the service */
 const DATA = { clock: '14:46', date: { wd: 2, d: 29, m: 12 }, oil: 104, coolant: 92, outside: 9, range: { n: 458, unit: 'km' }, petrol: { n: 430, unit: 'km' }, electric: { n: 28, unit: 'km' },
@@ -279,20 +278,9 @@ function closeUpTacho(cv, b, t, m, what) {
     cv.noclip();
 }
 
-/* the tyre pressures, an example with a low one */
-const TYRES = { p: { FL: 2.4, FR: 2.4, RL: 2.5, RR: 1.8 }, tgt: { FL: 2.4, FR: 2.4, RL: 2.5, RR: 2.5 }, t: { FL: 32, FR: 33, RL: 35, RR: 37 }, unit: 'bar' };
-const drawTyres = (cv, t, app, v) => tyres.draw(drawing.scaled(surface(cv), v.k * t.k, t.x + v.cx * t.k, t.y + v.cy * t.k, v.dim), app, TYRES);
 /* a box for a close-up */
 function frameOf(cv, x, y, w, h) {
     return { x, y, w, h, open() { cv.roundRect(x, y, w, h, 8, '#0b0f15'); cv.strokeRoundRect(x, y, w, h, 8, 1.2, [255, 255, 255, 70]); cv.clip(x + 2, y + 2, w - 4, h - 4); } };
-}
-function closeUpTyres(cv, b, t, app, v) {
-    // under the arrows, on the other side
-    const q = frameOf(cv, v.cx > 400 ? b.x + 12 : b.x + b.w - 352, b.y + b.h - 160, 340, 150), k = Math.min((q.w - 30) / v.w, (q.h - 16) / v.h, 2.4 / v.k);
-    if (k < t.k * 1.25) return;
-    q.open();
-    drawTyres(cv, { x: q.x + q.w / 2 - v.cx * k, y: q.y + q.h / 2 - v.cy * k, k }, app, v);
-    cv.noclip();
 }
 
 /* the glass: a dark sky and a road */
@@ -315,7 +303,7 @@ function extent(s) {
     return { half, y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys) };
 }
 
-/* a box for the close-up: under the arrows or over them, where more is free; null: no room, or a blind spot mark, the extra items the rev scale or the tyres are there */
+/* a box for the close-up: under the arrows or over them, where more is free; null: no room, or a blind spot mark, the extra items or the rev scale are there */
 function closeUpBox(b, s, e, t, marks, more, others) {
     const gap = 10, top = t.y + (s.p.y + e.y0) * t.k - gap, low = t.y + (s.p.y + e.y1) * t.k + gap, w = 340;
     const boxes = [[low, b.y + b.h - gap], [b.y + gap, top]].map((y) => ({ x: b.x + (b.w - w) / 2, y0: y[0], y1: y[1], w }))
@@ -328,7 +316,7 @@ function closeUpBox(b, s, e, t, marks, more, others) {
 }
 
 /* o: near (only the arrows and the rows, as large as they fit), left, right (which arrow is lit), marks (the blind spot marks too),
- * tacho ('scale', 'temps', 'tyres'): the close-up is of the rev scale, of the temperatures beside it, or of the tyre pressures */
+ * tacho ('scale', 'temps'): the close-up is of the rev scale, or of the temperatures beside it */
 function draw(cv, b, app, o) {
     const s = scene(app), p = s.p, lift = s.rows ? s.rows.lift : 0, e = extent(s);
     const lit = config.baseColor(config.DEFAULTS, app), c = mix(lit, app.brightness / 100), ghost = config.GHOSTS[app.ghost] || null;
@@ -352,17 +340,14 @@ function draw(cv, b, app, o) {
     }
     // Auto Hold and the snowflake, which come and go in the car, are shown when chosen
     const cold = extras.on(app).indexOf('frost') >= 0 ? { outside: 2 } : {};
-    const wheels = !o.near && tyres.wanted(app) && (o.tacho === 'tyres' || app.tyres_show === 'always') ? tyres.view(app, TYRES) : null;
-    if (wheels) drawTyres(cv, t, app, wheels);
     const revScale = o.near ? null : tachoOf(app);
     if (revScale) drawTacho(cv, t, revScale);
     const more = o.near ? null : extras.viewOf(app, Object.assign(dataOf(app), { hold: true }, cold));
     if (more) group(cv, at(t, more.cx, more.cy), app, more, DARK, lit);
     pair(t);
     cv.noclip();
-    if (o.tacho === 'tyres') { if (wheels) closeUpTyres(cv, b, t, app, wheels); return; }
     if (o.tacho && revScale) { closeUpTacho(cv, b, t, revScale, o.tacho); return; }
-    const q = o.near ? null : closeUpBox(b, s, e, t, o.marks && app.blind, more, [revScale && revScale.all, wheels && wheels.box]), u = q && near(q, 12);
+    const q = o.near ? null : closeUpBox(b, s, e, t, o.marks && app.blind, more, [revScale && revScale.all]), u = q && near(q, 12);
     if (!q || u.k < t.k * 1.25) return;
     cv.roundRect(q.x, q.y, q.w, q.h, 8, '#0b0f15');
     cv.strokeRoundRect(q.x, q.y, q.w, q.h, 8, 1.2, [255, 255, 255, 70]);

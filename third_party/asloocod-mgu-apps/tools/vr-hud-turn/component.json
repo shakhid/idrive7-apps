@@ -149,16 +149,6 @@
       "mode": "0644"
     },
     {
-      "path": "tyrerun.js",
-      "from": "tyrerun.js",
-      "mode": "0644"
-    },
-    {
-      "path": "tyres.js",
-      "from": "tyres.js",
-      "mode": "0644"
-    },
-    {
       "path": "LICENSE.idrive7-apps",
       "from": "LICENSE.idrive7-apps",
       "mode": "0644"
