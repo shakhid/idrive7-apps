@@ -4,7 +4,7 @@
  * places arrive on this page and over CarPlay, and BMW leaves touch mode alone; sendTouchEvent moved nothing (removed).
  * Left to find out:
  *   1. can two fingers on the knob zoom CarPlay's map by presses of its own + and - (startAuto(), only in P: opens the map and
- *      the mode with the buttons, presses each twice, numbered, then 90 s for the person's fingers: hand.js's AUTO);
+ *      the mode with the buttons, presses each twice, numbered, then 90 s in which the person's fingers do all of it: AUTO);
  *   2. the same with the finger on the knob (startScroll(), only in P, 90 s);
  *   3. why the owner saw no trace on this page: o.view() is logged after a stroke here.
  * A second press never stops a test (in 0.5.6 it did, and nothing was tested): leaving P, Clear or the time does.
@@ -17,11 +17,13 @@
  * Touch mode is on only while the page shows or a test runs, asked for at most MAX_ASKS times a turn (never a fight with
  * BMW), and off after; o.flag remembers it, so that a start after a crash turns it off.
  */
-const { AUTO, STEPS, tap, PLUS, MINUS } = require('./hand');
+const { AUTO, STEPS, tap, PAN, PLUS, MINUS, DONE } = require('./hand');
 const MODE = 3, MAX_ASKS = 5, ASK_AGAIN_MS = 1500, QUIET_MS = 400, TAP_MS = 250, TAP_MOVE = 14, SWIPE = 90;
 const SCROLL_MS = 90000, GO_MS = 12000, STEP_MS = 4500, PLAY_MS = 1200, VIEW_MS = 3000;
 // two fingers: a press of + / - for every ZOOM_STEP the distance between them grows / shrinks, at most ZOOM_MAX waiting
 const ZOOM_STEP = 60, ZOOM_MAX = 5, PRESS_MS = 350;
+// the map's mode with + and -: MODE_MS to open or close, closed again DONE_MS after the last press
+const MODE_MS = 800, DONE_MS = 2500;
 const PLACES = ['own', 'bmw', 'carplay'];
 const T = {
     en: { idle: 'Draw on top of the knob', scrolling: 'Open BMW menus, CarPlay lists, the map: swipe on the knob', opening: 'Opening the screen, only watch', live: 'Two fingers on the knob: apart, together', watching: 'Watch the screen, step',
@@ -57,7 +59,7 @@ function createPad(o) {
     let trace = [], second = [], finger = null, last = null, lastKind = '', mode = -1;
     let visible = false, on = false, asks = 0, askedAt = 0, modeError = '';
     let test = null, why = '', scrolled = null, auto = null, viewAt = -VIEW_MS, ticket = 0;
-    let pinch = null, presses = [], pressAt = 0, zoomed = null;
+    let pinch = null, presses = [], nextAt = 0, usedAt = 0, opened = false, zoomed = null;
     PLACES.forEach((p) => { seen[p] = { n: 0, two: 0, lost: 0, tried: false }; });
     const changed = () => { if (o.changed) o.changed(); };
 
@@ -110,7 +112,7 @@ function createPad(o) {
         if (!finger) { finger = { t: now, at: now, pts: [], two: false, place }; trace = finger.pts; second = []; }
         finger.at = now;
         if (x2 || y2) { finger.two = true; second.push([x2, y2]); if (second.length > 600) second.shift(); }
-        if (test && test.live && place === 'carplay') { if (x2 || y2) zoom(Math.round(Math.hypot(x2 - x1, y2 - y1))); else if (!finger.two && !presses.length) o.hand.finger(x1, y1); }
+        if (test && test.live && place === 'carplay') { if (x2 || y2) zoom(Math.round(Math.hypot(x2 - x1, y2 - y1))); else if (!finger.two && !presses.length && now >= nextAt) o.hand.finger(x1, y1); }
         // not over this page: a finger there would press our own buttons
         if (test && test.kind === 'scroll' && finger.place !== 'own' && o.hand.finger(x1, y1)) { scrolled[finger.place]++; changed(); }
         if (last && last[0] === x1 && last[1] === y1) return;                       // each sample comes twice
@@ -131,14 +133,21 @@ function createPad(o) {
             if (presses.length && presses[presses.length - 1] !== plus) presses.pop(); else if (presses.length < ZOOM_MAX) presses.push(plus);
         }
     }
-    /** the waiting presses, one every PRESS_MS, the sign over the screen */
-    function press(now) {
-        if (!presses.length || now - pressAt < PRESS_MS) return;
-        const plus = presses.shift();
-        pressAt = now; zoomed[plus ? 'plus' : 'minus']++;
-        test.sign = plus ? '+' : '–'; test.signAt = now;
-        o.log('PAD zoom ' + (plus ? '+' : '-') + ' on ' + o.screen());
-        o.hand.play(tap, plus ? PLUS : MINUS); changed();
+    /**
+     * The waiting presses, one at a time, the sign over the screen. The first opens the mode with the buttons; some time after the
+     * last, with no finger on the knob, Done closes it (over: at once). We only close what we opened: elsewhere Done's place is
+     * another button.
+     */
+    function press(now, over) {
+        if (now < nextAt) return;
+        const hit = (c, ms, what) => { nextAt = now + ms; usedAt = now; o.log('PAD zoom ' + what + ' on ' + o.screen()); o.hand.play(tap, c); };
+        if (presses.length && !opened) { opened = true; hit(PAN, MODE_MS, 'open'); return; }
+        if (presses.length) {
+            const plus = presses.shift();
+            zoomed[plus ? 'plus' : 'minus']++;
+            test.sign = plus ? '+' : '–'; test.signAt = now;
+            hit(plus ? PLUS : MINUS, PRESS_MS, plus ? '+' : '-'); changed();
+        } else if (opened && (over || (!finger && now - usedAt >= DONE_MS))) { opened = false; hit(DONE, MODE_MS, 'done'); }
     }
 
     /* ---------- the tests ---------- */
@@ -150,7 +159,7 @@ function createPad(o) {
         if (test.kind === 'scroll') o.log('PAD scrolled ' + JSON.stringify(scrolled));
         const back = test.kind === 'auto' && !reason;
         o.hand.stop(); o.label.hide();
-        presses = []; pinch = null;
+        presses = []; pinch = null; opened = false;
         test = null; why = reason === 'park' ? 'park' : '';
         const p = want(); changed();
         if (back) o.go('own');
@@ -170,7 +179,7 @@ function createPad(o) {
         if (test.live) { lift(); test.live = false; presses = []; o.hand.stop(); want(); }
         test.since = o.now(); test.there = test.played = false;
         if (!x) { stop(''); return; }
-        if (x.go) { o.label.hide(); test.step = 0; o.log('PAD open ' + x.go); o.go(x.go); } else if (x.live) { test.live = true; test.sign = ''; asks = 0; o.hand.start(); o.log('PAD two fingers, ' + x.live + ' ms'); want(); } else test.step++;
+        if (x.go) { o.label.hide(); test.step = 0; o.log('PAD open ' + x.go); o.go(x.go); } else if (x.live) { test.live = true; test.sign = ''; opened = false; nextAt = 0; asks = 0; o.hand.start(); o.log('PAD two fingers, ' + x.live + ' ms'); want(); } else test.step++;
         changed();
     };
     const autoTick = (now) => {
@@ -183,7 +192,7 @@ function createPad(o) {
         }
         if (x.live) {
             const left = Math.ceil((x.live - now + test.since) / 1000);
-            if (left <= 0) { next(); return; }
+            if (left <= 0) { presses = []; if (here && (opened || now < nextAt)) press(now, true); else next(); return; }
             o.hand.tick();
             if (here) { press(now); o.label.show(test.sign && now - test.signAt < 900 ? test.sign : String(left), now); } else { presses = []; o.label.hide(); }
             if (left !== test.left) { test.left = left; changed(); }
