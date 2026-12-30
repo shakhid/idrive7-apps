@@ -186,7 +186,7 @@
         ],
         "output": "third_party/asloocod-mgu-apps/dist/{id}@{version}.tgz"
       },
-      "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows a tachometer, the blind spot, frost and Auto Hold."
+      "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows revs, the blind spot, frost and Auto Hold."
     },
     {
       "id": "auto_drive_mode_basic",
