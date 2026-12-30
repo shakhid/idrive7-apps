@@ -1,9 +1,10 @@
 'use strict';
 /*
- * hand.js - fingers on the car's display, for the Sensor page of NAV Probe (0.5.6). Each finger is sent the way the display
+ * hand.js - fingers on the car's display, for the Sensor page of NAV Probe (since 0.5.6). Each finger is sent the way the display
  * itself sends it: a touch PDU to the HMI's port 30567 on this unit. Two uses:
  *   - Scroll: a finger that moves on the knob becomes a finger dragged over the screen (BMW's menus, CarPlay's lists, its map);
- *   - Map zoom: made-up gestures one after another (ZOOM), each with its number over the screen, to see which one zooms.
+ *   - Start test (0.5.7): made-up gestures one after another (AUTO), each with its number over the screen, on CarPlay's map,
+ *     CarPlay's music and BMW's list of apps, which the test opens itself: the person only watches.
  *
  * The PDU's fields are from Vizualyse's notes (idrive-apps tools/mgu-emu: 12 words of 8 bytes, the HMI reads the second half
  * of each; 6 bytes a finger, so the second one lies across two words), IterioDev's and the kit's renderd/src/touch.c.
@@ -63,12 +64,27 @@ const tapAt = (ms, t0) => (ms >= t0 && ms < t0 + 80 ? [[0, 0]] : []);
 const twice = (ms) => (ms >= 280 ? null : ms < 80 ? tapAt(ms, 0) : tapAt(ms, 180));
 const tapDrag = (dir) => (ms) => (ms >= 1080 ? null : ms < 80 ? [[0, 0]] : ms < 180 ? [] : [[0, dir * 180 * clamp((ms - 280) / 600, 0, 1)]]);
 const pinch = (a, b) => (ms) => { if (ms >= 900) return null; const r = a + (b - a) * clamp((ms - 100) / 600, 0, 1); return [[-r, 0], [r, 0]]; };
-/** The steps of Map zoom, in this order; cp: through CarPlay's own call (one finger) instead of the display. */
-const ZOOM = [
-    { name: 'double', at: twice }, { name: 'dragDown', at: tapDrag(1) }, { name: 'dragUp', at: tapDrag(-1) },
-    { name: 'apart', at: pinch(60, 240) }, { name: 'together', at: pinch(240, 60) },
-    { name: 'double', at: twice, cp: true }, { name: 'dragDown', at: tapDrag(1), cp: true },
+/** a finger drawn along dx, dy (px, its whole way) in half a second */
+const drag = (dx, dy) => (ms) => { if (ms >= 720) return null; const u = clamp((ms - 60) / 500, 0, 1) - 0.5; return [[dx * u, dy * u]]; };
+const MAP = C, LIST = { x: 960, y: 380 }, MENU = { x: 700, y: 380 };
+/**
+ * Start test's steps, in this order. go: a screen to open (main.js), then settle ms once it is in front; the others: a
+ * gesture around c, only while where is in front (elsewhere it might press something). On BMW's screens nothing but drags.
+ */
+const AUTO = [
+    { go: 'map', where: 'carplay', settle: 6000 },
+    { name: 'map left', where: 'carplay', c: MAP, at: drag(-400, 0) }, { name: 'map right', where: 'carplay', c: MAP, at: drag(400, 0) },
+    { name: 'double tap', where: 'carplay', c: MAP, at: twice }, { name: 'tap, drag down', where: 'carplay', c: MAP, at: tapDrag(1) }, { name: 'tap, drag up', where: 'carplay', c: MAP, at: tapDrag(-1) },
+    { name: 'two apart', where: 'carplay', c: MAP, at: pinch(60, 240) }, { name: 'two together', where: 'carplay', c: MAP, at: pinch(240, 60) },
+    { go: 'music', where: 'carplay', settle: 6000 },
+    { name: 'list up', where: 'carplay', c: LIST, at: drag(0, -340) }, { name: 'list down', where: 'carplay', c: LIST, at: drag(0, 340) },
+    { go: 'menu', where: 'bmw', settle: 3000 },
+    { name: 'menu up', where: 'bmw', c: MENU, at: drag(0, -340) }, { name: 'menu down', where: 'bmw', c: MENU, at: drag(0, 340) },
 ];
+const STEPS = AUTO.filter((x) => x.at).length;
+
+/** Does anybody listen on the HMI's touch port? /proc/net/udp's text -> true / false (the test's log) */
+const listening = (text) => String(text || '').split('\n').some((l) => new RegExp('^\\s*\\d+: [0-9A-F]{8}:' + PORT.toString(16).toUpperCase() + ' ').test(l));
 
 /** o: { now(), send(buf), log(line), setTimeout } */
 function createHand(o) {
@@ -106,12 +122,12 @@ function createHand(o) {
         /** the display repeats a finger that rests */
         tick() { if (on && f && held[0] && o.now() - sentAt >= KEEP_MS) put([held[0]]); },
         /** one made-up gesture; at(ms) counts frames, so a late timer makes it slower but never loses a lift */
-        play(at) {
+        play(at, c) {
             const mine = ++run; let n = 0;
             const step = () => {
                 if (mine !== run) return;
                 const pts = at(n++ * FRAME_MS);
-                put((pts || []).map((p) => [C.x + p[0], C.y + p[1]]));
+                put((pts || []).map((p) => [c.x + p[0], c.y + p[1]]));
                 if (pts) o.setTimeout(step, FRAME_MS);
             };
             step();
@@ -120,4 +136,4 @@ function createHand(o) {
     };
 }
 
-module.exports = { createHand, label, sender, pdu, ZOOM, SIZE, PORT };
+module.exports = { createHand, label, sender, pdu, listening, AUTO, STEPS, SIZE, PORT };
