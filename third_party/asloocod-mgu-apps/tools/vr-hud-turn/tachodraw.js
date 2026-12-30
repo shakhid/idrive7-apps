@@ -314,19 +314,39 @@ function rBand(cv, s0, s1, max, c) {
     }
 }
 
-/* the numbers under the rail in squared strokes, 1.15 times as wide as high */
-const SQ = { 0: 'abcdef', 2: 'abged', 3: 'abgcd', 4: 'g', 6: 'afgedc', 8: 'abcdefg', 9: 'abfgcd' };
-function sqDigit(cv, ch, cx, y, h, c) {
-    const w = h * 1.15, t = Math.max(1.9, h * 0.25), hh = h / 2, x = cx - w / 2;
+/*
+ * The squared strokes of the G80's look, for the numbers under the rail and for the gear: as Redline draws them (hud-m.js sqGlyph, sqText). h high, 1.15 times as
+ * wide, a 1 narrower; every text of cardata.js gearText has its shape here: P R N D and the digits.
+ */
+const SQ = { 0: 'abcdef', 1: '', 2: 'abged', 3: 'abgcd', 4: 'g', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abfgcd', P: 'abfge', N: 'efbc', R: 'abfge', D: 'abcdef' };
+const sqWide = (ch, h) => h * (ch === '1' ? 0.55 : 1.15);
+function sqGlyph(cv, ch, x, y, h, c) {
+    const w = sqWide(ch, h), t = Math.max(1.9, h * 0.25), hh = h / 2, D = ch === 'D';
+    if (ch === '1') { cv.fillRect(x + w - t, y, t, h, c); cv.fillRect(x + w * 0.15, y, w * 0.85, t, c); return; }
     const R = {
         a: [x, y, w, t], g: [x, y + hh - t / 2, w, t], d: [x, y + h - t, w, t],
         f: [x, y, t, hh + t / 2], b: [x + w - t, y, t, hh + t / 2], e: [x, y + hh - t / 2, t, hh + t / 2], c: [x + w - t, y + hh - t / 2, t, hh + t / 2],
     };
+    // D: its corners on the right are cut, a 0 has them
+    if (D) { R.a = [x, y, w - t, t]; R.d = [x, y + h - t, w - t, t]; R.b = [x + w - t, y + t, t, hh]; R.c = [x + w - t, y + hh - t / 2, t, hh - t / 2]; }
     for (const k of SQ[ch]) cv.fillRect(R[k][0], R[k][1], R[k][2], R[k][3], c);
+    if (D) {
+        cv.quad([[x + w - t, y], [x + w, y + t], [x + w - t, y + t]], c);
+        cv.quad([[x + w - t, y + h - t], [x + w, y + h - t], [x + w - t, y + h]], c);
+    }
+    const slant = (x0, y0, x1, y1) => cv.quad([[x0, y0], [x0 + t * 1.1, y0], [x1, y1], [x1 - t * 1.1, y1]], c);
+    if (ch === 'N') slant(x + t * 0.4, y, x + w - t * 0.4, y + h);
+    if (ch === 'R') slant(x + w * 0.35, y + hh, x + w + t * 0.45, y + h);
     if (ch !== '4') return;
     const sx = x + w * 0.8 - t;     // the 4's stem, its bar running past it, a slant down to the bar's left end
     cv.fillRect(sx, y, t, h, c);
     cv.quad([[sx - t * 0.9, y], [sx + t * 0.6, y], [x + t * 1.6, y + hh - t / 2], [x, y + hh - t / 2]], c);
+}
+/* its middle at cx, its top at y */
+function sqText(cv, str, cx, y, h, c) {
+    const list = str.split('').filter((ch) => SQ[ch] !== undefined), gap = h * 0.22;
+    let x = cx - (list.reduce((a, ch) => a + sqWide(ch, h) + gap, -gap)) / 2;
+    list.forEach((ch) => { sqGlyph(cv, ch, x, y, h, c); x += sqWide(ch, h) + gap; });
 }
 
 /* the ramp's power meter: a strip under the band, its zero at the knee, recovery down the climb, power along the flat */
@@ -364,7 +384,7 @@ function drawRamp(cv, f, layer) {
         const lab = max <= 9000 ? 2000 : 3000;
         for (let r = 0; r <= max; r += lab) {
             const p = rAtS(rS(r, max));
-            if (r / 1000 < 10) sqDigit(cv, String(r / 1000), p[0], r === 0 ? p[1] + 8 + dn : RP.ky + RP.rt + RP.ft + 4 + dn, 10 * f.digits, RC.text);
+            if (r / 1000 < 10) sqText(cv, String(r / 1000), p[0], r === 0 ? p[1] + 8 + dn : RP.ky + RP.rt + RP.ft + 4 + dn, 10 * f.digits, RC.text);
         }
     }
     if (fg && turning(f)) {
@@ -400,7 +420,7 @@ function drawRamp(cv, f, layer) {
     if (f.power) rampMeter(cv, f.power, layer);
     if (!fg) return;
     const foot = RP.y0 + 18 + rampDown(f.power, f.digits);
-    if (f.gear) cv.text(f.gear, 113, foot, 42, cue.limiter && f.blink ? RC.red : RC.text, 'center', 'gear');
+    if (f.gear) sqText(cv, f.gear, 113, foot - 27, 27, cue.limiter && f.blink ? RC.red : RC.text);
     if (f.mode) cv.text(f.mode, 135, foot - 16, 14, withAlpha(RC.text, 0.85), 'left', 'bold');
 }
 
@@ -478,7 +498,7 @@ function drawWings(cv, f, layer) {
     drawBar(cv, f, layer);
     if (f.power) drawBarMeter(cv, f.power, layer);
     if (layer === 'bg') return;
-    if (f.gear) cv.text(f.gear, W / 2, 70, 72, cue.limiter && f.blink ? COL.high : COL.text, 'center', 'gear');
+    if (f.gear) cv.text(f.gear, W / 2, 70, 72, cue.limiter && f.blink ? COL.high : COL.text, 'center', 'gearwings');
     if (f.mode) cv.text(f.mode, W / 2 + 34, 24, 18, withAlpha(COL.text, 0.85), 'left', 'bold');
 }
 
