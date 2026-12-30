@@ -6,7 +6,7 @@
  *   on(app)                  -> is the scale switched on
  *   place(app)               -> { x, y, w, h, k, ox, oy }: the scale's picture on the 800 x 480 canvas, and where in it the drawing's own (0, 0) is, k times as large
  *   limits(app, type, oil)   -> { redline, max, shift, cold }, rpm; type: 'diesel' or 'petrol' (what the car says, or null), oil: °C or null
- *   frame(app, s)            -> what tachodraw.js draws; s: { rpm, gear, mode, blink, peak, cue, power, type, oil }
+ *   frame(app, s)            -> what tachodraw.js draws; s: { rpm, gear, mode, blink, peak, cue, power, type, oil, runs: the engine runs, alone: the power by itself }
  *   temps(app)               -> which temperatures are chosen: of 'oil', 'coolant'
  *   tempsView(app, data, all) -> { parts, box, pad, round, cx, cy, w, h } or null, px, as extras.js viewOf; data: { oil, coolant } °C or null; all: the normal ones too.
  *                             parts: { id, text, tx, S, color, mark: { icon, x, h } or { word, x, size }, markColor, mid }, colours [r, g, b] 0-1
@@ -28,6 +28,8 @@ const FILLS = { ramp: [22, 2, 376, 94], arc: [28, 2, 372, 127], dial: [124, -4, 
 const MID = [200, 65];
 const lookOf = (app) => (LOOKS.indexOf(app.tacho_look) >= 0 ? app.tacho_look : 'ramp');
 const digitsOf = (app) => (lookOf(app) === 'ramp' ? share(app.tacho_digits, 140) : 1);
+/* the battery's power: 'always', 'electric' (only while the engine is off) or 'off' */
+const powerOf = (app) => (app.tacho_power === 'electric' || app.tacho_power === 'off' ? app.tacho_power : 'always');
 const letterOf = (app) => share(app.tacho_mode_scale, 100);
 const withLetter = (app) => app.tacho_gear !== false && app.tacho_mode !== false;
 /* what the look fills with this size of numbers and of the mode's letter, which grows over the top of the wings */
@@ -39,7 +41,7 @@ function fillOf(app, look) {
     return [0, Math.min(8, Math.floor(q[1] - q[2] * 0.72 - 1)), 400, 133];
 }
 function place(app) {
-    const k = share(app.tacho_scale, 85), look = lookOf(app), f = fillOf(app, look), low = look === 'ramp' ? drawing.rampDown(app.tacho_power !== false, digitsOf(app)) : 0;
+    const k = share(app.tacho_scale, 85), look = lookOf(app), f = fillOf(app, look), low = look === 'ramp' ? drawing.rampDown(powerOf(app) !== 'off', digitsOf(app)) : 0;
     const w = Math.min(W, Math.ceil((f[2] - f[0]) * k) + 2 * CLEAR), h = Math.min(H, Math.ceil((f[3] + low - f[1]) * k) + 2 * CLEAR);
     const left = W / 2 + num(app.tacho_shift, -110) + (f[0] - MID[0]) * k - CLEAR, top = H / 2 - num(app.tacho_up, 80) + (f[1] - MID[1]) * k - CLEAR;
     const x = Math.round(clamp(left, 0, W - w)), y = Math.round(clamp(top, 0, H - h));
@@ -66,13 +68,13 @@ function limits(app, type, oil) {
 const POWER = { lo: -40, hi: 80 };
 function frame(app, s) {
     const l = limits(app, s.type, s.oil), c = s.cue, lights = app.tacho_lights !== false, up = !!(c.shift || c.limiter), flash = lights && app.tacho_flash !== false;
-    const g = app.tacho_gear !== false ? s.gear : null;
+    const g = app.tacho_gear !== false ? s.gear : null, room = powerOf(app) !== 'off' && s.power !== undefined;
     return { look: lookOf(app), rpm: s.rpm, gear: g, mode: g && app.tacho_mode !== false && ['P', 'R', 'N'].indexOf(s.gear) < 0 ? s.mode : null, redline: l.redline, max: l.max, shift: l.shift, cold: l.cold,
         blink: !!s.blink, peak: app.tacho_peak !== false ? s.peak : 0, lights, lightLook: app.tacho_light_look === 'race' ? 'race' : 'm', cue: { from: c.from, at: c.at, flash: flash && up, limiter: flash && !!c.limiter, full: up && !flash },
-        digits: digitsOf(app), letter: letterOf(app), power: app.tacho_power !== false && s.power !== undefined ? { v: s.power, lo: POWER.lo, hi: POWER.hi } : null };
+        digits: digitsOf(app), letter: letterOf(app), room, alone: !!s.alone, power: room && !(s.runs && powerOf(app) === 'electric') ? { v: s.power, lo: POWER.lo, hi: POWER.hi } : null };
 }
 
-/* an example that shows all there is, for the app's picture and for "Show on HUD": shortly before the shift point; the temperatures cold where the normal ones are not shown */
+/* an example that shows all there is (the battery's power too, where it is chosen for driving on electricity only), for the app's picture and for "Show on HUD": shortly before the shift point; the temperatures cold where the normal ones are not shown */
 const exampleHeat = (app) => (app.temps_hide === false ? { oil: 98, coolant: 92 } : { oil: 64, coolant: 52 });
 function example(app, type) {
     const oil = exampleHeat(app).oil, l = limits(app, type, oil), rpm = Math.min(l.redline * 0.84, l.shift - 100);
@@ -112,7 +114,7 @@ function tempsView(app, data, all) {
     const wide = Math.max.apply(null, parts.map((q) => (q.mark ? q.mark.w : 0))), pitch = Math.max(S, none ? 0 : M * (icons ? 1.2 : 1.2)) * 1.09;
     const own = parts.map((q) => (q.mark ? q.mark.w : 0) + gap + q.tw), all1 = own.reduce((a, b) => a + b, 0) + apart * (parts.length - 1);
     let x = (at[0] === null ? at[2] * k - all1 : at[0] * k) + p.x + p.ox + num(app.temps_shift, 0);
-    const y = (at[1] + (look === 'ramp' ? drawing.rampDown(app.tacho_power !== false, digitsOf(app)) : 0)) * k + p.y + p.oy - num(app.temps_up, 0) + Math.max(0, R - VALUE * k) * layout.CAP / 2;
+    const y = (at[1] + (look === 'ramp' ? drawing.rampDown(powerOf(app) !== 'off', digitsOf(app)) : 0)) * k + p.y + p.oy - num(app.temps_up, 0) + Math.max(0, R - VALUE * k) * layout.CAP / 2;
     parts.forEach((q, i) => {
         q.mid = row ? y : y + i * pitch;
         if (q.mark) q.mark.x = row ? x : x + (icons ? (wide - q.mark.w) / 2 : 0);
@@ -131,4 +133,4 @@ function tempsView(app, data, all) {
     return { parts: seen, box: rel, pad, round: Math.min(R * 0.46, (rel.y1 - rel.y0) / 2 + pad), cx, cy, w: Math.min(W, 2 * Math.ceil(Math.max(-rel.x0, rel.x1) + pad + 2)), h: Math.min(H, 2 * Math.ceil(Math.max(-rel.y0, rel.y1) + pad + 2)) };
 }
 
-module.exports = { LOOKS, COUNT, POWER, COLD_OIL, on, place, limits, frame, example, exampleHeat, temps, tempsView };
+module.exports = { LOOKS, COUNT, POWER, COLD_OIL, on, powerOf, place, limits, frame, example, exampleHeat, temps, tempsView };

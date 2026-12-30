@@ -47,6 +47,9 @@ const oneBrightness = (s) => {
     return out;
 };
 
+/* the battery's power had a switch up to 0.4.0 */
+const powerSwitch = (s) => (typeof s.tacho_power === 'boolean' ? { tacho_power: s.tacho_power ? 'always' : 'off' } : {});
+
 /* The distance between the arrows saved as 0 ("As before", up to 0.2.6) or, in the first versions, as `wide`: what the
  * service makes of it (its config.js placement: the canvas less twice the margin and the arrow's length) as a number the
  * menu has; past the menu's last one it stays as it is. undefined: nothing to change. */
@@ -63,7 +66,7 @@ function gapOf(s) {
 /* true: the file was written */
 function moveOldSettings(file, fs) {
     try {
-        const s = JSON.parse(fs.readFileSync(file, 'utf8')), out = Object.assign(fromOld(s), noCurrent(s), noPump(s), roomPx(s), oneBrightness(s)), gap = gapOf(Object.assign({}, s, out));
+        const s = JSON.parse(fs.readFileSync(file, 'utf8')), out = Object.assign(fromOld(s), noCurrent(s), noPump(s), roomPx(s), oneBrightness(s), powerSwitch(s)), gap = gapOf(Object.assign({}, s, out));
         if (gap !== undefined) out.gap = gap;
         if (!Object.keys(out).length) return false;
         delete s.text_brightness;

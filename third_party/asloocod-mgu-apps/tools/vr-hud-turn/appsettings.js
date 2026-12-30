@@ -109,7 +109,7 @@ const KEYS = {
     tacho_mode: [isBool, true],         // D, S or M beside the gear
     tacho_mode_scale: [isInt(40, 200), 100],    // %, that letter
     tacho_peak: [isBool, true],         // a mark at the highest revs
-    tacho_power: [isBool, true],        // the high-voltage battery's power
+    tacho_power: [(v) => v === 'always' || v === 'electric' || v === 'off', 'always'],     // the high-voltage battery's power; 'electric': only while the engine is off
     tacho_stop: [isBool, true],         // not there while the engine is off
     tacho_when: [(v) => v === 'always' || v === 'sport', 'always'],
     temps_oil: [isBool, true],
@@ -183,6 +183,9 @@ const oneBrightness = (s) => {
     return out;
 };
 
+/* the battery's power had a switch up to 0.5.1 (the app does the same to its file) */
+const powerSwitch = (s) => (isBool(s.tacho_power) ? { tacho_power: s.tacho_power ? 'always' : 'off' } : {});
+
 /* every key of KEYS from the app's settings; no app: nothing in the middle and no blind spot marks (they could not be
  * switched off) */
 function read(appDir, fs) {
@@ -190,7 +193,7 @@ function read(appDir, fs) {
     if (appDir) {
         try { s = JSON.parse(fs.readFileSync(path.join(appDir, 'data', 'settings.json'), 'utf8')); } catch (e) { s = null; }
     }
-    s = s && typeof s === 'object' ? Object.assign({}, s, fromOld(s), noCurrent(s), noPump(s), roomPx(s), oneBrightness(s)) : null;
+    s = s && typeof s === 'object' ? Object.assign({}, s, fromOld(s), noCurrent(s), noPump(s), roomPx(s), oneBrightness(s), powerSwitch(s)) : null;
     const out = {};
     Object.keys(KEYS).forEach((k) => {
         const v = s ? s[k] : undefined;
