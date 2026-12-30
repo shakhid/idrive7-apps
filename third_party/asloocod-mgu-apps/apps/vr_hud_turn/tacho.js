@@ -72,7 +72,7 @@ const WORDS = { oil: ['OIL', 'МАСЛО'], coolant: ['COOL', 'ОЖ'] };
 /* where they stand by themselves, in tachodraw.js's px, the first line's middle: column: its left edge; row: from its left edge, or up to its right one */
 const AT = {
     ramp: { column: [262, 68], row: [null, 68, 384] }, arc: { column: [282, 101], row: [250, 116] },
-    dial: { column: [284, 51], row: [284, 65] }, wings: { column: [284, 50], row: [null, 60, 398] },
+    dial: { column: [284, 51], row: [null, 65, 116] }, wings: { column: [284, 50], row: [null, 60, 398] },
 };
 const VALUE = 22, WORD = 16, ICON = 20;     // at 100 %
 function tempsView(app, data, all) {
