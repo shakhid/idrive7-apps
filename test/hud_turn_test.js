@@ -1447,15 +1447,15 @@ const OFF = 'BLINKEN_AUS';
 
     await test('«Показать на HUD»: пример с лампочками, пока машина стоит; в движении и после него настоящие обороты', async () => {
         const red = (p) => { let n = 0; for (let i = 0; i < p.px.length; i += 4) if (p.px[i] > 200 && p.px[i + 1] > 180 && p.px[i + 2] < 120) n++; return n; };
-        const r = await rig({ tacho: true }), q = r.layers[-3];
-        r.speed(0); revs(r, 800); r.advance(500);
+        const r = await rig({ tacho: true }), q = r.layers[-3], speed = (kmh) => r.handlers['de.bmw.infotainment.vehicle.Vehicle2'].statusCarSpeed2({ speedVehicleCentreOfGravity: kmh * 64 });
+        speed(0); revs(r, 800); r.advance(500);
         const idle = red(q.pic), n = q.pic.sent;
         await r.svc.handle('show'); assert.ok(red(q.pic) > idle + 300, 'the lights are lit: ' + red(q.pic) + ' of ' + idle);
         assert.ok(r.layers[-2].pic && r.layers[-2].pic.visible, 'the temperatures too, without a word from the car');
         const s = q.pic.sent; assert.ok(s > n); r.advance(3000); assert.strictEqual(q.pic.sent, s, 'it stands still');
         await r.svc.handle('toggle'); r.advance(300); assert.ok(red(q.pic) < idle + 50, 'the real revs again');
         await r.svc.handle('show'); assert.ok(red(q.pic) > idle + 300);
-        r.speed(30); r.advance(300); assert.ok(red(q.pic) < idle + 50, 'driving: the real revs');
+        speed(30); r.advance(300); assert.ok(red(q.pic) < idle + 50, 'driving: the real revs');
     });
 
     await test('буква D / S / M: свой размер, большая не задевает передачу и шкалу и целиком на картинке', () => {
