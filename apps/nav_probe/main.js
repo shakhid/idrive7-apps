@@ -31,7 +31,7 @@
  *   - Since 0.5.3: Open CarPlay is the first button (the car shows only the first few) and opens its own page: every press
  *     with its time, url and answer in large letters, and the next url, for one photo.
  *   - Since 0.5.6, Sensor (the first page): the touchpad on top of the knob (pad.js): the finger's trace on this page, over
- *     BMW's screens and CarPlay; in P Start test (0.5.9: opens CarPlay's map, presses its + and -, then two fingers on the
+ *     BMW's screens and CarPlay; in P Waze, Google Maps, Apple Maps (0.6.1: presses that map's + and -, then two fingers on the
  *     knob do) and Scroll (the finger on the knob), sent to the HMI as the display's own touches (hand.js),
  *     and Search maps: requestProjectedScreen with a search in the url (FIND), one a press.
  *     Writes touch mode of the controller, off again after.
@@ -295,7 +295,7 @@ function background(bg) {
     const sign = new Recorder(SIZE, SIZE);
     const udp = sender(padLog);
     const clock = () => { const h = process.hrtime(); return h[0] * 1000 + h[1] / 1e6; };
-    const hand = createHand({ now: clock, send: udp.send, log: padLog, setTimeout });
+    const hand = createHand({ now: clock, send: udp.send, log: padLog, setTimeout, middle: () => (front() === CP_WINDOW ? 1200 : 960) });
     const pad = createPad({
         now: clock, setTimeout, hand, label: label(() => new RenderClient('nav_probe_step', log), (n) => stepFrame(sign, n), padLog),
         setMode: (on) => proxyOf(CCU, '1').then((p) => bg.signals.set(p, 'ccsControlTouchCCU', {
@@ -304,7 +304,7 @@ function background(bg) {
         go: (where) => {
             if (where === 'own') { if (openSelf) openSelf(); return; }
             try { padLog('HAND port ' + (listening(fs.readFileSync('/proc/net/udp', 'utf8')) ? 'open' : 'nobody listens')); } catch (e) { padLog('HAND port not known: ' + (e && e.message || e)); }
-            open('maps:');
+            open('');                                          // CarPlay as it was left: the map the person had open
         },
         parked: () => stage === 'P' && !(speed >= 1), screen: front,
         place: () => (front() === CP_WINDOW ? 'carplay' : inFront() ? 'own' : 'bmw'),
@@ -343,8 +343,8 @@ function background(bg) {
         if (!sub || !sub.proxy || typeof bg.signals.call !== 'function') { push(['OPEN not sent: no CarPlayManager connection']); return Promise.resolve('no connection'); }
         const b = buildArgs(result.db, CP, OPEN);
         const args = b.ok ? b.value : {};
-        const url = find || URLS[urlAt];
-        if (!find) urlAt = (urlAt + 1) % URLS.length;
+        const url = find !== undefined ? find : URLS[urlAt];
+        if (find === undefined) urlAt = (urlAt + 1) % URLS.length;
         args.url = url;
         const said = '"' + url + '" ';
         opening = true;
@@ -547,7 +547,9 @@ mgu.run({
         ui.onClick('BTN_TPREV', track(bgx.media.prev));
         // 0.5.6: the pad: touch mode while its page is in front, and through a test wherever the person goes
         const onPad = (fn) => () => { bgx.pressedHere(); padView = true; voiceView = false; openView = false; auto = false; go(); return Promise.resolve(fn()).then(go); };
-        ui.onClick('BTN_PAD', onPad(bgx.pad.startAuto));
+        ui.onClick('BTN_WAZE', onPad(() => bgx.pad.startAuto('waze')));
+        ui.onClick('BTN_GOOGLE', onPad(() => bgx.pad.startAuto('google')));
+        ui.onClick('BTN_APPLE', onPad(() => bgx.pad.startAuto('apple')));
         ui.onClick('BTN_SCROLL', onPad(bgx.pad.startScroll));
         ui.onClick('BTN_FINDMAP', () => {
             bgx.pressedHere(); padView = false; voiceView = false; openView = true; finding = true; m = SCREENS_VIEW; auto = false; go();

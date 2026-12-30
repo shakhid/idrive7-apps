@@ -3,8 +3,10 @@
  * hand.js - fingers on the car's display, for the Sensor page of NAV Probe (since 0.5.6). Each finger is sent the way the display
  * itself sends it: a touch PDU to the HMI's port 30567 on this unit. Two uses:
  *   - Scroll: a finger that moves on the knob becomes a finger dragged over the screen (BMW's menus, CarPlay's lists, its map);
- *   - Start test (0.6.0): presses of the map's own + and - in CarPlay, each with its number over the screen, then the same by two
- *     fingers moved apart or together on the knob: CarPlay in this car hands the iPhone one finger, so a pinch cannot zoom.
+ *     Since 0.6.1 it moves in even steps, glides on after the finger and is surer of the direction;
+ *   - Waze, Google Maps, Apple Maps (0.6.1; Start test before): presses of that map's own + and - in CarPlay, each with its number
+ *     over the screen, then the same by two fingers moved apart or together on the knob: CarPlay in this car hands the iPhone
+ *     one finger, so a pinch cannot zoom.
  *
  * The PDU's fields are from Vizualyse's notes (idrive-apps tools/mgu-emu: 12 words of 8 bytes, the HMI reads the second half
  * of each; 6 bytes a finger, so the second one lies across two words), IterioDev's and the kit's renderd/src/touch.c.
@@ -13,8 +15,15 @@
  */
 const dgram = require('dgram');
 const PORT = 30567, W = 1920, H = 720, SIZE = 96;
-const DOWN = 1, MOVE = 2, UP = 3, FRAME_MS = 20, KEEP_MS = 60, START = 14, GAIN = 1.8;
-const MARGIN = 30, AWAY = 170;       // AWAY: a drag starts on the side it comes from
+const DOWN = 1, MOVE = 2, UP = 3, FRAME_MS = 20, KEEP_MS = 60, GAIN = 1.4;
+const MARGIN = 30, AWAY_X = 340, AWAY_Y = 250;       // a drag starts on the side it comes from
+// which way a drag goes: known after SURE units when clearly one way, else after START (0.6.0 went by 14: 6 of 27 drags up or down went sideways)
+const SURE = 40, CLEAR = 1.6, START = 80;
+// the car hands over the finger's places in clumps (the screen moved 15 times a second in 0.6.0): two low-pass filters in a row, a step a frame
+const EASE = 0.4;
+// a finger slows down and stops for about 0.1 s before it leaves the pad (the car's log), so 0.6.0's drags ended at rest: lists stood still and
+// CarPlay's home pages sprang back. The drag goes on at its speed of the last RECENT_MS, FLING_MS long, and lifts moving, so lists glide
+const RECENT_MS = 350, SPAN_MS = 60, REST_MS = 220, REST = 10, FLING_MS = 100, FLING_MIN = 0.3, FLING_MAX = 3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** One frame of the display. fingers = [{ x, y, ev, id }] in screen px, [] = none. 16 bytes of header, 96 of payload. */
@@ -73,33 +82,45 @@ function label(make, frame, log) {
 /** one press: a finger down at the centre for 80 ms; null = over */
 const tap = (ms) => (ms >= 120 ? null : ms < 80 ? [[0, 0]] : []);
 /**
- * Where the maps have their buttons, screen px, measured on the owner's photos of 2026-12-30. PAN (four arrows) is Waze's, on its
- * normal screen; it opens the mode with + / - / Done, which has them within 12 px of the same places in Waze, Google Maps
- * and Apple Maps, and stays until Done is pressed. PAN is pressed at its right edge: with the mode already open the middle
- * would meet the end of Waze's Overview button.
+ * Where the maps have their buttons, screen px, measured on the owner's photos of 2026-12-30. Waze and Google Maps: pan (four arrows,
+ * on the normal screen) opens the mode with + / - / Done, which stays until Done; Apple Maps has + and - on its normal screen. Waze's pan
+ * is pressed at its right edge: with the mode already open the middle would meet the end of its Overview button. In the other
+ * two maps that place is the search, and CarPlay does not tell which map is in front: the person says it by the button they press.
  */
-const PAN = { x: 322, y: 52 }, PLUS = { x: 1864, y: 560 }, MINUS = { x: 1864, y: 664 }, DONE = { x: 1812, y: 56 };
+const PLUS = { x: 1864, y: 560 }, MINUS = { x: 1864, y: 664 }, DONE = { x: 1812, y: 56 };
+const MAPS = {
+    waze: { pan: { x: 322, y: 52 }, plus: PLUS, minus: MINUS, done: DONE },
+    google: { pan: { x: 1864, y: 668 }, plus: PLUS, minus: MINUS, done: DONE },
+    apple: { plus: { x: 1864, y: 580 }, minus: { x: 1864, y: 668 } },
+};
 /**
- * Start test's steps, in this order (0.6.0; 0.5.8's found that drags scroll CarPlay and BMW, and no gesture zooms). go: a screen
- * to open (main.js), then settle ms once it is in front; at: a press at c, only while where is in front; live: ms in which the
- * person's own two fingers on the knob open the mode, press + and - and then Done (pad.js).
+ * A map's test, in this order. go: a screen to open (main.js), then settle ms once it is in front; at: a press at c, only while
+ * where is in front; live: ms in which the person's own two fingers on the knob press + and -, one finger drags the map (pad.js).
  */
-const AUTO = [
-    { go: 'map', where: 'carplay', settle: 6000 },
-    { name: 'arrows', where: 'carplay', c: PAN, at: tap },
-    { name: 'plus', where: 'carplay', c: PLUS, at: tap }, { name: 'plus', where: 'carplay', c: PLUS, at: tap },
-    { name: 'done', where: 'carplay', c: DONE, at: tap },         // does the map keep its size?
-    { name: 'arrows again', where: 'carplay', c: PAN, at: tap },
-    { name: 'minus', where: 'carplay', c: MINUS, at: tap }, { name: 'minus', where: 'carplay', c: MINUS, at: tap },
-    { name: 'done again', where: 'carplay', c: DONE, at: tap },
-    { live: 90000, where: 'carplay' },
-];
-const STEPS = AUTO.filter((x) => x.at).length;
+const auto = (m) => [{ go: 'map', where: 'carplay', settle: 4000 }]
+    .concat(['pan', 'plus', 'minus', 'done'].filter((k) => m[k]).map((k) => ({ name: k, where: 'carplay', c: m[k], at: tap })), { live: 90000, where: 'carplay' });
 
 /** Does anybody listen on the HMI's touch port? /proc/net/udp's text -> true / false (the test's log) */
 const listening = (text) => String(text || '').split('\n').some((l) => new RegExp('^\\s*\\d+: [0-9A-F]{8}:' + PORT.toString(16).toUpperCase() + ' ').test(l));
 
-/** o: { now(), send(buf), log(line), setTimeout } */
+/** The finger's speed when it left the pad, [x, y] units a ms: the fastest SPAN_MS of the last RECENT_MS; null = it rested or was slow. pts = [[t, x, y], ...] */
+function speed(pts, now) {
+    const p = pts.filter((q) => now - q[0] <= RECENT_MS), n = p.length - 1;
+    if (n < 1) return null;
+    const rest = p.filter((q) => now - q[0] <= REST_MS), z = p[n];
+    if (pts[0] !== rest[0] && rest.every((q) => Math.hypot(q[1] - z[1], q[2] - z[2]) < REST)) return null;
+    let best = null, most = FLING_MIN;
+    for (let i = 0; i < n; i++) {
+        const k = p.findIndex((q, j) => j > i && q[0] - p[i][0] >= SPAN_MS);
+        if (k < 0) break;
+        const ms = p[k][0] - p[i][0], v = [(p[k][1] - p[i][1]) / ms, (p[k][2] - p[i][2]) / ms], a = Math.hypot(v[0], v[1]);
+        // the way the finger went in the end: a turn back is no fling
+        if (a > most && v[0] * (z[1] - p[i][1]) + v[1] * (z[2] - p[i][2]) > 0) { most = a; best = v; }
+    }
+    return best && most > FLING_MAX ? best.map((v) => v * FLING_MAX / most) : best;
+}
+
+/** o: { now(), send(buf), log(line), setTimeout, middle() -> the x where drags start: right of the panels CarPlay's maps have on the left } */
 function createHand(o) {
     let on = false, f = null, held = {}, sentAt = 0, run = 0;
     /** pts: the fingers down now, by their number; what changed since the last frame makes down, move and up */
@@ -112,31 +133,69 @@ function createHand(o) {
         o.send(pdu(out)); sentAt = o.now();
         if (!pts.length) o.send(pdu([]));                        // as the display does: nobody there any more
     };
+    /** ends a drag, wherever it is */
+    const drop = () => { f = null; run++; put([]); };
+    const inside = (p) => [clamp(p[0], MARGIN, W - MARGIN), clamp(p[1], MARGIN, H - MARGIN)];
+    /** a drag's own frames, evenly in time whatever the pad's samples do: to the finger, and past it after a fling */
+    const glide = () => {
+        const mine = ++run, g = f;
+        let at = o.now(), end = 0;
+        const step = () => {
+            if (mine !== run) return;
+            const now = o.now(), n = Math.max(1, Math.min(4, Math.round((now - at) / FRAME_MS)));      // a late timer catches up
+            at = now;
+            if (g.gone && !end) end = now + FLING_MS;
+            if (g.gone && now >= end) { drop(); return; }
+            const was = g.out;
+            if (g.v) g.out = inside([g.out[0] + g.v[0] * n * FRAME_MS, g.out[1] + g.v[1] * n * FRAME_MS]);
+            else for (let i = 0; i < n; i++) { g.mid = g.mid.map((v, k) => v + (g.to[k] - v) * EASE); g.out = g.out.map((v, k) => v + (g.mid[k] - v) * EASE); }
+            // against the edge: lift now, still moving
+            if (g.v && Math.hypot(g.out[0] - was[0], g.out[1] - was[1]) < 1) { drop(); return; }
+            if (Math.hypot(g.out[0] - held[0][0], g.out[1] - held[0][1]) >= 1) put([g.out]);
+            o.setTimeout(step, FRAME_MS);
+        };
+        o.setTimeout(step, FRAME_MS);
+    };
     return {
-        start() { on = true; f = null; },
-        stop() { on = false; f = null; run++; put([]); },
+        start() { drop(); on = true; },
+        stop() { on = false; drop(); },
         /** the finger's place on the pad; -> true when a drag starts. A finger or a hand that only rests touches nothing. */
         finger(x, y) {
             if (!on) return false;
-            if (!f) { f = { x, y, from: null }; return false; }
+            const now = o.now();
+            if (f && f.gone) drop();                             // the next stroke takes over from a glide
+            if (!f) { f = { x, y, from: null, pts: [[now, x, y]], gap: 0 }; return false; }
+            const last = f.pts[f.pts.length - 1];
+            if (last[1] === x && last[2] === y) return false;    // each sample comes twice
+            f.gap = Math.max(f.gap, now - last[0]); f.pts.push([now, x, y]); if (f.pts.length > 100) f.pts.shift();
             const dx = x - f.x, dy = f.y - y;                    // the pad's Y grows upwards
             let began = false;
             if (!f.from) {
-                if (Math.hypot(dx, dy) < START) return false;
-                const side = Math.abs(dx) > Math.abs(dy);
-                f.from = side ? [W / 2 - Math.sign(dx) * 2 * AWAY, H / 2] : [W / 2, H / 2 - Math.sign(dy) * AWAY];
-                put([f.from]); began = true;
+                const ax = Math.abs(dx), ay = Math.abs(dy), d = Math.hypot(dx, dy);
+                if (d < SURE || (d < START && Math.max(ax, ay) < CLEAR * Math.min(ax, ay))) return false;
+                const side = ax > ay, mid = o.middle ? o.middle() : W / 2;
+                f.from = side ? [mid - Math.sign(dx) * AWAY_X, H / 2] : [mid, H / 2 - Math.sign(dy) * AWAY_Y];
+                f.mid = f.out = f.from;
+                put([f.from]); began = true; glide();
                 o.log('HAND drag ' + (side ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'down' : 'up') + ' from ' + f.from.join(','));
             }
-            put([[clamp(f.from[0] + dx * GAIN, MARGIN, W - MARGIN), clamp(f.from[1] + dy * GAIN, MARGIN, H - MARGIN)]]);
+            f.to = inside([f.from[0] + dx * GAIN, f.from[1] + dy * GAIN]);
             return began;
         },
-        lift() { const dragged = f && f.from; f = null; if (on && dragged) put([]); },
+        /** the finger left the pad; now: no glide (another finger came, a button is to be pressed) */
+        lift(now) {
+            if (!f || f.gone) { if (now) drop(); return; }
+            if (!f.from || now) { drop(); return; }
+            const v = speed(f.pts, o.now());
+            f.gone = true; f.v = v && [v[0] * GAIN, -v[1] * GAIN];
+            o.log('HAND lift, ' + (f.v ? 'glide ' + f.v.map((q) => q.toFixed(1)).join(',') + ' px/ms' : 'no glide') + ', longest wait for a place ' + Math.round(f.gap) + ' ms');
+        },
         /** the display repeats a finger that rests */
-        tick() { if (on && f && held[0] && o.now() - sentAt >= KEEP_MS) put([held[0]]); },
+        tick() { if (on && f && f.from && held[0] && o.now() - sentAt >= KEEP_MS) put([held[0]]); },
         /** one made-up gesture; at(ms) counts frames, so a late timer makes it slower but never loses a lift */
         play(at, c) {
-            const mine = ++run; let n = 0;
+            drop();
+            const mine = run; let n = 0;
             const step = () => {
                 if (mine !== run) return;
                 const pts = at(n++ * FRAME_MS);
@@ -149,4 +208,4 @@ function createHand(o) {
     };
 }
 
-module.exports = { createHand, tap, PAN, PLUS, MINUS, DONE, label, stepFrame, sender, pdu, listening, AUTO, STEPS, SIZE, PORT };
+module.exports = { createHand, speed, tap, MAPS, auto, label, stepFrame, sender, pdu, listening, SIZE, PORT };
