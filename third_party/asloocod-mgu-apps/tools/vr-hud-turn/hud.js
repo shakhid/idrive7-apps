@@ -189,7 +189,7 @@ function createHud(client, fragmentShader, log, opts) {
             if (!ref || !client.image || refusedTacho) return;
             if (tach && client.drop && (tach.w !== m.w || tach.h !== m.h)) { client.drop(tach.ref); tach = null; }
             if (!tach) {
-                const made = client.image({ target: 'hud', klass: 'overlay', z: -3, visible: 0, x: m.x, y: m.y, w: m.w, h: m.h, iw: m.w, ih: m.h, fps: 20 });
+                const made = client.image({ target: 'hud', klass: 'overlay', z: -3, visible: 0, x: m.x, y: m.y, w: m.w, h: m.h, iw: m.w, ih: m.h, fps: 60 });     // it is sent less often (tacho_fps): a layer paced the same would hold some back
                 if (!made) { refusedTacho = true; log('hud: cluster-render client refused the picture of the rev scale'); return; }
                 tach = { ref: made, w: m.w, h: m.h, x: m.x, y: m.y, visible: 0 };
             }
