@@ -6,7 +6,7 @@
  *   on(app)                  -> is the scale switched on
  *   place(app)               -> { x, y, w, h, k, ox, oy }: the scale's picture on the 800 x 480 canvas, and where in it the drawing's own (0, 0) is, k times as large
  *   limits(app, type, oil)   -> { redline, max, shift, cold }, rpm; type: 'diesel' or 'petrol' (what the car says, or null), oil: °C or null
- *   frame(app, s)            -> what tachodraw.js draws; s: { rpm, gear, mode, blink, peak, cue, power, type, oil, runs: the engine runs, alone: the power by itself }
+ *   frame(app, s)            -> what tachodraw.js draws; s: { rpm, now (the revs where the scale follows them softly, else rpm), gear, mode, blink, peak, cue, power, type, oil, runs: the engine runs, alone: the power by itself }
  *   temps(app)               -> which temperatures are chosen: of 'oil', 'coolant'
  *   tempsView(app, data, all) -> { parts, box, pad, round, cx, cy, w, h } or null, px, as extras.js viewOf; data: { oil, coolant } °C or null; all: the normal ones too.
  *                             parts: { id, text, tx, S, color, mark: { icon, x, h } or { word, x, size }, markColor, mid }, colours [r, g, b] 0-1
@@ -73,7 +73,7 @@ const POWER = { lo: -40, hi: 80 };
 function frame(app, s) {
     const l = limits(app, s.type, s.oil), c = s.cue, lights = app.tacho_lights !== false, up = !!(c.shift || c.limiter), flash = lights && app.tacho_flash !== false;
     const g = app.tacho_gear !== false ? s.gear : null, room = powerOf(app) !== 'off' && s.power !== undefined;
-    return { look: lookOf(app), rpm: s.rpm, gear: g, mode: g && app.tacho_mode !== false && ['P', 'R', 'N'].indexOf(s.gear) < 0 ? s.mode : null, redline: l.redline, max: l.max, shift: l.shift, cold: l.cold,
+    return { look: lookOf(app), rpm: s.rpm, now: s.now === undefined ? s.rpm : s.now, gear: g, mode: g && app.tacho_mode !== false && ['P', 'R', 'N'].indexOf(s.gear) < 0 ? s.mode : null, redline: l.redline, max: l.max, shift: l.shift, cold: l.cold,
         blink: !!s.blink, peak: app.tacho_peak !== false ? s.peak : 0, lights, lightLook: app.tacho_light_look === 'race' ? 'race' : 'm', cue: { from: c.from, at: c.at, flash: flash && up, limiter: flash && !!c.limiter, full: up && !flash },
         digits: digitsOf(app), letter: letterOf(app), tall: tallOf(app), room, alone: !!s.alone, power: room && !(s.runs && powerOf(app) === 'electric') ? { v: s.power, lo: POWER.lo, hi: POWER.hi } : null };
 }
