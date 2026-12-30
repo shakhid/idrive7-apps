@@ -107,6 +107,7 @@ const KEYS = {
     tacho_flash: [isBool, true],
     tacho_gear: [isBool, true],
     tacho_mode: [isBool, true],         // D, S or M beside the gear
+    tacho_mode_scale: [isInt(40, 200), 100],    // %, that letter
     tacho_peak: [isBool, true],         // a mark at the highest revs
     tacho_power: [isBool, true],        // the high-voltage battery's power
     tacho_stop: [isBool, true],         // not there while the engine is off

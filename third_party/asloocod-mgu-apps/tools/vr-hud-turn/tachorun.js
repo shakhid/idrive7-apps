@@ -108,7 +108,7 @@ function createPicture(p, ground, bright) {
     const on = (cv, dim) => drawing.scaled(cv, p.k, p.ox, p.oy, dim);
     /* black under all the scale can light and CLEAR px round it */
     function groundOf(f) {
-        const key = [f.look, f.gear !== null, f.mode !== null, f.lights, f.digits, f.power !== null, f.max].join(' ');
+        const key = [f.look, f.gear !== null, f.mode !== null, f.lights, f.digits, f.letter, f.power !== null, f.max].join(' ');
         if (key === blackKey) return black;
         const cv = new Canvas(p.w, p.h), lit = on(cv, 1), full = Object.assign({}, f, { rpm: f.max, peak: 0, blink: true, cue: { from: 0, at: 1, flash: true, limiter: false, full: false }, gear: f.gear && '8', mode: f.mode && 'M' });
         drawing.draw(lit, full);
@@ -124,7 +124,7 @@ function createPicture(p, ground, bright) {
     return {
         place: p,
         draw(f) {
-            const key = JSON.stringify([f.look, f.redline, f.max, f.lights, f.lightLook, f.digits, f.gear !== null, f.mode !== null, f.power !== null]);
+            const key = JSON.stringify([f.look, f.redline, f.max, f.lights, f.lightLook, f.digits, f.letter, f.gear !== null, f.mode !== null, f.power !== null]);
             if (key !== baseKey) {
                 baseKey = key;
                 if (ground) groundOf(f).copy(base.d); else base.d.fill(0);
@@ -210,6 +210,9 @@ function createTacho(d) {
     const calm = (app) => (app.tacho_when !== 'sport' || sport ? null : sport === null ? 'no driving mode yet' : 'not in Sport');
     const visible = () => { const app = d.app(); return tacho.on(app) && (d.showing() || (calm(app) === null && (app.tacho_stop === false || engine(d.now())))); };
 
+    /* "Show on HUD": the example of the app's own picture, with the lights lit, to place and size it by; a car that drives has its own revs */
+    const example = () => d.showing() && !(d.speed() > 0);
+
     /* the picture of now, and when the next one is due */
     function tick() {
         if (timer !== null) d.clearTimeout(timer);
@@ -234,7 +237,7 @@ function createTacho(d) {
         if (isNum(rpm) && rpm >= STOPPED && rpm >= peak) { peak = rpm; peakAt = t; } else if (peak && t - peakAt > PEAK_MS) peak = 0;
         const p = tacho.place(app), pk = JSON.stringify([p, app.tacho_clear, app.tacho_brightness]);
         const kw = power.value();
-        const f = tacho.frame(app, { rpm: show === null ? null : Math.round(show / 25) * 25, gear: cardata.gearText(gear, stage), mode, type, oil, blink: t % (2 * BLINK_MS) < BLINK_MS, peak: Math.round(peak / 25) * 25,
+        const f = example() ? tacho.example(app, type) : tacho.frame(app, { rpm: show === null ? null : Math.round(show / 25) * 25, gear: cardata.gearText(gear, stage), mode, type, oil, blink: t % (2 * BLINK_MS) < BLINK_MS, peak: Math.round(peak / 25) * 25,
             cue: { from: Math.round(c.from / 25) * 25, at: Math.round(c.at / 25) * 25, shift: c.shift, limiter: c.limiter }, power: isNum(kw) ? Math.round(kw) : kw });
         if (!f.cue.flash && !f.cue.limiter) f.blink = false;
         if (pk !== pictureKey) { picture = createPicture(p, app.tacho_clear !== false, (Number.isInteger(app.tacho_brightness) ? app.tacho_brightness : 100) / 100); pictureKey = pk; lastKey = ''; }
@@ -244,7 +247,7 @@ function createTacho(d) {
         if (key !== lastKey) { lastKey = key; picture.draw(f); d.hud.setTacho({ x: p.x, y: p.y, w: p.w, h: p.h, key: pictureKey, take: picture.take }); } else d.hud.setTacho({ x: p.x, y: p.y, w: p.w, h: p.h, key: pictureKey, take: () => null });
     }
     function temps(app, on) {
-        const v = on ? tacho.tempsView(app, d.temps(), d.showing()) : null;
+        const v = on ? example() ? tacho.tempsView(app, tacho.exampleHeat(app), true) : tacho.tempsView(app, d.temps(), d.showing()) : null;
         if (!v) { d.hud.setTemps(null, !tacho.temps(app).length); return; }
         const ground = app.tacho_clear !== false;
         d.hud.setTemps({ cx: v.cx, cy: v.cy, w: v.w, h: v.h, key: JSON.stringify([v.parts, ground]), draw: (w, h, at) => drawTemps(v, w, h, at, ground) });

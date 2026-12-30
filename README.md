@@ -53,7 +53,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 
 After installation NAV and MAP open CarPlay, and holding them opens the BMW map; the rest is up to you. iDrive Buttons Service installs with the app and starts working the next time the car starts. Tested on one BMW G30; on other iDrive versions some screens may not open.
 
-## HUD Signals (app 0.3.9 + service 0.5.0)
+## HUD Signals (app 0.4.0 + service 0.5.1)
 
 <img src="docs/screenshots/hud_signals_en.jpg" alt="HUD Signals: the first screen, the Arrows tab with a picture of the projection" width="640">
 
@@ -76,7 +76,7 @@ After installation NAV and MAP open CarPlay, and holding them opens the BMW map;
 * **the map taken away behind**, by shape: a switch each for the arrows with the rows between them, for the blind spot marks (both off by default) and for the extra items;
 * **the language**: as in the car, Russian or English.
 
-The app installs the service with it. Its screen has the tabs Arrows, Between the arrows, Fuel, Blind spot, Tachometer, Extra and Settings (the log is there too); a picture of the projection beside the settings, the same on every tab, follows every change: everything in its place, with the arrows and rows close up in a frame. The screen is drawn by the GPU renderer (idrive7-renderd), which the Store installs too; without it the settings are in the car's own menu. "Show on HUD" lights the arrows and marks when parked, until you use a turn signal, press it again or drive off.
+The app installs the service with it. Its screen has the tabs Arrows, Between the arrows, Fuel, Blind spot, Tachometer, Extra and Settings (the log is there too); a picture of the projection beside the settings, the same on every tab, follows every change: everything in its place, with the arrows and rows close up in a frame. The screen is drawn by the GPU renderer (idrive7-renderd), which the Store installs too; without it the settings are in the car's own menu. "Show on HUD" lights the arrows and marks when parked, and shows the tachometer as an example with its shift lights on, until you use a turn signal, press it again or drive off.
 
 ## Cockpit Plus 1.6.1
 
@@ -118,7 +118,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | **Live Data**: live ECU data, trip computer, custom screens, widget | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline**: tachometer, shift lights, HUD | 2.2.12 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.12 |
 | **Engine Config**: exhaust flap, BM3 / MHD engine maps | 0.9.35 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.35 |
-| **HUD Signals**: turn signal arrows, time, temperature, range, consumption, fuel level and a tachometer on the projection | 0.3.9, service 0.5.0 | my own app, based on [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3 |
+| **HUD Signals**: turn signal arrows, time, temperature, range, consumption, fuel level and a tachometer on the projection | 0.4.0, service 0.5.1 | my own app, based on [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3 |
 
 Apps by other authors come with a Russian translation. Authors and licences are in the notices of each folder in `third_party/`. The Cockpit and Cluster Centre / Cluster Info / Cluster Layouts code is PolyForm Noncommercial 1.0.0 (noncommercial use only).
 
@@ -179,7 +179,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 После установки NAV и MAP открывают CarPlay, а их удержание карту BMW, остальное настраиваете сами. iDrive Buttons Service ставится вместе с программой и начинает работать со следующего запуска машины. Проверено на одной BMW G30; в других версиях iDrive некоторые экраны могут не открыться.
 
-## HUD Signals (приложение 0.3.9 + сервис 0.5.0)
+## HUD Signals (приложение 0.4.0 + сервис 0.5.1)
 
 <img src="docs/screenshots/hud_signals_ru.jpg" alt="HUD Signals: первый экран, вкладка «Стрелки» с видом на HUD" width="640">
 
@@ -202,7 +202,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 * **карту сзади можно убрать**, по форме: отдельный выключатель у стрелок со строками между ними, у меток слепой зоны (оба по умолчанию выключены) и у дополнительных показаний;
 * **выбор языка**: как в машине, русский или английский.
 
-Приложение ставит вместе с собой сервис. На экране вкладки «Стрелки», «Между стрелками», «Топливо», «Слепая зона», «Тахометр», «Дополнительно» и «Настройки» (там же лог); рядом с настройками рисунок проекции, одинаковый на всех вкладках: всё на своих местах, а стрелки и строки ещё и крупно в рамке; он сразу повторяет каждую правку. Экран рисует GPU-рендер (idrive7-renderd), Store ставит его тоже; без него настройки доступны в обычном меню машины. «Показать на HUD» зажигает на стоянке стрелки и метки, пока вы не включите поворотник, не нажмёте ещё раз или не поедете.
+Приложение ставит вместе с собой сервис. На экране вкладки «Стрелки», «Между стрелками», «Топливо», «Слепая зона», «Тахометр», «Дополнительно» и «Настройки» (там же лог); рядом с настройками рисунок проекции, одинаковый на всех вкладках: всё на своих местах, а стрелки и строки ещё и крупно в рамке; он сразу повторяет каждую правку. Экран рисует GPU-рендер (idrive7-renderd), Store ставит его тоже; без него настройки доступны в обычном меню машины. «Показать на HUD» зажигает на стоянке стрелки и метки, а тахометр показывает примером с горящими лампочками, пока вы не включите поворотник, не нажмёте ещё раз или не поедете.
 
 ## Cockpit Plus 1.6.1
 
@@ -244,6 +244,6 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 | **Live Data** — живые данные блоков, бортовой компьютер, свои экраны, виджет | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline** — тахометр, индикаторы переключения, HUD | 2.2.12 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.12 |
 | **Engine Config** — заслонка выхлопа, карты двигателя BM3 / MHD | 0.9.35 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.35 |
-| **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход, уровень топлива и тахометр на проекции | 0.3.9, сервис 0.5.0 | моё приложение, на основе [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3 |
+| **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход, уровень топлива и тахометр на проекции | 0.4.0, сервис 0.5.1 | моё приложение, на основе [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3 |
 
 Приложения других авторов идут с русским переводом. Авторы и лицензии в уведомлениях каждой папки в `third_party/`. Код Cockpit и Cluster Centre / Cluster Info / Cluster Layouts под PolyForm Noncommercial 1.0.0 (только некоммерческое использование).

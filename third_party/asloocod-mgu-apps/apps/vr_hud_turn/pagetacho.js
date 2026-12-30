@@ -33,7 +33,7 @@ module.exports = (u) => (cv, p) => {
         u.column(cv, p, C1, 176, 62, ['tacho_engine', 'tacho_max', 'tacho_red', 'tacho_cold']);
         u.column(cv, p, C2, 176, 62, ['tacho_lights', 'tacho_light_look', 'tacho_shift_at', 'tacho_flash']);
     } else if (at === 2) {
-        u.column(cv, p, C1, 176, 62, ['tacho_gear', 'tacho_mode', 'tacho_peak', 'tacho_power']);
+        u.column(cv, p, C1, 176, 62, ['tacho_gear', 'tacho_mode', 'tacho_mode_scale', 'tacho_peak', 'tacho_power'], { tacho_mode_scale: tr('Size of D / S / M', 'Размер D / S / M') });
         u.column(cv, p, C2, 176, 62, ['tacho_when', 'tacho_stop']);
     } else {
         const icons = p.get('temps_marks') === 'icons';

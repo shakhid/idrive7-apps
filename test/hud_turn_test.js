@@ -263,12 +263,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.5.0');
+        assert.strictEqual(comp.version, '0.5.1');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.3.9');
+        assert.strictEqual(app.version, '0.4.0');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -1438,10 +1438,47 @@ const OFF = 'BLINKEN_AUS';
 
     await test('передача на G80 квадратная, как в Redline: у каждой свой рисунок; на «Крыльях» свой шрифт', () => {
         const { Canvas } = require(path.join(TOOL, 'tachocanvas.js')), drawing = require(path.join(TOOL, 'tachodraw.js')), cue = { from: 4500, at: 6000, limiter: false };
-        const pic = (look, gear) => { const cv = new Canvas(400, 134); drawing.draw(cv, { look, rpm: null, gear, mode: null, redline: 6500, max: 8000, blink: true, peak: 0, lights: false, lightLook: 'm', cue, power: null, digits: 1 }, 'fg'); return cv.d; };
+        const pic = (look, gear) => { const cv = new Canvas(400, 134); drawing.draw(cv, { look, rpm: null, gear, mode: null, redline: 6500, max: 8000, blink: true, peak: 0, lights: false, lightLook: 'm', cue, power: null, digits: 1, letter: 1 }, 'fg'); return cv.d; };
         for (const look of drawing.LOOKS) {
             const none = pic(look, null), all = ['P', 'R', 'N', 'D', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((g) => pic(look, g));
             all.forEach((p, i) => assert.ok(!p.equals(none) && all.every((q, k) => k === i || !p.equals(q)), look + ' ' + i));
+        }
+    });
+
+    await test('«Показать на HUD»: пример с лампочками, пока машина стоит; в движении и после него настоящие обороты', async () => {
+        const red = (p) => { let n = 0; for (let i = 0; i < p.px.length; i += 4) if (p.px[i] > 200 && p.px[i + 1] > 180 && p.px[i + 2] < 120) n++; return n; };
+        const r = await rig({ tacho: true }), q = r.layers[-3];
+        r.speed(0); revs(r, 800); r.advance(500);
+        const idle = red(q.pic), n = q.pic.sent;
+        await r.svc.handle('show'); assert.ok(red(q.pic) > idle + 300, 'the lights are lit: ' + red(q.pic) + ' of ' + idle);
+        assert.ok(r.layers[-2].pic && r.layers[-2].pic.visible, 'the temperatures too, without a word from the car');
+        const s = q.pic.sent; assert.ok(s > n); r.advance(3000); assert.strictEqual(q.pic.sent, s, 'it stands still');
+        await r.svc.handle('toggle'); r.advance(300); assert.ok(red(q.pic) < idle + 50, 'the real revs again');
+        await r.svc.handle('show'); assert.ok(red(q.pic) > idle + 300);
+        r.speed(30); r.advance(300); assert.ok(red(q.pic) < idle + 50, 'driving: the real revs');
+    });
+
+    await test('буква D / S / M: свой размер, большая не задевает передачу и шкалу и целиком на картинке', () => {
+        const { Canvas } = require(path.join(TOOL, 'tachocanvas.js')), drawing = require(path.join(TOOL, 'tachodraw.js')), tacho = require(path.join(TOOL, 'tacho.js'));
+        const lit = (look, scale, gear, mode) => {
+            const app = { tacho: true, tacho_look: look, tacho_scale: 100, tacho_mode_scale: scale, tacho_digits: 200 }, p = tacho.place(app), cv = new Canvas(p.w, p.h);
+            const f = Object.assign(tacho.frame(app, { rpm: 5900, gear: '4', mode: 'D', type: null, oil: 90, blink: true, peak: 0, cue: { from: 4500, at: 6000, shift: false, limiter: false }, power: 22 }), { gear, mode });
+            drawing.draw(drawing.scaled(cv, p.k, p.ox, p.oy, 1), f); return { cv, on: (i) => cv.d[i * 4 + 3] > 0 };
+        };
+        for (const look of drawing.LOOKS) {
+            let was = 0;
+            for (const scale of [40, 100, 200]) for (const mode of ['D', 'S', 'M']) {
+                const whole = lit(look, scale, '8', mode), rest = lit(look, scale, '8', null), w = whole.cv.w, h = whole.cv.h; let n = 0;
+                for (let i = 0; i < w * h; i++) {
+                    if (whole.cv.d.readUInt32LE(i * 4) === rest.cv.d.readUInt32LE(i * 4)) continue;
+                    n++;
+                    const x = i % w, y = (i - x) / w;
+                    assert.ok(!rest.on(i), look + ' ' + scale + ' ' + mode + ': over something at ' + x + ',' + y);
+                    assert.ok(x > 0 && y > 0 && x < w - 1 && y < h - 1, look + ' ' + scale + ' ' + mode + ': cut off');
+                }
+                assert.ok(n > 5, look + ' ' + scale);
+                if (mode === 'D') { assert.ok(n > was, look + ' grows'); was = n; }
+            }
         }
     });
 

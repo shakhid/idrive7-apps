@@ -2,7 +2,7 @@
   "id": "vr_hud_turn",
   "title": "HUD Signals",
   "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows revs, the blind spot, frost and Auto Hold.",
-  "version": "0.3.9",
+  "version": "0.4.0",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "vendor": "custom",
   "loggingId": "VRHT",
@@ -3077,6 +3077,93 @@
           true
         ],
         "tacho_gear": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "tacho_mode_scale",
+      "label": "Size of D / S / M, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        200,
+        195,
+        190,
+        185,
+        180,
+        175,
+        170,
+        165,
+        160,
+        155,
+        150,
+        145,
+        140,
+        135,
+        130,
+        125,
+        120,
+        115,
+        110,
+        105,
+        100,
+        95,
+        90,
+        85,
+        80,
+        75,
+        70,
+        65,
+        60,
+        55,
+        50,
+        45,
+        40
+      ],
+      "labels": {
+        "200": "200",
+        "195": "195",
+        "190": "190",
+        "185": "185",
+        "180": "180",
+        "175": "175",
+        "170": "170",
+        "165": "165",
+        "160": "160",
+        "155": "155",
+        "150": "150",
+        "145": "145",
+        "140": "140",
+        "135": "135",
+        "130": "130",
+        "125": "125",
+        "120": "120",
+        "115": "115",
+        "110": "110",
+        "105": "105",
+        "100": "100",
+        "95": "95",
+        "90": "90",
+        "85": "85",
+        "80": "80",
+        "75": "75",
+        "70": "70",
+        "65": "65",
+        "60": "60",
+        "55": "55",
+        "50": "50",
+        "45": "45",
+        "40": "40"
+      },
+      "when": {
+        "tacho": [
+          true
+        ],
+        "tacho_gear": [
+          true
+        ],
+        "tacho_mode": [
           true
         ]
       }
