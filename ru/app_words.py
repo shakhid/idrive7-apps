@@ -147,7 +147,7 @@ VR_HUD_TURN = {
     '12 V battery': 'Аккумулятор 12 В',
     'Car': 'Машинка',
     'Bar': 'Полоска',
-    "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows the blind spot, frost and Auto Hold.": "Стрелки поворотников на HUD, между ними время, запас хода и топливо. Показывает ещё слепую зону, мороз и Auto Hold.",
+    "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows a tachometer, the blind spot, frost and Auto Hold.": "Стрелки поворотников на HUD, между ними время, запас хода и топливо. Показывает ещё тахометр, слепую зону, мороз и Auto Hold.",
     'Fuel': 'Топливо',
     'Log': 'Лог',
     'Show the fuel level': 'Показывать уровень топлива',
