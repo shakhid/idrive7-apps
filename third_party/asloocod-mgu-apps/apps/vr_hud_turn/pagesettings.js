@@ -18,7 +18,7 @@ const SECTIONS = [
         sub: (p) => (p.get('blind') ? p.name('blind_look').toLowerCase() : tr('off', 'выключена')) },
     { id: 'tacho', name: () => tr('Tachometer', 'Тахометр'), keys: ['tacho', 'tacho_look', 'tacho_up', 'tacho_shift', 'tacho_scale', 'tacho_digits', 'tacho_brightness', 'tacho_clear', 'tacho_gear', 'tacho_mode', 'tacho_mode_scale', 'tacho_peak', 'tacho_power', 'tacho_when', 'tacho_stop'],
         sub: (p) => (p.get('tacho') ? p.name('tacho_look') : tr('off', 'выключен')) },
-    { id: 'tacho_engine', name: () => tr('Engine and lights', 'Мотор и лампочки'), keys: ['tacho_engine', 'tacho_max', 'tacho_red', 'tacho_cold', 'tacho_lights', 'tacho_light_look', 'tacho_shift_at', 'tacho_flash'], sub: () => tr('of the tachometer', 'у тахометра') },
+    { id: 'tacho_engine', name: () => tr('Engine and lights', 'Мотор и лампочки'), keys: ['tacho_engine', 'tacho_max', 'tacho_red', 'tacho_cold', 'tacho_lights', 'tacho_light_look', 'tacho_light_tall', 'tacho_shift_at', 'tacho_flash'], sub: () => tr('of the tachometer', 'у тахометра') },
     { id: 'temps', name: () => tr('Oil and coolant', 'Масло и ОЖ'), keys: ['temps_oil', 'temps_coolant', 'temps_hide', 'temps_layout', 'temps_up', 'temps_shift', 'temps_marks', 'temps_scale', 'temps_mark_scale', 'temps_brightness', 'temps_mark_brightness'],
         sub: () => tr('beside the tachometer', 'у тахометра') },
     { id: 'extra', name: () => tr('Extra', 'Дополнительно'), keys: ['extra_on', 'extra_1', 'extra_2', 'extra_3', 'extra_4', 'extra_when', 'extra_layout', 'extra_marks', 'extra_room'],
@@ -82,7 +82,7 @@ function draw(cv, p) {
         }
         label(p.label(key), bx - x - 36);
         if (s.type === 'number') {
-            const n = p.number(key), mid = p.auto(key);
+            const n = p.number(key), mid = p.listed(key);
             const sw = D.stepper(cv, bx, m - up, bw, h, n.value, n.unit, p.on(key + '-1') ? -1 : p.on(key + '1') ? 1 : p.on(key) ? 'mid' : 0);
             cv.target(bx, m - up, sw, h, () => p.step(key, -1), key + '-1', 6);
             if (mid) cv.target(bx + sw, m - up, bw - 2 * sw, h, () => p.choose(key), key, 6); else p.tap(bx + sw, m - up, bw - 2 * sw, h, () => p.choose(key));

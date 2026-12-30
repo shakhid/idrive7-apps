@@ -117,6 +117,7 @@ VR_HUD_TURN = {
     'Their colour': 'Их цвет',
     'M': 'M',
     'Racing': 'Гоночный',
+    'Height of the lights, %': 'Высота лампочек, %',
     'Shift at': 'Переключать на',
     'Flash when it is time': 'Мигать, когда пора',
     'Gear': 'Передача',

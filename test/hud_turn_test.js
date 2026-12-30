@@ -263,12 +263,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.5.2');
+        assert.strictEqual(comp.version, '0.5.3');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.4.1');
+        assert.strictEqual(app.version, '0.4.2');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -1478,6 +1478,35 @@ const OFF = 'BLINKEN_AUS';
                 }
                 assert.ok(n > 5, look + ' ' + scale);
                 if (mode === 'D') { assert.ok(n > was, look + ' grows'); was = n; }
+            }
+        }
+    });
+
+    await test('высота лампочек: 100 % как было, шкала стоит на месте, высокие целиком на картинке и не задевают шкалу', () => {
+        const { Canvas } = require(path.join(TOOL, 'tachocanvas.js')), drawing = require(path.join(TOOL, 'tachodraw.js')), tacho = require(path.join(TOOL, 'tacho.js'));
+        const pic = (look, tall, lights, scale) => {
+            const app = { tacho: true, tacho_look: look, tacho_scale: scale || 100, tacho_light_tall: tall, tacho_lights: lights }, p = tacho.place(app), one = new Canvas(p.w, p.h), all = new Canvas(800, 480);
+            const f = tacho.frame(app, { rpm: 5900, gear: '4', mode: 'D', type: null, oil: 90, blink: true, peak: 0, cue: { from: 4500, at: 6000, shift: true, limiter: false }, power: 22 });
+            drawing.draw(drawing.scaled(one, p.k, p.ox, p.oy, 1), f);
+            for (let y = 0; y < p.h; y++) one.d.copy(all.d, ((p.y + y) * 800 + p.x) * 4, y * p.w * 4, (y + 1) * p.w * 4);
+            return { p, one, all };
+        };
+        const same = (a, b) => a.one.d.equals(b.one.d) && JSON.stringify(a.p) === JSON.stringify(b.p);
+        for (const look of drawing.LOOKS) {
+            const usual = pic(look, undefined, true); let was = 0;
+            assert.ok(same(usual, pic(look, 100, true)), look);
+            if (look === 'dial') { assert.ok(same(usual, pic(look, 150, true)), 'no lights on it'); continue; }
+            for (const scale of [100, 85, 130]) for (const tall of [30, 50, 100, 125, 150]) {
+                const whole = pic(look, tall, true, scale), rest = pic(look, tall, false, scale); let n = 0;
+                if (tall === 30) was = 0;
+                for (let i = 0; i < 800 * 480; i++) {
+                    if ([0, 1, 2, 3].every((c) => Math.abs(whole.all.d[i * 4 + c] - rest.all.d[i * 4 + c]) < 3)) continue;
+                    n++;
+                    const x = i % 800 - whole.p.x, y = Math.floor(i / 800) - whole.p.y;
+                    assert.strictEqual(rest.all.d[i * 4 + 3], 0, look + ' ' + tall + ': over something, or the scale moved, at ' + x + ',' + y);
+                    assert.ok(x > 0 && y > 0 && x < whole.p.w - 1 && y < whole.p.h - 1, look + ' ' + tall + ': cut off');
+                }
+                assert.ok(n > was * 1.1, look + ' ' + tall + ' grows'); was = n;
             }
         }
     });

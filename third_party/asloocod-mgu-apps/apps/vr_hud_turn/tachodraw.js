@@ -13,6 +13,7 @@
  *   draw(cv, f, layer)   one picture of W x H; layer 'bg': what does not follow the revs, 'fg': the rest over it, neither: both.
  *     f = { look, rpm (or null), gear (text or null), mode (a letter or null), redline, max, shift, cold, blink, peak (rpm, 0: none), lights, lightLook 'm' | 'race',
  *           cue: { from, at, flash, limiter, full (at the shift point, not flashing) }, digits (the size of the ramp's numbers, 1: as in Redline), letter (the mode's),
+ *           tall (the height of the lights, on the wings their size, 1: as in Redline),
  *           power: { v, lo, hi } kW or null: no meter, room: keep the ramp's room for it, alone: the meter and nothing else }
  *   scaled(cv, k, x, y, dim)   a surface that draws k times as large from (x, y), dim (0-1) times as bright
  */
@@ -30,20 +31,20 @@ const turning = (f) => isNum(f.rpm) && f.rpm > 50;
 
 /*
  * The gearbox mode's letter (D, S, M) at the gear, f.letter: its size, 1: as in Redline. -> [left edge, baseline, size]. A larger one grows to where there is room: on ramp
- * and arc its top stays, on the dial it keeps inside the ring (an M, the widest, does), on the wings it grows upwards, over the lights.
+ * and arc its top stays, on the dial it keeps inside the ring (an M, the widest, does), on the wings it grows upwards, over the lights, and larger lights (tall) lift it.
  */
 const CAP = 0.7, WIDE = 0.8;
-function letterAt(look, m, foot) {
+function letterAt(look, m, foot, tall) {
     const more = Math.max(0, m - 1);
     if (look === 'ramp') return [135, foot - 16 + 14 * CAP * (m - 1), 14 * m];
     if (look === 'arc') return [230, 86 + 16 * CAP * (m - 1), 16 * m];
-    if (look === 'wings') return [234, 24 - 5 * more, 18 * m];
+    if (look === 'wings') return [234, 24 - 5 * more - 8 * Math.max(0, tall - 1), 18 * m];
     const S = 14 * m, x = 24 - 5 * more, right = x + S * WIDE, top = -Math.min(14 + 14 * CAP, Math.sqrt(Math.max(0, 45 * 45 - right * right)));
     return [200 + x, 70 + top + S * CAP, S];
 }
 function letter(cv, f, col, foot) {
     if (!f.mode) return;
-    const q = letterAt(f.look, f.letter, foot);
+    const q = letterAt(f.look, f.letter, foot, f.tall);
     cv.text(f.mode, q[0], q[1], q[2], withAlpha(col, 0.85), 'left', 'bold');
 }
 
@@ -72,11 +73,11 @@ function ringMeter(cv, cx, cy, r0, r1, a0, a1, t0, t1, bar, c, layer) {
 function drawArc(cv, f, layer) {
     const cue = f.cue, bg = layer !== 'fg', fg = layer !== 'bg', R = (r) => -A.span + 2 * A.span * clamp(r / f.max, 0, 1), warn = Math.max(0, f.redline - 500);
     if (f.lights) {
-        const n = 8, gap = 1.3, step = 2 * A.span / n, lit = cue.flash || cue.full ? n : Math.ceil(counted(f) * (n - 1));
+        const n = 8, gap = 1.3, step = 2 * A.span / n, lit = cue.flash || cue.full ? n : Math.ceil(counted(f) * (n - 1)), top = A.l0 + (A.l1 - A.l0) * f.tall;
         for (let i = 0; i < n; i++) {
             const a0 = -A.span + i * step + gap / 2, a1 = a0 + step - gap, col = f.lightLook === 'race' ? lightCol('race', i / (n - 1)) : i >= n - 2 ? AC.red : AC.amber;
-            if (bg) cbox(cv, A.cx, A.cy, a0, a1, A.l0, A.l1, withAlpha(col, 0.85), 1.6);
-            if (fg && i < lit && (!cue.flash || f.blink)) cbox(cv, A.cx, A.cy, a0, a1, A.l0, A.l1, cue.flash ? flashCol(f, AC.red) : col, 0);
+            if (bg) cbox(cv, A.cx, A.cy, a0, a1, A.l0, top, withAlpha(col, 0.85), 1.6);
+            if (fg && i < lit && (!cue.flash || f.blink)) cbox(cv, A.cx, A.cy, a0, a1, A.l0, top, cue.flash ? flashCol(f, AC.red) : col, 0);
         }
     }
     if (bg) {
@@ -383,17 +384,20 @@ function rampMeter(cv, bar, layer) {
     if (bar.v < 0) { const k = clamp(bar.v / lo, 0, 1); if (k > 0.01) rStrip(cv, zero - (zero - s0) * k, zero, RM.d0, RM.d1, COL.low); }
     else if (bar.v > 0) { const k = clamp(bar.v / hi, 0, 1); if (k > 0.01) rStrip(cv, zero, zero + (end - zero) * k, RM.d0, RM.d1, bar.v >= 0.85 * hi ? RC.yellow : RC.fill); }
 }
-/** The 8 bars' corners (bottom left first); the last twice as wide. */
-const rBars = (() => {
-    const unit = (RL.x1 - RL.x0 - RL.slant - (RL.n - 1) * RL.gap) / (RL.n + 1), out = [];
+/** The 8 bars' corners (bottom left first); the last twice as wide. m: how high they are, 1: as in Redline; they grow up from the rail, the row as wide as ever, a low one less slanted. */
+const barTop = (m) => RL.y1 - (RL.y1 - RL.y0) * m;
+function rBars(m) {
+    const slant = RL.slant * m, top = barTop(m), unit = (RL.x1 - RL.x0 - slant - (RL.n - 1) * RL.gap) / (RL.n + 1), out = [];
     let x = RL.x0;
     for (let i = 0; i < RL.n; i++) {
         const w = i === RL.n - 1 ? 2 * unit : unit;
-        out.push([[x, RL.y1], [x + w, RL.y1], [x + w + RL.slant, RL.y0], [x + RL.slant, RL.y0]]);
+        out.push([[x, RL.y1], [x + w, RL.y1], [x + w + slant, top], [x + slant, top]]);
         x += w + RL.gap;
     }
     return out;
-})();
+}
+/* the top edge of the lights m times as high, in a look where they may stand over all else; null: they never do */
+const lightsTop = (look, m) => (look === 'ramp' ? barTop(m) : look === 'arc' ? A.cy - A.l0 - (A.l1 - A.l0) * m : null);
 /* how far the gear and what stands under the rail go down with the power meter and larger numbers */
 const rampDown = (room, digits) => (room ? 5 : 0) + Math.max(0, 10 * (digits - 1));
 function drawRamp(cv, f, layer) {
@@ -430,7 +434,7 @@ function drawRamp(cv, f, layer) {
     // the lights: not there until the count begins, then those not lit as outlines
     if (fg && f.lights && ((isNum(f.rpm) && f.rpm >= cue.from) || cue.flash || cue.full)) {
         const lit = cue.flash ? (f.blink ? RL.n : 0) : Math.max(1, Math.ceil(counted(f) * RL.n));
-        rBars.forEach((q, i) => {
+        rBars(f.tall).forEach((q, i) => {
             const red = i >= RL.n - 2;
             if (i < lit) cv.quad(q, cue.flash ? flashCol(f, RC.red) : f.lightLook === 'race' ? lightCol('race', i / (RL.n - 1)) : red ? RC.red : RC.yellow);
             else cv.polyline(q.concat([q[0]]), 1, red ? withAlpha(RC.red, 0.6) : withAlpha(RC.line, 0.5));
@@ -509,9 +513,9 @@ function drawWings(cv, f, layer) {
     if (f.lights) {
         const lit = cue.full ? n : Math.ceil(counted(f) * (n - 1));
         for (let i = 0; i < n; i++) [14 + i * 26, W - 14 - i * 26].forEach((x) => {
-            if (layer !== 'fg') cv.circle(x, 30, 8, withAlpha(lightCol(f.lightLook, i / (n - 1)), 0.16));
+            if (layer !== 'fg') cv.circle(x, 30, 8 * f.tall, withAlpha(lightCol(f.lightLook, i / (n - 1)), 0.16));
             const c = cue.flash ? (f.blink ? flashCol(f, COL.high) : null) : i < lit ? lightCol(f.lightLook, i / (n - 1)) : null;
-            if (layer !== 'bg' && c) cv.circle(x, 30, 8, c);
+            if (layer !== 'bg' && c) cv.circle(x, 30, 8 * f.tall, c);
         });
     }
     drawBar(cv, f, layer);
@@ -556,4 +560,4 @@ function scaled(r, k, ox, oy, dim) {
     return o;
 }
 
-module.exports = { W, H, LOOKS: Object.keys(LOOKS), draw, scaled, rampDown, letterAt };
+module.exports = { W, H, LOOKS: Object.keys(LOOKS), draw, scaled, rampDown, letterAt, lightsTop };

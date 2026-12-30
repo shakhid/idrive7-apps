@@ -27,7 +27,8 @@ let lang = 'en';
 require(path.join(S, 'kit', 'i18n')).getLanguage = () => lang;                // before the pages take it
 const record = require(path.join(S, 'kit', 'record')), themes = require(path.join(S, 'kit', 'themes'));
 const { Recorder } = record;
-const { createScreen, forget, CLOSE_MS } = require(path.join(S, 'screen'));
+const { createScreen, forget, CLOSE_MS, HOLD_MS, RUN_MS } = require(path.join(S, 'screen'));
+const { Display } = require(path.join(S, 'kit', 'display'));
 const { wireMenu } = require(path.join(S, 'menu'));
 const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
 const PAGE_FILES = eval(/const PAGE_FILES = (\[[^\]]*\])/.exec(main)[1]).map((f) => path.join(S, f + '.js'));
@@ -105,7 +106,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
     await test('the picture follows a change at once: colour, place, size, look', async () => {
         const r = make({ bottom: 'petrol', fuel: true }); r.screen.show(); r.go('arrows');
         for (const [k, v] of [['color', 'orange'], ['up', 60], ['shift', 100], ['scale', 160], ['ghost_brightness', 100], ['fuel_look', 'blocks'], ['text_level', 'under'], ['top_scale', 150], ['extra_2', 'cabin'], ['extra_4', 'cabin'], ['extra_3', 'hold'], ['extra_1', 'soc'], ['extra_layout', 'column'], ['extra_up', 60], ['extra_color', 'blue'],
-            ['tacho', true], ['tacho_look', 'arc'], ['tacho_look', 'ramp'], ['tacho_up', 100], ['tacho_shift', -60], ['tacho_scale', 90], ['tacho_digits', 200], ['tacho_brightness', 60], ['tacho_max', 7000], ['tacho_red', 6000], ['tacho_engine', 'diesel'], ['tacho_cold', false], ['tacho_light_look', 'race'], ['tacho_shift_at', 4000], ['tacho_mode_scale', 200], ['tacho_mode', false], ['tacho_gear', false], ['tacho_peak', false], ['tacho_power', 'off'], ['tacho_lights', false],
+            ['tacho', true], ['tacho_look', 'arc'], ['tacho_look', 'ramp'], ['tacho_up', 100], ['tacho_shift', -60], ['tacho_scale', 90], ['tacho_digits', 200], ['tacho_brightness', 60], ['tacho_light_tall', 50], ['tacho_light_tall', 150], ['tacho_max', 7000], ['tacho_red', 6000], ['tacho_engine', 'diesel'], ['tacho_cold', false], ['tacho_light_look', 'race'], ['tacho_shift_at', 4000], ['tacho_mode_scale', 200], ['tacho_mode', false], ['tacho_gear', false], ['tacho_peak', false], ['tacho_power', 'off'], ['tacho_lights', false],
             ['temps_coolant', false], ['temps_hide', false], ['temps_coolant', true], ['temps_layout', 'row'], ['temps_up', 4], ['temps_shift', 8], ['temps_marks', 'icons'], ['temps_scale', 120], ['temps_mark_scale', 130], ['temps_brightness', 70], ['temps_mark_brightness', 90], ['temps_oil', false]]) {
             const was = r.words(), n = r.frames;
             r.cfg[k] = v; r.ls.forEach((f) => f(k, v));
@@ -140,8 +141,8 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
 
     await test('+ and –: one step, "Auto" goes on from the size there is, the ends hold; a list opens and sets', () => {
         const r = make({}); r.screen.show(); r.go('arrows');
-        r.press('up1'); assert.strictEqual(r.cfg.up, 10); r.press('up-1'); r.press('up-1'); assert.strictEqual(r.cfg.up, -10);
-        for (let i = 0; i < 60; i++) r.press('up1');
+        r.press('up1'); assert.strictEqual(r.cfg.up, 1); r.press('up-1'); r.press('up-1'); assert.strictEqual(r.cfg.up, -1);
+        for (let i = 0; i < 200; i++) r.press('up1');
         assert.strictEqual(r.cfg.up, Math.max.apply(null, spec.settings.find((s) => s.key === 'up').steps));
         r.press('scale1'); assert.ok(r.cfg.scale > 100 && r.cfg.scale <= 200, String(r.cfg.scale));
         r.press('gap-1'); assert.ok(r.cfg.gap > 0, String(r.cfg.gap));
@@ -187,6 +188,49 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
             assert.deepStrictEqual(color.cellsOf(hud.colorOf(n, {})), { h, s }, n);
         }
         assert.deepStrictEqual([color.nameOf(0, 10), color.nameOf(24, 10), color.nameOf(48, 5)].map(config.ownColor), [[1, 0, 0], [0, 1, 0], [0.5, 0.5, 1]]);
+    });
+
+    const PLACES = spec.settings.filter((s) => / px$/.test(s.label) && s.key !== 'fuel_room');
+    await test('a place: 1 px a press on every tab, both ways; the list behind it has the tens and the value there is', () => {
+        const r = make({ tacho: true, extra_1: 'temp', temps_shift: -105 }), seen = new Set(); r.screen.show();
+        const look = (tab, part) => {
+            r.screen.state.tacho = part; r.go(tab);
+            PLACES.filter((s) => r.keys.indexOf(s.key + '1') >= 0).forEach((s) => {
+                seen.add(s.key);
+                const set = (v) => { r.cfg[s.key] = v; r.go(tab); }, own = s.steps.filter((v) => !(s.key === 'gap' && v < 0)), lo = Math.min.apply(null, own), hi = Math.max.apply(null, own);
+                set(lo + 25); r.press(s.key + '1'); assert.strictEqual(r.cfg[s.key], lo + 26, s.key); r.press(s.key + '-1'); r.press(s.key + '-1'); assert.strictEqual(r.cfg[s.key], lo + 24, s.key);
+                set(hi); r.press(s.key + '1'); assert.strictEqual(r.cfg[s.key], hi); set(lo); r.press(s.key + '-1'); assert.strictEqual(r.cfg[s.key], lo);
+                set(lo + 25); r.press(s.key); assert.strictEqual(r.sheet.focus, own.length - (s.key === 'gap' ? 2 : 3), s.key + ' ' + r.sheet.focus);
+                r.sheet.move(1); r.sheet.press(); r.sheet.onClose(); assert.strictEqual(r.cfg[s.key], lo + 20, s.key);
+            });
+        };
+        look('arrows'); look('blind'); r.cfg.blind_place = 'free'; look('blind'); [0, 1, 2, 3].forEach((i) => look('tacho', i)); look('extra');
+        assert.deepStrictEqual(PLACES.map((s) => s.key).filter((k) => !seen.has(k)), []);
+        const n = (key, v) => { r.cfg[key] = v; return r.screen.pages().helpers.number(key).value; };
+        assert.deepStrictEqual([n('up', 7), n('up', -7), n('up', 0), n('gap', 77), n('gap', -1), n('blind_apart', 481)], ['+7', '–7', '0', '77', 'Auto', '481']);
+        r.screen.hide();
+    });
+    await test('– and + held with a finger: the value runs until the finger lifts or slides off, and stops at its end; a tap stays one step', async () => {
+        const r = make({ tacho: true, extra_1: 'temp' }), d = r.d;
+        // the kit's own touch handling
+        Object.assign(d, { place: { scale: 1, ox: 0, oy: 0, x: 0, h: 600 }, barH: () => 0, buttons: () => [], barOff: 0, tabs: [], _repaint() {}, _touch: Display.prototype._touch, log: { error: (n, e) => r.warns.push(String(e)) }, onTap: (x, y) => r.tap(x, y) });
+        const s2 = createScreen({ ctx: { ui: { image: () => Promise.resolve(), onClick() {} }, display: d, spec, settings: { get: (k) => r.cfg[k], set: (k, v) => { r.cfg[k] = v; }, onChange() {}, shown: () => true, schema: spec.settings }, log: { warn: (m) => r.warns.push(m), error: (m) => r.warns.push(m) },
+            theme: () => themes.theme(), onTab() {}, onTap(f) { r.tap = f; }, onLayout() {}, canvas: () => (r.cv = new Recorder(1600, 520, {})) }, menu: r.menu, load: () => require(path.join(S, 'pages')), failed() {}, unload() {}, gc() {} });
+        s2.state.tab = 'tacho'; s2.show(); s2.go('tacho'); d.pageTargets = r.cv.targets;
+        const at = (key) => { const t = r.cv.targets.find((q) => q.key === key); return [t.x + t.w / 2, t.y + t.h / 2]; };
+        const down = (k) => d._touch(1, at(k)[0], at(k)[1]), up = (k) => d._touch(3, at(k)[0], at(k)[1]);
+        down('tacho_up1'); up('tacho_up1'); assert.strictEqual(r.cfg.tacho_up, 81, 'a tap');
+        await wait(HOLD_MS + 3 * RUN_MS); assert.strictEqual(r.cfg.tacho_up, 81, 'nothing after it');
+        down('tacho_shift-1'); await wait(HOLD_MS + 12 * RUN_MS); up('tacho_shift-1');
+        const v = r.cfg.tacho_shift; assert.ok(v < -114 && v > -140, 'it runs, faster and faster ' + v);
+        await wait(4 * RUN_MS); assert.strictEqual(r.cfg.tacho_shift, v, 'the finger is up: no step more');
+        down('tacho_scale1'); await wait(HOLD_MS + 5 * RUN_MS); up('tacho_scale1'); assert.ok(r.cfg.tacho_scale >= 90 && r.cfg.tacho_scale <= 105, 'a size too ' + r.cfg.tacho_scale);
+        // off the button: it stops, and the number beside it is not tapped
+        down('tacho_up1'); await wait(HOLD_MS + 3 * RUN_MS); d._touch(2, 5, 5); const w = r.cfg.tacho_up; assert.ok(w > 81); await wait(3 * RUN_MS); assert.strictEqual(r.cfg.tacho_up, w); up('tacho_up'); await wait(5); assert.strictEqual(r.sheet, undefined);
+        r.cfg.tacho_up = 228; down('tacho_up1'); await wait(HOLD_MS + 6 * RUN_MS); up('tacho_up1'); assert.strictEqual(r.cfg.tacho_up, 230, 'the end');
+        // closed meanwhile
+        down('tacho_up-1'); await wait(HOLD_MS + RUN_MS); s2.hide(); const z = r.cfg.tacho_up; await wait(4 * RUN_MS); assert.strictEqual(r.cfg.tacho_up, z);
+        assert.deepStrictEqual(r.warns, []);
     });
 
     await test('the buttons do what those of the car\'s menu do: show, log, reset on a second press', async () => {

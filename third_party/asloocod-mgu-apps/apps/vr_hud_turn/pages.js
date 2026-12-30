@@ -18,6 +18,9 @@ const TABS = [['arrows', () => tr('Arrows', 'Стрелки')], ['middle', () =>
     ['blind', () => tr('Blind spot', 'Слепая зона')], ['tacho', () => tr('Tachometer', 'Тахометр')], ['extra', () => tr('Extra', 'Дополнительно')], ['settings', () => tr('Settings', 'Настройки')]];
 /* the numbers whose 0 is "Auto" */
 const AUTO = ['scale', 'tacho_max', 'tacho_red', 'tacho_shift_at'];
+/* the places, in px: 1 px a press between the ends of app.json's steps, whose tens are the list behind the number */
+const isPlace = (s) => s.type === 'number' && / px$/.test(s.label);
+const signed = (s, v) => (v < 0 ? '–' + -v : (v > 0 && Math.min.apply(null, s.steps) < -1 ? '+' : '') + v);
 /* choices with less room on their page than in a list */
 const SHORT = {
     text_level: { above: () => tr('Just above top', 'Чуть выше верхней'), time: () => tr('Top row', 'Верхней строки'), below: () => tr('Just below top', 'Чуть ниже верхней'),
@@ -37,6 +40,13 @@ function createPages(o) {
     /* the same English word, another gender in Russian */
     const LIKE = { text_color: { gray: () => tr('Gray', 'Серый') }, extra_color: { gray: () => tr('Gray', 'Серый') }, ghost: { white: () => tr('White', 'Белая') }, tacho_power: { off: () => tr('Off', 'Выключена') }, temps_marks: { words: () => tr('Words', 'Надписи'), none: () => tr('None', 'Нет') } };
     const values = (key) => { const s = item(key); return s.type === 'choice' ? s.options.map((q) => (LIKE[key] && LIKE[key][q[0]] ? [q[0], LIKE[key][q[0]]()] : q)) : s.steps.map((v) => [v, s.labels && s.labels[v] !== undefined ? s.labels[v] : String(v)]); };
+    /* the list behind a number: a place's tens and what it is at now */
+    const listOf = (key) => {
+        const s = item(key), v = settings.get(key);
+        if (s.type === 'choice' || !isPlace(s) || s.steps.length < 25) return values(key);
+        const list = s.steps.filter((x) => !isAuto(key, x)).concat(isAuto(key, v) || s.steps.indexOf(v) >= 0 ? [] : [v]).sort((a, b) => b - a).map((x) => [x, signed(s, x)]);
+        return s.steps.some((x) => isAuto(key, x)) ? [[-1, tr('Auto', 'Авто')]].concat(list) : list;
+    };
     const isAuto = (key, v) => (key === 'gap' && v < 0) || (v === 0 && AUTO.indexOf(key) >= 0);
     const appOf = () => { const a = {}; ctx.spec.settings.forEach((s) => { a[s.key] = settings.get(s.key); }); a.lang = tr('en', 'ru'); return a; };
     const own = () => typeof d.own === 'function' && d.own();
@@ -46,11 +56,13 @@ function createPages(o) {
         get: (key) => settings.get(key),
         set: (key, v) => { if (settings.get(key) !== v) settings.set(key, v); },
         shown: (key) => settings.shown(item(key)) && !(/^temps_(?!oil|coolant)/.test(key) && !settings.get('temps_oil') && !settings.get('temps_coolant')),
-        auto: (key) => key === 'gap' || AUTO.indexOf(key) >= 0,
+        /* does the controller go to the number itself: "Auto" is only in its list, and a place far away is there sooner */
+        listed: (key) => isPlace(item(key)) || AUTO.indexOf(key) >= 0,
         /* a number as the page shows it: { value, unit } */
         number(key) {
             const v = settings.get(key), s = item(key);
             if (isAuto(key, v)) return { value: tr('Auto', 'Авто'), unit: '' };
+            if (isPlace(s)) return { value: signed(s, v), unit: 'px' };
             return { value: (s.labels && s.labels[v] !== undefined ? s.labels[v] : String(v)).replace('−', '–'), unit: / %$/.test(s.label) ? '%' : / px$/.test(s.label) ? 'px' : / l$/.test(s.label) ? tr('l', 'л') : '' };
         },
         label: (key) => t(item(key).label).replace(/, [^, ]*$/, ''),
@@ -63,12 +75,12 @@ function createPages(o) {
         /* is the controller on this field? (the kit moves it, display.js) */
         on: (key) => own() && !d.sheet && d.focusKey === 'tgt:' + key,
         flip: (key) => settings.set(key, !settings.get(key)),
-        /* the next larger or smaller value; from "Auto" on from the size it has now */
-        step(key, by) {
+        /* the next larger or smaller value, a place `px` further (1 without it); from "Auto" on from the size it has now */
+        step(key, by, px) {
             const v = settings.get(key), list = item(key).steps.filter((x) => !isAuto(key, x)).sort((a, b) => a - b);
             let now = v;
             if (isAuto(key, v) && /^tacho/.test(key)) { const l = tacho.limits(appOf(), null, null); now = { tacho_max: l.max, tacho_red: l.redline, tacho_shift_at: l.shift }[key]; } else if (isAuto(key, v)) { const q = hud.scene(appOf()).p, len = Math.round(q.size * 0.55) + Math.round(q.size * 0.5); now = key === 'gap' ? 2 * (q.cx - q.margin - len) : q.size * 100 / 40; }
-            const n = by > 0 ? list.find((x) => x > now) : list.reverse().find((x) => x < now);
+            const n = isPlace(item(key)) ? Math.max(list[0], Math.min(list[list.length - 1], Math.round(now) + by * (px || 1))) : by > 0 ? list.find((x) => x > now) : list.reverse().find((x) => x < now);
             if (n !== undefined) p.set(key, n);
         },
         /* the colours: the ready ones, then one's own */
@@ -78,7 +90,7 @@ function createPages(o) {
                 p.sheet(D.choiceSheet(p.label(key), color.READY[key].map((n) => all.find((q) => q[0] === n)).concat([['own', color.label()]]), mine ? null : v, (n) => (n === 'own' ? p.own(key, null, by) : color.choose(p, key, n)), mine ? 'own' : null));
                 return;
             }
-            p.sheet(D.choiceSheet(p.label(key), values(key), settings.get(key), (v) => settings.set(key, v)));
+            p.sheet(D.choiceSheet(p.label(key), listOf(key), settings.get(key), (v) => settings.set(key, v)));
         },
         own(key, k, by) { p.sheet(color.sheet(p, key, { by: by || (k && p.on(k)), touchX: () => (d.downAt ? d.downAt.x : 0) }, (v) => color.choose(p, key, v))); },
         sheet(sh) { if (!d.openSheet(sh)) ctx.log.warn('pages: no list here (the renderer is away)'); },
@@ -104,6 +116,18 @@ function createPages(o) {
             cv.clear(th.bg);
             if (state.tab === 'settings') pageSettings.draw(cv, p); else tabsOf[state.tab](cv, p);
             G.frame(cv, th, TABS.map((k) => k[1]()), i, []);
+        },
+        /* the – or + with this name (a target's key) held down: run(n), n = 0, 1, 2.. -> did the value change; null for any other target */
+        hold(name) {
+            const q = /^(.+?)(-?1)$/.exec(name), s = q && item(q[1]);
+            if (!s || s.type !== 'number') return null;
+            const place = isPlace(s);
+            return (n) => {
+                if (!place && n % 2) return true;           // a size goes by 5 % each time: half as often
+                const was = settings.get(s.key);
+                p.step(s.key, Number(q[2]), n < 8 ? 1 : n < 16 ? 2 : 5);
+                return settings.get(s.key) !== was;
+            };
         },
         tap(x, y) { const q = taps.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h); if (q) q.run(); },
     };

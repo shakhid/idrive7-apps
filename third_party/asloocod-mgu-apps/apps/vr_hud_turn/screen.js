@@ -7,7 +7,11 @@
  *
  * While it is open a frame is drawn when something on it changed, and once a second (the renderer hides an app that is silent
  * for 3 s). An error here is logged and never reaches the app's other work.
+ *
+ * A finger that stays on a – or + for HOLD_MS makes the value run until it is lifted, slides off, or the value is at its end (HOLD_MAX_MS: a lost
+ * "finger up" can't run it for long). The controller only tells presses: for it there is the list behind the number.
  */
+const HOLD_MS = 450, RUN_MS = 80, HOLD_MAX_MS = 15000, SLIP = 20;
 const CLOSE_MS = 3000, READY_MS = 700, SOFT_MS = 1500, TICK_MS = 1000, W = 1600, H = 520;
 
 /* o: { ctx, menu (menu.js), load() -> pages.js (required there), unload() (its modules forgotten), failed() (no pages: the
@@ -54,6 +58,36 @@ function createScreen(o) {
         o.gc();
     });
 
+    /* ---------- a – or + held with a finger (the renderer tells its down, moves and up) ---------- */
+    let held = null;
+    const letGo = () => { const h = held; if (h) { clearTimeout(h.timer); held = null; } return !!h && h.ran; };
+    const run = safe('hold', () => {
+        const h = held;
+        if (!h) return;
+        if (!visible || d.sheet || Date.now() - h.at > HOLD_MAX_MS) { clearTimeout(h.timer); return; }
+        h.ran = true;
+        if (h.step(h.n++)) h.timer = setTimeout(run, RUN_MS);
+    });
+    const finger = safe('touch', (phase, x, y) => {
+        if (phase === 1) {
+            letGo();
+            const t = visible && pages && !d.sheet && (d.pageTargets || []).find((q) => 'tgt:' + q.key === d.ownDown), step = t && pages.hold(t.key);
+            if (step) held = { t, step, n: 0, ran: false, at: Date.now(), timer: setTimeout(run, HOLD_MS) };
+        } else if (phase === 2 && held) {
+            const t = held.t;
+            if (x < t.x - SLIP || x > t.x + t.w + SLIP || y < t.y - SLIP || y > t.y + t.h + SLIP) clearTimeout(held.timer);
+        }
+    });
+    if (typeof d._touch === 'function') {
+        const touch = d._touch;
+        d._touch = function (phase, x, y) {
+            // the finger that made it run lifts: not a press as well
+            if (phase === 3 && letGo()) { d.ownDown = null; d.downAt = null; }
+            touch.call(d, phase, x, y);
+            finger(phase, x, y);
+        };
+    }
+
     const api = {
         show: safe('show', () => {
             if (closing) { clearTimeout(closing); closing = null; }
@@ -76,13 +110,14 @@ function createScreen(o) {
         hide: safe('hide', () => {
             if (!visible) return;
             visible = false;
+            letGo();
             if (due) { clearTimeout(due); due = null; }
             if (ticking) { clearInterval(ticking); ticking = null; }
             if (closing) clearTimeout(closing);
             closing = setTimeout(() => { closing = null; if (!visible) release(); }, CLOSE_MS);
             if (closing.unref) closing.unref();
         }),
-        go: safe('tab', (key) => { state.tab = key; if (key === 'settings' && state.section === 'log') o.menu.look(); paint(); }),
+        go: safe('tab', (key) => { letGo(); state.tab = key; if (key === 'settings' && state.section === 'log') o.menu.look(); paint(); }),
         later, state, pages: () => pages, visible: () => visible,
     };
 
@@ -107,4 +142,4 @@ function forget(files, cache) {
     files.forEach((f) => { delete cache[f]; });
 }
 
-module.exports = { createScreen, forget, CLOSE_MS };
+module.exports = { createScreen, forget, CLOSE_MS, HOLD_MS, RUN_MS };
