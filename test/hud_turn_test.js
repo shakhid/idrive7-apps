@@ -263,12 +263,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.5.1');
+        assert.strictEqual(comp.version, '0.5.2');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.4.0');
+        assert.strictEqual(app.version, '0.4.1');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -1511,6 +1511,46 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(shiftCue(st, 3000, 3000, 0, 6700, 7000, 3).shift, false);
         assert.strictEqual(shiftCue(st, 6800, 6800, 5000, 6700, 7000, 3).shift, true);
         assert.strictEqual(shiftCue(st, 6700, 6700, 5100, 6700, 7000, 4).shift, false, 'the next gear');
+    });
+
+    await test('«Мощность батареи»: всегда, на электричестве (полоса одна, без шкалы) или выключена; прежний переключатель сохраняется', async () => {
+        const T = require(path.join(TOOL, 'tacho.js')), V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
+        assert.deepStrictEqual([{}, { tacho_power: true }, { tacho_power: false }, { tacho_power: 'electric' }, { tacho_power: 'x' }].map((o) => read(o).tacho_power), ['always', 'always', 'off', 'electric', 'always']);
+        for (const [was, now] of [[true, 'always'], [false, 'off']]) {
+            let file = JSON.stringify({ tacho_power: was, top: 'time', gap: 100 }); const move = () => require(path.join(APP, 'oldsettings.js')).moveOldSettings('f', { readFileSync: () => file, writeFileSync: (x, y) => { file = y; } });
+            assert.strictEqual(move(), true); assert.strictEqual(JSON.parse(file).tacho_power, now); assert.strictEqual(move(), false);
+        }
+        const volts = Buffer.from([0x8C, 0xA0]); let amps = -50, asked = 0;
+        const did = async (e, id) => { asked++; if (id !== 0xDD69) return { data: volts }; const b = Buffer.alloc(4); b.writeInt32BE(amps * 100, 0); return { data: b }; };
+        const start = async (o, answer) => {
+            const r = await rig(Object.assign({ tacho: true, blind: false }, o), answer || did), q = r.layers[-3];
+            return { r, q, on: () => !!(q.pic && q.pic.visible), gear: (stage, n) => r.handlers[INFO].statusGearboxDrive({ statusActualGearDrive: n, statusActualStageDrive: stage }),
+                speed: (kmh) => r.handlers[V2].statusCarSpeed2({ speedVehicleCentreOfGravity: kmh * 64 }), wait: async (ms) => { for (let i = 0; i < ms; i += 50) { r.advance(50); await null; await null; await null; await null; } } };
+        };
+        const green = (p) => { let n = 0; for (let i = 0; i < p.px.length; i += 4) if (p.px[i + 1] > 180 && p.px[i] < 90) n++; return n; };
+        for (const look of T.LOOKS) {
+            const got = {};
+            for (const power of ['always', 'electric', 'off']) {
+                amps = -50;
+                const c = await start({ tacho_look: look, tacho_power: power });
+                c.speed(40); await c.wait(1500);
+                assert.strictEqual(c.on(), power !== 'off', look + ' ' + power + ': on electricity');
+                const only = power === 'off' ? 0 : lit(c.q.pic);
+                if (power !== 'off') { amps = 40; await c.wait(1500); assert.ok(green(c.q.pic) > 20, look + ': recovery is green'); }
+                revs(c.r, 2000); await c.wait(100); assert.strictEqual(c.on(), true, 'the engine runs'); got[power] = Buffer.from(c.q.pic.px);
+                const all = lit(c.q.pic); assert.ok(all > only + 500, look + ' ' + power + ': the scale is back');
+                const n = asked; await c.wait(2000); assert.strictEqual(asked > n, power === 'always', look + ' ' + power + ': read only while it is shown');
+                revs(c.r, 0); await c.wait(2500); assert.ok(lit(c.q.pic) > only + 500, 'start-stop: not at once');
+                await c.wait(1500); assert.strictEqual(c.on(), power !== 'off'); if (power !== 'off') assert.ok(Math.abs(lit(c.q.pic) - only) < 0.2 * only, look + ': by itself again');
+                assert.ok(!c.r.log.some((l) => /Error/.test(l)), c.r.log.join(' | '));
+            }
+            assert.ok(green({ px: got.always }) > 20 && green({ px: got.electric }) === green({ px: got.off }), look + ': none beside the revs');
+        }
+        // standing in D it stays, in P it goes; "hide" off: the scale at 0 with it; a car whose battery does not answer: nothing
+        amps = -5;
+        let c = await start({}); c.gear('D', 1); await c.wait(1500); assert.strictEqual(c.on(), true); c.gear('P', 0); await c.wait(500); assert.strictEqual(c.on(), false);
+        c = await start({ tacho_stop: false }); c.speed(40); await c.wait(1500); const whole = lit(c.q.pic); await c.r.reload({ tacho_stop: true }); await c.wait(100); assert.ok(lit(c.q.pic) < whole / 2);
+        c = await start({}, async () => ({ nrc: 0x31 })); c.speed(40); await c.wait(5000); assert.strictEqual(c.on(), false); revs(c.r, 900); assert.strictEqual(c.on(), true);
     });
 
     await test('мощность батареи: только чтение, единицы, машина без неё не спрашивается снова и снова', async () => {

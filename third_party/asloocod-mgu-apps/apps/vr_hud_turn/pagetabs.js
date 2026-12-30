@@ -94,7 +94,7 @@ const textColors = (cv, p, key, y0, on) => swatches(cv, p, key, C1 + 140, y0, 52
 const rule = (cv, y) => cv.fillRect(C1, y, PW - 36, 1, C.line);
 
 /* the names too long for a narrow field; the list has them in full */
-const SHORT = { cabin: ['Cabin', 'Салон'], temp: ['Outside', 'Снаружи'], range: ['Range: total', 'Запас: общий'], petrol: ['Range: petrol', 'Запас: бензин'], electric: ['Range: electric', 'Запас: электро'],
+const SHORT = { cabin: ['Cabin', 'Салон'], temp: ['Outside', 'Снаружи'], range: ['Range: total', 'Запас: общий'], petrol: ['Range: fuel', 'Запас: топливо'], electric: ['Range: electric', 'Запас: электро'],
     average: ['Average', 'Расход'], litres: ['In the tank', 'В баке'], soc: ['Battery', 'Батарея'], aux: ['12 V', '12 В'], frost: ['Snowflake', 'Снежинка'] };
 
 function arrows(cv, p) {

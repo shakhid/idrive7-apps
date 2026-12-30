@@ -2,7 +2,7 @@
   "id": "vr_hud_turn",
   "title": "HUD Signals",
   "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows revs, the blind spot, frost and Auto Hold.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "vendor": "custom",
   "loggingId": "VRHT",
@@ -216,7 +216,7 @@
         ],
         [
           "range",
-          "Range, petrol + electric"
+          "Range, fuel + electric"
         ],
         [
           "petrol",
@@ -256,7 +256,7 @@
         ],
         [
           "range",
-          "Range, petrol + electric"
+          "Range, fuel + electric"
         ],
         [
           "petrol",
@@ -3181,9 +3181,23 @@
     },
     {
       "key": "tacho_power",
-      "label": "Recuperation and power",
-      "type": "bool",
-      "default": true,
+      "label": "Battery power",
+      "type": "choice",
+      "default": "always",
+      "options": [
+        [
+          "always",
+          "Always"
+        ],
+        [
+          "electric",
+          "On electricity"
+        ],
+        [
+          "off",
+          "Off"
+        ]
+      ],
       "when": {
         "tacho": [
           true
@@ -5053,7 +5067,7 @@
         ],
         [
           "range",
-          "Range, petrol + electric"
+          "Range, fuel + electric"
         ],
         [
           "petrol",
@@ -5134,7 +5148,7 @@
         ],
         [
           "range",
-          "Range, petrol + electric"
+          "Range, fuel + electric"
         ],
         [
           "petrol",
@@ -5215,7 +5229,7 @@
         ],
         [
           "range",
-          "Range, petrol + electric"
+          "Range, fuel + electric"
         ],
         [
           "petrol",
@@ -5296,7 +5310,7 @@
         ],
         [
           "range",
-          "Range, petrol + electric"
+          "Range, fuel + electric"
         ],
         [
           "petrol",

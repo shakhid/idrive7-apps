@@ -13,7 +13,7 @@
  *   draw(cv, f, layer)   one picture of W x H; layer 'bg': what does not follow the revs, 'fg': the rest over it, neither: both.
  *     f = { look, rpm (or null), gear (text or null), mode (a letter or null), redline, max, shift, cold, blink, peak (rpm, 0: none), lights, lightLook 'm' | 'race',
  *           cue: { from, at, flash, limiter, full (at the shift point, not flashing) }, digits (the size of the ramp's numbers, 1: as in Redline), letter (the mode's),
- *           power: { v, lo, hi } kW or null: no meter }
+ *           power: { v, lo, hi } kW or null: no meter, room: keep the ramp's room for it, alone: the meter and nothing else }
  *   scaled(cv, k, x, y, dim)   a surface that draws k times as large from (x, y), dim (0-1) times as bright
  */
 const W = 400, H = 134;
@@ -95,7 +95,7 @@ function drawArc(cv, f, layer) {
         for (let r = 1000; r < f.max; r += 1000) { const p = aPt(R(r), A.b1), q = aPt(R(r), A.b0 + 6); cv.line(p[0], p[1], q[0], q[1], 1.6, AC.rim); }
     }
     if (fg && peaked(f)) { const a = R(f.peak), p = aPt(a, A.b1 + A.rim), q = aPt(a, A.b0); cv.line(p[0], p[1], q[0], q[1], 2.4, COL.text); }
-    if (f.power) ringMeter(cv, A.cx, A.cy, AM.r0, AM.r1, -AM.span, AM.span, AM.r0 - 3, AM.r1 + 2, f.power, { line: withAlpha(AC.rim, 0.6), tick: AC.rim, low: COL.low, fill: AC.fill, warm: AC.amber }, layer);
+    meter(cv, f, layer);
     if (!fg) return;
     if (f.gear) cv.text(f.gear, A.cx, 124, 62, cue.limiter && f.blink ? AC.red : AC.rim, 'center', 'gear');
     letter(cv, f, AC.rim);
@@ -395,9 +395,9 @@ const rBars = (() => {
     return out;
 })();
 /* how far the gear and what stands under the rail go down with the power meter and larger numbers */
-const rampDown = (power, digits) => (power ? 5 : 0) + Math.max(0, 10 * (digits - 1));
+const rampDown = (room, digits) => (room ? 5 : 0) + Math.max(0, 10 * (digits - 1));
 function drawRamp(cv, f, layer) {
-    const cue = f.cue, bg = layer !== 'fg', fg = layer !== 'bg', max = f.max, dn = f.power ? 5 : 0;
+    const cue = f.cue, bg = layer !== 'fg', fg = layer !== 'bg', max = f.max, dn = f.room ? 5 : 0;
     if (bg) {
         rRail(cv, max, RC.line);
         const lab = max <= 9000 ? 2000 : 3000;
@@ -436,9 +436,9 @@ function drawRamp(cv, f, layer) {
             else cv.polyline(q.concat([q[0]]), 1, red ? withAlpha(RC.red, 0.6) : withAlpha(RC.line, 0.5));
         });
     }
-    if (f.power) rampMeter(cv, f.power, layer);
+    meter(cv, f, layer);
     if (!fg) return;
-    const foot = RP.y0 + 18 + rampDown(f.power, f.digits);
+    const foot = RP.y0 + 18 + rampDown(f.room, f.digits);
     if (f.gear) sqText(cv, f.gear, 113, foot - 27, 27, cue.limiter && f.blink ? RC.red : RC.text);
     letter(cv, f, RC.text, foot);
 }
@@ -457,7 +457,7 @@ function drawDial(cv, f, layer) {
         for (let r = 0; r < top; r += step) cv.arc(D.cx, D.cy, D.r0, D.r1, ang(r), ang(Math.min(top, r + step)) - (r + step <= top ? gapOf(r) : 0), cue.flash ? flashCol(f, DC.red) : zone(r));
     }
     if (fg && peaked(f)) cv.arc(D.cx, D.cy, D.r0 - 3, f.power ? D.r1 : D.r1 + 3, ang(f.peak) - 0.8, ang(f.peak) + 0.8, COL.text);
-    if (f.power) ringMeter(cv, D.cx, D.cy, DM.r0, DM.r1, D.a0, D.a1, DM.r0, DM.r1 + 3, f.power, { line: withAlpha(DC.text, 0.6), tick: DC.text, low: COL.low, fill: DC.orange, warm: DC.red }, layer);
+    meter(cv, f, layer);
     if (!fg) return;
     if (f.gear) cv.text(f.gear, D.cx, D.cy + 20, 56, cue.limiter && f.blink ? DC.red : DC.text, 'center', 'gear');
     letter(cv, f, DC.text);
@@ -515,14 +515,23 @@ function drawWings(cv, f, layer) {
         });
     }
     drawBar(cv, f, layer);
-    if (f.power) drawBarMeter(cv, f.power, layer);
+    meter(cv, f, layer);
     if (layer === 'bg') return;
     if (f.gear) cv.text(f.gear, W / 2, 70, 72, cue.limiter && f.blink ? COL.high : COL.text, 'center', 'gearwings');
     letter(cv, f, COL.text);
 }
 
+/* each look's power meter, in the scale or, f.alone, by itself at the same place */
+const METERS = {
+    ramp: (cv, bar, layer) => rampMeter(cv, bar, layer),
+    arc: (cv, bar, layer) => ringMeter(cv, A.cx, A.cy, AM.r0, AM.r1, -AM.span, AM.span, AM.r0 - 3, AM.r1 + 2, bar, { line: withAlpha(AC.rim, 0.6), tick: AC.rim, low: COL.low, fill: AC.fill, warm: AC.amber }, layer),
+    dial: (cv, bar, layer) => ringMeter(cv, D.cx, D.cy, DM.r0, DM.r1, D.a0, D.a1, DM.r0, DM.r1 + 3, bar, { line: withAlpha(DC.text, 0.6), tick: DC.text, low: COL.low, fill: DC.orange, warm: DC.red }, layer),
+    wings: (cv, bar, layer) => drawBarMeter(cv, bar, layer),
+};
+function meter(cv, f, layer) { if (f.power) METERS[f.look](cv, f.power, layer); }
+
 const LOOKS = { ramp: drawRamp, arc: drawArc, dial: drawDial, wings: drawWings };
-const draw = (cv, f, layer) => LOOKS[f.look](cv, f, layer);
+const draw = (cv, f, layer) => (f.alone ? meter : LOOKS[f.look])(cv, f, layer);
 
 function scaled(r, k, ox, oy, dim) {
     const X = (x) => ox + x * k, Y = (y) => oy + y * k, P = (pts) => pts.map((p) => [X(p[0]), Y(p[1])]), b = dim === undefined ? 1 : dim, seen = {};

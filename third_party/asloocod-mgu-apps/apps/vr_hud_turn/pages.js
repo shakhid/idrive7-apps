@@ -35,7 +35,7 @@ function createPages(o) {
 
     const item = (key) => (ctx.spec.settings || []).find((s) => s.key === key);
     /* the same English word, another gender in Russian */
-    const LIKE = { text_color: { gray: () => tr('Gray', 'Серый') }, extra_color: { gray: () => tr('Gray', 'Серый') }, ghost: { white: () => tr('White', 'Белая') }, temps_marks: { words: () => tr('Words', 'Надписи'), none: () => tr('None', 'Нет') } };
+    const LIKE = { text_color: { gray: () => tr('Gray', 'Серый') }, extra_color: { gray: () => tr('Gray', 'Серый') }, ghost: { white: () => tr('White', 'Белая') }, tacho_power: { off: () => tr('Off', 'Выключена') }, temps_marks: { words: () => tr('Words', 'Надписи'), none: () => tr('None', 'Нет') } };
     const values = (key) => { const s = item(key); return s.type === 'choice' ? s.options.map((q) => (LIKE[key] && LIKE[key][q[0]] ? [q[0], LIKE[key][q[0]]()] : q)) : s.steps.map((v) => [v, s.labels && s.labels[v] !== undefined ? s.labels[v] : String(v)]); };
     const isAuto = (key, v) => (key === 'gap' && v < 0) || (v === 0 && AUTO.indexOf(key) >= 0);
     const appOf = () => { const a = {}; ctx.spec.settings.forEach((s) => { a[s.key] = settings.get(s.key); }); a.lang = tr('en', 'ru'); return a; };

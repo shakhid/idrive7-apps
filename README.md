@@ -53,7 +53,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 
 After installation NAV and MAP open CarPlay, and holding them opens the BMW map; the rest is up to you. iDrive Buttons Service installs with the app and starts working the next time the car starts. Tested on one BMW G30; on other iDrive versions some screens may not open.
 
-## HUD Signals (app 0.4.0 + service 0.5.1)
+## HUD Signals (app 0.4.1 + service 0.5.2)
 
 <img src="docs/screenshots/hud_signals_en.jpg" alt="HUD Signals: the first screen, the Arrows tab with a picture of the projection" width="640">
 
@@ -71,7 +71,7 @@ After installation NAV and MAP open CarPlay, and holding them opens the BMW map;
 * **the fuel level** between the rows, off by default: six looks, length, thickness and brightness, the tank size in litres (the car only tells the litres left); red at 12 % and less;
 * **any colour**: five ready ones for the arrows, and for the text also gray and "as the arrows", or your own from two strips, hue and saturation; chosen separately for the arrows, the rows between them and the extra items;
 * **blind spot marks** beside the arrows or apart from them, on a car with BMW's lane change warning: a triangle as in BMW mirrors, a bar or a car from above, amber while a car is there; when you signal towards it they flash like the lamps in BMW mirrors, 2.5, 3 or 4 times a second, or turn red if you choose that, with their own size; they move with the arrows or stand on their own anywhere on the projection. The signal comes from the car itself: it is the one of the blind spot lamps in the side mirrors, so the car must have that system. The marks light up a little later than the lamps and do not replace them;
-* **a tachometer**, off by default: four scales from Redline by [cauliflowermossgrape](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT): M3 / M4 G80, M3 / M4 F80, M5 E60 and wings, with shift lights (the E60 dial flashes as a whole), a peak mark, the gear and, on a hybrid, a bar of electric power and recuperation; petrol or diesel, the end of the scale and the red zone set by themselves or by hand; always there or only in Sport. Beside it the oil and coolant temperatures, as words or icons, which go away once normal and come back red when too hot. Size, place and brightness are yours. Not yet checked in a car;
+* **a tachometer**, off by default: four scales from Redline by [cauliflowermossgrape](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT): M3 / M4 G80, M3 / M4 F80, M5 E60 and wings, with shift lights (the E60 dial flashes as a whole), a peak mark, the gear and, on a hybrid, a bar of the battery's power and recuperation: always, only while driving on electricity (with the scale hidden it stays there by itself) or off; petrol or diesel, the end of the scale and the red zone set by themselves or by hand; always there or only in Sport. Beside it the oil and coolant temperatures, as words or icons, which go away once normal and come back red when too hot. Size, place and brightness are yours. Not yet checked in a car;
 * **extra items** at a place of their own, nothing after installation: up to four of the cabin, outside, engine oil or coolant temperature, time, date, range, consumption, fuel, the charge of the high-voltage and the 12 V battery, the snowflake and Auto Hold; in a row or a column, always or only with a turn signal, with icons, words or nothing, the values and their icons or words each with their own size and brightness; a map under them can be cut away so that they read well. An item the car sends no value for is not shown;
 * **the map taken away behind**, by shape: a switch each for the arrows with the rows between them, for the blind spot marks (both off by default) and for the extra items;
 * **the language**: as in the car, Russian or English.
@@ -118,7 +118,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | **Live Data**: live ECU data, trip computer, custom screens, widget | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline**: tachometer, shift lights, HUD | 2.2.12 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.12 |
 | **Engine Config**: exhaust flap, BM3 / MHD engine maps | 0.9.35 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.35 |
-| **HUD Signals**: turn signal arrows, time, temperature, range, consumption, fuel level and a tachometer on the projection | 0.4.0, service 0.5.1 | my own app, based on [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3 |
+| **HUD Signals**: turn signal arrows, time, temperature, range, consumption, fuel level and a tachometer on the projection | 0.4.1, service 0.5.2 | my own app, based on [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3 |
 
 Apps by other authors come with a Russian translation. Authors and licences are in the notices of each folder in `third_party/`. The Cockpit and Cluster Centre / Cluster Info / Cluster Layouts code is PolyForm Noncommercial 1.0.0 (noncommercial use only).
 
@@ -179,7 +179,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 
 После установки NAV и MAP открывают CarPlay, а их удержание карту BMW, остальное настраиваете сами. iDrive Buttons Service ставится вместе с программой и начинает работать со следующего запуска машины. Проверено на одной BMW G30; в других версиях iDrive некоторые экраны могут не открыться.
 
-## HUD Signals (приложение 0.4.0 + сервис 0.5.1)
+## HUD Signals (приложение 0.4.1 + сервис 0.5.2)
 
 <img src="docs/screenshots/hud_signals_ru.jpg" alt="HUD Signals: первый экран, вкладка «Стрелки» с видом на HUD" width="640">
 
@@ -197,7 +197,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 * **уровень топлива** между строками, по умолчанию выключен: шесть видов, длина, толщина и яркость, объём бака в литрах (машина передаёт только остаток в литрах); красный при 12 % и меньше;
 * **любой цвет**: пять готовых для стрелок, для текста ещё серый и «как у стрелок», или свой на двух полосах, оттенок и насыщенность; выбирается отдельно для стрелок, строк между ними и дополнительных показаний;
 * **метки слепой зоны** рядом со стрелками или отдельно от них, если в машине есть предупреждение о смене полосы: треугольник, как в зеркалах BMW, полоска или машинка сверху, жёлтые, пока рядом машина; при поворотнике в её сторону мигают, как лампы в зеркалах BMW, 2,5, 3 или 4 раза в секунду, или краснеют, если выбрать это, размер у них свой; двигаются вместе со стрелками или стоят отдельно в любом месте проекции. Сигнал берётся у самой машины: это тот же сигнал, по которому горят лампы слепой зоны в боковых зеркалах, поэтому такая система в машине должна быть. Метки загораются чуть позже ламп и не заменяют их;
-* **тахометр**, по умолчанию выключен: четыре шкалы из Redline, автор [cauliflowermossgrape](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT): M3 / M4 G80, M3 / M4 F80, M5 E60 и «Крылья», с лампочками переключения (круглая шкала E60 мигает целиком), меткой пика, передачей и, на гибриде, полосой электрической мощности и рекуперации; бензин или дизель, конец шкалы и красная зона сами или вручную; всегда или только в Sport. Рядом температура масла и охлаждающей жидкости, надписями или значками: в норме исчезает, при перегреве появляется красной. Размер, место и яркость настраиваются. В машине ещё не проверено;
+* **тахометр**, по умолчанию выключен: четыре шкалы из Redline, автор [cauliflowermossgrape](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT): M3 / M4 G80, M3 / M4 F80, M5 E60 и «Крылья», с лампочками переключения (круглая шкала E60 мигает целиком), меткой пика, передачей и, на гибриде, полосой мощности батареи и рекуперации: всегда, только на электричестве (шкала скрыта, полоса остаётся одна) или выключена; бензин или дизель, конец шкалы и красная зона сами или вручную; всегда или только в Sport. Рядом температура масла и охлаждающей жидкости, надписями или значками: в норме исчезает, при перегреве появляется красной. Размер, место и яркость настраиваются. В машине ещё не проверено;
 * **дополнительные показания** на своём месте, после установки пусто: до четырёх на выбор из температуры в салоне, снаружи, масла и охлаждающей жидкости, времени, даты, запаса хода, расхода, топлива, заряда тяговой батареи и аккумулятора 12 В, снежинки и Auto Hold; в ряд или столбиком, всегда или только с поворотником, со значками, подписями или без ничего, размер и яркость значений и значков или подписей свои; карту за ними можно убрать, чтобы они хорошо читались. Если машина не передаёт значение, его место не показывается;
 * **карту сзади можно убрать**, по форме: отдельный выключатель у стрелок со строками между ними, у меток слепой зоны (оба по умолчанию выключены) и у дополнительных показаний;
 * **выбор языка**: как в машине, русский или английский.
@@ -244,6 +244,6 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 | **Live Data** — живые данные блоков, бортовой компьютер, свои экраны, виджет | 1.2.28 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 1.2.28 |
 | **Redline** — тахометр, индикаторы переключения, HUD | 2.2.12 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 2.2.12 |
 | **Engine Config** — заслонка выхлопа, карты двигателя BM3 / MHD | 0.9.35 | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) 0.9.35 |
-| **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход, уровень топлива и тахометр на проекции | 0.4.0, сервис 0.5.1 | моё приложение, на основе [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3 |
+| **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход, уровень топлива и тахометр на проекции | 0.4.1, сервис 0.5.2 | моё приложение, на основе [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3 |
 
 Приложения других авторов идут с русским переводом. Авторы и лицензии в уведомлениях каждой папки в `third_party/`. Код Cockpit и Cluster Centre / Cluster Info / Cluster Layouts под PolyForm Noncommercial 1.0.0 (только некоммерческое использование).
