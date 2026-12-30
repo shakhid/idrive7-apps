@@ -23,13 +23,23 @@ const num = (v, usual) => (Number.isInteger(v) ? v : usual);
 const share = (v, usual) => num(v, usual) / 100;
 const on = (app) => !!app && app.tacho === true;
 
-/* what of tachodraw.js's 400 x 134 a look fills: x0, y0, x1, y1 (the ramp more with larger numbers); its middle, which stays where it is whatever is switched on */
+/* what of tachodraw.js's 400 x 134 a look fills: x0, y0, x1, y1; its middle, which stays where it is whatever is switched on */
 const FILLS = { ramp: [22, 2, 376, 94], arc: [28, 2, 372, 127], dial: [124, -4, 276, 116], wings: [0, 8, 400, 133] };
 const MID = [200, 65];
 const lookOf = (app) => (LOOKS.indexOf(app.tacho_look) >= 0 ? app.tacho_look : 'ramp');
 const digitsOf = (app) => (lookOf(app) === 'ramp' ? share(app.tacho_digits, 140) : 1);
+const letterOf = (app) => share(app.tacho_mode_scale, 100);
+const withLetter = (app) => app.tacho_gear !== false && app.tacho_mode !== false;
+/* what the look fills with this size of numbers and of the mode's letter, which grows over the top of the wings */
+function fillOf(app, look) {
+    const d = digitsOf(app) * 5.75;
+    if (look === 'ramp') return [Math.min(22, 28 - d), 2, Math.max(376, 373 + d), 94];
+    if (look !== 'wings' || !withLetter(app)) return FILLS[look];
+    const q = drawing.letterAt(look, letterOf(app));
+    return [0, Math.min(8, Math.floor(q[1] - q[2] * 0.72 - 1)), 400, 133];
+}
 function place(app) {
-    const k = share(app.tacho_scale, 85), look = lookOf(app), d = digitsOf(app) * 5.75, f = look === 'ramp' ? [Math.min(22, 28 - d), 2, Math.max(376, 373 + d), 94] : FILLS[look], low = look === 'ramp' ? drawing.rampDown(app.tacho_power !== false, digitsOf(app)) : 0;
+    const k = share(app.tacho_scale, 85), look = lookOf(app), f = fillOf(app, look), low = look === 'ramp' ? drawing.rampDown(app.tacho_power !== false, digitsOf(app)) : 0;
     const w = Math.min(W, Math.ceil((f[2] - f[0]) * k) + 2 * CLEAR), h = Math.min(H, Math.ceil((f[3] + low - f[1]) * k) + 2 * CLEAR);
     const left = W / 2 + num(app.tacho_shift, -110) + (f[0] - MID[0]) * k - CLEAR, top = H / 2 - num(app.tacho_up, 80) + (f[1] - MID[1]) * k - CLEAR;
     const x = Math.round(clamp(left, 0, W - w)), y = Math.round(clamp(top, 0, H - h));
@@ -59,7 +69,14 @@ function frame(app, s) {
     const g = app.tacho_gear !== false ? s.gear : null;
     return { look: lookOf(app), rpm: s.rpm, gear: g, mode: g && app.tacho_mode !== false && ['P', 'R', 'N'].indexOf(s.gear) < 0 ? s.mode : null, redline: l.redline, max: l.max, shift: l.shift, cold: l.cold,
         blink: !!s.blink, peak: app.tacho_peak !== false ? s.peak : 0, lights, lightLook: app.tacho_light_look === 'race' ? 'race' : 'm', cue: { from: c.from, at: c.at, flash: flash && up, limiter: flash && !!c.limiter, full: up && !flash },
-        digits: digitsOf(app), power: app.tacho_power !== false && s.power !== undefined ? { v: s.power, lo: POWER.lo, hi: POWER.hi } : null };
+        digits: digitsOf(app), letter: letterOf(app), power: app.tacho_power !== false && s.power !== undefined ? { v: s.power, lo: POWER.lo, hi: POWER.hi } : null };
+}
+
+/* an example that shows all there is, for the app's picture and for "Show on HUD": shortly before the shift point; the temperatures cold where the normal ones are not shown */
+const exampleHeat = (app) => (app.temps_hide === false ? { oil: 98, coolant: 92 } : { oil: 64, coolant: 52 });
+function example(app, type) {
+    const oil = exampleHeat(app).oil, l = limits(app, type, oil), rpm = Math.min(l.redline * 0.84, l.shift - 100);
+    return frame(app, { rpm, gear: '4', mode: 'D', blink: true, peak: rpm + 350, cue: { from: l.shift - COUNT, at: l.shift, shift: false, limiter: false }, power: 22, type, oil });
 }
 
 /* ---- the temperatures ---- */
@@ -114,4 +131,4 @@ function tempsView(app, data, all) {
     return { parts: seen, box: rel, pad, round: Math.min(R * 0.46, (rel.y1 - rel.y0) / 2 + pad), cx, cy, w: Math.min(W, 2 * Math.ceil(Math.max(-rel.x0, rel.x1) + pad + 2)), h: Math.min(H, 2 * Math.ceil(Math.max(-rel.y0, rel.y1) + pad + 2)) };
 }
 
-module.exports = { LOOKS, COUNT, POWER, COLD_OIL, on, place, limits, frame, temps, tempsView };
+module.exports = { LOOKS, COUNT, POWER, COLD_OIL, on, place, limits, frame, example, exampleHeat, temps, tempsView };

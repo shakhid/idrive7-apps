@@ -121,6 +121,7 @@ VR_HUD_TURN = {
     'Flash when it is time': 'Мигать, когда пора',
     'Gear': 'Передача',
     'Gearbox mode D / S / M': 'Режим коробки D / S / M',
+    'Size of D / S / M, %': 'Размер D / S / M, %',
     'Mark of the highest revs': 'Метка пика оборотов',
     'Recuperation and power': 'Рекуперация и мощность',
     'Hide while the engine is off': 'Скрывать, когда двигатель выключен',

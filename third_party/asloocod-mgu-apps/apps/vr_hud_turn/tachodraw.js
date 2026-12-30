@@ -12,7 +12,7 @@
  *
  *   draw(cv, f, layer)   one picture of W x H; layer 'bg': what does not follow the revs, 'fg': the rest over it, neither: both.
  *     f = { look, rpm (or null), gear (text or null), mode (a letter or null), redline, max, shift, cold, blink, peak (rpm, 0: none), lights, lightLook 'm' | 'race',
- *           cue: { from, at, flash, limiter, full (at the shift point, not flashing) }, digits (the size of the ramp's numbers, 1: as in Redline),
+ *           cue: { from, at, flash, limiter, full (at the shift point, not flashing) }, digits (the size of the ramp's numbers, 1: as in Redline), letter (the mode's),
  *           power: { v, lo, hi } kW or null: no meter }
  *   scaled(cv, k, x, y, dim)   a surface that draws k times as large from (x, y), dim (0-1) times as bright
  */
@@ -27,6 +27,25 @@ const flashCol = (f, red) => (!f.cue.limiter && f.lightLook === 'race' ? COL.blu
 const counted = (f) => (f.cue.full ? 1 : isNum(f.rpm) ? clamp((f.rpm - f.cue.from) / Math.max(1, f.cue.at - f.cue.from), 0, 1) : 0);
 const peaked = (f) => isNum(f.peak) && f.peak > 0 && !(isNum(f.rpm) && f.rpm >= f.peak - 50);
 const turning = (f) => isNum(f.rpm) && f.rpm > 50;
+
+/*
+ * The gearbox mode's letter (D, S, M) at the gear, f.letter: its size, 1: as in Redline. -> [left edge, baseline, size]. A larger one grows to where there is room: on ramp
+ * and arc its top stays, on the dial it keeps inside the ring (an M, the widest, does), on the wings it grows upwards, over the lights.
+ */
+const CAP = 0.7, WIDE = 0.8;
+function letterAt(look, m, foot) {
+    const more = Math.max(0, m - 1);
+    if (look === 'ramp') return [135, foot - 16 + 14 * CAP * (m - 1), 14 * m];
+    if (look === 'arc') return [230, 86 + 16 * CAP * (m - 1), 16 * m];
+    if (look === 'wings') return [234, 24 - 5 * more, 18 * m];
+    const S = 14 * m, x = 24 - 5 * more, right = x + S * WIDE, top = -Math.min(14 + 14 * CAP, Math.sqrt(Math.max(0, 45 * 45 - right * right)));
+    return [200 + x, 70 + top + S * CAP, S];
+}
+function letter(cv, f, col, foot) {
+    if (!f.mode) return;
+    const q = letterAt(f.look, f.letter, foot);
+    cv.text(f.mode, q[0], q[1], q[2], withAlpha(col, 0.85), 'left', 'bold');
+}
 
 /* ---- arc ---- */
 const A = { cx: 200, cy: 372, span: 27, l0: 352, l1: 368, b0: 325, b1: 343, rim: 3 };
@@ -79,7 +98,7 @@ function drawArc(cv, f, layer) {
     if (f.power) ringMeter(cv, A.cx, A.cy, AM.r0, AM.r1, -AM.span, AM.span, AM.r0 - 3, AM.r1 + 2, f.power, { line: withAlpha(AC.rim, 0.6), tick: AC.rim, low: COL.low, fill: AC.fill, warm: AC.amber }, layer);
     if (!fg) return;
     if (f.gear) cv.text(f.gear, A.cx, 124, 62, cue.limiter && f.blink ? AC.red : AC.rim, 'center', 'gear');
-    if (f.mode) cv.text(f.mode, A.cx + 30, 86, 16, withAlpha(AC.rim, 0.85), 'left', 'bold');
+    letter(cv, f, AC.rim);
 }
 
 /* ---- ramp: one thick rail, a rounded tab hanging from it every 1,000 rpm, the revs a band under it up to a red needle; the red zone a thin line ahead of it ---- */
@@ -421,7 +440,7 @@ function drawRamp(cv, f, layer) {
     if (!fg) return;
     const foot = RP.y0 + 18 + rampDown(f.power, f.digits);
     if (f.gear) sqText(cv, f.gear, 113, foot - 27, 27, cue.limiter && f.blink ? RC.red : RC.text);
-    if (f.mode) cv.text(f.mode, 135, foot - 16, 14, withAlpha(RC.text, 0.85), 'left', 'bold');
+    letter(cv, f, RC.text, foot);
 }
 
 /* ---- dial ---- */
@@ -441,7 +460,7 @@ function drawDial(cv, f, layer) {
     if (f.power) ringMeter(cv, D.cx, D.cy, DM.r0, DM.r1, D.a0, D.a1, DM.r0, DM.r1 + 3, f.power, { line: withAlpha(DC.text, 0.6), tick: DC.text, low: COL.low, fill: DC.orange, warm: DC.red }, layer);
     if (!fg) return;
     if (f.gear) cv.text(f.gear, D.cx, D.cy + 20, 56, cue.limiter && f.blink ? DC.red : DC.text, 'center', 'gear');
-    if (f.mode) cv.text(f.mode, D.cx + 24, D.cy - 14, 14, withAlpha(DC.text, 0.85), 'left', 'bold');
+    letter(cv, f, DC.text);
 }
 
 /* ---- wings ---- */
@@ -499,7 +518,7 @@ function drawWings(cv, f, layer) {
     if (f.power) drawBarMeter(cv, f.power, layer);
     if (layer === 'bg') return;
     if (f.gear) cv.text(f.gear, W / 2, 70, 72, cue.limiter && f.blink ? COL.high : COL.text, 'center', 'gearwings');
-    if (f.mode) cv.text(f.mode, W / 2 + 34, 24, 18, withAlpha(COL.text, 0.85), 'left', 'bold');
+    letter(cv, f, COL.text);
 }
 
 const LOOKS = { ramp: drawRamp, arc: drawArc, dial: drawDial, wings: drawWings };
@@ -528,4 +547,4 @@ function scaled(r, k, ox, oy, dim) {
     return o;
 }
 
-module.exports = { W, H, LOOKS: Object.keys(LOOKS), draw, scaled, rampDown };
+module.exports = { W, H, LOOKS: Object.keys(LOOKS), draw, scaled, rampDown, letterAt };

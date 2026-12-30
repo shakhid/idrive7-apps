@@ -237,15 +237,10 @@ const surface = (cv) => ({
     line: (xa, ya, xb, yb, w, c) => cv.line(xa, ya, xb, yb, w, c), polyline: (pts, w, c) => cv.polyline(pts, w, c), quad: (pts, c) => cv.quad(pts, c),
     text: (s, x, y, size, c, align, font) => cv.text(s, x, y, size, c, { font: font === 'gear' ? '../../gearfont' : font === 'gearwings' ? 'gear' : 'bold', align: align || 'left', literal: true }),
 });
-/* an example that shows all there is: shortly before the shift point; the temperatures cold where the normal ones are not shown */
-const heatOf = (app) => (app.temps_hide === false ? { oil: 98, coolant: 92 } : { oil: 64, coolant: 52 });
-function revs(app) {
-    const oil = heatOf(app).oil, l = tacho.limits(app, null, oil), rpm = Math.min(l.redline * 0.84, l.shift - 100);
-    return tacho.frame(app, { rpm, gear: '4', mode: 'D', blink: true, peak: rpm + 350, cue: { from: l.shift - tacho.COUNT, at: l.shift, shift: false, limiter: false }, power: 22, type: null, oil });
-}
+const revs = (app) => tacho.example(app, null);
 function tachoOf(app) {
     if (!tacho.on(app)) return null;
-    const p = tacho.place(app), v = tacho.tempsView(app, heatOf(app), false);
+    const p = tacho.place(app), v = tacho.tempsView(app, tacho.exampleHeat(app), false);
     const box = { x0: p.x, y0: p.y, x1: p.x + p.w, y1: p.y + p.h }, warm = v && { x0: v.cx + v.box.x0 - v.pad, y0: v.cy + v.box.y0 - v.pad, x1: v.cx + v.box.x1 + v.pad, y1: v.cy + v.box.y1 + v.pad };
     return { p, v, box, warm, all: warm ? { x0: Math.min(box.x0, warm.x0), y0: Math.min(box.y0, warm.y0), x1: Math.max(box.x1, warm.x1), y1: Math.max(box.y1, warm.y1) } : box, f: revs(app), dim: app.tacho_brightness / 100 };
 }
@@ -264,7 +259,7 @@ function drawTacho(cv, t, m) {
 /* a scale alone, for its tile */
 const TILE = { ramp: [22, 2, 376, 94], arc: [28, 2, 372, 127], dial: [124, -4, 276, 116], wings: [0, 8, 400, 133] };
 function scale(cv, b, app, look) {
-    const f = Object.assign({}, revs(Object.assign({}, app, { tacho_look: look, tacho_digits: 140, tacho_lights: true })), { power: null, peak: 0 }), q = TILE[look], k = Math.min((b.w - 12) / (q[2] - q[0]), (b.h - 6) / (q[3] - q[1]));
+    const f = Object.assign({}, revs(Object.assign({}, app, { tacho_look: look, tacho_digits: 140, tacho_mode_scale: 100, tacho_lights: true })), { power: null, peak: 0 }), q = TILE[look], k = Math.min((b.w - 12) / (q[2] - q[0]), (b.h - 6) / (q[3] - q[1]));
     drawing.draw(drawing.scaled(surface(cv), k, b.x + b.w / 2 - (q[0] + q[2]) / 2 * k, b.y + b.h / 2 - (q[1] + q[3]) / 2 * k), f);
 }
 /* the close-up of the scale, over the picture's half that it is not in: with its temperatures, or, where that is no larger, one of them */
