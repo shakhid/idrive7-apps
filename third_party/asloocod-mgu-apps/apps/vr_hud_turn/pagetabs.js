@@ -26,7 +26,7 @@ function pale(cv, p, key, fn) {
     if (!on) cv.alpha(1);
 }
 function step(cv, p, key, x, y, w, on) {
-    const n = p.number(key), mid = p.auto(key), foc = p.on(key + '-1') ? -1 : p.on(key + '1') ? 1 : p.on(key) ? 'mid' : 0;
+    const n = p.number(key), mid = p.listed(key), foc = p.on(key + '-1') ? -1 : p.on(key + '1') ? 1 : p.on(key) ? 'mid' : 0;
     const bw = D.stepper(cv, x, y, w, 44, n.value, n.unit, foc);
     if (!on) return;
     cv.target(x, y, bw, 44, () => p.step(key, -1), key + '-1', 6);

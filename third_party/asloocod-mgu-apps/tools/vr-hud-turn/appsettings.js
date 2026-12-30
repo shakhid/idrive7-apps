@@ -104,6 +104,7 @@ const KEYS = {
     tacho_cold: [isBool, true],         // the lights come earlier while the oil is cold
     tacho_lights: [isBool, true],
     tacho_light_look: [(v) => v === 'm' || v === 'race', 'm'],
+    tacho_light_tall: [isInt(30, 150), 100],    // %, how high they are (their size on the wings)
     tacho_flash: [isBool, true],
     tacho_gear: [isBool, true],
     tacho_mode: [isBool, true],         // D, S or M beside the gear

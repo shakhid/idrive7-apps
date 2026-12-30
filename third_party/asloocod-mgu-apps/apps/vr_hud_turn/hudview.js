@@ -259,7 +259,7 @@ function drawTacho(cv, t, m) {
 /* a scale alone, for its tile */
 const TILE = { ramp: [22, 2, 376, 94], arc: [28, 2, 372, 127], dial: [124, -4, 276, 116], wings: [0, 8, 400, 133] };
 function scale(cv, b, app, look) {
-    const f = Object.assign({}, revs(Object.assign({}, app, { tacho_look: look, tacho_digits: 140, tacho_mode_scale: 100, tacho_lights: true })), { power: null, peak: 0 }), q = TILE[look], k = Math.min((b.w - 12) / (q[2] - q[0]), (b.h - 6) / (q[3] - q[1]));
+    const f = Object.assign({}, revs(Object.assign({}, app, { tacho_look: look, tacho_digits: 140, tacho_mode_scale: 100, tacho_light_tall: 100, tacho_lights: true })), { power: null, peak: 0 }), q = TILE[look], k = Math.min((b.w - 12) / (q[2] - q[0]), (b.h - 6) / (q[3] - q[1]));
     drawing.draw(drawing.scaled(surface(cv), k, b.x + b.w / 2 - (q[0] + q[2]) / 2 * k, b.y + b.h / 2 - (q[1] + q[3]) / 2 * k), f);
 }
 /* the close-up of the scale, over the picture's half that it is not in: with its temperatures, or, where that is no larger, one of them */

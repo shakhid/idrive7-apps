@@ -31,7 +31,7 @@ module.exports = (u) => (cv, p) => {
         u.column(cv, p, C2, 298, 54, ['tacho_brightness', 'tacho_clear']);
     } else if (at === 1) {
         u.column(cv, p, C1, 176, 62, ['tacho_engine', 'tacho_max', 'tacho_red', 'tacho_cold']);
-        u.column(cv, p, C2, 176, 62, ['tacho_lights', 'tacho_light_look', 'tacho_shift_at', 'tacho_flash']);
+        u.column(cv, p, C2, 176, 62, ['tacho_lights', 'tacho_light_look', 'tacho_light_tall', 'tacho_shift_at', 'tacho_flash']);
     } else if (at === 2) {
         u.column(cv, p, C1, 176, 62, ['tacho_gear', 'tacho_mode', 'tacho_mode_scale', 'tacho_peak', 'tacho_power'], { tacho_mode_scale: tr('Size of D / S / M', 'Размер D / S / M') });
         u.column(cv, p, C2, 176, 62, ['tacho_when', 'tacho_stop']);
