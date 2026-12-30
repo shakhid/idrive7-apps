@@ -1,7 +1,7 @@
 'use strict';
 /*
  * tachorun.js - the rev scale while it runs: what the car sends, when the shift lights count and flash, and the pictures for the HUD. tacho.js says what is
- * shown and where, tachodraw.js draws it. Two image layers, made when the scale is switched on (hud.js): the scale, drawn again up to FPS times a
+ * shown and where, tachodraw.js draws it. Two image layers, made when the scale is switched on (hud.js): the scale, drawn again up to app.tacho_fps times a
  * second and sent as the few boxes that changed, and the temperatures, drawn when a value changes. Nothing is drawn while the HUD does not show it.
  *
  *   signals, asked for once the scale is switched on (and kept, as the binding has no unsubscribing):
@@ -22,7 +22,7 @@ const cardata = require('./cardata');
 const { Canvas } = require('./tachocanvas');
 
 const CDS = 'de.bmw.infotainment.vehicle.CDS', INFO = 'de.bmw.infrastructure.VehicleInformation', MDRIVE = 'de.bmw.infotainment.misc.MDrive', V2 = 'de.bmw.infotainment.vehicle.Vehicle2', FES = 'de.bmw.infotainment.drivingexcitement.FES';
-const FRAME_MS = 50, SLOW_MS = 250, BLINK_MS = 100, LEAD_MS = 200;
+const SLOW_MS = 250, BLINK_MS = 100, LEAD_MS = 200;
 /* under STOPPED rpm for STOP_MS the engine is off; the highest rpm stay marked for PEAK_MS */
 const STOPPED = 400, STOP_MS = 3000, PEAK_MS = 15000;
 const isNum = (x) => typeof x === 'number' && isFinite(x);
@@ -56,22 +56,52 @@ function shiftCue(st, rpm, show, t, shift, redline, gear) {
     return { from, at: st.on ? st.at : at, shift: !!st.on, limiter: rpm >= redline - 40 };
 }
 
-/* the car sends the rpm 10 to 20 times a second: between two readings moved on along the last climb, for 150 ms at most and never past max */
+/*
+ * The car sends the rpm 10 to 20 times a second: between two readings moved on along the last climb, for 150 ms at most and never past max. As in Redline
+ * (hud.js smooth) it is looked at when a picture is due, and the same value once more is no reading: taken for one (up to 0.5.3) it stopped the needle and
+ * sent it back each time the car repeats itself.
+ */
 function createSmooth() {
-    let r = null, at = 0, rate = 0, every = 0;
+    let rpm = null, r = null, at = 0, rate = 0, every = 0;
     return {
         /* a reading */
-        read(rpm, t) {
-            const dt = t - at;
-            rate = r !== null && rpm !== null && dt > 15 && dt < 300 ? (rpm - r) * 1000 / dt : 0;
-            if (Math.abs(rate) > 8000) rate = 0;
-            if (r !== null && dt > 15 && dt < 300) every = every ? every * 0.95 + dt * 0.05 : dt;
-            r = rpm; at = t;
-        },
+        read(n) { rpm = n; },
         now(t, max) {
-            if (r === null || Math.abs(rate) < 200 || t - at > Math.min(every ? every * 1.2 : 100, 150)) return r;
+            if (rpm === null) { r = null; return null; }
+            if (rpm !== r || t - at >= 500) {
+                const dt = t - at, near = r !== null && dt > 15 && dt < 300;
+                rate = near ? (rpm - r) * 1000 / dt : 0;
+                if (Math.abs(rate) > 8000) rate = 0;
+                if (near) every = every ? every * 0.95 + dt * 0.05 : dt;
+                r = rpm; at = t;
+                return r;
+            }
+            if (Math.abs(rate) < 200 || t - at > Math.min(every ? every * 1.2 : 100, 150)) return r;
             return clamp(Math.round(r + rate * (t - at) / 1000), 0, Math.max(r, max));
         },
+    };
+}
+
+/*
+ * The battery's power as the strip shows it: from one reading to the next (POWER_MS apart) in one even move, and nothing about zero, where a parked car's own needs
+ * keep it moving: it leaves zero from POWER_ON kW and is back there under POWER_OFF. Small changes count half.
+ */
+const POWER_ON = 3, POWER_OFF = 2, GLIDE_MS = 550;
+function createGlide() {
+    let read = null, readAt = null, out = false, from = 0, to = 0, start = 0;
+    const now = (t) => from + (to - from) * clamp((t - start) / GLIDE_MS, 0, 1);
+    return {
+        /* kw as read at `at` */
+        set(kw, at, t) {
+            if (!isNum(kw)) { read = readAt = null; out = false; from = to = 0; return; }
+            if (at === readAt) return;
+            readAt = at;
+            read = read !== null && Math.abs(kw - read) < 3 ? (read + kw) / 2 : kw;
+            out = Math.abs(read) >= (out ? POWER_OFF : POWER_ON);
+            from = now(t); start = t; to = out ? read : 0;
+        },
+        now,
+        moving: (t) => from !== to && t - start < GLIDE_MS,
     };
 }
 
@@ -146,8 +176,8 @@ function createPicture(p, ground, bright) {
 /* volts, the first of these the battery's unit answers; amps. [DID, bytes, factor] */
 const SME = 0x07, VOLTS = [[0xDDB4, 2, 0.01], [0xDD68, 2, 0.01], [0xDD66, 2, 0.01], [0xDDEF, 2, 1], [0xE54D, 2, 0.01]], AMPS = [0xDD69, 4, 0.01];
 const POWER_MS = 500, READ_MS = 800, POWER_STALE_MS = 3000, AGAIN_MS = 60000, TRIES = 3;
-/* d: { read, now, setTimeout, log }; wanted() */
-function createPower(d, wanted) {
+/* d: { read, now, setTimeout, log }; wanted(); fresh(): there is a new reading */
+function createPower(d, wanted, fresh) {
     let timer = null, at = 0, volts = null, voltsAt = 0, kw = null, kwAt = 0, known = false, fails = 0, waitTill = 0, told = false;
     const value = (r, q) => {
         if (!r.data || r.data.length < q[1]) return null;
@@ -171,6 +201,7 @@ function createPower(d, wanted) {
                 kw = -volts * v / 1000; kwAt = t1; known = true; fails = 0;
                 if (!told) { told = true; d.log('power: ' + Math.round(volts) + ' V, ' + v.toFixed(1) + ' A (' + VOLTS[at][0].toString(16) + ')'); }
                 arm(POWER_MS);
+                if (fresh) fresh();
                 return;
             }
             if (q !== AMPS && !known && at < VOLTS.length - 1) { at++; arm(100); return; }
@@ -186,20 +217,21 @@ function createPower(d, wanted) {
     return {
         check() { if (d.read && wanted()) arm(0); },
         /* kW, + drives, - recovers; null: known, but not now; undefined: never read, no meter */
+        at: () => kwAt,
         value: () => (!known ? undefined : d.now() - kwAt < POWER_STALE_MS ? kw : null),
     };
 }
 
 /* d: { hud, app(), showing(), speed() (km/h or null), read (optional), now, setTimeout, clearTimeout, log, watch(iface, handlers, onAvailability), temps(): { oil, coolant } } */
 function createTacho(d) {
-    const cue = {}, smooth = createSmooth();
+    const cue = {}, smooth = createSmooth(), glide = createGlide();
     let rpm = null, gear = null, stage = null, selected = false, mode = null, type = null, sport = null;
-    let started = false, modes = false, timer = null, runs = false, lowSince = null, peak = 0, peakAt = 0, picture = null, pictureKey = '', lastKey = '', lastText = '', failed = false;
+    let started = false, modes = false, timer = null, due = 0, frames = false, runs = false, lowSince = null, peak = 0, peakAt = 0, picture = null, pictureKey = '', lastKey = '', lastText = '', failed = false;
     /* driving, or in gear, whatever the engine does */
     const rolling = () => { const g = cardata.gearText(gear, stage); return d.speed() > 0 || (g !== null && g !== 'P'); };
     /* is the battery's power wanted now: it is read then */
     const powered = (app) => { const k = tacho.powerOf(app); return k !== 'off' && (runs ? k === 'always' : rolling()); };
-    const power = createPower(d, () => shown() !== null && powered(d.app()));
+    const power = createPower(d, () => shown() !== null && powered(d.app()), () => { if (!frames) tick(); });
 
     /* the engine has run in the last STOP_MS */
     function engine(t) {
@@ -242,19 +274,29 @@ function createTacho(d) {
         if (what === null) return;
         power.check();
         // driving on electricity only the power meter moves
-        if (rpm > 0 || runs) timer = d.setTimeout(tick, FRAME_MS); else if (powered(app)) timer = d.setTimeout(tick, SLOW_MS);
+        frames = rpm > 0 || runs || glide.moving(t);
+        if (frames) timer = d.setTimeout(tick, nextFrame(app)); else if (powered(app)) timer = d.setTimeout(tick, SLOW_MS);
+    }
+    /* ms to the next picture, app.tacho_fps a second by the clock: not the later the longer one takes to draw, nor by what the car says in between */
+    function nextFrame(app) {
+        const n = d.now(), every = Math.round(1000 / (Number(app.tacho_fps) || 20));
+        if (due > n + every || n - due > 1000) due = n;
+        while (due <= n + 5) due += every;
+        return due - n;
     }
     function scale(app, t, on, alone) {
         if (!on) { d.hud.setTacho(null, !tacho.on(app)); if (!tacho.on(app)) { picture = null; pictureKey = ''; } lastKey = ''; return; }
         const oil = d.temps().oil, l = tacho.limits(app, type, oil), show = smooth.now(t, l.redline - 50), c = shiftCue(cue, rpm, show, t, l.shift, l.redline, gear);
         if (isNum(rpm) && rpm >= STOPPED && rpm >= peak) { peak = rpm; peakAt = t; } else if (peak && t - peakAt > PEAK_MS) peak = 0;
         const p = tacho.place(app), pk = JSON.stringify([p, app.tacho_clear, app.tacho_brightness]);
-        const kw = power.value();
-        const f = example() ? tacho.example(app, type) : tacho.frame(app, { rpm: show === null ? null : Math.round(show / 25) * 25, gear: cardata.gearText(gear, stage), mode, type, oil, blink: t % (2 * BLINK_MS) < BLINK_MS, peak: Math.round(peak / 25) * 25,
-            cue: { from: Math.round(c.from / 25) * 25, at: Math.round(c.at / 25) * 25, shift: c.shift, limiter: c.limiter }, power: isNum(kw) ? Math.round(kw) : kw, runs, alone });
+        const kw = power.value(), k = d.now();
+        glide.set(kw, power.at(), k);
+        const f = example() ? tacho.example(app, type) : tacho.frame(app, { rpm: show, gear: cardata.gearText(gear, stage), mode, type, oil, blink: t % (2 * BLINK_MS) < BLINK_MS, peak: Math.round(peak / 25) * 25,
+            cue: { from: Math.round(c.from / 25) * 25, at: Math.round(c.at / 25) * 25, shift: c.shift, limiter: c.limiter }, power: isNum(kw) ? Math.round(glide.now(k) * 4) / 4 : kw, runs, alone });
         if (!f.cue.flash && !f.cue.limiter) f.blink = false;
         if (pk !== pictureKey) { picture = createPicture(p, app.tacho_clear !== false, (Number.isInteger(app.tacho_brightness) ? app.tacho_brightness : 100) / 100); pictureKey = pk; lastKey = ''; }
-        const key = JSON.stringify(f);
+        // 25 rpm are about a pixel: less is no new picture, but one that is drawn has the revs as they are
+        const key = JSON.stringify(Object.assign({}, f, { rpm: isNum(f.rpm) ? Math.round(f.rpm / 25) : null }));
         // parked behind something of BMW's: the last picture stays, nothing is drawn or sent
         if (d.hud.paused() && lastKey) return;
         if (key !== lastKey) { lastKey = key; picture.draw(f); d.hud.setTacho({ x: p.x, y: p.y, w: p.w, h: p.h, key: pictureKey, take: picture.take }); } else d.hud.setTacho({ x: p.x, y: p.y, w: p.w, h: p.h, key: pictureKey, take: () => null });
@@ -293,10 +335,10 @@ function createTacho(d) {
             const n = cardata.rpmOf(v), was = rpm;
             if (n === null || was === null) first('engine speed', v);
             rpm = n;
-            smooth.read(n, d.now());
+            smooth.read(n);
             // the engine starts: the scale is there at once, not with the next look at the battery
             if (timer === null || (!runs && n >= STOPPED)) tick();
-        }) }, (a) => { if (!a) { rpm = null; smooth.read(null, d.now()); tick(); } });
+        }) }, (a) => { if (!a) { rpm = null; smooth.read(null); tick(); } });
         d.watch(INFO, { statusGearboxDrive: ((v) => {
             const g = cardata.gearOf(v && v.statusActualGearDrive), s = cardata.stageOf(v && v.statusActualStageDrive);
             first('gear', [v && v.statusActualGearDrive, v && v.statusActualStageDrive]);
@@ -326,4 +368,4 @@ function createTacho(d) {
     };
 }
 
-module.exports = { createTacho, createPower, createPicture, createSmooth, shiftCue, changed, pack };
+module.exports = { createTacho, createPower, createPicture, createSmooth, createGlide, shiftCue, changed, pack };

@@ -97,6 +97,7 @@ const KEYS = {
     tacho_digits: [isInt(70, 200), 140],        // %, the numbers of the look 'ramp'
     tacho_brightness: [isInt(10, 100), 100],
     tacho_clear: [isBool, true],        // black behind it and the temperatures: no map there
+    tacho_fps: [(v) => ['10', '20', '30'].indexOf(v) >= 0, '20'],     // pictures a second
     tacho_engine: [(v) => ['auto', 'petrol', 'diesel'].indexOf(v) >= 0, 'auto'],
     tacho_max: [(v) => v === 0 || isInt(5000, 10000)(v), 0],    // rpm, the end of the scale, the red zone and where the lights flash; 0: by the engine
     tacho_red: [(v) => v === 0 || isInt(4000, 9000)(v), 0],

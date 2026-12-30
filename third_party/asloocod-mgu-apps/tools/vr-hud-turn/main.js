@@ -17,7 +17,7 @@
  *   KombiIF statusRangeTankStatus, statusBordcomputerAverage -> the range, the fuel level and the consumption there too
  *   the extra items at a place of their own (extras.js): the same values, and the temperatures of the cabin, the oil and the coolant and the two batteries'
  *   charge, each subscribed to only once it is chosen
- *   the rev scale with the oil and coolant temperatures (tachorun.js): a picture of its own up to 20 times a second while the engine runs; what it
+ *   the rev scale with the oil and coolant temperatures (tachorun.js): a picture of its own up to 30 times a second (tacho_fps) while the engine runs; what it
  *   needs of the car is subscribed to only once it is switched on
  *   the car's lane change warning -> a mark beside the arrows while a car is in the blind spot (blindspot.js), with or
  *   without a turn signal
@@ -50,7 +50,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.5.3';
+const VERSION = '0.5.4';
 /* one flash of a blind spot mark, lit + dark, by blind_flash: 2.5, 3 or 4 a second (the car does not tell how fast the lamps in the mirrors are) */
 const MARK_FLASH_MS = { '2.5': 400, '3': 334, '4': 250 };
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */

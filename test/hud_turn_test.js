@@ -263,12 +263,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.5.3');
+        assert.strictEqual(comp.version, '0.5.4');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.4.2');
+        assert.strictEqual(app.version, '0.4.3');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -1580,6 +1580,41 @@ const OFF = 'BLINKEN_AUS';
         let c = await start({}); c.gear('D', 1); await c.wait(1500); assert.strictEqual(c.on(), true); c.gear('P', 0); await c.wait(500); assert.strictEqual(c.on(), false);
         c = await start({ tacho_stop: false }); c.speed(40); await c.wait(1500); const whole = lit(c.q.pic); await c.r.reload({ tacho_stop: true }); await c.wait(100); assert.ok(lit(c.q.pic) < whole / 2);
         c = await start({}, async () => ({ nrc: 0x31 })); c.speed(40); await c.wait(5000); assert.strictEqual(c.on(), false); revs(c.r, 900); assert.strictEqual(c.on(), true);
+    });
+
+    await test('обороты как в Redline: повтор того же значения не сбивает ход, картинки ровно по часам, 10 / 20 / 30 в секунду', async () => {
+        const { createSmooth } = require(path.join(TOOL, 'tachorun.js'));
+        // 9000 rpm climb by 90 each 100 ms, each value sent twice: never a step back
+        const q = createSmooth(), got = [];
+        for (let t = 0; t <= 2000; t += 50) { q.read(1000 + Math.floor(t / 100) * 90); got.push(q.now(t, 6500)); }
+        got.slice(1).forEach((v, i) => assert.ok(v >= got[i], got.join(' ')));
+        assert.ok(got.slice(4).every((v, i) => v - got[i + 3] >= 40 && v - got[i + 3] <= 50), 'even steps: ' + got.join(' '));
+        q.read(null); assert.strictEqual(q.now(2050, 6500), null);
+        for (const [fps, low, high] of [['10', 9, 11], ['20', 18, 21], ['30', 27, 31], [undefined, 18, 21]]) {
+            const r = await rig(Object.assign({ tacho: true, tacho_fps: fps })); revs(r, 1500); r.advance(1000);
+            const n = r.layers[-3].pic.sent;
+            for (let i = 1; i <= 100; i++) { revs(r, 1500 + i * 40); r.advance(20); }
+            const sent = (r.layers[-3].pic.sent - n) / 2;
+            assert.ok(sent >= low && sent <= high, fps + ': ' + sent + ' a second');
+        }
+    });
+
+    await test('полоса мощности: ровно от показания к показанию, около нуля пусто, на границе не мигает', async () => {
+        const { createGlide } = require(path.join(TOOL, 'tachorun.js'));
+        const run = (list) => { const g = createGlide(), out = []; list.forEach((kw, i) => { for (let t = i * 500; t < (i + 1) * 500; t += 50) { g.set(kw, i * 500 + 1, t); out.push(g.now(t)); } }); return out; };
+        const steps = (o) => Math.max.apply(null, o.slice(1).map((v, i) => Math.abs(v - o[i])));
+        assert.ok(run([0.5, 1.8, -1.2, 2.4, 0.3, 2.9, -2.5]).every((v) => v === 0), 'a parked car');
+        const up = run([10, 20, 30, 40, 50]); assert.ok(steps(up) < 2 && up[up.length - 1] > 44, String(steps(up)));
+        const edge = run([4, 2.6, 3.2, 2.4, 3.1, 2.2, 2.9, 2.5, 3.3, 2.3]).slice(10); assert.ok(edge.slice(5).every((v) => v > 2) && steps(edge) < 0.4, 'over the edge and back');
+        assert.ok(Math.abs(run([5, 1, 0.5, 0.5, 0.5, 0.5]).pop()) < 0.01);
+        assert.ok(run([-20, -20, -20]).pop() < -19); const g = createGlide(); g.set(30, 1, 0); g.set(null, 1, 700); assert.strictEqual(g.now(700), 0);
+        // in the service: parked in D nothing is sent, driving it moves in small steps
+        const b = (n) => { const x = Buffer.alloc(4); x.writeInt32BE(n * 100, 0); return { data: x }; }; let amps = -2, i = 0;
+        const r = await rig({ tacho: true, blind: false }, async (e, id) => (id === 0xDD69 ? b(amps + (i++ % 3)) : { data: Buffer.from([0x8C, 0xA0]) })), wait = async (ms) => { for (let t = 0; t < ms; t += 50) { r.advance(50); for (let k = 0; k < 4; k++) await null; } };
+        r.handlers[INFO].statusGearboxDrive({ statusActualGearDrive: 1, statusActualStageDrive: 'D' }); await wait(2000);
+        const p = r.layers[-3].pic, n = p.sent; assert.strictEqual(p.visible, 1); await wait(5000); assert.strictEqual(p.sent, n, 'still');
+        amps = -100; await wait(1000); assert.ok(p.sent - n >= 8, 'it glides: ' + (p.sent - n));
+        assert.ok(!r.log.some((l) => /Error/.test(l)), r.log.join(' | '));
     });
 
     await test('мощность батареи: только чтение, единицы, машина без неё не спрашивается снова и снова', async () => {
