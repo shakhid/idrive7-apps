@@ -85,7 +85,7 @@ assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join(
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.5.7');
+assert.strictEqual(spec.version, '0.5.8');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], f === 'ccsControlTouchCCU' ? 'w' : /VehicleInformation$/.test(k) ? 's' : 'rs', k + '.' + f)));
@@ -298,7 +298,7 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.5\.7 /.test(bg.events()[0]));
+    assert(/^==== start 0\.5\.8 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
@@ -533,4 +533,38 @@ function hmilogTest() {
     assert.deepStrictEqual(spec.requires, { 'nav-buttongate': '0.2.3', 'idrive7-renderd': '2.1.7' }, 'the Store installs the tool with the app');
 }
 
-Promise.resolve(hmilogTest()).then(buttonsTest).then(screensTest).then(contextTest).then(mediaTest).then(padTest).then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });
+/** 0.5.8: the step's number through the kit's own renderer client and recorder (a stand-in label hid the crash of 0.5.7) */
+async function labelTest() {
+    const net = require('net');
+    const { label, stepFrame, SIZE } = require(path.join(APP_SRC, 'hand'));
+    const { RenderClient } = require(path.join(KIT, 'renderd')), { Recorder } = require(path.join(KIT, 'record'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nav-label-')), sock = path.join(dir, 's');
+    const got = [], said = [], quiet = { info() {}, warn() {}, error() {} };
+    const server = net.createServer((s) => {
+        let buf = Buffer.alloc(0);
+        s.on('error', () => {});
+        s.on('data', (d) => { buf = Buffer.concat([buf, d]); while (buf.length >= 8 && buf.length >= 8 + buf.readUInt32LE(4)) { got.push([buf.readUInt32LE(0), buf.readUInt32LE(4)]); buf = buf.slice(8 + buf.readUInt32LE(4)); } });
+        const ready = Buffer.alloc(24); [101, 16, 4, 1920, 720, 1].forEach((v, i) => ready.writeUInt32LE(v, 4 * i)); s.write(ready);
+    });
+    await new Promise((ok) => server.listen(sock, ok));
+    const until = async (fn, what) => { for (let i = 0; i < 200 && !fn(); i++) await new Promise((ok) => setTimeout(ok, 10)); assert(fn(), what + ': ' + JSON.stringify(got)); };
+    const frames = () => got.filter((m) => m[0] === 7 && m[1] > 40).length, sign = new Recorder(SIZE, SIZE);
+    const l = label(() => new RenderClient('nav_probe_step', quiet, { socket: sock }), (n) => stepFrame(sign, n), (x) => said.push(x));
+    l.show('1', 0);
+    await until(() => frames() === 1, 'the first number is sent when the renderer is ready');
+    assert(got.some((m) => m[0] === 2) && got.some((m) => m[0] === 3) && got.some((m) => m[0] === 4), 'placed, shown, with its font');
+    l.show('1', 500); l.show('1', 1100); l.show('10', 1200);
+    await until(() => frames() === 3, 'again each second and at a new number');
+    l.hide(); l.show('2', 2000);
+    await until(() => frames() === 4, 'and after a hide');
+    l.hide();
+    // a number that cannot be drawn says so once and ends nothing
+    const bad = label(() => new RenderClient('nav_probe_step', quiet, { socket: sock }), () => 12, (x) => said.push(x));
+    bad.show('1', 0);
+    await until(() => said.some((x) => /number error/.test(x)), 'the error is in the log');
+    bad.show('2', 100); bad.hide();
+    assert.strictEqual(said.filter((x) => /number error/.test(x)).length, 1);
+    await new Promise((ok) => server.close(ok));
+}
+
+Promise.resolve(hmilogTest()).then(buttonsTest).then(screensTest).then(contextTest).then(mediaTest).then(padTest).then(labelTest).then(mainTest).then(() => console.log('nav probe: ok'), (e) => { console.error(e); process.exit(1); });

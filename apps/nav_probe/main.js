@@ -52,7 +52,7 @@ const { createButtons } = require('./buttons');
 const { createScreens } = require('./screens');
 const { createMedia } = require('./media');
 const { createPad } = require('./pad');
-const { createHand, label, listening, sender, SIZE } = require('./hand');
+const { createHand, label, listening, sender, stepFrame, SIZE } = require('./hand');
 const { RenderClient } = require('./kit/renderd');
 const { Recorder } = require('./kit/record');
 const Car = require('./kit/car');
@@ -295,12 +295,11 @@ function background(bg) {
     const inFront = () => isOwn() && (!ownScreen || front() === ownScreen);
     const padLog = (l) => push(wrap(stamp(new Date()) + ' ' + l));
     const sign = new Recorder(SIZE, SIZE);
-    const drawStep = (n) => { const c = SIZE / 2; return sign.reset().clear([0, 0, 0, 0]).circle(c, c, c - 2, '#0b0d13').circle(c, c, c - 6, '#1c69d4').text(n, c, c + 21, 60, '#ffffff', { font: 'bold', align: 'center', literal: true }); };
     const udp = sender(padLog);
     const clock = () => { const h = process.hrtime(); return h[0] * 1000 + h[1] / 1e6; };
     const hand = createHand({ now: clock, send: udp.send, log: padLog, setTimeout });
     const pad = createPad({
-        now: clock, setTimeout, hand, label: label(() => new RenderClient('nav_probe_step', log), drawStep),
+        now: clock, setTimeout, hand, label: label(() => new RenderClient('nav_probe_step', log), (n) => stepFrame(sign, n), padLog),
         setMode: (on) => proxyOf(CCU, '1').then((p) => bg.signals.set(p, 'ccsControlTouchCCU', {
             aliveControlTouchZBEFrontSide: alive = (alive + 1) % 15, controlTouchActiveFrontSide: on ? 'TOUCH_AKTIV' : 'TOUCH_NICHT_AKTIV', controlIcon: 15 }, 3000)),
         view: () => view(),
@@ -430,7 +429,7 @@ mgu.run({
         // the QR texts: the events oldest first (the newest stay when they don't all fit), and the catalog's sections
         // 0.5.7: what the app's own log says about its picture (the owner saw no trace, 2026-12-30)
         const appLog = () => {
-            try { return qrlog.logText(path.join(ctx.dataDir || '.', 'nav_probe.log')).split('\n').filter((l) => /WARN|ERROR|display|renderd|state |shutdown/.test(l)).slice(-30).map((l) => l.slice(0, 200)); } catch (e) { return ['(no app log)']; }
+            try { return qrlog.logText(path.join(ctx.dataDir || '.', 'nav_probe.log')).split('\n').filter((l) => / (WARN|FATAL|ERROR) |display|renderd|state |shutdown/.test(l)).slice(-30).map((l) => l.slice(0, 200)); } catch (e) { return ['(no app log)']; }
         };
         const padText = () => ['== Services'].concat(bgx.services(), ['== Sensor'], bgx.padEvents(), ['== App log'], appLog()).join('\n');
         const voiceText = () => ['== Services'].concat(bgx.services(), ['== Voice key'], bgx.voiceEvents(), hmilog.lines({ wheel: true, newest: 100 }), ['== Voice catalog'], r.voice || []).join('\n');
@@ -567,7 +566,8 @@ mgu.run({
             return bgx.find().then((x) => { finds.push(x === null ? t('Only in P') : finds.length + 1 + '. ' + at + '  ' + x); return go(); });
         });
         ui.onClick('BTN_PADNEW', onPad(bgx.pad.clear));
-        const padTimer = setInterval(() => { bgx.pad.show(padView && bgx.inFront()); bgx.pad.tick(); }, 50);
+        // an error here ends the test, not the app: the car removes an app that crashes twice
+        const padTimer = setInterval(() => { try { bgx.pad.show(padView && bgx.inFront()); bgx.pad.tick(); } catch (e) { log.error('pad tick', e); bgx.pad.stop('error ' + (e && e.message || e)); } }, 50);
         if (padTimer.unref) padTimer.unref();
         if (ctx.app && ctx.app.on) ctx.app.on('shutdown', () => { clearInterval(padTimer); bgx.pad.stop('the app closes'); bgx.pad.show(false); });
         ui.onClick('BTN_VOICE', () => { voiceView = true; padView = false; auto = false; return go(); });

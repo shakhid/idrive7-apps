@@ -43,17 +43,28 @@ function sender(log) {
     };
 }
 
-/** The step's number over the screen, top right. make() -> the kit's RenderClient, frame(text) -> a recording SIZE x SIZE. */
-function label(make, frame) {
-    let gpu = null, text = '', at = 0;
+/** The number as a frame: sign = the kit's Recorder, SIZE x SIZE. Recorder.text() gives the width, not the recorder (0.5.7 crashed on that). */
+function stepFrame(sign, n) {
+    const c = SIZE / 2;
+    sign.reset().clear([0, 0, 0, 0]).circle(c, c, c - 2, '#0b0d13').circle(c, c, c - 6, '#1c69d4').text(n, c, c + 21, 60, '#ffffff', { font: 'bold', align: 'center', literal: true });
+    return sign;
+}
+
+/**
+ * The step's number over the screen, top right. make() -> the kit's RenderClient, frame(text) -> a recording SIZE x SIZE.
+ * Nothing here may end the app: the test goes on without its number, and log says why.
+ */
+function label(make, frame, log) {
+    let gpu = null, text = '', at = 0, failed = false;
+    const draw = () => { try { gpu.frame(frame(text)); } catch (e) { if (!failed) log('HAND number error ' + (e && e.message || e)); failed = true; } };
     const place = () => gpu.place({ x: W - SIZE - 40, y: 100, w: SIZE, h: SIZE, scale: 1, ox: 0, oy: 0 });
     return {
         /** the renderer hides an app that says nothing for 3 s: a frame a second */
         show(s, now) {
             if (gpu && s === text && now - at < 1000) return;
             text = s; at = now;
-            if (gpu) { gpu.frame(frame(text)); return; }
-            gpu = make(); gpu.on('ready', () => { place(); gpu.frame(frame(text)); }); place(); gpu.show(true); gpu.connect();
+            if (gpu) { draw(); return; }
+            gpu = make(); gpu.on('ready', () => { if (!gpu) return; place(); draw(); log('HAND number on the renderer'); }); place(); gpu.show(true); gpu.connect();
         },
         hide() { if (!gpu) return; gpu.show(false); gpu.close(); gpu = null; text = ''; },
     };
@@ -136,4 +147,4 @@ function createHand(o) {
     };
 }
 
-module.exports = { createHand, label, sender, pdu, listening, AUTO, STEPS, SIZE, PORT };
+module.exports = { createHand, label, stepFrame, sender, pdu, listening, AUTO, STEPS, SIZE, PORT };
