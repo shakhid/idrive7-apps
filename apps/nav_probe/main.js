@@ -31,8 +31,9 @@
  *   - Since 0.5.3: Open CarPlay is the first button (the car shows only the first few) and opens its own page: every press
  *     with its time, url and answer in large letters, and the next url, for one photo.
  *   - Since 0.5.6, Sensor (the first page): the touchpad on top of the knob (pad.js): the finger's trace on this page, over
- *     BMW's screens and CarPlay; in P Scroll and Map zoom (hand.js: a finger, or made-up gestures, sent to the HMI
- *     as the display's own touches), CarPlay way 2 (a finger by CarPlay's own call), and Search maps: requestProjectedScreen with a search in the url (FIND), one a press.
+ *     BMW's screens and CarPlay; in P Start test (0.5.7: opens CarPlay's map and music and BMW's list of apps and plays
+ *     numbered gestures there) and Scroll (the finger on the knob), sent to the HMI as the display's own touches (hand.js),
+ *     and Search maps: requestProjectedScreen with a search in the url (FIND), one a press.
  *     Writes touch mode of the controller, off again after.
  *   - Interfaces, Details, Types: what the head unit's SOME/IP catalog (/etc/oap/someip/someip-interfaces.json) has
  *     about the buttons, CarPlay and the HMI's screens and applications (finder.js).
@@ -46,12 +47,12 @@ const path = require('path');
 const mgu = require('./kit/mgu');
 const qr = require('./kit/qr');
 const qrlog = require('./kit/qrlog');
-const { createContexts } = require('./context');
+const { createContexts, INITIATORS } = require('./context');
 const { createButtons } = require('./buttons');
 const { createScreens } = require('./screens');
 const { createMedia } = require('./media');
 const { createPad } = require('./pad');
-const { createHand, label, sender, SIZE } = require('./hand');
+const { createHand, label, listening, sender, SIZE } = require('./hand');
 const { RenderClient } = require('./kit/renderd');
 const { Recorder } = require('./kit/record');
 const Car = require('./kit/car');
@@ -88,6 +89,8 @@ const MENU_KEY = 'frontOperationButton1', HOLD_MS = 700;
 const MAX_EVENTS = 600, QR_NEWEST = 200;
 const HMI = 'de.bmw.infotainment.hmi.', DIAG = 'de.bmw.infotainment.systemfunctions.diagnostics.job.HMI.DiagHMI';
 const APPS = { visibleContext: 20588, focusIndex: 23259, listIndex: 1 };     // the Apps screen on a BMW G30, when Find Apps has not learned one
+// BMW's list of apps (the car, 2026-12-30): asked for by Start test, the main menu (APPS) when the HMI refuses
+const APP_LIST = { visibleContext: 20974, focusIndex: 100020, listIndex: 2 };
 const SECTIONS = ['Screens', 'QR events', 'Buttons', 'Events', 'Methods', 'Interfaces', 'Details', 'Types', 'Services', 'Apps search', 'QR catalog'];
 const SCREENS_VIEW = 0, QR_EVENTS = 1, BUTTONS_VIEW = 2, EVENTS_VIEW = 3, METHODS_VIEW = 4, SERVICES_VIEW = 8, APPS_VIEW = 9, QR_CATALOG = 10;
 const W = 1600, H = 520, PITCH = 33, TOP = 112, LINES = 12;
@@ -286,7 +289,7 @@ function background(bg) {
     }, log).then((sub) => { subs[SOURCES] = sub || null; warm(); });
     // 0.5.6: the touchpad on the knob
     const padFile = path.join(bg.dataDir || '.', 'nav_probe-pad.on');
-    let alive = 0, ownScreen = 0, stage, speed;
+    let alive = 0, ownScreen = 0, stage, speed, view = () => 'no screen';
     const front = () => { const c = latest['HMI.currentGraphicalContext']; return c && c.visibleContext !== undefined ? Number(c.visibleContext) : 0; };
     // this page's own number, known from a press on it (isVisible alone was wrong at times, 2026-12-23)
     const inFront = () => isOwn() && (!ownScreen || front() === ownScreen);
@@ -300,7 +303,21 @@ function background(bg) {
         now: clock, setTimeout, hand, label: label(() => new RenderClient('nav_probe_step', log), drawStep),
         setMode: (on) => proxyOf(CCU, '1').then((p) => bg.signals.set(p, 'ccsControlTouchCCU', {
             aliveControlTouchZBEFrontSide: alive = (alive + 1) % 15, controlTouchActiveFrontSide: on ? 'TOUCH_AKTIV' : 'TOUCH_NICHT_AKTIV', controlIcon: 15 }, 3000)),
-        touch: (x, y, action) => player('CarPlayMedia').then((p) => bg.signals.call(p, 'sendTouchEvent', { x, y, action }, 1500)),
+        view: () => view(),
+        go: (where) => {
+            if (where === 'own') { if (openSelf) openSelf(); return; }
+            if (where !== 'menu') {
+                if (where === 'map') { try { padLog('HAND port ' + (listening(fs.readFileSync('/proc/net/udp', 'utf8')) ? 'open' : 'nobody listens')); } catch (e) { padLog('HAND port not known: ' + (e && e.message || e)); } }
+                open(where === 'map' ? 'maps:' : 'music:');
+                return;
+            }
+            const ask = request(HMI + 'hmicontrol.HMIControl', 'HMI_CID');
+            [APP_LIST, APPS].reduce((p, c) => p.then((ok) => ok || INITIATORS.reduce((q, who) => q.then((y) => y || ask(who, c).then((r) => {
+                const a = r && r.errorCode !== undefined ? r.errorCode : r;
+                padLog('PAD asked for ' + c.visibleContext + ' as ' + who + ': ' + json(a === undefined ? null : a));
+                return a === 'E_OK';
+            }, (e) => { padLog('PAD asked for ' + c.visibleContext + ' as ' + who + ' error: ' + String(e && e.message || e).slice(0, 80)); return false; })), Promise.resolve(false))), Promise.resolve(false));
+        },
         parked: () => stage === 'P' && !(speed >= 1), screen: front,
         place: () => (front() === CP_WINDOW ? 'carplay' : inFront() ? 'own' : 'bmw'),
         wasOn: fs.existsSync(padFile),
@@ -395,6 +412,7 @@ function background(bg) {
         toggleHold: () => { holdTest = !holdTest; push(['---- hold MENU test ' + (holdTest ? 'on' : 'off') + ' ----']); },
         setOpenSelf: (fn) => { openSelf = fn; },
         setOwn: (fn) => { isOwn = fn; },
+        setView: (fn) => { view = fn; },
         setListener: (fn) => { listener = fn; },
     };
 }
@@ -410,7 +428,11 @@ mgu.run({
         const lines = (m) => [[], [], [], bgx.live(), methods(), r.ifaces.length ? r.ifaces : none('(no matching interfaces)'),
             r.core.length ? r.core : none('(no matching interfaces)'), r.types, bgx.services(), bgx.apps()][m] || [];
         // the QR texts: the events oldest first (the newest stay when they don't all fit), and the catalog's sections
-        const padText = () => ['== Services'].concat(bgx.services(), ['== Sensor'], bgx.padEvents()).join('\n');
+        // 0.5.7: what the app's own log says about its picture (the owner saw no trace, 2026-12-30)
+        const appLog = () => {
+            try { return qrlog.logText(path.join(ctx.dataDir || '.', 'nav_probe.log')).split('\n').filter((l) => /WARN|ERROR|display|renderd|state |shutdown/.test(l)).slice(-30).map((l) => l.slice(0, 200)); } catch (e) { return ['(no app log)']; }
+        };
+        const padText = () => ['== Services'].concat(bgx.services(), ['== Sensor'], bgx.padEvents(), ['== App log'], appLog()).join('\n');
         const voiceText = () => ['== Services'].concat(bgx.services(), ['== Voice key'], bgx.voiceEvents(), hmilog.lines({ wheel: true, newest: 100 }), ['== Voice catalog'], r.voice || []).join('\n');
         const qrText = (m) => (m === QR_EVENTS ? padQr ? padText() : voiceQr ? voiceText() : ['== Services'].concat(bgx.services(), ['== Events'], bgx.events().slice(-QR_NEWEST), hmilog.lines()).join('\n')
             : ['== Catalog', r.total + ' interfaces'].concat(r.shape || [], ['== Interfaces'], r.ifaces, ['== Details'], r.core, ['== Types'], r.types, ['== Methods'], methods(), ['== Apps search'], bgx.apps()).join('\n'));
@@ -429,7 +451,9 @@ mgu.run({
         const pageCount = () => (isQr() ? (qrList ? qrList.length : 1) : Math.max(1, Math.ceil(lines(m).length / LINES)));
 
         /* 0.5.6: the finger's trace on the left, what was seen where on the right */
+        let padFrames = 0;
         function drawPad(cv, th) {
+            padFrames++;
             const p = bgx.pad.page(getLanguage()), tr = bgx.pad.trace(), S = 372, x0 = 40, y0 = 124, k = S / 480;
             cv.text(p.head, 40, 108, 30, p.active ? th.accent : th.text, { font: 'bold', literal: true });
             cv.strokeRoundRect(x0, y0, S, S, 24, 2, th.dim);
@@ -526,8 +550,8 @@ mgu.run({
             else if (m === SCREENS_VIEW) drawScreens(cv, th);
             else if (m === BUTTONS_VIEW) drawButtons(cv, th);
             else lines(m).slice(n * LINES, (n + 1) * LINES).forEach((l, i) => cv.text(l, 40, TOP + i * PITCH, 25, th.text, { literal: true }));
+            dirty = false;                                    // before the wait: a change meanwhile draws again
             await ui.image('MAIN_GFX', cv);
-            dirty = false;
         }
         const go = () => { dirty = true; return render(); };
         const track = (fn) => () => { voiceView = true; padView = false; auto = false; go(); return fn().then(go); };
@@ -535,14 +559,13 @@ mgu.run({
         ui.onClick('BTN_TPREV', track(bgx.media.prev));
         // 0.5.6: the pad: touch mode while its page is in front, and through a test wherever the person goes
         const onPad = (fn) => () => { bgx.pressedHere(); padView = true; voiceView = false; openView = false; auto = false; go(); return Promise.resolve(fn()).then(go); };
-        ui.onClick('BTN_PAD', onPad(bgx.pad.startScroll));
-        ui.onClick('BTN_ZOOM', onPad(bgx.pad.startZoom));
+        ui.onClick('BTN_PAD', onPad(bgx.pad.startAuto));
+        ui.onClick('BTN_SCROLL', onPad(bgx.pad.startScroll));
         ui.onClick('BTN_FINDMAP', () => {
             bgx.pressedHere(); padView = false; voiceView = false; openView = true; finding = true; m = SCREENS_VIEW; auto = false; go();
             const at = new Date().toTimeString().slice(0, 8);
             return bgx.find().then((x) => { finds.push(x === null ? t('Only in P') : finds.length + 1 + '. ' + at + '  ' + x); return go(); });
         });
-        ui.onClick('BTN_PADCP', onPad(bgx.pad.startCarPlay));
         ui.onClick('BTN_PADNEW', onPad(bgx.pad.clear));
         const padTimer = setInterval(() => { bgx.pad.show(padView && bgx.inFront()); bgx.pad.tick(); }, 50);
         if (padTimer.unref) padTimer.unref();
@@ -551,6 +574,10 @@ mgu.run({
         ui.onClick('BTN_QR', () => { padQr = padView || (openView && finding); voiceView = false; padView = false; openView = false; voiceQr = true; m = QR_EVENTS; n = 0; auto = true; flipAt = Date.now(); qrLoad(); return go(); });
         ui.onClick('BTN_REC', () => { voiceView = false; padView = false; openView = false; bgx.screens.toggle(); m = SCREENS_VIEW; n = 0; auto = false; return go(); });
         ui.onClick('BTN_SHOW', () => { voiceView = false; padView = false; openView = false; m = SCREENS_VIEW; n = 0; auto = false; go(); return bgx.screens.show().then(go); });
+        bgx.setView(() => {
+            const d = ctx.display, g = d && d.gpu, yes = (x) => (x ? 1 : 0);
+            return 'frames ' + padFrames + (d && d.active ? ' active ' + yes(d.active()) + ' blocked ' + yes(d.blocked) : '') + (g ? ' ready ' + yes(g.ready) + ' shown ' + yes(g.visible) + ' onScreen ' + yes(g.onScreen) + ' waiting ' + yes(g.waiting) : ' no renderer');
+        });
         bgx.setOwn(() => ui.isVisible('MAIN'));
         // on the Screens page: the next row
         ui.onClick('BTN_NEXT', () => { voiceView = false; padView = false; if (m === SCREENS_VIEW) bgx.screens.next(); else n = (n + 1) % pageCount(); return go(); });
