@@ -34,6 +34,12 @@ function caption(cv, x, y, a, b, max) {
     D.text(cv, b, x, y + 26, 19, C.dim, { a: 'center', max });
 }
 
+/* the two panels of a page. own (the tab "Touchpad" of Auto Drive Mode X, pagepad.js): what stands in place of the left one's title, and at the right end
+ * of the other title; plain: the title alone */
+const own = { left: null, right: null };
+function left(cv, title, plain) { D.panel(cv, LEFT.x, Y, LEFT.w, H, own.left && !plain ? '' : title); if (own.left && !plain) own.left(cv); }
+function right(cv, title, plain) { D.panel(cv, RIGHT.x, Y, RIGHT.w, H, title); if (own.right && !plain) own.right(cv); }
+
 /* rows: [{ key, sub (a second, small line) }], dy apart from y0 on */
 function rows(cv, p, list, y0, dy) {
     const x = RIGHT.x, w = RIGHT.w, fw = 330;
@@ -58,4 +64,4 @@ function rows(cv, p, list, y0, dy) {
     });
 }
 
-module.exports = { knob, finger, arrow, caption, rows, LEFT, RIGHT, Y, H };
+module.exports = { own, left, right, knob, finger, arrow, caption, rows, LEFT, RIGHT, Y, H };

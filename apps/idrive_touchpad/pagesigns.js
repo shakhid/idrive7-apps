@@ -79,9 +79,9 @@ function createSignsPage(o) {
         later();
     }
 
-    function left(cv, title, a, b, pts, k) {
+    function left(cv, title, a, b, pts, k, plain) {
         const L = P.LEFT, cx = L.x + L.w / 2, cy = 270;
-        D.panel(cv, L.x, P.Y, L.w, P.H, title);
+        P.left(cv, title, plain);
         P.knob(cv, cx, cy, 124);
         if (pts.length) { const e = trace(cv, pts, cx, cy, k, 7); P.finger(cv, e[0], e[1]); }
         P.caption(cv, cx, 450, a, b, L.w - 36);
@@ -89,7 +89,7 @@ function createSignsPage(o) {
     function mine(cv, p) {
         const x = P.RIGHT.x, w = P.RIGHT.w, all = signs.list();
         left(cv, tr('How to draw', 'Как рисовать'), tr('Hold the finger still, then draw', 'Подержите палец на месте и рисуйте'), tr('one line or several, as when writing', 'одной линией или несколькими, как буквы'), EXAMPLE, 132);
-        D.panel(cv, x, P.Y, w, P.H, tr('My signs', 'Мои знаки'));
+        P.right(cv, tr('My signs', 'Мои знаки'));
         if (!all.length) {
             D.text(cv, tr('No signs yet', 'Пока ни одного знака'), x + w / 2, 196, 27, C.text, { a: 'center', bold: true });
             D.text(cv, tr('Add one: draw it three times and choose what it opens', 'Добавьте свой: нарисуйте его три раза и выберите, что он открывает'), x + w / 2, 232, 21, C.dim, { a: 'center', max: w - 36 });
@@ -118,14 +118,14 @@ function createSignsPage(o) {
             cv.target(x + 656, 332, w - 674, 50, () => { calm(); from = from + SHOWN < all.length ? from + SHOWN : 0; later(); }, 'sign:more', 25);
         }
         cv.fillRect(x + 18, 391.5, w - 36, 1, C.line);
-        P.rows(cv, p, [{ key: 'signs' }, { key: 'signMs' }], 398, 56);
+        P.rows(cv, p, (P.own.right ? [] : [{ key: 'signs' }]).concat({ key: 'signMs' }), P.own.right ? 416 : 398, 56);      // (in X the switch is at the top)
     }
     function fresh(cv, p) {
         const x = P.RIGHT.x, w = P.RIGHT.w, n = rec.draws.length, ready = n >= DRAWS, off = !touch.on(), no = rec.no;
         const live = rec.live.map((q) => [(q[0] - PAD) / PAD, (q[1] - PAD) / PAD, q[2]]);
-        if (off) left(cv, tr('New sign', 'Новый знак'), tr('The touchpad is off now', 'Сенсор сейчас выключен'), p.get('enabled') === false ? tr('turn it on in Settings', 'включите его в настройках') : tr('it works while the car stands', 'он работает, пока машина стоит'), [], 1);
-        else left(cv, tr('New sign', 'Новый знак'), ready ? tr('Three drawings are there', 'Три рисунка готовы') : tr('Draw your sign on the knob', 'Нарисуйте свой знак на шайбе'), ready ? tr('choose what it opens and save', 'выберите, что он открывает, и сохраните') : tr('the finger may be lifted; done after a second', 'палец можно отрывать; готово через секунду'), live, 112);
-        D.panel(cv, x, P.Y, w, P.H, tr('Draw the same sign three times', 'Нарисуйте один и тот же знак три раза'));
+        if (off) left(cv, tr('New sign', 'Новый знак'), tr('The touchpad is off now', 'Сенсор сейчас выключен'), p.get('enabled') === false ? tr('turn it on in Settings', 'включите его в настройках') : tr('it works while the car stands', 'он работает, пока машина стоит'), [], 1, true);
+        else left(cv, tr('New sign', 'Новый знак'), ready ? tr('Three drawings are there', 'Три рисунка готовы') : tr('Draw your sign on the knob', 'Нарисуйте свой знак на шайбе'), ready ? tr('choose what it opens and save', 'выберите, что он открывает, и сохраните') : tr('the finger may be lifted; done after a second', 'палец можно отрывать; готово через секунду'), live, 112, true);
+        P.right(cv, tr('Draw the sign three times, it may be uneven', 'Нарисуйте знак три раза, можно неровно'), true);
         for (let i = 0; i < DRAWS; i++) {
             const tx = x + 18 + i * 196;
             tile(cv, tx, 104, 176, rec.draws[i]);
@@ -135,7 +135,7 @@ function createSignsPage(o) {
         D.text(cv, n + tr(' of ', ' из ') + DRAWS, x + 626, 180, 34, C.text, { bold: true });
         if (no) {
             const known = no.no === 'known' && signs.list()[no.n];
-            say(no.no === 'small' ? tr('too small, draw larger', 'слишком мелко, рисуйте крупнее') : no.no === 'other' ? tr('not like the ones before', 'не похож на предыдущие') : tr('too much like your sign', 'слишком похож на ваш знак'), 214, C.warn);
+            say(no.no === 'small' ? tr('too small, draw larger', 'слишком мелко, рисуйте крупнее') : no.no === 'other' ? tr('quite another sign', 'это совсем другой знак') : tr('too much like your sign', 'слишком похож на ваш знак'), 214, C.warn);
             if (known) say(name(known.act, tr), 246, C.warn); else say(tr('draw it once more', 'нарисуйте ещё раз'), 246, C.warn);
         } else if (n) {
             if (n > 1) say(tr('like each other', 'похожи друг на друга'), 214, C.ok);
@@ -153,7 +153,7 @@ function createSignsPage(o) {
         D.pill(cv, x + 498, 436, 460, 50, ready ? tr('Save', 'Сохранить') : tr('Save (after the third)', 'Сохранить (после третьего)'), ready);
         if (ready) cv.target(x + 498, 436, 460, 50, save, 'rec:save', 25);
     }
-    return { stop, draw(cv, p) { if (rec) fresh(cv, p); else mine(cv, p); } };
+    return { stop, recording: () => !!rec, draw(cv, p) { if (rec) fresh(cv, p); else mine(cv, p); } };
 }
 
 module.exports = { createSignsPage };

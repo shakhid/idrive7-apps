@@ -10,7 +10,7 @@
 const fs = require('fs');
 const { tr } = require('./view');
 
-const act = (id) => require('./actions').name(id, (en, ru) => ru);
+const PAD = require('./padlog');
 const ROWS = 40, WIDTH = 72, TAIL_BYTES = 48 * 1024, MAX_BYTES = 128 * 1024, KEEP_BYTES = 64 * 1024, LOOK_EVERY = 50, SAME_MS = 60000, LINE_MAX = 200;
 const secs = (s) => (Math.round(s * 10) / 10).toFixed(1);
 
@@ -68,36 +68,12 @@ const RU = [
     [/^shutdown requested by MainApp$/, 'iDrive просит программу закрыться'],
     [/^exit code (\d+).*$/, 'Программа закрыта, код $1'],
     [/^uncaught: (.*)$/, 'СБОЙ программы: $1'],
-    [/^touch mode on$/, 'Сенсор включён'],
-    [/^touch mode off$/, 'Сенсор выключен'],
-    [/^touch mode (on|off) failed: (.*)$/, (m, a, b) => 'Сенсор не ' + (a === 'on' ? 'включился' : 'выключился') + ': ' + b],
-    [/^BMW keeps touch mode off$/, 'BMW не даёт включить сенсор'],
-    [/^the HMI listens for touches: (yes|no)$/, (m, a) => 'Экран принимает касания: ' + (a === 'yes' ? 'да' : 'НЕТ')],
-    [/^gear (\S+)$/, 'Передача: $1'],
-    [/^finger: (scroll|map moved|zoom)( \d+ > \d+)?(, stopped: [^,]+)?, (\w+) (\d+), (\d+) ms$/, (m, a, z, why, p, n, ms) =>
-        ({ scroll: 'Листание', 'map moved': 'Сдвиг карты', zoom: 'Масштаб' }[a]) + (z || '') + (why ? /knob/.test(why) ? ', прервано: шайбу повернули' : ', прервано: другой экран' : '') + ', ' + ({ carplay: 'CarPlay', map: 'карта BMW', bmw: 'BMW' }[p]) + ' ' + n + ', ' + ms + ' мс'],
-    [/^tap: two fingers$/, () => 'Касание двумя пальцами'],
-    [/^tap: two fingers, nothing to do$/, () => 'Касание двумя пальцами: карту или список не двигали'],
-    [/^knob: pressed for the app$/, 'Шайба нажата'],
-    [/^knob: not pressed, (.*)$/, (m, a) => 'Шайба НЕ нажата: ' + (/^no service/.test(a) ? 'нет iDrive Buttons Service' : { 'it is in use': 'её держат', 'too few messages': 'мало сигналов от машины', 'the HMI is busy': 'iDrive занят' }[a] || a)],
-    [/^knob: no answer.*$/, 'Шайба НЕ нажата: перезапустите iDrive после обновления'],
-    [/^map in CarPlay: (.*)$/, 'Карта в CarPlay: $1'],
-    [/^press: (\S+) of (.*)$/, (m, a, b) => 'Нажатие в ' + b + ': ' + ({ arrows: 'стрелки', bar: 'показать верхний ряд', knob: 'шайба', Done: 'Готово', centre: 'к машине', Reset: 'Сбросить' }[a] || a)],
-    [/^sign: recording, touchpad (on|off)$/, (m, a) => 'Запись знака, сенсор ' + (a === 'on' ? 'включён' : 'ВЫКЛЮЧЕН')],
-    [/^sign: drawing (\d) taken$/, 'Рисунок $1 принят'],
-    [/^sign: drawing not taken: (\w+)$/, (m, a) => 'Рисунок не принят: ' + ({ small: 'мелкий', other: 'не похож на предыдущие', known: 'похож на другой знак' }[a] || a)],
-    [/^sign: drawing broken off, (\d+) places$/, 'Рисунок прерван, точек: $1'],
-    [/^sign: apple way (\d) (.*)$/, 'Apple Maps, способ $1: $2'],
-    [/^sign: (\w+) opened$/, (m, a) => 'Знак: ' + act(a) + ', открыто'],
-    [/^sign: (\w+) saved$/, (m, a) => 'Новый знак: ' + act(a)],
-    [/^sign: (\w+) not opened: (.*)$/, (m, a, b) => 'Знак: ' + act(a) + ', НЕ открыто: ' + (b === 'no iPhone' ? 'нет iPhone' : b)],
-    [/^sign: not known(?:, too small|, nearest (\w+) (\S+))$/, (m, a, n) => 'Знак не узнан' + (a ? ', ближе всего ' + act(a) + ' (' + n + ')' : ', слишком мелкий')],
     [/^all settings reset$/, 'Все настройки сброшены'],
     [/^.*: no answer from HMI after (\d+) s$/, 'iDrive не ответил экрану программы за $1 с'],
 ];
 
 function russian(msg) {
-    for (const [re, to] of RU) if (re.test(msg)) return msg.replace(re, to);
+    for (const [re, to] of RU.concat(PAD.RU)) if (re.test(msg)) return msg.replace(re, to);
     return msg;
 }
 
@@ -107,7 +83,7 @@ function parse(text) {
     String(text).split('\n').forEach((l) => {
         const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d:\d\d)\.\d+Z (\w+) (.*)$/.exec(l);
         if (!m || m[5] === 'SDK_INFO' || m[5] === 'SDK_WARN') return;             // stack lines, and BMW's own chatter
-        const bad = m[5] !== 'INFO' || /^(touch mode \w+ failed|BMW keeps touch mode off|sign: \w+ not opened|the HMI listens for touches: no)/.test(m[6]);
+        const bad = m[5] !== 'INFO' || PAD.BAD.test(m[6]);
         const msg = m[6].replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, LINE_MAX);
         if (!bad && NOISE.test(msg) || CHATTER.test(msg)) return;
         out.push({ day: m[3] + '.' + m[2], time: m[4], bad, msg });

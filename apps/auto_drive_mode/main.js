@@ -33,6 +33,8 @@
  * back to its default; the drive mode settings stay.
  * All of that only with "iDrive button assignment" ticked (keys, off by default): off, the keys and the knob are ignored and
  * their settings are not in the menu (KEY_ROWS).
+ *
+ * The touchpad on top of the knob (0.6.0, setting "pad", off by default): pad.js, its tab pagepad.js.
  */
 const fs = require('fs');
 const os = require('os');
@@ -46,11 +48,13 @@ const { createController } = require('./logic');
 const { watchState } = require('./vehiclestate');
 const { statusLines, request } = require('./view');
 const { createButtons, wireReset } = require('./buttons');
+const { createPad } = require('./pad');
 const applog = require('./applog');
 const { createWake } = require('./wake');
 const { createQrPage } = require('./qrpage');
 const { createScreen, forget } = require('./screen');
 
+const LANGUAGE_MS = 8000;                         // the car's language asked for at the latest
 const LOG_FILE = 'auto_drive_mode.log';           // the kit's, by the app's id
 const FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
@@ -61,9 +65,11 @@ const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 // the settings of the keys and the knob: in the menu only while "keys" is on
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
     'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
+// the settings of the touchpad on the knob: in the menu only while "pad" is on
+const PAD_ROWS = ['when', 'padScroll', 'bmwLists', 'cpPages', 'cpIcons', 'lists', 'pages', 'speed', 'glide', 'padMaps', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs'];
 
 /* what pages.js loads; forgotten when the screen is closed */
-const PAGE_FILES = ['pages', 'pagemodes', 'pagebuttons', 'pagesettings', 'pagelog', 'draw'].map((f) => path.join(__dirname, f + '.js'));
+const PAGE_FILES = ['pages', 'pagemodes', 'pagebuttons', 'pagesettings', 'pagelog', 'draw', 'pagepad', 'pageparts', 'pagescroll', 'pagemaps', 'pagesigns'].map((f) => path.join(__dirname, f + '.js'));
 /* the memory of a closed screen given back at once: Node by itself would keep it for hours. One run of a few ms. (The flag stays
  * on: switched off again, the next collection stops the program on Node 8) */
 function collect() {
@@ -133,31 +139,36 @@ function background(bg) {
         else log.mark('not connected: ' + name + ': ' + (s && s.error || 'nothing'));
         return s;
     };
-    settings.onChange(safe('settings', () => { ctrl.reload(); buttons.watchScreens(); }));
+    // the touchpad on the knob: nothing of it runs while it is off
+    const pad = createPad({ settings, signals, log, dataDir: bg.dataDir, name: 'auto_drive_mode', taken: () => { buttons.keys.taken(); buttons.trace.taken(); }, press: (k) => buttons.press(k), track: (a) => buttons.track(a), music: buttons.music });
+    settings.onChange(safe('settings', () => { ctrl.reload(); buttons.watchScreens(); pad.changed(); }));
+    // the car's language (auto-language.js) is asked for after the keys, the speed and the mode: after a restart of iDrive every connection takes its time
+    let languageNow = null;
+    bg.languageAfter = new Promise((res) => { languageNow = res; const t = setTimeout(res, LANGUAGE_MS); if (t.unref) t.unref(); });
     // one at a time: the binding takes its set-ups in turn (signals.js)
     Promise.resolve()
-        .then(() => signals.watch(V2, '1', { statusCarSpeed2: first('speed', ctrl.onSpeed) }, log))
+        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: first('buttons', (v) => { pad.onButtons(v); if (keysOn()) { wake.onButtons(v); buttons.onButtons(v); } }), statusRotaryEncoderState: first('joystick', (v) => { pad.onKnob(v); if (keysOn()) { wake.onKnob(v); buttons.onKnob(v); } }) }, log))
+        .then((s) => { ccu = connected('buttons', s); pad.use({ ccu }); })
+        .then(() => signals.watch(V2, '1', { statusCarSpeed2: first('speed', (v) => { ctrl.onSpeed(v); pad.onSpeed(v); }) }, log))
         .then((s) => connected('speed', s))
         .then(() => signals.watch(FES, '1', { statusFESVehicleDynamicSwitchHMI: first('driving mode', ctrl.onMode) }, log))
         .then((s) => { fes = connected('driving mode', s); })
         .then(() => watchState(signals, log, first('car state', (n) => { log.info('car state ' + n); wake.onState(n); ctrl.onState(n); })))
-        .then((s) => connected('car state', s))
-        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: first('buttons', (v) => { if (keysOn()) { wake.onButtons(v); buttons.onButtons(v); } }), statusRotaryEncoderState: first('joystick', (v) => { if (keysOn()) { wake.onKnob(v); buttons.onKnob(v); } }) }, log))
-        .then((s) => { ccu = connected('buttons', s); })
+        .then((s) => { connected('car state', s); languageNow(); })
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
-        .then((s) => { hmi = connected('screen control', s); buttons.use({ hmi }); })
-        .then(() => signals.watch(HMC, 'HMI_CID', { currentGraphicalContext: buttons.onFront }, log))
-        .then((s) => { buttons.use({ hmc: connected('current screen', s) }); buttons.watchScreens(); })
+        .then((s) => { hmi = connected('screen control', s); buttons.use({ hmi }); pad.use({ hmi }); })
+        .then(() => signals.watch(HMC, 'HMI_CID', { currentGraphicalContext: (v) => { buttons.onFront(v); pad.onFront(v); } }, log))
+        .then((s) => { buttons.use({ hmc: connected('current screen', s) }); buttons.watchScreens(); buttons.startGate(); })
         // CarPlay last: nothing else waits for it (it may answer late, or not at all without a phone)
-        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', buttons.onSetup), projectedSpeechActive: safe('Siri', buttons.onSpeech) }, log))
+        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', (v) => { buttons.onSetup(v); pad.onSetup(v); }), projectedSpeechActive: safe('Siri', buttons.onSpeech) }, log))
         .then((s) => {
             cp = connected('carplay', s);
-            buttons.use({ cp });
+            buttons.use({ cp }); pad.use({ cp });
             return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', buttons.onScreen), log) : null;
         })
-        .then(() => { log.mark('all connected'); buttons.startGate(); })
+        .then(() => { log.mark('all connected'); buttons.watchScreens(); pad.start(); })
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
-    return { ctrl, keys: buttons.keys, trace: buttons.trace, resetKeys: buttons.resetKeys, setListener: (fn) => { listener = fn; } };
+    return { ctrl, keys: buttons.keys, trace: buttons.trace, resetKeys: buttons.resetKeys, buttons, pad, setListener: (fn) => { listener = fn; } };
 }
 
 mgu.run({
@@ -167,18 +178,19 @@ mgu.run({
         const bgx = ctx.background;
         const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
         const screen = createScreen({ ctx, load: () => require('./pages'), failed: () => ui.open('MENU'), gc: collect,
-            pages: { reset: () => { if (bgx) bgx.resetKeys('menu'); }, logFile },
+            pages: { reset: () => { if (bgx) bgx.resetKeys('menu'); }, logFile, pad: bgx && bgx.pad },
             unload: () => { forget(PAGE_FILES, require.cache); require('./kit/gauges').drop(); } });
         ui.onVisible((name, on) => {
-            if (name === 'MAIN') { if (on) screen.show(); else screen.hide(); }
+            if (name === 'MAIN') { if (bgx) bgx.pad.shown(on); if (on) screen.show(); else screen.hide(); }
             // the car's own menu lies over the drawn screen: the kit takes the picture away for its screen "SETTINGS" (display.js)
             if (name === 'MENU' && typeof ui._setVisible === 'function') ui._setVisible('SETTINGS', on);
         });
         ui.onClick('BTN_MENU', () => ui.open('MENU'));
         const showKeys = () => Promise.all(KEY_ROWS.map((k) => ui.visible('SET_' + k.toUpperCase(), ctx.settings.get('keys') === true))
             .concat(ui.visible('BTN_RESET_KEYS', ctx.settings.get('keys') === true)));
+        const showPad = () => Promise.all(PAD_ROWS.map((k) => ui.visible('SET_' + k.toUpperCase(), ctx.settings.get('pad') === true)));
         wireReset(ui, () => { if (bgx) bgx.resetKeys('menu'); });
-        ctx.settings.onChange((key) => { if (key === 'keys') showKeys(); });
+        ctx.settings.onChange((key) => { if (key === 'keys') showKeys(); if (key === 'pad') showPad(); });
         // The two status lines are written only while the menu is on the screen, a changed line only, one write at a time: up to
         // 0.3.8 every km/h went to the HMI, also with the menu closed, and it stopped answering at the start of a drive (the
         // owner's log, 2026-12-24)
@@ -226,7 +238,7 @@ mgu.run({
         ui.onClick('BTN_QR_NEXT', () => { codes.turn(1); return showCode(); });
         ui.onClick('BTN_QR_PREV', () => { codes.turn(-1); return showCode(); });
         ui.onClick('BTN_QR_SIZE', () => { codes.nextSize(); return showCode(); });
-        await showKeys();
+        await showKeys(); await showPad();
         if (ui.isVisible('MAIN')) screen.show();
     },
 });

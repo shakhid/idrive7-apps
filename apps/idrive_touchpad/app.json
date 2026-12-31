@@ -86,7 +86,7 @@
         "when",
         "bmwLists",
         "cpPages",
-        "bmwMenu",
+        "cpIcons",
         "lists",
         "pages",
         "speed",
@@ -95,6 +95,7 @@
         "map",
         "pan",
         "tap2",
+        "signMap",
         "signs",
         "signMs",
         [
@@ -427,24 +428,10 @@
       ]
     },
     {
-      "key": "bmwMenu",
-      "label": "BMW menu, left and right",
-      "type": "choice",
-      "default": "off",
-      "options": [
-        [
-          "off",
-          "Off"
-        ],
-        [
-          "finger",
-          "With the finger"
-        ],
-        [
-          "reverse",
-          "The other way round"
-        ]
-      ]
+      "key": "cpIcons",
+      "label": "Frame over the CarPlay icons",
+      "type": "bool",
+      "default": true
     },
     {
       "key": "lists",
@@ -569,6 +556,12 @@
           "Nothing"
         ]
       ]
+    },
+    {
+      "key": "signMap",
+      "label": "A sign changes the map in CarPlay",
+      "type": "bool",
+      "default": true
     },
     {
       "key": "signs",

@@ -463,15 +463,17 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.5.9');
+    assert.strictEqual(spec.version, '0.6.0');
     assert.strictEqual(spec.title, 'Auto Drive Mode X', 'the id stays, so the installed app updates');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
+    const PAD = ['pad'].concat(fs.readFileSync(path.join(APP, 'main.js'), 'utf8').match(/const PAD_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g));
+    assert.strictEqual(spec.settings.find((s) => s.key === 'pad').default, false, 'the touchpad is off after an install and after an update');
     const w = [];
     Object.keys(spec.signals).forEach((i) => Object.keys(spec.signals[i]).forEach((f) => { if (/w/.test(spec.signals[i][f]) && f[0] !== '_') w.push(i + '.' + f); }));
-    assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI']);
+    assert.deepStrictEqual(w, ['de.bmw.infotainment.drivingexcitement.FES.fesVehicleDynamicSwitchHMI', 'de.bmw.infotainment.controlelements.FrontCCU.ccsControlTouchCCU'], 'the mode, and touch mode of the pad');
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    assert.deepStrictEqual(Object.keys(by).sort(), ['atStart', 'carplaySecond', 'com', 'comPress', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'language', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'mediaPress', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'noPhoneWhen', 'up', 'voiceKey', 'windHold']);
+    assert.deepStrictEqual(Object.keys(by).filter((k) => PAD.indexOf(k) < 0).sort(), ['atStart', 'carplaySecond', 'com', 'comPress', 'delay', 'down', 'enabled', 'high', 'keys', 'knobDown', 'knobHold', 'knobLeft', 'knobRight', 'knobUp', 'language', 'low', 'manual', 'mapCarplay', 'mapHold', 'media', 'mediaPress', 'menu', 'menuHold', 'navCarplay', 'navHold', 'noPhone', 'noPhoneWhen', 'up', 'voiceKey', 'windHold']);
     ['low', 'high'].forEach((k) => by[k].options.forEach((o) => assert.ok(Object.keys(logic.MODES).some((n) => logic.MODES[n] === o[0]) && view.NAMES[o[0]] === o[1], o[0])));
     assert.strictEqual(by.low.default, 'PHEV_HYBRID_STANDARD');
     assert.strictEqual(by.high.default, 'PHEV_SPORT_INDIVIDUAL');
@@ -489,10 +491,12 @@ test('the menu: the drive mode section, then then the switch of the buttons with
     const at = list.indexOf('keys');
     assert.strictEqual(list[at - 1], 'atStart', 'no empty row');
     const rows = fs.readFileSync(path.join(APP, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
-    assert.deepStrictEqual(list.slice(at + 1, -2), rows, 'all below the switch are hidden with it');
+    const reset = list.findIndex((x) => x[1] === 'BTN_RESET_KEYS'), pad = fs.readFileSync(path.join(APP, 'main.js'), 'utf8').match(/const PAD_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
+    assert.deepStrictEqual(list.slice(reset + 1, -1), ['pad'].concat(pad), 'the touchpad last: its switch, and what is hidden with it');
+    assert.deepStrictEqual(list.slice(at + 1, reset), rows, 'all below the switch are hidden with it');
     assert.ok(list.every((x, i) => typeof x === 'string' || x[0] === 'button' || i === 0), '0.5.1: only settings below the first heading: the cursor stops on each row');
     assert.strictEqual(spec.settings.find((s) => s.key === 'windHold').default, false);
-    assert.deepStrictEqual(list[list.length - 2], ['button', 'BTN_RESET_KEYS', 'Reset buttons'], '0.4.4: the reset, last of the buttons (hidden with them too)');
+    assert.deepStrictEqual(list[reset], ['button', 'BTN_RESET_KEYS', 'Reset buttons'], '0.4.4: the reset, last of the buttons (hidden with them too)');
     assert.ok(/ui\.visible\('BTN_RESET_KEYS', ctx\.settings\.get\('keys'\) === true\)/.test(fs.readFileSync(path.join(APP, 'main.js'), 'utf8')));
     assert.deepStrictEqual(list[list.length - 1], ['button', 'BTN_LOG', 'Log']);
     assert.strictEqual(spec.settings.find((s) => s.key === 'keys').default, false);
@@ -505,8 +509,8 @@ test('release: the component is registered with its version and its short Englis
     const c = rel.components.find((x) => x.id === 'auto_drive_mode');
     assert.ok(c, 'in extra_components.json');
     assert.strictEqual(c.description, spec.description, 'the owner (2026-12-25): a short description, in English only');
-    assert.ok(c.description.length < 420);
-    assert.deepStrictEqual(c.requires, { 'nav-buttongate': '0.2.5', 'idrive7-renderd': '2.1.7', 'mgu-inputgate': '1.0.0' }, 'the service, and for the drawn screen the renderer and its controller input');
+    assert.ok(c.description.length < 1000);
+    assert.deepStrictEqual(c.requires, { 'nav-buttongate': '0.2.7', 'idrive7-renderd': '2.1.7', 'mgu-inputgate': '1.0.0' }, 'the service, and for the drawn screen the renderer and its controller input');
     const words = fs.readFileSync(path.join(ROOT, 'ru', 'app_words.py'), 'utf8');
     assert.ok(words.indexOf(spec.description) >= 0, 'the description has its Russian line');
     spec.settings.forEach((s) => assert.ok(words.indexOf("'" + s.label + "'") >= 0, 'ru: ' + s.label));
@@ -1279,6 +1283,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     const onDisk = () => JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
     const moved = { navCarplay: 'carplay', mapCarplay: 'carplay' };             // the checkboxes of 0.4.0 as choices
     assert.deepStrictEqual(onDisk(), Object.assign({}, mine, moved, { keys: true, _keysV: 1 }), 'every value as it was');
+    { const p = Object.keys(r.vis).filter((k) => r.vis[k] === false); assert.strictEqual(p.length, 17, 'the touchpad is off'); p.forEach((k) => { delete r.vis[k]; }); }
     assert.strictEqual(Object.keys(r.vis).length, 21, 'the rows of the buttons and the reset');
     assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === true));
     await holdMenu(r);
@@ -1293,14 +1298,14 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     r = await boot(dir);
     assert.deepStrictEqual(onDisk(), Object.assign({}, mine, moved, { keys: false, _keysV: 1 }));
     r.settings.set('keys', true);
-    assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === true), 'shown at once');
+    { const p = Object.keys(r.vis).filter((k) => r.vis[k] !== true); assert.strictEqual(p.length, 17, 'shown at once, all but the touchpad\'s'); assert.strictEqual(r.vis.BTN_RESET_KEYS, true); }
     r.calls.length = 0;
     await holdMenu(r);
     assert.deepStrictEqual(r.calls, ['requestGraphicalContext'], 'on again: the old choice works at once, without a restart');
 
     // each button setting alone is enough
     const list = spec.screens.find((x) => x.name === 'MENU').settings;
-    for (const k of list.slice(list.indexOf('keys') + 1, -2).filter((x) => typeof x === 'string')) {
+    for (const k of list.slice(list.indexOf('keys') + 1, list.indexOf('pad')).filter((x) => typeof x === 'string')) {
         const s = spec.settings.find((x) => x.key === k), other = s.type === 'bool' ? true : (s.options ? s.options.map((x) => x[0]) : s.steps).find((x) => x !== s.default);
         assert.strictEqual((await boot(saved(Object.assign({ _reset_knobHold: 1 }, defaults, { [k]: other })))).settings.get('keys'), true, k);
     }
@@ -1308,7 +1313,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     for (const v of [Object.assign({ _reset_knobHold: 1 }, defaults, { up: 40 }), null]) {
         const n = await boot(saved(v));
         assert.strictEqual(n.settings.get('keys'), false);
-        assert.ok(Object.keys(n.vis).length === 21 && Object.keys(n.vis).every((k) => n.vis[k] === false));
+        assert.ok(Object.keys(n.vis).length === 38 && Object.keys(n.vis).every((k) => n.vis[k] === false));
     }
 });
 

@@ -10,6 +10,10 @@
 const fs = require('fs');
 const { tr, nameOf } = require('./view');
 
+// the lines of the touchpad on the knob, in an app that has it
+let PAD = { RU: [], BAD: /^$/ };
+try { PAD = require('./padlog'); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; }
+
 const ROWS = 40, WIDTH = 72, TAIL_BYTES = 48 * 1024, MAX_BYTES = 128 * 1024, KEEP_BYTES = 64 * 1024, LOOK_EVERY = 50, SAME_MS = 60000, LINE_MAX = 200;
 const secs = (s) => (Math.round(s * 10) / 10).toFixed(1);
 
@@ -115,7 +119,7 @@ const reason = (w) => (w === 'start' ? 'при старте' : w.replace(/^speed
 
 const modes = (msg) => msg.replace(/\b(PHEV|SPORT|COMFORT|ECO_PRO|ADAPTIVE)(_[A-Z_]+)?\b/g, (m) => nameOf(m));
 function russian(msg) {
-    for (const [re, to] of RU) if (re.test(msg)) return msg.replace(re, to);
+    for (const [re, to] of RU.concat(PAD.RU)) if (re.test(msg)) return msg.replace(re, to);
     return msg;
 }
 
@@ -125,7 +129,7 @@ function parse(text) {
     String(text).split('\n').forEach((l) => {
         const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d:\d\d)\.\d+Z (\w+) (.*)$/.exec(l);
         if (!m || m[5] === 'SDK_INFO' || m[5] === 'SDK_WARN') return;             // stack lines, and BMW's own chatter
-        const bad = m[5] !== 'INFO' || /^(the car did not take |not connected: )/.test(m[6]);
+        const bad = m[5] !== 'INFO' || /^(the car did not take |not connected: )/.test(m[6]) || PAD.BAD.test(m[6]);
         const msg = m[6].replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, LINE_MAX);
         if (!bad && NOISE.test(msg) || CHATTER.test(msg)) return;
         out.push({ day: m[3] + '.' + m[2], time: m[4], bad, msg });
