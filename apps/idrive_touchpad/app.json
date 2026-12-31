@@ -1,8 +1,8 @@
 {
   "id": "idrive_touchpad",
   "title": "iDrive Touchpad",
-  "description": "The touchpad on top of the iDrive knob scrolls and zooms. One finger: BMW menus and lists, CarPlay lists and pages. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps; moved together: the map moves. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons.",
-  "version": "0.1.0",
+  "description": "The touchpad on top of the iDrive knob scrolls and zooms. One finger: BMW menus and lists, CarPlay lists and pages. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps; moved together: the map moves. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, CarPlay or a BMW screen. Hold the finger still for half a second, then draw it in one line; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.",
+  "version": "0.1.1",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -44,6 +44,21 @@
       "_optional": "which screen is in front: CarPlay, BMW's map or another one (read only)",
       "_instances": "HMI_CID",
       "currentGraphicalContext": "rs"
+    },
+    "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
+      "_optional": "whether an iPhone is connected (read), and the request for CarPlay or an app of it when a sign is drawn",
+      "_instances": "CarPlayManagerInst1",
+      "_methods": [
+        "requestProjectedScreen"
+      ],
+      "entryButtonSetup": "rs"
+    },
+    "de.bmw.infotainment.hmi.hmicontrol.HMIControl": {
+      "_optional": "opening a screen of the car when a sign is drawn",
+      "_instances": "HMI_CID",
+      "_methods": [
+        "requestGraphicalContext"
+      ]
     }
   },
   "screens": [
@@ -80,6 +95,8 @@
         "map",
         "two",
         "pan",
+        "signs",
+        "signHold",
         [
           "button",
           "BTN_RESET",
@@ -512,6 +529,32 @@
           "The other way round"
         ]
       ]
+    },
+    {
+      "key": "signs",
+      "label": "Signs on",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "signHold",
+      "label": "Start drawing",
+      "type": "choice",
+      "options": [
+        [
+          "500",
+          "Hold the finger 0.5 s"
+        ],
+        [
+          "800",
+          "Hold the finger 0.8 s"
+        ],
+        [
+          "1200",
+          "Hold the finger 1.2 s"
+        ]
+      ],
+      "default": "500"
     },
     {
       "key": "language",

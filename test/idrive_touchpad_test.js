@@ -38,7 +38,10 @@ function rig(cfg, screen) {
     let t = 1000;
     const timers = [], setT = (fn, ms) => { timers.push({ fn, at: t + ms }); };
     r.hand = createHand({ now: () => t, setTimeout: setT, send: (b) => r.sent.push(fingers(b)), log() {}, middle: () => 960, gain: () => r.cfg.speed / 100, coast: () => r.cfg.glide });
-    r.t = createTouch({ now: () => t, setTimeout: setT, hand: r.hand, log: (l) => r.logs.push(l), get: (k) => r.cfg[k], screen: () => r.screen, parked: () => r.parked,
+    r.sign = [];
+    const sg = (n) => (v) => { r.sign.push(v ? [n, v.length] : [n]); };
+    r.t = createTouch({ signs: { hold: () => r.hold || 0, begin: sg('begin'), line() {}, done: (p) => r.sign.push(['done', p]), cancel: sg('cancel') },
+        now: () => t, setTimeout: setT, hand: r.hand, log: (l) => r.logs.push(l), get: (k) => r.cfg[k], screen: () => r.screen, parked: () => r.parked,
         setMode: (on) => { r.modes.push(on); return r.fail ? Promise.reject(new Error('no')) : Promise.resolve(); }, flag: (on) => r.flags.push(on) });
     r.advance = async (ms) => {
         const end = t + ms;
@@ -175,14 +178,103 @@ test('touch mode: on only when allowed, off after with every finger up; asked ag
     const o = rig(); o.parked = false; await o.t.off(); assert.deepStrictEqual([o.modes, o.flags], [[false], [true, false]]);
 });
 
+/* what the owner drew on the knob in the car (its log, 2026-12-30): seven M, the rest other lines */
+const DRAWN = [
+    '42,224 43,227 51,252 66,316 83,381 101,422 113,438 125,447 133,440 147,382 161,330 176,293 190,280 207,291 245,333 304,394 335,412 357,413 362,400 342,337 320,274 308,228 302,214 302,216',
+    '159,278 158,279 158,287 158,319 159,390 164,430 173,459 177,462 190,447 221,395 243,368 281,408 302,461 311,471 316,456 331,390 340,360 343,357 341,356 340,348 337,328 338,310 340,297 342,299',
+    '114,116 109,127 105,154 105,208 105,291 100,330 102,342 124,321 164,258 176,237 190,221 201,229 229,252 267,282 296,302 303,308 302,309 305,294 307,251 296,192 285,148 282,134 280,128 280,123',
+    '132,130 134,146 140,195 150,306 148,368 147,378 155,358 173,287 185,230 190,228 230,314 258,369 265,363 278,329 286,263 287,227 287,208 288,208 288,192 288,168 288,145 286,136 284,134 282,132',
+    '192,357 189,348 187,341 175,305 162,276 151,255 146,263 148,309 155,362 160,394 162,392 167,379 176,353 188,319 202,286 218,257 223,251 223,251 223,250 223,250 224,251 224,252 228,255 230,258',
+    '180,199 188,223 237,364 265,426 276,430 297,388 340,269 354,227 360,247 374,323 394,397 403,404 412,373 422,322 429,267 431,259 432,264 436,270 438,272 424,248 397,199 380,173 375,166 376,165',
+    '109,229 104,226 98,223 96,229 118,357 123,374 136,397 144,410 146,409 156,386 180,347 204,314 213,304 218,301 233,328 274,386 290,405 291,404 292,387 293,331 292,282 293,270 291,269 289,270',
+    '103,439 104,431 107,396 115,334 124,275 130,245 135,247 154,279 183,324 223,375 241,392 244,367 240,316 240,278 242,266 254,289 282,330 326,378 351,406 367,417 367,418 367,418 361,416 352,417',
+    '363,370 348,381 326,386 239,404 200,410 187,408 191,396 199,358 196,325 173,258 166,237 159,207 155,189 150,163 150,155 150,154 153,153 172,148 208,142 273,138 295,138 298,139 294,143 288,152',
+    '367,119 364,118 359,117 344,121 305,130 251,139 235,139 233,144 229,169 231,221 259,290 299,366 308,399 310,415 310,412 317,411 343,407 377,396 382,394 396,392 411,390 415,391 413,391 408,392',
+    '237,394 240,389 244,377 245,369 245,344 244,328 239,302 238,294 234,288 233,288 229,290 228,292 221,298 219,300 212,307 209,309 204,313 202,315 197,320 195,323 191,327 190,329 189,331 190,332',
+    '146,396 159,397 183,396 241,393 267,389 286,386 290,384 286,382 279,366 267,320 258,268 253,236 239,181 230,152 225,138 225,133 225,133 215,134 188,140 154,147 130,153 123,155 128,156 133,157'
+].map((l) => l.split(' ').map((q) => q.split(',').map(Number)));
+const { createSigns, MAX } = require(path.join(S, 'signs')), { IDS } = require(path.join(S, 'actions'));
+const book = (saved) => { const b = { kept: saved || null }; b.s = createSigns({ acts: IDS, load: () => b.kept, save: (l) => { b.kept = JSON.parse(JSON.stringify(l)); } }); return b; };
+const teach = (b, three, act) => { const d = []; three.forEach((i) => { const c = b.s.check(DRAWN[i], d); assert.ok(c.ok, i + ' ' + c.no); d.push(c.ok); }); assert.ok(b.s.add(d, act)); };
+
+test('signs: the owner\'s M from the car is known, other lines and swipes are not; size and place do not matter, the way does', () => {
+    const b = book(), M = [0, 1, 2, 3, 5, 6];
+    teach(b, [0, 1, 3], 'waze');
+    const act = (p) => { const s = b.s.match(p); return s && s.act; };
+    M.forEach((i) => assert.strictEqual(act(DRAWN[i]), 'waze', 'M ' + i));
+    DRAWN.forEach((p, i) => { if (M.indexOf(i) < 0) assert.strictEqual(act(p), null, 'not M ' + i); });
+    assert.strictEqual(act(DRAWN[0].map((q) => [q[0] / 2 + 150, q[1] / 2 + 20])), 'waze');
+    assert.strictEqual(act(DRAWN[0].slice().reverse().map((q) => [q[0], -q[1]])), null);
+    [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]].forEach((d) => assert.strictEqual(act([0, 100, 200, 300].map((k) => [230 + d[0] * k, 230 + d[1] * k])), null, 'a swipe'));
+    // letters a person may choose are told apart: W is no V, no N, no line (V and U are too near: the second is not taken)
+    const L = { V: [[0, 1], [.5, 0], [1, 1]], N: [[0, 0], [0, 1], [1, 0], [1, 1]], Z: [[0, 1], [1, 1], [0, 0], [1, 0]], L: [[0, 1], [0, 0], [.7, 0]], W: [[0, 1], [.25, 0], [.5, .6], [.75, 0], [1, 1]], line: [[0, 0], [1, 0]] };
+    Object.keys(L).forEach((k) => { const c = book(), d = c.s.check(L[k].map((q) => [q[0] * 300 + 1, q[1] * 300 + 1]), []).ok; c.s.add([d, d, d], 'waze'); Object.keys(L).forEach((j) => assert.strictEqual(!!c.s.match(L[j].map((q) => [q[0] * 200 + 9, q[1] * 180 + 9])), j === k, k + ' ' + j)); });
+    assert.strictEqual(act([[200, 200], [210, 205]]), null); assert.strictEqual(b.s.nearest([[200, 200], [210, 205]]), undefined);
+    assert.ok(/^waze \d\.\d\d$/.test(b.s.nearest(DRAWN[7])));
+    assert.strictEqual(b.s.check(DRAWN[2], []).no, 'known'); assert.strictEqual(b.s.check([[1, 1], [9, 9]], []).no, 'small');
+    const c = b.s.check(DRAWN[7], []); assert.ok(c.ok); assert.strictEqual(b.s.check(DRAWN[8], [c.ok]).no, 'other');
+    b.s.setAct(0, 'apps'); b.s.setAct(0, 'nonsense'); assert.strictEqual(book(b.kept).s.list()[0].act, 'apps', 'kept');
+    assert.strictEqual(b.s.add([c.ok], 'waze'), false, 'three drawings are needed'); b.s.remove(0); assert.deepStrictEqual(b.kept, []);
+    for (let i = 0; i < 12; i++) b.s.add([c.ok, c.ok, c.ok], 'waze'); assert.strictEqual(b.s.list().length, MAX); assert.ok(b.s.full());
+    [null, 5, {}, [null], [{ act: 'waze', draws: [[1]] }], [{ act: 'x', draws: [c.ok] }]].forEach((x) => assert.deepStrictEqual(book(x).s.list(), [], 'a broken file'));
+});
+
+test('a finger that rests first draws and scrolls nothing; without a rest, or without signs, it scrolls the same as ever', async () => {
+    const r = await rig({ glide: false }).start(), rest = async (ms) => { for (let i = 0; i < ms; i += 20) { r.sample([100 + (i / 20 % 3), 230]); await r.advance(20); } };
+    await r.stroke(...RIGHT); const plain = r.went(); r.hold = 500;
+    await r.stroke(...RIGHT); assert.deepStrictEqual(r.went(), plain); assert.deepStrictEqual(r.sign, []);
+    await rest(300); await r.stroke(...RIGHT); assert.ok(r.went()); assert.deepStrictEqual(r.sign, [], 'too short a rest');
+    for (const s of [20022, CARPLAY, BMW_MAP]) {
+        r.screen = s; r.sign.length = 0; await rest(600); await r.stroke(...RIGHT);
+        assert.strictEqual(r.sent.length, 0, 'the screen is not touched'); assert.deepStrictEqual(r.sign.map((x) => x[0]), ['begin', 'done']);
+        const p = r.sign[1][1]; assert.ok(p.length > 10 && p[0][0] < 105 && p[p.length - 1][0] === 350);
+    }
+    r.sign.length = 0; await rest(4000); await r.stroke(...RIGHT); assert.ok(r.went(), 'a hand that lay on the knob scrolls'); assert.deepStrictEqual(r.sign, []);
+    await rest(700); r.sample(null); await r.advance(2000); assert.deepStrictEqual([r.sent.length, r.sign.length], [0, 0], 'a rest alone does nothing');
+    const knob = (n) => r.t.onKnob({ frontRotaryEncoderOperation: n, frontRotaryEncoderPushButton: 0, frontRotaryEncoderDeflection: 0 });
+    knob(1); await rest(600); await r.stroke([100, 230], [200, 230], null, null, true); knob(2); await r.stroke([200, 230], [300, 230]);
+    assert.deepStrictEqual(r.sign.map((x) => x[0]), ['begin', 'cancel'], 'the knob was used'); r.sign.length = 0;
+    await rest(600); await r.stroke([100, 230], [200, 230], null, null, true); r.parked = false; await r.t.update(); assert.deepStrictEqual(r.sign.map((x) => x[0]), ['begin', 'cancel']);
+});
+
+test('recording: every stroke goes to the page, none to the screen, also with no rest; afterwards it scrolls again', async () => {
+    const r = await rig().start(), got = []; r.t.record((p, over) => got.push([p.length, over]));
+    await r.stroke(...RIGHT); assert.strictEqual(r.sent.length, 0); assert.ok(got.length > 10 && got[got.length - 1][1] && got[got.length - 1][0] > 10);
+    r.screen = 0; got.length = 0; await r.stroke(...UP); assert.ok(got.length); r.screen = 20022;
+    r.t.record(null); got.length = 0; await r.stroke(...RIGHT); assert.ok(r.went()); assert.strictEqual(got.length, 0);
+});
+
+test('what a sign opens: CarPlay by its url, BMW\'s screens by their numbers, maps: when the maps app is refused, nothing of CarPlay without an iPhone', async () => {
+    const { createActions, ACTS, SCREENS } = require(path.join(S, 'actions')); let asked = [], phone, bad = [];
+    const a = createActions({ log() {}, phone: () => phone, carplay: async (u) => { asked.push(u); return { RequestProjectedScreenError: bad.indexOf(u) >= 0 ? 'INVALID_URL' : 'NO_ERROR' }; }, screen: async (n) => { asked.push(n); return { errorCode: 'OK' }; } });
+    assert.strictEqual(await a.open('waze'), 'ok'); assert.strictEqual(await a.open('apps'), 'ok'); assert.deepStrictEqual(asked, ['waze://', 'apps']);
+    asked = []; bad = ['waze://']; assert.strictEqual(await a.open('waze'), 'ok'); assert.deepStrictEqual(asked, ['waze://', 'maps:']);
+    bad = ['waze://', 'maps:']; assert.strictEqual(await a.open('waze'), 'failed');
+    asked = []; phone = false; assert.strictEqual(await a.open('cpmusic'), 'phone'); assert.deepStrictEqual(asked, []); assert.strictEqual(await a.open('sport'), 'ok');
+    ACTS.forEach((x) => assert.ok(x.length === 3 && (SCREENS[x[0]] || ['waze', 'google', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'carplay'].indexOf(x[0]) >= 0)));
+});
+
+test('the picture over the screen: placed inside it, drawn, kept alive, gone after the last word and on a cancel; no renderer: no harm', async () => {
+    const { createOverlay } = require(path.join(S, 'overlay')), { Recorder } = require(path.join(S, 'kit', 'record'));
+    let t = 0, timers = [], log = [], made = [], closed = 0, broken = false;
+    const o = createOverlay({ setTimeout: (fn, ms) => { const q = { at: t + ms, fn }; timers.push(q); return q; }, clearTimeout: (q) => { timers = timers.filter((x) => x !== q); }, log: (l) => log.push(l), closed: () => closed++, recorder: (w, h) => new Recorder(w, h),
+        client: () => { if (broken) throw new Error('gone'); const g = { frames: 0, on: (n, f) => { g.ready = f; }, place: (p) => { g.at = p; }, show: (v) => { g.v = v; }, connect() {}, close() { g.closed = true; }, frame: () => { g.frames++; } }; made.push(g); return g; } });
+    const go = (ms) => { const end = t + ms; for (;;) { timers.sort((a, b) => a.at - b.at); if (!timers.length || timers[0].at > end) break; const q = timers.shift(); t = q.at; q.fn(); } t = end; };
+    o.begin('x'); const g = made[0]; g.ready(); assert.ok(g.at.x >= 0 && g.at.x + g.at.w <= 1920 && g.at.y >= 0 && g.at.y + g.at.h <= 720);
+    const n = g.frames; o.line([[100, 100], [200, 200]]); o.line([[100, 100], [200, 200], [300, 200]]); go(60); assert.strictEqual(g.frames, n + 1, 'many places, one frame'); go(3000); assert.ok(g.frames >= n + 3);
+    o.end('Opening Waze', true); go(1000); assert.ok(!g.closed); go(1000); assert.ok(g.closed && g.v === false && closed === 1 && !timers.length);
+    o.begin('x'); o.hide(); assert.ok(made[1].closed && !timers.length);
+    broken = true; o.begin('x'); o.line([[1, 1]]); o.end('y', true); o.begin('x'); o.hide(); assert.strictEqual(log.length, 1); assert.ok(!timers.length);
+});
+
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 test('main.js: connects to the car, on in P and standing, off on leaving it, the flag file, the menu and its reset', async () => {
     const h = {}, sets = [], cfg = defaults(), ls = [], data = fs.mkdtempSync(path.join(S, 'data'));
     const settings = { get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; ls.forEach((f) => f(k, v)); }, onChange: (f) => ls.push(f) };
-    const signals = { watch: async (i, n, x) => { Object.assign(h, x); return { proxy: { i } }; }, set: async (p, f, v) => { sets.push([p.i, f, v]); } };
+    const signals = { watch: async (i, n, x) => { Object.assign(h, x); return { proxy: { i } }; }, set: async (p, f, v) => { sets.push([p.i, f, v]); }, call: async (p, m, a) => { calls.push([m, a]); return {}; } }, calls = [];
     fs.writeFileSync(path.join(data, 'idrive_touchpad-pad.on'), '1');
     require(path.join(S, 'main')); const app = global.__idtp;
-    const bg = app.background({ settings, signals, spec, dataDir: data, log: { info() {}, warn(m) { throw new Error(m); }, error() {} } });
+    const bg = app.background({ settings, signals, spec, dataDir: data, log: { info() {}, warn(m) { if (!/^renderd: /.test(m)) throw new Error(m); }, error() {} } });
     await wait(40);
     const on = () => sets.map((x) => x[2].controlTouchActiveFrontSide), flag = () => fs.existsSync(path.join(data, 'idrive_touchpad-pad.on'));
     assert.deepStrictEqual(on(), ['TOUCH_NICHT_AKTIV'], 'left on by a crash: off'); assert.strictEqual(flag(), false);
@@ -191,6 +283,16 @@ test('main.js: connects to the car, on in P and standing, off on leaving it, the
     assert.strictEqual(on().pop(), 'TOUCH_AKTIV'); assert.ok(flag()); assert.ok(sets[1][2].aliveControlTouchZBEFrontSide !== sets[0][2].aliveControlTouchZBEFrontSide);
     h.currentGraphicalContext({ visibleContext: 21238 });
     h.statusGearboxDrive({ statusActualStageDrive: 4 }); await wait(10); assert.strictEqual(on().pop(), 'TOUCH_NICHT_AKTIV'); assert.strictEqual(flag(), false);
+    // a saved sign, drawn after a rest, opens Waze; without an iPhone nothing is asked
+    h.statusGearboxDrive({ statusActualStageDrive: 1 }); await wait(10);
+    const sg = (() => { const d = []; [0, 1, 3].forEach((i) => d.push(bg.signs.check(DRAWN[i], d).ok)); return d; })();
+    assert.ok(bg.signs.add(sg, 'waze')); assert.ok(fs.existsSync(path.join(data, 'idrive_touchpad-signs.json')));
+    const pad = (q) => h.ZBETouchFrontSide({ statusSystemModeFrontSide: 3, touchCoordinatesX1FrontSide: q ? q[0] : 0, touchCoordinatesY1FrontSide: q ? q[1] : 0, touchCoordinatesZ1FrontSide: q ? 1 : 2 });
+    const draw = async () => { pad(DRAWN[2][0]); await wait(560); DRAWN[2].forEach(pad); pad(null); await wait(20); };
+    pad(null); h.entryButtonSetup(15); await draw(); assert.deepStrictEqual(calls, [['requestProjectedScreen', { url: 'waze://' }]]);
+    calls.length = 0; h.entryButtonSetup(0); await draw(); assert.deepStrictEqual(calls, []);
+    bg.signs.setAct(0, 'apps'); await draw(); assert.deepStrictEqual(calls, [['requestGraphicalContext', { initiator: 'SPEECH', context: { visibleContext: 20588, focusIndex: 23259, listIndex: 1 } }]]);
+    h.statusGearboxDrive({ statusActualStageDrive: 4 }); await wait(10);
     const texts = {}, clicks = {}, opened = [];
     await app.start({ settings, background: bg, dataDir: data, spec, log: { warn() {} }, loop() {}, theme: () => ({}), canvas: () => ({}),
         ui: { text: async (n, t) => { texts[n] = t; }, visible: async () => {}, open: async (n) => { opened.push(n); }, onClick: (n, fn) => { clicks[n] = fn; }, isVisible: () => false, onVisible() {}, onFocus() {} } });
@@ -209,7 +311,7 @@ JSON.parse(fs.readFileSync(path.join(KIT, 'localization', 'fonts', 'cyrillic-ru.
 test('the pages: every setting is there once, both languages, inside the picture; the reset asks; the log in Russian', () => {
     const { Recorder } = require(path.join(S, 'kit', 'record')), themes = require(path.join(S, 'kit', 'themes')), i18n = require(path.join(S, 'kit', 'i18n')), D = require(path.join(S, 'draw'));
     const file = path.join(S, 'x.log'), seen = [], text = D.text;
-    fs.writeFileSync(file, ['starting idrive_touchpad 0.1.0', 'gear P', 'touch mode on', 'touch mode off failed: x', 'BMW keeps touch mode off', 'the HMI listens for touches: no', 'finger: scroll, stopped: the knob was used, carplay 21238, 300 ms', 'finger: zoom 100 > 200, map 20027, 5 ms', 'all settings reset']
+    fs.writeFileSync(file, ['starting idrive_touchpad 0.1.0', 'gear P', 'touch mode on', 'touch mode off failed: x', 'BMW keeps touch mode off', 'the HMI listens for touches: no', 'finger: scroll, stopped: the knob was used, carplay 21238, 300 ms', 'finger: zoom 100 > 200, map 20027, 5 ms', 'sign: waze opened', 'sign: cpnow saved', 'sign: sport not opened: no iPhone', 'sign: not known, nearest waze 0.31', 'sign: not known, too small', 'all settings reset']
         .map((l) => '2026-12-31T12:00:00.000Z INFO ' + l).join('\n') + '\n');
     let lang = 'en';
     i18n.getLanguage = () => lang; i18n.t = (s) => (lang === 'ru' ? words[s] || s : s);
@@ -218,21 +320,32 @@ test('the pages: every setting is there once, both languages, inside the picture
     ['en', 'ru'].forEach((l) => {
         lang = l; seen.length = 0;
         const cfg = defaults(), state = {}; let resets = 0, sheet = null, keys = [];
-        const pg = pages.createPages({ state, later() {}, reset() { resets++; }, logFile: file, ctx: { spec, log: { warn(m) { throw new Error(m); } }, theme: () => themes.theme(),
+        const b = book(), rec = { on: true, fn: null }, touch = { on: () => rec.on, record: (f) => { rec.fn = f; } }, saved = [];
+        const pg = pages.createPages({ signs: b.s, touch, saved: (a) => saved.push(a), state, later() {}, reset() { resets++; }, logFile: file, ctx: { spec, log: { warn(m) { throw new Error(m); } }, theme: () => themes.theme(),
             settings: { get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; } }, display: { own: () => true, openSheet: (s) => { sheet = s; return true; } } } });
         let targets;
         const draw = () => { const cv = new Recorder(1600, 520, {}); pg.draw(cv); targets = cv.targets; targets.forEach((q) => assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= 1600 && q.y + q.h <= 520, q.key)); return targets.map((q) => q.key); };
         const press = (k) => { draw(); targets.find((q) => q.key === k).run(); };
         pg.tabs().forEach((tab) => { pg.go(tab); keys = keys.concat(draw()); });
         pg.helpers.open('about', 'x'); keys = keys.concat(draw());
-        assert.deepStrictEqual(Array.from(new Set(keys.filter((k) => !/^(sec:|reset$)/.test(k)).map((k) => k.replace(/-?1$/, '')))).sort(), spec.settings.map((s) => s.key).sort());
+        assert.deepStrictEqual(Array.from(new Set(keys.filter((k) => !/^(sec:|sign:|reset$)/.test(k)).map((k) => k.replace(/-?1$/, '')))).sort(), spec.settings.map((s) => s.key).sort());
         pg.go('scroll'); press('bmw'); assert.strictEqual(cfg.bmw, false); press('speed1'); assert.strictEqual(cfg.speed, 110); press('speed-1'); assert.strictEqual(cfg.speed, 100);
         press('lists'); assert.ok(sheet); sheet.move(1); sheet.press(); sheet.onClose(); assert.strictEqual(cfg.lists, 'reverse');
+        // a sign: added from three drawings, changed, deleted; the page left while recording
+        const three = (l) => l.forEach((i) => { rec.fn(DRAWN[i].slice(0, 5), false); draw(); rec.fn(DRAWN[i], true); draw(); });
+        pg.go('signs'); press('sign:add'); assert.ok(rec.fn); rec.on = false; draw(); rec.on = true; rec.fn([[1, 1]], true); rec.fn([], true); draw(); three([0]);
+        assert.ok(draw().indexOf('rec:save') < 0); three([7, 1, 3, 5]); press('rec:save'); assert.strictEqual(rec.fn, null); assert.strictEqual(b.s.list().length, 1); assert.deepStrictEqual(saved, ['waze']);
+        assert.strictEqual(b.s.list()[0].draws.length, 3); press('sign:add'); three([2]); press('rec:again'); assert.strictEqual(rec.fn, null, 'nothing drawn yet: cancelled');
+        press('sign:0'); sheet.move(1); sheet.press(); sheet.onClose(); assert.strictEqual(b.s.list()[0].act, 'google');
+        press('sign:add'); three([7]); press('rec:again'); assert.ok(rec.fn, 'drawn again'); press('rec:act'); sheet.move(2); sheet.press(); sheet.onClose(); pg.go('maps'); assert.strictEqual(rec.fn, null); pg.go('signs');
+        const c = b.s.check(DRAWN[7], []).ok; for (let i = 0; i < 9; i++) b.s.add([c, c, c], IDS[i]);
+        draw(); press('sign:more'); press('sign:more'); press('sign:del8'); assert.strictEqual(b.s.list().length, 9); press('sign:del8'); assert.strictEqual(b.s.list().length, 8);
+        press('signs'); assert.strictEqual(cfg.signs, false);
         pg.go('settings'); pg.helpers.open('work', 'x'); press('reset'); assert.strictEqual(resets, 0); press('reset'); assert.strictEqual(resets, 1);
         pg.helpers.open('log', 'x'); draw(); press('log:qr'); draw(); pg.close();
         if (l === 'ru') seen.concat(require(path.join(S, 'applog')).rows(file)).forEach((s) => {
             [...s].forEach((ch) => assert.ok(ch.codePointAt(0) < 128 || glyphs.has(ch.codePointAt(0)), 'font: ' + s));
-            assert.ok(!/[a-z]{4}/.test(s.replace(/idrive_touchpad|github\.com\S*|Waze|Google Maps|Apple Maps/g, '')), 'left in English: ' + s);
+            assert.ok(!/[a-z]{4}/.test(s.replace(/idrive_touchpad|github\.com\S*|Waze|Google Maps|Apple Maps|CarPlay|Sport Displays|iPhone|Apps/g, '')), 'left in English: ' + s);
         });
     });
     D.text = text;
@@ -254,7 +367,7 @@ test('app.json, the Store, the words; closed pages are forgotten; nothing newer 
     const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
     assert.ok(main.indexOf("process.env.MGU_RENDERER = 'software'") < main.indexOf("require('./kit/mgu')"));
     const used = new Set(), look = (f) => { if (used.has(f)) return; used.add(f); (fs.readFileSync(path.join(APP, f + '.js'), 'utf8').match(/require\('\.\/([a-z]+)'\)/g) || []).forEach((q) => look(/\.\/([a-z]+)/.exec(q)[1])); };
-    look('pages'); ['view', 'applog'].forEach((k) => used.delete(k));
+    look('pages'); ['view', 'applog', 'actions', 'signs'].forEach((k) => used.delete(k));
     assert.deepStrictEqual(Array.from(used).sort(), main.match(/const PAGE_FILES = \[(.*?)\]/)[1].replace(/['\s]/g, '').split(',').sort());
     FILES.forEach((f) => { const s = fs.readFileSync(path.join(APP, f), 'utf8');
         [/\?\.[a-z([]/i, /\?\?/, /catch \{/, /\{ ?\.\.\.(?!args)/, /\.flat(Map)?\(/, /fromEntries|matchAll|replaceAll|\.at\(/, /[^\w.]\d[\d_]*n\b/].forEach((re) => assert.ok(!re.test(s), f + ' ' + re)); });
