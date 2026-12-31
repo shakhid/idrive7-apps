@@ -6,8 +6,6 @@ const RU = [
     [/^touch mode on$/, 'Сенсор включён'],
     [/^touch mode off$/, 'Сенсор выключен'],
     [/^touch mode (on|off) failed: (.*)$/, (m, a, b) => 'Сенсор не ' + (a === 'on' ? 'включился' : 'выключился') + ': ' + b],
-    [/^tap: the song, screen (\d+) (.*)$/, 'Касание двумя пальцами: песня (экран $1, $2)'],
-    [/^tap: nothing to do, screen (\d+) (.*)$/, 'Касание двумя пальцами: здесь ничего (экран $1, $2)'],
     [/^touchpad off: MENU held 25 s$/, 'Сенсор шайбы выключен: MENU держали 25 с'],
     [/^touchpad switched (on|off)$/, (m, a) => 'Сенсор шайбы ' + (a === 'on' ? 'включён' : 'выключен') + ' в настройках'],
     [/^touch mode lost: (\d+), screen (\d+)$/, 'BMW взяла сенсор себе (режим $1, экран $2)'],
@@ -18,6 +16,8 @@ const RU = [
     [/^finger: (scroll|map moved|zoom|icons)( \d+ > \d+)?(, stopped: [^,]+)?, (\w+) (\d+), (\d+) ms$/, (m, a, z, why, p, n, ms) =>
         ({ scroll: 'Листание', 'map moved': 'Сдвиг карты', zoom: 'Масштаб', icons: 'Рамка по иконкам' }[a]) + (z || '') + (why ? /knob/.test(why) ? ', прервано: шайбу повернули' : ', прервано: другой экран' : '') + ', ' + ({ carplay: 'CarPlay', map: 'карта BMW', bmw: 'BMW' }[p]) + ' ' + n + ', ' + ms + ' мс'],
     [/^tap: two fingers$/, () => 'Касание двумя пальцами'],
+    [/^tap: two fingers, under way already$/, () => 'Касание двумя пальцами: карта уже возвращается'],
+    [/^tap: two fingers, too long, (\d+) ms$/, 'Два пальца лежали слишком долго для касания, $1 мс'],
     [/^tap: two fingers, nothing to do$/, () => 'Касание двумя пальцами: карту или список не двигали'],
     [/^knob: pressed for the app$/, 'Шайба нажата'],
     [/^knob: turned for the app$/, 'Шайба повёрнута'],

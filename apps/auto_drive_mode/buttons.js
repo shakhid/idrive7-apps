@@ -107,20 +107,7 @@ function createButtons(o) {
         }
         return players[inst];
     };
-    // the names of a player's buttons in the car's own description of it, for tracks.js: any object there that has ITEM_NEXT, as a key or a value
-    const buttonNames = () => {
-        const seen = (x, d) => {
-            if (!x || typeof x !== 'object' || d > 12) return null;
-            const keys = Object.keys(x), vals = keys.map((k) => x[k]), own = (v) => (typeof v === 'string' ? v : v && typeof v.name === 'string' ? v.name : '');
-            if (keys.indexOf('ITEM_NEXT') >= 0) return keys;
-            if (vals.some((v) => own(v) === 'ITEM_NEXT')) return vals.map(own);
-            for (const v of vals) { const r = seen(v, d + 1); if (r) return r; }
-            return null;
-        };
-        return typeof signals.loadConfig === 'function' ? (seen(signals.loadConfig(PLAYER), 0) || []).filter((n) => /^[A-Z_]{3,30}$/.test(n)).slice(0, 40) : [];
-    };
-    let onPlay = null;                                 // told when a player starts (pad.js)
-    const tracks = createTracks({ watch: (h) => signals.watch(SOURCES, '1', h, log), player, setTimeout, clearTimeout, log: (line) => log.info('track: ' + line), names: buttonNames, onPlay: () => { if (onPlay) onPlay(); } });
+    const tracks = createTracks({ watch: (h) => signals.watch(SOURCES, '1', h, log), player, setTimeout, clearTimeout, log: (line) => log.info('track: ' + line) });
     let windEnd = null;                                // lets go of the track a hold keeps pressed
     const endWind = () => { const f = windEnd; windEnd = null; if (f) f(); };
     const longMs = (key) => (gate.words().split(' ').map((w) => w.replace('+', '')).indexOf(key) >= 0 ? 2000 : undefined);
@@ -307,8 +294,7 @@ function createButtons(o) {
             return Promise.resolve(isCarplay(p) ? pressCarplay(CARPLAY[p]) : screens.show(p)).then(done);
         },
         track(a) { tracks.start(); return tracks.play(TRACKS[a]); },
-        /** the players for the touchpad: listen(fn) connects them, fn() when one starts to play; toggle(): pause, and on again; app(): whose screen is in front */
-        music: { listen(fn) { onPlay = fn; tracks.start(); }, toggle: () => { tracks.start(); return tracks.toggle(); }, app: () => field('currentActiveApplication') },
+
         /** what the keys do now: { press: [keys with their own short press], held: [keys and tilts with a hold] } */
         assigned() {
             if (!on()) return { press: [], held: [] };

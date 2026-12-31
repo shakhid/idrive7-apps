@@ -12,10 +12,6 @@
  * radio has none, so nothing is sent. MediaSource not answering (the owner's car): the first of PLAYERS that says it plays; none
  * does (paused): the one that played last (each one's playerState is listened to), else one that says it is paused, else CarPlay's.
  * Up to 0.5.3 a paused song on USB or Bluetooth sent the track to CarPlay's player: nothing happened.
- * toggle() (0.6.0, a tap on the touchpad): the one that plays gets PAUSE, the paused one PLAY. The names are from another author's code (JustAnotherPU's ridetube).
- * The owner's USB player took PAUSE without an error and played on (2026-12-31), so since 0.6.1 its playerState is looked at LOOK_MS later and the next
- * button is tried: one of the car's own for both (o.names: the buttons in BMW's description of the player), PAUSE, PLAY (as one that switches over), STOP
- * last. What worked is asked first the next time. Taps while it tries are left out: they would switch the song on again.
  * No name of a song or a phone is logged (a source's id can hold one).
  *
  * createTrackKeys: a short press of NAV, MAP, COM or MEDIA set to a track. Apart from carplay.js, which takes several presses
@@ -47,9 +43,7 @@ function winds(v) {
 
 /**
  * o: { watch(handlers) -> Promise: MediaSource's sources and activeSourceId, player(instance) -> Promise<{ call(method, args), get(field, ms),
- *      on(field, fn) (may be missing) }> (the same one again for the same instance), setTimeout, clearTimeout (for a wind only), log(line),
- *      names() (optional) -> the names of the player's buttons in the car,
- *      onPlay() (optional): a player says that it plays }
+ *      on(field, fn) (may be missing) }> (the same one again for the same instance), setTimeout, clearTimeout (for a wind only), log(line) }
  */
 function createTracks(o) {
     let active = '', list = null, started = false, played = '', waiting = 0, last = Promise.resolve();
@@ -59,7 +53,7 @@ function createTracks(o) {
     const listen = (inst, p) => {
         if (heard[inst] === p || typeof p.on !== 'function') return;
         heard[inst] = p;
-        Promise.resolve().then(() => p.on('playerState', (v) => { if (plays(v)) { played = inst; if (o.onPlay) o.onPlay(); } })).catch(() => { delete heard[inst]; });
+        Promise.resolve().then(() => p.on('playerState', (v) => { if (plays(v)) played = inst; })).catch(() => { delete heard[inst]; });
     };
     const warm = (inst) => Promise.resolve().then(() => o.player(inst)).then((p) => listen(inst, p)).catch(() => { /* tried again on the press */ });
     /** the playing source's player, '' when it has none (the radio), null when not known */
@@ -126,39 +120,7 @@ function createTracks(o) {
         }
         return end;                                    // the next one waits until this is let go
     }
-    const good = {};                                   // what worked: a player's name and 'on' or 'off' -> button
-    let toggling = false, told = false, stopped = '';  // stopped: the player that toggle() silenced
-    async function toggle() {
-        const known = named(), found = known === null ? await find() : [known, ''], inst = found[0];
-        if (!inst) { o.log('PAUSE: the source has no player'); return; }
-        const p = await o.player(inst), look = () => p.get('playerState', STATE_MS).catch(() => null), state = await look(), off = plays(state);
-        // stopped by somebody else, or nobody said that it played: which one is meant is not known
-        if (!off && !(stopped === inst || paused(state) && (known !== null || played === inst))) { o.log('PAUSE: nothing plays, ' + inst + ' state ' + JSON.stringify(state)); return; }
-        let names = [];
-        try { names = (o.names && o.names()) || []; } catch (e) { /* the usual ones */ }
-        if (!told) { told = true; o.log('buttons of the player: ' + (names.join(' ') || '?')); }
-        const both = names.filter((n) => /PLAY.*PAUSE|PAUSE.*PLAY|TOGGLE/i.test(n)), key = inst + (off ? ' off' : ' on');
-        const all = [good[key]].concat(both, off ? ['PAUSE', 'PLAY', 'STOP'] : ['PLAY', 'PAUSE']).filter((b, i, l) => b && l.indexOf(b) === i);
-        for (const button of all) {
-            const down = press(p, button);
-            await wait(PRESS_MS);
-            const held = await look(), up = await release(p, button, TRIES), bad = (await down) || up;
-            await wait(LOOK_MS);
-            const now = await look(), done = now !== null && plays(now) !== off;
-            o.log(button + ': ' + (bad ? 'refused by ' : 'sent to ') + inst + ', state ' + JSON.stringify(state) + ' > ' + JSON.stringify(held) + ' > ' + JSON.stringify(now) + (bad ? ', ' + why(bad) : ''));
-            if (done) { good[key] = button; played = inst; stopped = off ? inst : ''; return; }
-            if (now === null) return;                  // it does not say: nothing more is tried blindly
-        }
-        o.log('PAUSE: ' + inst + ' does not listen');
-    }
     return {
-        /** the song paused, or on again */
-        toggle() {
-            if (toggling || waiting >= QUEUE) return Promise.resolve();
-            waiting++; toggling = true;
-            last = last.then(toggle).catch((e) => o.log('PAUSE failed: ' + why(e))).then(() => { waiting--; toggling = false; });
-            return last;
-        },
         /** a key is set to a track: connect ahead of the first press (a service answers only some time after). Once */
         start() {
             if (started) return;

@@ -140,7 +140,7 @@ function background(bg) {
         return s;
     };
     // the touchpad on the knob: nothing of it runs while it is off
-    const pad = createPad({ settings, signals, log, dataDir: bg.dataDir, name: 'auto_drive_mode', taken: () => { buttons.keys.taken(); buttons.trace.taken(); }, press: (k) => buttons.press(k), track: (a) => buttons.track(a), music: buttons.music });
+    const pad = createPad({ settings, signals, log, dataDir: bg.dataDir, name: 'auto_drive_mode', taken: () => { buttons.keys.taken(); buttons.trace.taken(); }, press: (k) => buttons.press(k), track: (a) => buttons.track(a) });
     settings.onChange(safe('settings', () => { ctrl.reload(); buttons.watchScreens(); pad.changed(); }));
     // the car's language (auto-language.js) is asked for after the keys, the speed and the mode: after a restart of iDrive every connection takes its time
     let languageNow = null;
