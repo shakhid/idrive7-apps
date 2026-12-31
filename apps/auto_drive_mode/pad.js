@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pad.js - the touchpad on top of the iDrive knob (settings "pad" and after it): scrolls BMW's lists and CarPlay's lists and pages, walks the frame over
+ * pad.js - the touchpad on top of the iDrive knob (settings "pad" and after it): turns CarPlay's pages, walks the frame over
  * CarPlay's icons, moves and zooms the maps, opens things by the person's own signs. Made and tried as the app iDrive Touchpad (2026-12-31,
  * apps/idrive_touchpad: touch.js, hand.js, signs.js, actions.js, knob.js, overlay.js and the pages are the same files; a test looks).
  *

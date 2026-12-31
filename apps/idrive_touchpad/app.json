@@ -1,7 +1,7 @@
 {
   "id": "idrive_touchpad",
   "title": "iDrive Touchpad",
-  "description": "The touchpad on top of the iDrive knob scrolls and zooms. Two fingers: BMW lists, up and down; the BMW menu, left and right, is off at first. CarPlay lists and pages: one or two fingers, the other way moves the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers: in a BMW list just scrolled it selects like a press of the knob, a moved map goes back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.",
+  "description": "The touchpad on top of the iDrive knob turns pages and zooms. CarPlay pages: one or two fingers, the other way moves the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers: it opens the CarPlay icon in the frame, a moved map goes back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.",
   "version": "0.1.8",
   "autostart": true,
   "license": "MIT",
@@ -84,10 +84,8 @@
       "settings": [
         "enabled",
         "when",
-        "bmwLists",
         "cpPages",
         "cpIcons",
-        "lists",
         "pages",
         "speed",
         "glide",
@@ -384,28 +382,8 @@
       ]
     },
     {
-      "key": "bmwLists",
-      "label": "BMW lists, up and down",
-      "type": "choice",
-      "default": "two",
-      "options": [
-        [
-          "two",
-          "Two fingers"
-        ],
-        [
-          "one",
-          "One finger"
-        ],
-        [
-          "off",
-          "Off"
-        ]
-      ]
-    },
-    {
       "key": "cpPages",
-      "label": "CarPlay lists and pages",
+      "label": "CarPlay pages",
       "type": "choice",
       "default": "two",
       "options": [
@@ -434,24 +412,8 @@
       "default": true
     },
     {
-      "key": "lists",
-      "label": "Lists, up and down",
-      "type": "choice",
-      "default": "phone",
-      "options": [
-        [
-          "phone",
-          "As on a phone"
-        ],
-        [
-          "reverse",
-          "The other way round"
-        ]
-      ]
-    },
-    {
       "key": "pages",
-      "label": "CarPlay pages, left and right",
+      "label": "Direction of the pages",
       "type": "choice",
       "default": "phone",
       "options": [

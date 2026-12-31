@@ -1,7 +1,8 @@
 'use strict';
 /*
- * touch.js - what a finger on the touchpad on top of the iDrive knob does: two fingers (or one, a setting) scroll BMW's lists, one
- * or two CarPlay's lists and pages, two apart or together zoom the maps, the maps move. No car or kit code here; main.js connects it, hand.js touches the screen.
+ * touch.js - what a finger on the touchpad on top of the iDrive knob does: one or two (a setting) turn CarPlay's pages sideways, two apart
+ * or together zoom the maps, the maps move. On BMW's screens only the map: lists are not scrolled, neither there nor in CarPlay (the owner,
+ * 2026-12-31). No car or kit code here; main.js connects it, hand.js touches the screen.
  *
  * The pad (ControllerElements.ZBETouchFrontSide) sends places only in touch mode, statusSystemModeFrontSide 3, which BMW's
  * letter input turns on by FrontCCU.ccsControlTouchCCU. How that works was found by JustAnotherPU (Moonride, RideTube); the
@@ -47,15 +48,13 @@ const HIDE_MS = 6000, BAR_MS = 700, SHOW_MS = 1000, BAR_SURE_MS = 1000, DOUBT_MS
 // two fingers down and up again within TAP_MS (CarPlay: TAP_CP_MS), moved less than PAIR = a tap; apart by less than one press of the zoom it is one too. It presses only a map that this app moved or zoomed in the last
 // MOVED_MS, or whose mode it left open: elsewhere in CarPlay the same places are other buttons and rows of lists
 const TAP_MS = 500, TAP_CP_MS = 800, MOVED_MS = 300000;
-// in a list of BMW's the frame goes along with the scrolling (the owner's car), so a tap presses the knob: only within LIST_MS after the pad scrolled that very screen
-const LIST_MS = 60000;
 // surely a map in front: after a zoom or a sign that opened one, and MAP_MS after every stroke from then on. Then two fingers move it like one
-// does (cpPages 'two'), else they would drag it as a list, the other way
+// does (cpPages 'two'), else they would drag it as a page, the other way
 const MAP_MS = 60000;
 // CarPlay's home screen shows its frame only when the knob is turned (the owner's car), so the pad turns the knob (knob.js): what would scroll
 // sideways walks the frame, a step for every WALK_STEP, while it goes slowly; quicker than SWIPE (units a ms, over the first WALK_SURE) it turns
-// the page as before. Steps go out WALK_MS apart, at most WALK_MAX wait. A tap with two fingers within LIST_MS presses the knob: the app in the frame opens
-const WALK_SURE = 50, WALK_REST = 12, SWIPE = 0.4, WALK_STEP = 55, WALK_MS = 130, WALK_MAX = 3;
+// the page as before. Steps go out WALK_MS apart, at most WALK_MAX wait. A tap with two fingers within FRAME_MS presses the knob: the app in the frame opens
+const WALK_SURE = 50, WALK_REST = 12, SWIPE = 0.4, WALK_STEP = 55, WALK_MS = 130, WALK_MAX = 3, FRAME_MS = 60000;
 
 /**
  * o: { now(), setTimeout, setMode(on) -> Promise, screen() -> the number in front, parked() -> bool, standing() -> bool, get(key) -> a setting,
@@ -72,7 +71,6 @@ function createTouch(o) {
     // home: what a tap still has to do ('mode' = close the mode that may be open, or go through it to its own Reset, 'done' = close it, 'here' = back to the car's place, 'here2' = once more)
     let home = '', movedAt = -Infinity, unsure = false, stays = false, mapAt = -Infinity, bmwAt = -Infinity;     // bmwAt: BMW's own map was moved or zoomed
     let barAt = -Infinity, hiddenAt = 0, sure = false, doubt = -Infinity, doneAt = -Infinity;     // Waze's bar: our last touch that may have moved it, from when it is hidden (sure: known at once), a quick Done
-    let listed = null;                                 // the last list of BMW's that the pad scrolled: { at, screen }
     let turns = 0, turnAt = -Infinity, walkedAt = -Infinity;     // steps of the knob still to go, the last one sent, and when the frame was last walked
     let pen = null;                                    // a drawing between two of its lines: { pts, rec, at }
     let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
@@ -124,8 +122,7 @@ function createTouch(o) {
     const way = (key) => (get(key) === 'reverse' ? -1 : 1);
     // [sideways, up and down] for hand.js: 1 = the drag goes with the finger, as on a phone; -1 = against it, so the view goes with it; 0 = none
     const DIRS = {
-        bmw: () => [0, !scrolls() || get('bmwLists') === 'off' ? 0 : way('lists')],
-        carplay: () => [way('pages'), way('lists')],
+        carplay: () => [way('pages'), 0],
         map: () => [-way('pan'), -way('pan')],
     };
 
@@ -151,8 +148,6 @@ function createTouch(o) {
         }
         if (!stopped && !f.dead && f.place === 'map' && q && !f.did && f.at - f.t <= TAP_MS) tappedBmw(f.at);
         if (f.did && f.place === 'map') bmwAt = f.at;
-        if (!stopped && !f.dead && f.place === 'bmw' && f.pair && !f.did && f.at - f.t <= TAP_MS) tappedList(f);
-        if (f.did === 'scroll' && f.place === 'bmw') listed = { at: f.at, screen: f.screen };
         if (f.did && f.place === 'carplay' && /^(map|zoom)/.test(f.did)) movedAt = f.at;
         if (f.did && f.did !== 'icons' && f.place === 'carplay') { walkedAt = -Infinity; turns = 0; }      // a touch takes the frame away
         if (f.did && f.did !== 'icons' && !f.zoom && f.place === 'carplay') { usedAt = Math.max(usedAt, f.at); barAt = f.at; hiddenAt = f.at + HIDE_MS; sure = false; }     // it touched the map
@@ -169,7 +164,7 @@ function createTouch(o) {
     }
     /** a tap with two fingers: the map back to the car's place (setting tap2) */
     function tapped(now) {
-        if (get('tap2') === 'home' && now - walkedAt <= LIST_MS) {
+        if (get('tap2') === 'home' && now - walkedAt <= FRAME_MS) {
             log('tap: two fingers'); log('press: knob of CarPlay');
             walkedAt = -Infinity; turns = 0; drop();
             o.knob();
@@ -187,13 +182,6 @@ function createTouch(o) {
         log('tap: two fingers'); log('press: centre of BMW');
         bmwAt = -Infinity;
         hand.play(tap, BMW_HERE);
-    }
-    /** the same in a list of BMW's: the knob is pressed, so the row in the frame is chosen. Once for each scrolling: the next screen is another one */
-    function tappedList(f) {
-        if (get('tap2') !== 'home' || !listed || listed.screen !== f.screen || f.at - listed.at > LIST_MS) { log('tap: two fingers, nothing to do'); return; }
-        log('tap: two fingers'); log('press: knob of BMW');
-        listed = null;
-        o.knob();
     }
     /** this stroke does nothing more, until every finger is up */
     const kill = (why) => { if (s && !s.dead) { if (s.sign) o.signs.cancel(); hand.lift(true); s.dead = true; s.why = ', stopped: ' + why; } };
@@ -247,29 +235,25 @@ function createTouch(o) {
         if (s.rec) s.rec(s.pts, false); else o.signs.line(s.pts);
     }
 
-    /** BMW's screens. Two fingers apart or together zoom (two fingers on the screen), else they scroll; one does with bmwLists 'one' */
+    /** BMW's screens: only the map. Two fingers apart or together zoom it (two fingers on the screen), else it moves */
     function bmw(p, x1, y1, x2, y2, two) {
-        if (two) s.pair = true;
-        if (bmwMap() && zoomBmw(p, x1, y1, x2, y2, two)) return;
-        if (p === 'map') { if (bmwMap()) drag(x1, y1, DIRS.map(), 'map moved'); return; }
-        const dirs = DIRS.bmw();
-        // (one of the two gone: the rest of the stroke does nothing, and end() lets it glide)
-        if (dirs[1] && (two || get('bmwLists') === 'one')) drag(x1, y1, dirs, 'scroll');
+        if (p !== 'map' || !bmwMap() || zoomBmw(x1, y1, x2, y2, two)) return;
+        drag(x1, y1, DIRS.map(), 'map moved');
     }
-    /** true = they zoom, and nothing is dragged until both are up. On BMW's map also when a drag has begun (the second finger came late) */
-    function zoomBmw(p, x1, y1, x2, y2, two) {
+    /** true = they zoom, and nothing is dragged until both are up. Also when a drag has begun (the second finger came late) */
+    function zoomBmw(x1, y1, x2, y2, two) {
         const d = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, q = s.two;
         if (s.zoom) { if (!two) { if (!s.zoom.over) { s.zoom.over = true; hand.lift(); } } else if (!s.zoom.over) { s.zoom.last = Math.round(d); hand.pinch(d); } return true; }
         if (!two) return false;
         if (!q) { s.two = { d, mx, my, a: Math.atan2(y2 - y1, x2 - x1) }; return false; }
-        if ((hand.busy() && p !== 'map') || Math.abs(d - q.d) < PAIR || Math.abs(d - q.d) < PAIR_MORE * Math.hypot(mx - q.mx, my - q.my)) return false;
+        if (Math.abs(d - q.d) < PAIR || Math.abs(d - q.d) < PAIR_MORE * Math.hypot(mx - q.mx, my - q.my)) return false;
         s.zoom = { from: Math.round(q.d), last: Math.round(d) }; s.did = 'zoom';
         hand.pinch(q.d, q.a); hand.pinch(d);
         return true;
     }
 
     /** CarPlay: two fingers are first watched for a moment: apart or together = zoom. What one finger, and two together one way, do is
-     *  the setting cpPages: a list and a map cannot be told apart, so one way scrolls and the other moves the map */
+     *  the setting cpPages: a page and a map cannot be told apart, so one way turns the pages and the other moves the map */
     function inCarplay(x, y, two, first) {
         const m = get('cpPages'), map = m === (two ? 'one' : 'two') || (two && (m === 'off' || (m === 'two' && maps() && s.t - mapAt <= MAP_MS)));
         if (map ? !maps() : m === 'off' || !scrolls()) return;

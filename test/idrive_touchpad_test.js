@@ -26,8 +26,8 @@ let passed = 0;
 const tests = [], test = (name, fn) => tests.push([name, fn]);
 const flush = () => new Promise((res) => setImmediate(res));
 const defaults = () => { const c = {}; spec.settings.forEach((s) => { c[s.key] = s.default; }); return c; };
-// most tests scroll with one finger
-const ONE = { bmwLists: 'one', cpPages: 'one' };
+// most tests turn the pages with one finger
+const ONE = { cpPages: 'one' };
 
 /** a PDU back to its fingers */
 function fingers(b) {
@@ -79,29 +79,28 @@ function rig(cfg, screen) {
 const RIGHT = [[100, 230], [350, 230]], UP = [[230, 100], [230, 350]];
 const at = (p) => [p.x, p.y];
 
-test('one finger, each direction as chosen: BMW\'s lists and CarPlay as on a phone, or the other way round; BMW\'s menu sideways: nothing', async () => {
-    const r = await rig().start();
-    await r.stroke(...RIGHT); let w = r.went(); assert.strictEqual(w, null, 'BMW, sideways');
-    await r.stroke(...UP); w = r.went(); assert.ok(w[1] < -200 && Math.abs(w[0]) < 20, 'a list as on a phone: ' + w);
-    r.cfg.lists = 'reverse';
-    await r.stroke(...UP); assert.ok(r.went()[1] > 200);
+test('each direction as chosen: CarPlay\'s pages as on a phone, or the other way round, up and down nothing; BMW\'s map both ways; BMW\'s other screens nothing at all', async () => {
+    const r = await rig().start(), two = [[150, 100], [150, 350], [300, 100], [300, 350]], apart = [[200, 230], [100, 230], [260, 230], [360, 230]];
+    for (const s of [20022, 20032, 550]) { r.screen = s; for (const q of [RIGHT, UP, two, apart]) { await r.stroke(...q); assert.strictEqual(r.sent.length, 0, s + ' ' + q); } }
+    r.sample([150, 230], [300, 230]); await r.advance(120); r.sample(null); await r.advance(500); assert.strictEqual(r.knobs, 0, 'a tap in a list presses nothing');
     r.screen = CARPLAY;
     await r.stroke(...RIGHT); assert.ok(r.went()[0] > 200, 'CarPlay pages as on a phone');
     r.cfg.pages = 'reverse'; await r.stroke(...RIGHT); assert.ok(r.went()[0] < -200);
-    r.cfg.lists = 'phone'; await r.stroke(...UP); assert.ok(r.went()[1] < -200);
+    for (const n of ['one', 'any']) { r.cfg.cpPages = n; await r.stroke(...UP); assert.strictEqual(r.went(), null, 'up and down, ' + n); }
+    r.cfg.cpPages = 'one'; await r.stroke([100, 200], [350, 260]); const w = r.went(); assert.ok(w[0] < -200 && w[1] === 0, 'a slanting page goes straight: ' + w);
     r.screen = BMW_MAP;
     await r.stroke(...RIGHT); assert.ok(r.went()[0] < -200); await r.stroke(...UP); assert.ok(r.went()[1] > 200, 'the map goes with the finger both ways');
     r.cfg.pan = 'reverse'; await r.stroke(...UP); assert.ok(r.went()[1] < -200);
 });
 
 test('the switches of BMW, CarPlay and BMW\'s map; a tap, a rest and an unknown screen touch nothing', async () => {
-    const r = await rig({ bmwLists: 'off', cpPages: 'off', bmwMap: false }).start();
+    const r = await rig({ cpPages: 'off', bmwMap: false }).start();
     for (const s of [20022, CARPLAY, BMW_MAP]) { r.screen = s; await r.stroke(...RIGHT); assert.strictEqual(r.went(), null, String(s)); }
     r.screen = BMW_MAP; await r.stroke([200, 230], [100, 230], [260, 230], [360, 230]); assert.strictEqual(r.sent.length, 0, 'no zoom either');
     Object.assign(r.cfg, defaults(), ONE);
     await r.stroke([200, 200], [210, 205]); assert.strictEqual(r.went(), null);
     r.screen = 0; await r.stroke(...RIGHT); assert.strictEqual(r.went(), null);
-    r.screen = 20022; await r.stroke(...UP); assert.ok(r.went());
+    r.screen = CARPLAY; await r.stroke(...RIGHT); assert.ok(r.went());
 });
 
 test('the speed and the glide', async () => {
@@ -110,7 +109,7 @@ test('the speed and the glide', async () => {
     assert.ok(a > 190 && a < 215, String(a)); assert.ok(b > 1.8 * a, a + ' ' + b); assert.ok(c > a + 20, a + ' ' + c);
 });
 
-test('BMW\'s map: two fingers apart or together are two on the screen, also when the second came late; elsewhere a late one is no zoom', async () => {
+test('BMW\'s map: two fingers apart or together are two on the screen, also when the second came late; elsewhere on BMW\'s screens nothing', async () => {
     const r = await rig({}, BMW_MAP).start();
     await r.stroke([200, 230], [100, 230], [260, 230], [360, 230]);
     assert.ok(r.sent.some((f) => f.length === 2)); const last = r.sent.filter((f) => f.length === 2 && f.every((q) => q.ev === 2)).pop();
@@ -129,16 +128,11 @@ test('CarPlay, two fingers together: the map moves (or it scrolls), and nothing 
     r.cfg.cpPages = 'two'; await two(); assert.ok(r.went()[0] > 150, 'two turn the pages'); await r.stroke(...RIGHT); assert.ok(r.went()[0] < -200, 'one moves the map');
 });
 
-test('as the app comes: every map moves with one finger, lists and pages scroll with two; BMW\'s lists: two fingers up and down; one finger, or a way that is off, touches nothing', async () => {
-    const r = await rig(defaults()).start(), two = (a, b) => r.stroke(a, b, a.map((v, k) => v + (k ? 0 : 70)), b.map((v, k) => v + (k ? 0 : 70)));
-    await r.stroke(...UP); assert.strictEqual(r.went(), null, 'one finger'); await r.stroke(...RIGHT); assert.strictEqual(r.went(), null);
-    await two(...UP); let w = r.went(); assert.ok(w[1] < -200 && w[0] === 0, 'as on a phone: ' + w);
-    await two([100, 200], [350, 260]); assert.strictEqual(r.went(), null, 'sideways is off, also when it slants'); await two(...UP); assert.ok(r.went(), 'the next stroke works');
-    // the second finger leaves first: no jump, and it comes up
-    await r.stroke([230, 100], [230, 300], [300, 100], [300, 300], true); await r.stroke([300, 300], [300, 310]); w = r.went(); assert.ok(w[1] < -200 && w[0] === 0, 'no jump: ' + w);
-    r.cfg.bmwLists = 'off'; await two(...UP); assert.strictEqual(r.went(), null);
+test('as the app comes: every map moves with one finger, CarPlay\'s pages turn with two; the second finger may leave first', async () => {
+    const r = await rig(defaults(), CARPLAY).start(), two = (a, b) => r.stroke(a, b, a.map((v, k) => v + (k ? 0 : 70)), b.map((v, k) => v + (k ? 0 : 70)));
+    await two(...RIGHT); assert.ok(r.went()[0] > 200, 'a page, two'); await two(...UP); assert.strictEqual(r.went(), null, 'a list, two: nothing');
+    await two([100, 200], [350, 260]); assert.ok(r.went(), 'the next stroke works');
     for (const s of [CARPLAY, BMW_MAP]) { r.screen = s; await r.stroke(...RIGHT); assert.ok(r.went()[0] < -200, 'a map, one finger'); await r.stroke(...UP); assert.ok(r.went()[1] > 200); }
-    r.screen = CARPLAY; await two(...UP); assert.ok(r.went()[1] < -200, 'CarPlay lists, two');
 });
 
 test('CarPlay, two fingers apart or together: presses of the chosen map\'s + and -; its mode is opened before and closed after', async () => {
@@ -210,21 +204,6 @@ test('Waze, whose top bar hides itself: only a tap closes the mode, at any time,
         await tap2(); await go(16000); assert.ok(!mode, 'a tap too many');
     }
 });
-test('a list of BMW\'s, a tap with two fingers: the knob is pressed once, only just after the pad scrolled that very screen', async () => {
-    const r = await rig({ bmwLists: 'two' }).start();
-    const tap2 = async (ms) => { const was = r.knobs; for (let i = 0; i < (ms || 120); i += 20) { r.sample([150 + i / 20 % 3, 230], [300, 230]); await r.advance(20); } r.sample(null); await r.advance(500); return r.knobs - was; };
-    const scroll = async () => { await r.stroke([150, 100], [150, 250], [300, 100], [300, 250]); assert.ok(r.went(), 'scrolled'); await r.advance(500); r.sent.length = 0; };
-    assert.strictEqual(await tap2(), 0, 'nothing was scrolled');
-    await scroll(); assert.strictEqual(await tap2(), 1); assert.strictEqual(r.sent.length, 0, 'nothing on the screen'); assert.strictEqual(await tap2(), 0, 'once');
-    await scroll(); assert.strictEqual(await tap2(900), 0, 'two that rest'); assert.strictEqual(await tap2(), 1);
-    await scroll(); r.sample([150, 230]); await r.advance(100); r.sample(null); await r.advance(500); assert.strictEqual(r.knobs, 2, 'one finger is no tap');
-    r.screen = 20003; r.t.onScreen(); assert.strictEqual(await tap2(), 0, 'another screen'); r.screen = 20022; r.t.onScreen();
-    await scroll(); await r.advance(50000); assert.strictEqual(await tap2(), 1, 'a minute to choose'); assert.strictEqual(await tap2(), 0, 'a second tap does nothing to the song');
-    await scroll(); await r.advance(61000); assert.strictEqual(await tap2(), 0, 'long ago');
-    for (const v of ['map', 'off']) { r.cfg.tap2 = v; await scroll(); assert.strictEqual(await tap2(), 0, v); }
-    r.cfg.tap2 = 'home'; r.cfg.bmwMap = false; await scroll(); assert.strictEqual(await tap2(), 1, 'the BMW map switched off changes nothing here');
-    r.screen = CARPLAY; r.cfg.tap2 = 'map'; await r.stroke(...RIGHT); r.sent.length = 0; assert.strictEqual(await tap2(), 0); assert.ok(r.sent.length || r.cfg.cpPages, 'CarPlay as before');
-});
 test('CarPlay\'s icons: two fingers slowly sideways turn the knob step by step, quickly they turn the page; then a tap with two fingers presses the knob, once', async () => {
     const r = await rig(defaults(), CARPLAY).start();
     // ms: how long the way takes
@@ -236,7 +215,7 @@ test('CarPlay\'s icons: two fingers slowly sideways turn the knob step by step, 
     await go(-120, 0, 1000); assert.deepStrictEqual(turns(), [-1, -1]);
     assert.deepStrictEqual(await tap2(), [1, 0]); assert.strictEqual(r.logs.filter((l) => l === 'press: knob of CarPlay').length, 1); assert.deepStrictEqual(await tap2(), [0, 0], 'once');
     await go(250, 0, 300); assert.deepStrictEqual(turns(), []); assert.ok(r.went()[0] > 200, 'a page'); assert.deepStrictEqual(await tap2(), [0, 0]);
-    await go(0, 240, 1600); assert.deepStrictEqual(turns(), []); assert.ok(r.went()[1] < -200, 'a list goes slowly too');
+    await go(0, 240, 1600); assert.deepStrictEqual(turns(), []); assert.strictEqual(r.went(), null, 'up and down: nothing');
     await go(200, 0, 1200); turns(); await go(250, 0, 300); r.went(); assert.deepStrictEqual(await tap2(), [0, 0], 'the page turned: the frame is gone');
     // the finger goes at once a long way after a slow start: no more than three steps wait
     for (let i = 0; i <= 10; i++) { r.sample([60 + 6 * i, 230], [130 + 6 * i, 230]); await r.advance(20); } r.sample([380, 230], [450, 230]); r.sample(null); await r.advance(2000); assert.ok(turns().length <= 4);
@@ -427,16 +406,14 @@ test('an X is an X from whichever end and in whichever order its lines are drawn
 });
 
 test('Scrolling and Maps switched off one by one (Auto Drive Mode X): only that rests, the settings below stay', async () => {
-    const two = [[150, 100], [150, 350], [300, 100], [300, 350]], apart = [[200, 230], [100, 230], [260, 230], [360, 230]], side = { bmwLists: 'two', cpPages: 'two' };
+    const apart = [[200, 230], [100, 230], [260, 230], [360, 230]], side = { cpPages: 'two' }, page = [[60, 230], [310, 230], [130, 230], [380, 230]];
     let r = await rig(Object.assign({ padScroll: false }, side)).start();
-    await r.stroke(...two); assert.strictEqual(r.went(), null, 'no BMW list');
-    r.screen = CARPLAY; await r.stroke(...two); assert.strictEqual(r.went(), null, 'no CarPlay list'); await r.stroke(...UP); assert.ok(r.went()[1], 'one finger still moves the map');
+    r.screen = CARPLAY; await r.stroke(...page); assert.strictEqual(r.went(), null, 'no CarPlay page'); await r.stroke(...UP); assert.ok(r.went()[1], 'one finger still moves the map');
     await r.stroke(...apart); await r.advance(9000); assert.ok(r.logs.some((l) => /^press: \+/.test(l)), 'and two zoom it'); r.sent.length = 0;
     r.screen = BMW_MAP; await r.stroke(...UP); assert.ok(r.went()); assert.deepStrictEqual(r.turns, []);
     r = await rig(Object.assign({ padMaps: false }, side)).start();
-    await r.stroke(...two); assert.ok(r.went(), 'BMW lists');
-    r.screen = CARPLAY; await r.stroke(...two); assert.ok(r.went(), 'CarPlay lists'); await r.stroke(...UP); assert.strictEqual(r.went(), null, 'the map stays');
-    r.t.map(true); await r.stroke(...two); assert.ok(r.went(), 'two fingers scroll, also after a sign opened a map');
+    r.screen = CARPLAY; await r.stroke(...page); assert.ok(r.went(), 'CarPlay pages'); await r.stroke(...UP); assert.strictEqual(r.went(), null, 'the map stays');
+    r.t.map(true); await r.stroke(...page); assert.ok(r.went(), 'two fingers turn the page, also after a sign opened a map');
     await r.stroke(...apart); await r.advance(9000); assert.ok(!r.logs.some((l) => /^press/.test(l)), 'no zoom');
     r.screen = BMW_MAP; r.sent.length = 0; await r.stroke(...UP); await r.stroke(...apart); assert.strictEqual(r.sent.length, 0); assert.strictEqual(r.cfg.bmwMap, true);
 });
@@ -571,7 +548,7 @@ test('the pages: every setting is there once, both languages, inside the picture
         pg.helpers.open('about', 'x'); keys = keys.concat(draw());
         assert.deepStrictEqual(Array.from(new Set(keys.filter((k) => !/^(sec:|sign:|reset$)/.test(k)).map((k) => k.replace(/-?1$/, '')))).sort(), spec.settings.map((s) => s.key).sort());
         pg.go('scroll'); press('speed1'); assert.strictEqual(cfg.speed, 110); press('speed-1'); assert.strictEqual(cfg.speed, 100);
-        press('lists'); assert.ok(sheet); sheet.move(1); sheet.press(); sheet.onClose(); assert.strictEqual(cfg.lists, 'reverse');
+        press('pages'); assert.ok(sheet); sheet.move(1); sheet.press(); sheet.onClose(); assert.strictEqual(cfg.pages, 'reverse');
         // a sign: added from three drawings, changed, deleted; the page left while recording
         const three = (l) => l.forEach((i) => { rec.fn(DRAWN[i].slice(0, 5), false); draw(); rec.fn(DRAWN[i], true); draw(); });
         pg.go('signs'); press('sign:add'); assert.ok(rec.fn); rec.on = false; draw(); rec.on = true; rec.fn([[1, 1]], true); rec.fn([], true); draw(); three([0]);
