@@ -74,6 +74,8 @@ jobs:
       - name: iDrive Buttons test
         run: node test/idrive_buttons_test.js
 
+      - name: iDrive Touchpad test
+        run: node test/idrive_touchpad_test.js
 
       - name: iDrive Monitor tests
         run: node third_party/justanotherpu-mgu-apps/kit/tools/test_sysmon.js

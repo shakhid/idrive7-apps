@@ -211,6 +211,18 @@ README короткий (просьба владельца): одна фраза
 * Auto Drive Mode: скорости с шагом 1 км/ч, вниз можно 0 (только на остановке). Режим вне пары (например XtraBoost) не трогает до возврата в один из двух или до следующей поездки. X и Auto Drive Mode вместе могут переключать режим туда и обратно каждые пару секунд.
 * Cockpit Plus: раздаточная коробка не опрашивается; пока «Поездки» выключены, ничего не пишется. Группы подсветки: Sport (Sport, Sport+, XtraBoost), Hybrid (Hybrid, Hybrid Eco Pro, Hybrid Comfort), Electric (Electric, Electric Individual), Adaptive (Adaptive, Sport Individual); у каждого режима своя кнопка «Цвет».
 
+## iDrive Touchpad (idrive_touchpad)
+
+Сенсор на шайбе iDrive листает меню BMW и CarPlay, двигает и масштабирует карты. Отдельная программа по решению владельца (2026-12-31); перенос в Auto Drive Mode X и iDrive Buttons только по его слову. Всё найдено и проверено в машине программой NAV Probe 0.5.6–0.6.3 (выше).
+
+* Исходники — `apps/idrive_touchpad/`: `touch.js` (что делает палец), `hand.js` (касания экрана; из `apps/nav_probe/hand.js`, добавлены скорость `gain` и накат `coast`), `main.js` (связь с машиной, меню BMW), страницы `pages.js`, `pageparts.js`, `pagescroll.js`, `pagemaps.js`, `pagesettings.js`, `pagelog.js`. `screen.js` и `draw.js` — копии из Auto Drive Mode X, тест следит.
+* Режим касаний (`FrontCCU.ccsControlTouchCCU`) включён, пока программе можно работать: `enabled` и передача P со скоростью меньше 1 км/ч, или `when: always`. Если BMW его выключает, программа просит снова не больше 5 раз; продержался 10 с — счёт заново. Файл `data/idrive_touchpad-pad.on` лежит, пока режим включён: запуск после сбоя его выключает.
+* Экран впереди по `HMIContext.currentGraphicalContext`: 21238 — CarPlay, 20027 — карта BMW, остальное — меню BMW, 0 — ничего не делать.
+* CarPlay: один палец листает; два сначала сравниваются (40 единиц): расстояние меняется — масштаб нажатиями + / − выбранной карты (`MAPS` в `hand.js`), едут вместе — сдвиг карты. Какая карта открыта, узнать нельзя.
+* Поворот, нажатие или наклон шайбы (`statusRotaryEncoderState`) обрывает касание до отрыва пальца. В NAV Probe этого не было, в машине ещё не проверено.
+* Не проверено в машине: рукописный ввод BMW при включённой программе (он сам включает тот же режим касаний, а палец ещё и ведёт по экрану).
+* Сборка: `python3 ru/build_auto.py third_party/cauliflowermossgrape-idrive7-apps idrive_touchpad --app-root . --no-sdk`. Релиз: тег `idrive_touchpad@<версия>`. Тест: `node test/idrive_touchpad_test.js`. Русские слова — `ru/app_words.py` (`IDRIVE_TOUCHPAD`), остальное `tr(en, ru)`.
+
 ## Cockpit Plus
 
 * Исходники — `third_party/snorkmitzumi-idrive-apps/apps/cockpit_plus/`, перевод — в `ru/cockpit_translations.py` (общий с Cockpit).

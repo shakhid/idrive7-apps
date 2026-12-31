@@ -9,7 +9,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 ## Install
 
 1. In MGU Store: **Settings → Add source**, enter `shakhid/idrive7-apps`, channel **Releases**.
-2. Open the **Store** tab (or **Settings → Check now**), pick **Auto Drive Mode** or **Auto Drive Mode X**, **iDrive Buttons**, **HUD Signals** or **Cockpit Plus**, **Install**.
+2. Open the **Store** tab (or **Settings → Check now**), pick **Auto Drive Mode** or **Auto Drive Mode X**, **iDrive Buttons**, **iDrive Touchpad**, **HUD Signals** or **Cockpit Plus**, **Install**.
 
 <img src="docs/screenshots/which_app_en.png" alt="Which app to install: Auto Drive Mode, Auto Drive Mode X or iDrive Buttons" width="640">
 
@@ -52,6 +52,25 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 * **Settings**: the language (as in the car, Russian or English) and a log that can be sent to a phone as QR codes.
 
 After installation NAV and MAP open CarPlay, and holding them opens the BMW map; the rest is up to you. iDrive Buttons Service installs with the app and starts working the next time the car starts. Tested on one BMW G30; on other iDrive versions some screens may not open.
+
+## iDrive Touchpad (app 0.1.0)
+
+<img src="docs/screenshots/idrive_touchpad_screen_en.png" alt="iDrive Touchpad: the first screen, one finger scrolls" width="640">
+
+<img src="docs/screenshots/idrive_touchpad_maps_en.png" alt="iDrive Touchpad: the Maps tab, two fingers zoom and move the map" width="640">
+
+**The touchpad on top of the iDrive knob scrolls menus and zooms maps.** BMW itself uses it only for drawing letters.
+
+* **One finger** scrolls BMW menus and lists, CarPlay lists and home pages.
+* **Two fingers apart or together** zoom the map: BMW's own, Waze, Google Maps and Apple Maps.
+* **Two fingers side by side** move the map in CarPlay; on BMW's own map one finger is enough.
+* **Every direction can be turned round**, the speed is set from 50 to 200 %, and lists roll on after the finger.
+* **Map in CarPlay**: choose the maps app you use. The app cannot see which one is open, so zoom in CarPlay only while that map is on the screen: the app presses its + and − buttons for you, and in Waze and Google Maps opens and closes the mode that has them.
+* **Only when parked (P)** at first; "Always" is in the settings.
+* **While the knob is being turned or pushed** the finger on it does not scroll.
+* **Settings**: the language (as in the car, Russian or English) and a log that can be sent to a phone as QR codes.
+
+Needs a knob with a touchpad. Tested on one BMW G30; the places of the map buttons fit its 1920 × 720 screen.
 
 ## HUD Signals (app 0.4.5 + service 0.5.6)
 
@@ -103,6 +122,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | **Auto Drive Mode**: switches the drive mode by speed | 0.5.6 | my own app |
 | **Auto Drive Mode X**: Auto Drive Mode and iDrive Buttons in one app | 0.5.9, service 0.2.5 | my own app |
 | **iDrive Buttons**: reassigns the controller buttons and the joystick: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track | 0.3.0, service 0.2.5 | my own app |
+| **iDrive Touchpad**: the touchpad on the iDrive knob scrolls BMW menus and CarPlay, zooms and moves the maps | 0.1.0 | my own app |
 | **HUD Signals**: turn signal arrows, time, temperature, range, consumption, fuel level and a tachometer on the projection | 0.4.5, service 0.5.6 | my own app, based on [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3; the tachometer from Redline, [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT) |
 | **Cluster+**: Stock+ style cluster and HUD | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes**: cluster themes (GT3, M, Track, Rally and more) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
@@ -135,7 +155,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 ## Установка
 
 1. В MGU Store: **Settings → Add source**, ввести `shakhid/idrive7-apps`, канал **Releases**.
-2. Вкладка **Store** (или **Settings → Check now**), выбрать **Auto Drive Mode** или **Auto Drive Mode X**, **iDrive Buttons**, **HUD Signals** или **Cockpit Plus**, **Install**.
+2. Вкладка **Store** (или **Settings → Check now**), выбрать **Auto Drive Mode** или **Auto Drive Mode X**, **iDrive Buttons**, **iDrive Touchpad**, **HUD Signals** или **Cockpit Plus**, **Install**.
 
 <img src="docs/screenshots/which_app_ru.png" alt="Какую программу ставить: Auto Drive Mode, Auto Drive Mode X или iDrive Buttons" width="640">
 
@@ -178,6 +198,25 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 * **Настройки**: язык (как в машине, русский или английский) и лог, который можно передать на телефон QR-кодами.
 
 После установки NAV и MAP открывают CarPlay, а их удержание карту BMW, остальное настраиваете сами. iDrive Buttons Service ставится вместе с программой и начинает работать со следующего запуска машины. Проверено на одной BMW G30; в других версиях iDrive некоторые экраны могут не открыться.
+
+## iDrive Touchpad (приложение 0.1.0)
+
+<img src="docs/screenshots/idrive_touchpad_screen_ru.png" alt="iDrive Touchpad: первый экран, один палец листает" width="640">
+
+<img src="docs/screenshots/idrive_touchpad_maps_ru.png" alt="iDrive Touchpad: вкладка «Карты», два пальца меняют масштаб и двигают карту" width="640">
+
+**Сенсор на шайбе iDrive листает меню и меняет масштаб карт.** Сама BMW использует его только для рисования букв.
+
+* **Один палец** листает меню и списки BMW, списки и главные страницы CarPlay.
+* **Развести или свести два пальца**: масштаб карты BMW, Waze, Google Maps и Apple Maps.
+* **Вести два пальца вместе**: сдвиг карты в CarPlay; на карте BMW хватает и одного пальца.
+* **Каждое направление можно сделать наоборот**, скорость от 50 до 200 %, списки катятся дальше после пальца.
+* **Карта в CarPlay**: выберите ту, которой пользуетесь. Программа не видит, какая карта открыта, поэтому меняйте масштаб в CarPlay, только когда на экране эта карта: программа сама нажимает её кнопки + и −, а в Waze и Google Maps открывает и закрывает режим с ними.
+* **Сначала работает только на стоянке (P)**; «Всегда» есть в настройках.
+* **Пока шайбу крутят или нажимают**, палец на ней не листает.
+* **Настройки**: язык (как в машине, русский или английский) и журнал, который можно передать на телефон QR-кодами.
+
+Нужна шайба с сенсором. Проверено на одной BMW G30; места кнопок карт рассчитаны на её экран 1920 × 720.
 
 ## HUD Signals (приложение 0.4.5 + сервис 0.5.6)
 
@@ -229,6 +268,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 | **Auto Drive Mode** — режим движения переключается по скорости | 0.5.6 | моё приложение |
 | **Auto Drive Mode X** — Auto Drive Mode и iDrive Buttons в одной программе | 0.5.9, сервис 0.2.5 | моё приложение |
 | **iDrive Buttons** — переназначает кнопки контроллера и джойстик: открывают CarPlay, карты CarPlay, Apps или экран BMW либо переключают трек | 0.3.0, сервис 0.2.5 | моё приложение |
+| **iDrive Touchpad** — сенсор на шайбе iDrive листает меню BMW и CarPlay, меняет масштаб и двигает карты | 0.1.0 | моё приложение |
 | **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход, уровень топлива и тахометр на проекции | 0.4.5, сервис 0.5.6 | моё приложение, на основе [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3; тахометр из Redline, [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT) |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
 | **Cluster Themes** — темы приборной панели (GT3, M, Трек, Ралли и другие) | 0.19.11 | [bimmer-lab/apps](https://github.com/bimmer-lab/apps) 0.19.11 |
