@@ -11,7 +11,7 @@ const CX = W / 2, CY = 145, R = 108, PAD = 235;      // the pad's middle and hal
 function createOverlay(o) {
     let gpu = null, cv = null, pts = [], text = '', good = true, due = null, keep = null, over = null, failed = false;
     const safe = (fn) => { try { fn(); } catch (e) { if (!failed) { failed = true; o.log('overlay: ' + (e && e.message || e)); } } };
-    const at = (p) => [CX + (p[0] - PAD) / PAD * (R - 12), CY - (p[1] - PAD) / PAD * (R - 12)];
+    const at = (p) => [CX + (p[0] - PAD) / PAD * (R - 12), CY - (p[1] - PAD) / PAD * (R - 12), p[2]];
     function draw() {
         cv.reset().clear([0, 0, 0, 0]);
         cv.roundRect(0, 0, W, H, 26, [8, 10, 14, 236]);
@@ -19,7 +19,7 @@ function createOverlay(o) {
         cv.circle(CX, CY, R, '#14171d');
         cv.arc(CX, CY, R, R + 4, 0, 360, '#ff7350');
         const l = pts.map(at);
-        l.forEach((p, i) => { if (i) cv.line(l[i - 1][0], l[i - 1][1], p[0], p[1], 7, '#81c4ff'); cv.circle(p[0], p[1], 3.5, '#81c4ff'); });
+        l.forEach((p, i) => { if (i && !p[2]) cv.line(l[i - 1][0], l[i - 1][1], p[0], p[1], 7, '#81c4ff'); cv.circle(p[0], p[1], 3.5, '#81c4ff'); });
         cv.text(text, CX, 306, text.length > 24 ? 22 : 27, good ? '#f4f7fb' : '#ffb020', { font: 'bold', align: 'center', literal: true });
     }
     const frame = () => safe(() => { if (due) { o.clearTimeout(due); due = null; } if (!gpu) return; draw(); gpu.frame(cv); });

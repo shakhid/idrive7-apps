@@ -13,10 +13,10 @@ const { tr } = require('./view');
 const C = D.C, SHOWN = 3, ARM_MS = 5000, PAINT_MS = 50, PAD = 235;
 const values = () => ACTS.map((a) => [a[0], tr(a[1], a[2])]);
 
-/* a line of [x, y] around 0,0, y growing upwards */
+/* lines of [x, y] around 0,0, y growing upwards; [x, y, 1] begins a new one */
 function trace(cv, pts, cx, cy, k, w) {
-    const l = pts.map((p) => [cx + p[0] * k, cy - p[1] * k]);
-    l.forEach((p, i) => { if (i) cv.line(l[i - 1][0], l[i - 1][1], p[0], p[1], w, C.light); cv.circle(p[0], p[1], w / 2, C.light); });
+    const l = pts.map((p) => [cx + p[0] * k, cy - p[1] * k, p[2]]);
+    l.forEach((p, i) => { if (i && !p[2]) cv.line(l[i - 1][0], l[i - 1][1], p[0], p[1], w, C.light); cv.circle(p[0], p[1], w / 2, C.light); });
     return l[l.length - 1];
 }
 function tile(cv, x, y, s, shape) {
@@ -24,7 +24,7 @@ function tile(cv, x, y, s, shape) {
     cv.strokeRoundRect(x, y, s, s, 8, 1.2, C.edge);
     if (shape) trace(cv, shape, x + s / 2, y + s / 2, s * 0.66, Math.max(3, s * 0.06));
 }
-const EXAMPLE = [[-0.5, 0.36], [-0.25, -0.36], [0, 0.18], [0.25, -0.36], [0.5, 0.36]];
+const EXAMPLE = [[-0.4, -0.42], [0, 0.46], [0.4, -0.42], [-0.24, -0.08, 1], [0.24, -0.08]];
 
 /* o: { signs, touch, note(line for the log), d (the kit's display), log, later() } */
 function createSignsPage(o) {
@@ -88,7 +88,7 @@ function createSignsPage(o) {
     }
     function mine(cv, p) {
         const x = P.RIGHT.x, w = P.RIGHT.w, all = signs.list();
-        left(cv, tr('How to draw', 'Как рисовать'), tr('Hold the finger still, then draw', 'Подержите палец на месте и рисуйте'), tr('without the hold it scrolls as before', 'без задержки палец листает, как раньше'), EXAMPLE, 132);
+        left(cv, tr('How to draw', 'Как рисовать'), tr('Hold the finger still, then draw', 'Подержите палец на месте и рисуйте'), tr('one line or several, as when writing', 'одной линией или несколькими, как буквы'), EXAMPLE, 132);
         D.panel(cv, x, P.Y, w, P.H, tr('My signs', 'Мои знаки'));
         if (!all.length) {
             D.text(cv, tr('No signs yet', 'Пока ни одного знака'), x + w / 2, 196, 27, C.text, { a: 'center', bold: true });
@@ -122,9 +122,9 @@ function createSignsPage(o) {
     }
     function fresh(cv, p) {
         const x = P.RIGHT.x, w = P.RIGHT.w, n = rec.draws.length, ready = n >= DRAWS, off = !touch.on(), no = rec.no;
-        const live = rec.live.map((q) => [(q[0] - PAD) / PAD, (q[1] - PAD) / PAD]);
+        const live = rec.live.map((q) => [(q[0] - PAD) / PAD, (q[1] - PAD) / PAD, q[2]]);
         if (off) left(cv, tr('New sign', 'Новый знак'), tr('The touchpad is off now', 'Сенсор сейчас выключен'), p.get('enabled') === false ? tr('turn it on in Settings', 'включите его в настройках') : tr('it works while the car stands', 'он работает, пока машина стоит'), [], 1);
-        else left(cv, tr('New sign', 'Новый знак'), ready ? tr('Three drawings are there', 'Три рисунка готовы') : tr('Draw your sign on the knob', 'Нарисуйте свой знак на шайбе'), ready ? tr('choose what it opens and save', 'выберите, что он открывает, и сохраните') : tr('in one line, without lifting the finger', 'одним движением, не отрывая палец'), live, 112);
+        else left(cv, tr('New sign', 'Новый знак'), ready ? tr('Three drawings are there', 'Три рисунка готовы') : tr('Draw your sign on the knob', 'Нарисуйте свой знак на шайбе'), ready ? tr('choose what it opens and save', 'выберите, что он открывает, и сохраните') : tr('the finger may be lifted; done after a second', 'палец можно отрывать; готово через секунду'), live, 112);
         D.panel(cv, x, P.Y, w, P.H, tr('Draw the same sign three times', 'Нарисуйте один и тот же знак три раза'));
         for (let i = 0; i < DRAWS; i++) {
             const tx = x + 18 + i * 196;

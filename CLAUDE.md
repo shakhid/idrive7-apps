@@ -23,7 +23,7 @@
 ## Версии
 
 * **Переводы оригиналов:** номер версии всегда как у оригинала. Мы только переводим, версию не меняем. Если что-то переиздаём без изменения версии оригинала (например, поменяли название в Store), версия остаётся той же.
-* **Собственные приложения** (HUD Signals (`vr_hud_turn`) и его сервис, Auto Drive Mode, Auto Drive Mode X, iDrive Buttons, iDrive Touchpad, Best IPTV): версия растёт. Следующая версия Auto Drive Mode (`auto_drive_mode_basic`) 0.5.7, Auto Drive Mode X (`auto_drive_mode`, id прежний, чтобы обновлялась) 0.6.0; правку `logic.js` и других общих файлов выпускать сразу в обеих, а общих файлов экрана (`screen.js`, `pages.js`, `page*.js`, `draw.js`) ещё и в iDrive Buttons. Следующая iDrive Buttons 0.3.1, iDrive Buttons Service (`nav-buttongate`) 0.2.6, iDrive Touchpad (`idrive_touchpad`) 0.1.7. После 9 повышается средний номер, а не последний: после 0.3.9 идёт 0.4.0 (правило владельца).
+* **Собственные приложения** (HUD Signals (`vr_hud_turn`) и его сервис, Auto Drive Mode, Auto Drive Mode X, iDrive Buttons, iDrive Touchpad, Best IPTV): версия растёт. Следующая версия Auto Drive Mode (`auto_drive_mode_basic`) 0.5.7, Auto Drive Mode X (`auto_drive_mode`, id прежний, чтобы обновлялась) 0.6.0; правку `logic.js` и других общих файлов выпускать сразу в обеих, а общих файлов экрана (`screen.js`, `pages.js`, `page*.js`, `draw.js`) ещё и в iDrive Buttons. Следующая iDrive Buttons 0.3.1, iDrive Buttons Service (`nav-buttongate`) 0.2.6, iDrive Touchpad (`idrive_touchpad`) 0.1.8. После 9 повышается средний номер, а не последний: после 0.3.9 идёт 0.4.0 (правило владельца).
 * Версия в теге и в `app.json` должна совпадать.
 
 ## MGU Store
