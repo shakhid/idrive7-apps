@@ -32,7 +32,7 @@ function createPages(o) {
         get: (key) => settings.get(key),
         numeric: (key) => item(key).type === 'number',
         number: (key) => String(settings.get(key)),
-        unit: () => '%',
+        unit: (key) => { const u = /, ([^,]*)$/.exec(t(item(key).label)); return u ? u[1] : ''; },
         focus: (key) => own() && d.focusKey === 'tgt:' + key,
         /* a setting's own name; the unit after a comma is beside the number */
         label: (key) => (p.numeric(key) ? t(item(key).label).replace(/, [^,]*$/, '') : t(item(key).label)),

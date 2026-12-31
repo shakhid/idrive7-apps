@@ -84,7 +84,7 @@ function background(bg) {
     };
     const touch = createTouch({
         signs: {
-            hold: () => (settings.get('signs') !== false && signs.list().length ? Number(settings.get('signHold')) || 500 : 0),
+            hold: () => (settings.get('signs') !== false && signs.list().length ? Number(settings.get('signMs')) || 500 : 0),
             begin: () => overlay.begin(tr('Draw your sign', 'Рисуйте знак')), line: overlay.line, done: drawn, cancel: overlay.hide,
         },
         now: clock, setTimeout, hand, log: (l) => log.info(l), get: (k) => settings.get(k), screen: () => front,
