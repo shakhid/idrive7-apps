@@ -126,12 +126,13 @@ function createHand(o) {
         stop() { drop(); },
         /**
          * The finger's place on the pad; -> true when a drag starts. A finger or a hand that only rests touches nothing.
-         * back [sideways, up and down] = -1: the drag goes against the finger, so the view goes with it ; kept for the whole stroke.
+         * back [sideways, up and down] = -1: the drag goes against the finger, so the view goes with it; 0: a drag
+         * that begins this way is none. Kept for the whole stroke.
          */
         finger(x, y, back) {
             const now = o.now();
             if (f && f.gone) drop();                             // the next stroke takes over from a glide
-            if (f && f.pair) return false;
+            if (f && (f.pair || f.mute)) return false;
             if (!f) { f = { x, y, back: back || [1, 1], from: null, gain: GAIN * (o.gain ? o.gain() : 1), pts: [[now, x, y]], gap: 0 }; return false; }
             const last = f.pts[f.pts.length - 1];
             if (last[1] === x && last[2] === y) return false;    // each sample comes twice
@@ -139,9 +140,10 @@ function createHand(o) {
             const dx = (x - f.x) * f.back[0], dy = (f.y - y) * f.back[1];      // the pad's Y grows upwards
             let began = false;
             if (!f.from) {
-                const ax = Math.abs(dx), ay = Math.abs(dy), d = Math.hypot(dx, dy);
+                const ax = Math.abs(x - f.x), ay = Math.abs(y - f.y), d = Math.hypot(ax, ay);
                 if (d < SURE || (d < START && Math.max(ax, ay) < CLEAR * Math.min(ax, ay))) return false;
-                const side = ax > ay, mid = o.middle ? o.middle() : W / 2;
+                const side = Math.abs(x - f.x) > Math.abs(y - f.y), mid = o.middle ? o.middle() : W / 2;
+                if (!f.back[side ? 0 : 1]) { f.mute = true; return false; }
                 f.from = side ? [mid - Math.sign(dx) * AWAY_X, H / 2] : [mid, H / 2 - Math.sign(dy) * AWAY_Y];
                 f.mid = f.out = f.from;
                 put([f.from]); began = true; glide();

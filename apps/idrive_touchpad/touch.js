@@ -1,7 +1,7 @@
 'use strict';
 /*
- * touch.js - what a finger on the touchpad on top of the iDrive knob does: one finger scrolls BMW's menus and lists and CarPlay's
- * lists and pages, two fingers zoom and move the maps. No car or kit code here; main.js connects it, hand.js touches the screen.
+ * touch.js - what a finger on the touchpad on top of the iDrive knob does: two fingers (or one, a setting) scroll BMW's lists, one
+ * or two CarPlay's lists and pages, two apart or together zoom the maps, the maps move. No car or kit code here; main.js connects it, hand.js touches the screen.
  *
  * The pad (ControllerElements.ZBETouchFrontSide) sends places only in touch mode, statusSystemModeFrontSide 3, which BMW's
  * letter input turns on by FrontCCU.ccsControlTouchCCU. How that works was found by JustAnotherPU (Moonride, RideTube); the
@@ -64,9 +64,9 @@ function createTouch(o) {
     /* ---------- where the finger works, and which way ---------- */
     const place = () => { const n = o.screen(); return !n ? null : n === CARPLAY ? 'carplay' : n === BMW_MAP ? 'map' : 'bmw'; };
     const way = (key) => (get(key) === 'reverse' ? -1 : 1);
-    // [sideways, up and down] for hand.js: 1 = the drag goes with the finger, as on a phone; -1 = against it, so the view goes with it
+    // [sideways, up and down] for hand.js: 1 = the drag goes with the finger, as on a phone; -1 = against it, so the view goes with it; 0 = none
     const DIRS = {
-        bmw: () => [-way('bmwSide'), way('lists')],
+        bmw: () => [{ finger: -1, reverse: 1 }[get('bmwMenu')] || 0, get('bmwLists') === 'off' ? 0 : way('lists')],
         carplay: () => [way('pages'), way('lists')],
         map: () => [-way('pan'), -way('pan')],
     };
@@ -127,10 +127,13 @@ function createTouch(o) {
         if (s.rec) s.rec(s.pts, false); else o.signs.line(s.pts);
     }
 
-    /** BMW's screens. Two fingers apart or together zoom (two fingers on the screen), else they scroll like one */
+    /** BMW's screens. Two fingers apart or together zoom (two fingers on the screen), else they scroll; one does with bmwLists 'one' */
     function bmw(p, x1, y1, x2, y2, two) {
         if (get('bmwMap') !== false && zoomBmw(p, x1, y1, x2, y2, two)) return;
-        if (get(p === 'map' ? 'bmwMap' : 'bmw') !== false) drag(x1, y1, DIRS[p](), p === 'map' ? 'map moved' : 'scroll');
+        if (p === 'map') { if (get('bmwMap') !== false) drag(x1, y1, DIRS.map(), 'map moved'); return; }
+        const dirs = DIRS.bmw();
+        // (one of the two gone: the rest of the stroke does nothing, and end() lets it glide)
+        if ((dirs[0] || dirs[1]) && (two || get('bmwLists') === 'one')) drag(x1, y1, dirs, 'scroll');
     }
     /** true = they zoom, and nothing is dragged until both are up. On BMW's map also when a drag has begun (the second finger came late) */
     function zoomBmw(p, x1, y1, x2, y2, two) {
@@ -144,10 +147,18 @@ function createTouch(o) {
         return true;
     }
 
-    /** CarPlay: one finger scrolls; two are first watched for a moment: apart or together = zoom, together one way = the map moves */
+    /** CarPlay: two fingers are first watched for a moment: apart or together = zoom. What one finger, and two together one way, do is
+     *  the setting cpPages: a list and a map cannot be told apart, so one way scrolls and the other moves the map */
+    function inCarplay(x, y, two, first) {
+        const m = get('cpPages'), map = m === (two ? 'one' : 'two') || (two && m === 'off');
+        if (!map && m === 'off') return;
+        const dirs = map ? DIRS.map() : DIRS.carplay(), what = map ? 'map moved' : 'scroll';
+        if (first) drag(first.mx, first.my, dirs, what);
+        drag(x, y, dirs, what);
+    }
     function carplay(x1, y1, x2, y2, two, now) {
         const free = !presses.length && now >= nextAt;                       // no press of the map's buttons is on its way
-        if (!two) { if (!s.two && free && get('carplay') !== false) drag(x1, y1, DIRS.carplay(), 'scroll'); return; }
+        if (!two) { if (!s.two && free) inCarplay(x1, y1, false); return; }
         const d = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
         // (a press on its way is not cut short: half a press on the arrows would leave their mode closed)
         if (!s.two) { if (free) hand.lift(true); s.did = ''; s.two = { d, mx, my, act: null }; return; }
@@ -156,11 +167,9 @@ function createTouch(o) {
             if (far >= PAIR && far >= PAIR_MORE * moved) { q.act = 'zoom'; s.did = 'zoom'; s.zoom = { from: Math.round(q.d), last: 0, done: 0 }; } else if (moved >= PAIR && moved > far) q.act = 'move'; else return;
         }
         if (q.act === 'zoom') { zoomCarplay(d); return; }
-        const map = get('two') !== 'scroll';
-        if (!free || (!map && get('carplay') === false)) return;
-        const dirs = map ? DIRS.map() : DIRS.carplay(), what = map ? 'map moved' : 'scroll';
-        if (!q.began) { q.began = true; drag(q.mx, q.my, dirs, what); }
-        drag(mx, my, dirs, what);
+        if (!free) return;
+        inCarplay(mx, my, true, q.began ? null : q);
+        q.began = true;
     }
     function zoomCarplay(d) {
         const z = s.zoom, n = Math.trunc((d - z.from) / ZOOM_STEP);

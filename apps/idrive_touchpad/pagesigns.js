@@ -118,7 +118,7 @@ function createSignsPage(o) {
             cv.target(x + 656, 332, w - 674, 50, () => { calm(); from = from + SHOWN < all.length ? from + SHOWN : 0; later(); }, 'sign:more', 25);
         }
         cv.fillRect(x + 18, 391.5, w - 36, 1, C.line);
-        P.rows(cv, p, [{ key: 'signs' }, { key: 'signHold' }], 398, 56);
+        P.rows(cv, p, [{ key: 'signs' }, { key: 'signMs' }], 398, 56);
     }
     function fresh(cv, p) {
         const x = P.RIGHT.x, w = P.RIGHT.w, n = rec.draws.length, ready = n >= DRAWS, off = !touch.on(), no = rec.no;

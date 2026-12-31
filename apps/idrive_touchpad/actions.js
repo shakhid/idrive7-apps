@@ -4,8 +4,8 @@
  * (HMIControl.requestGraphicalContext by its number). No car code here, main.js gives the two calls.
  *
  * The urls maps:, music:, nowplaying:, mobilephone: and the screens' numbers were found with NAV Probe on a BMW G30 (as in iDrive
- * Buttons); "maps:" opens the iPhone's own choice of maps, on that car Waze. Whether waze:// and comgooglemaps:// bring that very app is
- * not known yet: when CarPlay refuses one, maps: is asked for.
+ * Buttons); "maps:" opens the iPhone's own choice of maps, on that car Waze. waze:// and comgooglemaps:// bring that very app (the owner's car,
+ * 2026-12-31). For Apple Maps the address of Apple's own map links is asked for: not tried in a car yet. When CarPlay refuses one, maps: is asked for.
  */
 const SCREENS = {
     apps: { visibleContext: 20588, focusIndex: 23259, listIndex: 1 },
@@ -17,10 +17,11 @@ const SCREENS = {
     mobile: { visibleContext: 20214 },
     com: { visibleContext: 20003, focusIndex: 0, listIndex: 0 },
 };
-const URLS = { waze: 'waze://', google: 'comgooglemaps://', cpmaps: 'maps:', cpmusic: 'music:', cpnow: 'nowplaying:', cpphone: 'mobilephone:', carplay: '' };
+const URLS = { waze: 'waze://', google: 'comgooglemaps://', apple: 'https://maps.apple.com/', cpmaps: 'maps:', cpmusic: 'music:', cpnow: 'nowplaying:', cpphone: 'mobilephone:', carplay: '' };
 // [action, its name in English (ru/app_words.py), in Russian]: chosen on the page, so not in app.json
 const ACTS = [
-    ['waze', 'Waze', 'Waze'], ['google', 'Google Maps', 'Google Maps'], ['cpmaps', 'CarPlay maps', 'Карты CarPlay'],
+    ['waze', 'Waze', 'Waze'], ['google', 'Google Maps', 'Google Maps'], ['apple', 'Apple Maps', 'Apple Maps'],
+    ['cpmaps', 'CarPlay maps', 'Карты CarPlay'],
     ['cpmusic', 'CarPlay audio', 'Аудио CarPlay'], ['cpnow', 'CarPlay now playing', 'Сейчас играет CarPlay'], ['cpphone', 'CarPlay calls', 'Вызовы CarPlay'], ['carplay', 'CarPlay', 'CarPlay'],
     ['apps', 'BMW Apps menu', 'Меню Apps BMW'], ['home', 'BMW main menu', 'Главное меню BMW'], ['bmwmap', 'BMW map', 'Карта BMW'],
     ['sport', 'Sport Displays', 'Sport Displays'], ['tyres', 'Tyre pressure', 'Давление в шинах'], ['trip', 'Trip data', 'Данные о поездке'], ['mobile', 'Mobile devices', 'Моб. устройства'], ['com', 'COM menu', 'Меню связи'],
@@ -39,7 +40,7 @@ function createActions(o) {
             if (URLS[id] === undefined) return Promise.resolve('failed');
             // asked for without an iPhone CarPlay's window is black (iDrive Buttons, 2026-12-25)
             if (o.phone() === false) { o.log('sign: ' + id + ' not opened: no iPhone'); return Promise.resolve('phone'); }
-            return ask(id, () => o.carplay(URLS[id])).then((ok) => (ok || !/:\/\/$/.test(URLS[id]) ? ok : ask('cpmaps', () => o.carplay(URLS.cpmaps)))).then((ok) => (ok ? 'ok' : 'failed'));
+            return ask(id, () => o.carplay(URLS[id])).then((ok) => (ok || ['waze', 'google', 'apple'].indexOf(id) < 0 ? ok : ask('cpmaps', () => o.carplay(URLS.cpmaps)))).then((ok) => (ok ? 'ok' : 'failed'));
         },
     };
 }
