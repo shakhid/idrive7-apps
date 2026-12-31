@@ -128,6 +128,8 @@ test/ shared/ scripts/ bench/   тесты и вспомогательное
 
 ## NAV Probe (nav_probe)
 
+С 2026-12-31 не в Store (`removed`): сенсор шайбы проверяет iDrive Touchpad со своим журналом. Код и тесты оставлены; чтобы вернуть, верните компонент в `release/extra_components.json` и уберите id из `removed`.
+
 Тестовая диагностика (2026-12). Цель: выяснить, как сделать, чтобы кнопка NAV на контроллере всегда открывала навигацию CarPlay (штатно NAV уходит в CarPlay, только пока в CarPlay идёт маршрут).
 * Исходники — `apps/nav_probe/`: `finder.js` (разбор каталога SOME/IP `/etc/oap/someip/someip-interfaces.json`, по образцу `finder.js` Regen Probe из истории git), `main.js` (фон с подписками и экран). Запускается с машиной (`autostart`), события пишет в `data/nav_probe-events.txt` (последние 600 строк).
 * Подписки (только чтение): `FrontCCU.statusPushButtonsState` (какая кнопка нажата, номер NAV), `CarPlayManager` и `AndroidAutoProjectedManager` `projectedGuidanceActive` / `projectedGuidanceMetadataAvailable`, `Guidance.guidanceState` / `guidingProvider`.
