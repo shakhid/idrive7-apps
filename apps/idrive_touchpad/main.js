@@ -80,7 +80,7 @@ function background(bg) {
         const s = signs.match(pts);
         if (!s) { const n = signs.nearest(pts); log.info('sign: not known' + (n ? ', nearest ' + n : ', too small')); overlay.end(tr('Unknown sign', 'Знак не узнан'), false); return; }
         overlay.end(tr('Opening ', 'Открываю ') + actName(s.act, tr), true);
-        actions.open(s.act).then((r) => { if (r !== 'ok') overlay.end(r === 'phone' ? tr('No iPhone connected', 'iPhone не подключён') : tr('Did not open', 'Не открылось'), false); });
+        actions.open(s.act).then((r) => { if (r === 'ok') touch.map(['waze', 'google', 'apple', 'cpmaps'].indexOf(s.act) >= 0); else overlay.end(r === 'phone' ? tr('No iPhone connected', 'iPhone не подключён') : tr('Did not open', 'Не открылось'), false); });
     };
     const touch = createTouch({
         signs: {

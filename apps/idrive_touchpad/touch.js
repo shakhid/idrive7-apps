@@ -27,6 +27,12 @@ const PAIR = 40, PAIR_MORE = 1.2;
 const ZOOM_STEP = 60, ZOOM_MAX = 5, PRESS_MS = 350;
 // the map's mode with + and -: MODE_MS to open or close, closed again DONE_MS after the last press (2.5 s closed it between two pinches)
 const MODE_MS = 1000, DONE_MS = 4000;
+// two fingers down and up again within TAP_MS, moved less than PAIR = a tap. It presses only a map that this app moved or zoomed in the last
+// MOVED_MS: elsewhere in CarPlay the same places are other buttons and rows of lists
+const TAP_MS = 500, MOVED_MS = 300000;
+// surely a map in front: after a zoom or a sign that opened one, and MAP_MS after every stroke from then on. Then two fingers move it like one
+// does (cpPages 'two'), else they would drag it as a list, the other way
+const MAP_MS = 60000;
 
 /**
  * o: { now(), setTimeout, setMode(on) -> Promise, screen() -> the number in front, parked() -> bool, standing() -> bool, get(key) -> a setting,
@@ -38,6 +44,8 @@ function createTouch(o) {
     let on = false, mode = -1, modeAt = 0, asks = 0, askedAt = -ASK_AGAIN_MS, ticket = 0, sending = Promise.resolve(), gaveUp = false;
     let s = null, knob = null, ticking = false;
     let presses = [], nextAt = 0, usedAt = 0, opened = null, again = false;
+    // home: what a tap still has to do ('mode' = close the mode that may be open, 'here' = back to the car's place, 'here2' = once more)
+    let home = '', movedAt = -Infinity, unsure = false, mapAt = -Infinity;
     let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
 
     /* ---------- touch mode ---------- */
@@ -57,7 +65,7 @@ function createTouch(o) {
         const w = allowed();
         if (w === on) return sending;
         on = w; asks = 0; gaveUp = false; mode = -1;
-        if (!w) { end(true); hand.stop(); presses = []; opened = null; again = false; }
+        if (!w) { end(true); hand.stop(); left(); }
         return ask(w);
     }
 
@@ -81,8 +89,19 @@ function createTouch(o) {
         if (f.rec) { if (f.rec === rec) rec(stopped || f.dead ? [] : f.pts, true); return; }
         if (f.sign) { if (!f.dead) { if (stopped) o.signs.cancel(); else o.signs.done(f.pts); } return; }
         if (!f.dead) hand.lift();
+        const q = f.two;
+        if (!stopped && !f.dead && f.place === 'carplay' && q && q.alone && !q.act && f.at - f.t <= TAP_MS) tapped(f.at);
+        if (f.did && f.place === 'carplay' && /^(map|zoom)/.test(f.did)) movedAt = f.at;
+        if (f.did && f.place === 'carplay' && (f.zoom || f.at - mapAt <= MAP_MS)) mapAt = f.at;
         if (!f.did) return;
         log('finger: ' + f.did + (f.zoom ? ' ' + f.zoom.from + ' > ' + f.zoom.last : '') + (f.why || '') + ', ' + f.place + ' ' + f.screen + ', ' + Math.round(f.at - f.t) + ' ms');
+    }
+    /** a tap with two fingers: the map back to the car's place (setting tap2) */
+    function tapped(now) {
+        if (get('tap2') === 'off' || now - movedAt > MOVED_MS) { log('tap: two fingers, nothing to do'); return; }
+        log('tap: two fingers');
+        presses = []; home = opened || unsure ? 'mode' : 'here';
+        run();
     }
     /** this stroke does nothing more, until every finger is up */
     const kill = (why) => { if (s && !s.dead) { if (s.sign) o.signs.cancel(); hand.lift(true); s.dead = true; s.why = ', stopped: ' + why; } };
@@ -150,7 +169,7 @@ function createTouch(o) {
     /** CarPlay: two fingers are first watched for a moment: apart or together = zoom. What one finger, and two together one way, do is
      *  the setting cpPages: a list and a map cannot be told apart, so one way scrolls and the other moves the map */
     function inCarplay(x, y, two, first) {
-        const m = get('cpPages'), map = m === (two ? 'one' : 'two') || (two && m === 'off');
+        const m = get('cpPages'), map = m === (two ? 'one' : 'two') || (two && (m === 'off' || (m === 'two' && s.t - mapAt <= MAP_MS)));
         if (!map && m === 'off') return;
         const dirs = map ? DIRS.map() : DIRS.carplay(), what = map ? 'map moved' : 'scroll';
         if (first) drag(first.mx, first.my, dirs, what);
@@ -161,7 +180,7 @@ function createTouch(o) {
         if (!two) { if (!s.two && free) inCarplay(x1, y1, false); return; }
         const d = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
         // (a press on its way is not cut short: half a press on the arrows would leave their mode closed)
-        if (!s.two) { if (free) hand.lift(true); s.did = ''; s.two = { d, mx, my, act: null }; return; }
+        if (!s.two) { if (free) hand.lift(true); s.two = { d, mx, my, act: null, alone: !s.did }; s.did = ''; return; }
         const q = s.two, far = Math.abs(d - q.d), moved = Math.hypot(mx - q.mx, my - q.my);
         if (!q.act) {
             if (far >= PAIR && far >= PAIR_MORE * moved) { q.act = 'zoom'; s.did = 'zoom'; s.zoom = { from: Math.round(q.d), last: 0, done: 0 }; } else if (moved >= PAIR && moved > far) q.act = 'move'; else return;
@@ -186,14 +205,24 @@ function createTouch(o) {
      * with no finger on the knob, Done closes it. We only close what we opened: elsewhere Done's place is another button.
      */
     function press(now) {
-        if (place() !== 'carplay') { presses = []; opened = null; again = false; return; }
+        if (place() !== 'carplay') { left(); return; }
         if (now < nextAt) return;
         const hit = (c, ms, what) => { nextAt = now + ms; usedAt = now; log('press: ' + what + ' of ' + (opened || map).name); hand.play(tap, c); };
         const map = opened || MAPS[get('map')] || MAPS.waze;
-        if (presses.length && map.pan && !opened) { opened = map; again = !!map.bar; hit(map.pan, MODE_MS, 'arrows'); return; }
+        if ((presses.length || home === 'mode') && map.pan && !opened) { opened = map; again = !!map.bar; hit(map.pan, MODE_MS, 'arrows'); return; }
         if (again) { again = false; hit(map.pan, MODE_MS, 'arrows'); return; }
-        if (presses.length) { const plus = presses.shift(); hit(plus ? map.plus : map.minus, PRESS_MS, plus ? '+' : '-'); } else if (opened && !s && now - usedAt >= DONE_MS) { hit(map.done, MODE_MS, 'Done'); opened = null; }
+        if (home === 'mode') { hit(map.done, MODE_MS, 'Done'); opened = null; unsure = false; home = 'here'; return; }
+        if (home) {                                        // (Waze's buttons may hide like its bar: twice there; the second meets only the map)
+            const more = home === 'here' && !!map.bar;
+            home = more ? 'here2' : '';
+            if (map.here) hit(map.here, MODE_MS, 'centre'); else log('tap: the place of this button is not known in ' + map.name);
+            if (!home) movedAt = -Infinity;
+            return;
+        }
+        if (presses.length) { const plus = presses.shift(); hit(plus ? map.plus : map.minus, PRESS_MS, plus ? '+' : '-'); } else if (opened && !s && now - usedAt >= DONE_MS) { hit(map.done, MODE_MS, 'Done'); opened = null; unsure = false; }
     }
+    /** CarPlay is gone from the screen, or the pad is switched off */
+    function left() { presses = []; opened = null; again = false; home = ''; unsure = false; movedAt = mapAt = -Infinity; }
 
     /** runs only while a finger is on the knob or a press waits: nothing ticks otherwise */
     function run() {
@@ -206,7 +235,7 @@ function createTouch(o) {
             if (!on) return;
             press(now);
             hand.tick();
-            if (s || presses.length || opened) { ticking = true; o.setTimeout(step, TICK_MS); }
+            if (s || presses.length || opened || home) { ticking = true; o.setTimeout(step, TICK_MS); }
         };
         o.setTimeout(step, TICK_MS);
     }
@@ -215,6 +244,8 @@ function createTouch(o) {
         feed, update,
         /** fn(pts, finished) gets every stroke in place of the screen, null = no more: a new sign is drawn on the app's page */
         record(fn) { if (s && s.rec) s.dead = true; rec = fn || null; update(); },
+        /** a sign opened a map in CarPlay, or something else */
+        map(yes) { mapAt = yes ? o.now() : -Infinity; },
         /** left on by a start that ended badly */
         off: () => (on ? sending : ask(false)),
         on: () => on,
@@ -223,11 +254,11 @@ function createTouch(o) {
             if (!v || typeof v !== 'object') return;
             const now = [v.frontRotaryEncoderOperation, v.frontRotaryEncoderPushButton, v.frontRotaryEncoderDeflection].join(' ');
             // the person works the knob: another screen of CarPlay may come, so nothing more is pressed there, Done neither
-            if (knob !== null && now !== knob) { kill('the knob was used'); presses = []; opened = null; again = false; }
+            if (knob !== null && now !== knob) { kill('the knob was used'); if (opened) unsure = true; presses = []; opened = null; again = false; home = ''; mapAt = -Infinity; }
             knob = now;
         },
         /** another screen in front: BMW may give the pad back after its letter input */
-        onScreen() { if (on && mode !== MODE && asks >= MAX_ASKS) { asks = MAX_ASKS - 1; gaveUp = false; } },
+        onScreen() { if (place() !== 'carplay') left(); if (on && mode !== MODE && asks >= MAX_ASKS) { asks = MAX_ASKS - 1; gaveUp = false; } },
     };
 }
 
