@@ -11,7 +11,9 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..'), APP = path.join(ROOT, 'apps', 'auto_drive_mode');
 const KIT = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'runtime');
 const xspec = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
-const FILES = ['screen.js', 'draw.js', 'pages.js', 'pagemodes.js', 'pagebuttons.js', 'pagesettings.js', 'pagelog.js'];
+const FILES = ['screen.js', 'draw.js', 'pages.js', 'pagemodes.js', 'pagebuttons.js', 'pagesettings.js', 'pagelog.js', 'pagepad.js', 'pageparts.js', 'pagescroll.js', 'pagemaps.js', 'pagesigns.js'];
+const OWN = FILES.slice(7);                               // the touchpad's: only in Auto Drive Mode X for now
+const PADS = ['pad', 'when', 'padScroll', 'bmwLists', 'cpPages', 'cpIcons', 'lists', 'pages', 'speed', 'glide', 'padMaps', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs'];
 const S = fs.mkdtempSync(path.join(os.tmpdir(), 'admx_pages_'));
 process.on('exit', () => fs.rmSync(S, { recursive: true, force: true }));
 fs.readdirSync(APP).filter((f) => /\.js$/.test(f)).forEach((f) => fs.copyFileSync(path.join(APP, f), path.join(S, f)));
@@ -27,7 +29,7 @@ let lang = 'en';
 require(path.join(S, 'kit', 'i18n')).getLanguage = () => lang;                // before the pages take it
 const { Recorder } = require(path.join(S, 'kit', 'record')), themes = require(path.join(S, 'kit', 'themes'));
 const { createScreen, forget, CLOSE_MS } = require(path.join(S, 'screen'));
-const PAGE_FILES = ['pages', 'pagemodes', 'pagebuttons', 'pagesettings', 'pagelog', 'draw'].map((f) => path.join(S, f + '.js'));
+const PAGE_FILES = ['pages', 'pagemodes', 'pagebuttons', 'pagesettings', 'pagelog', 'draw', 'pagepad', 'pageparts', 'pagescroll', 'pagemaps', 'pagesigns'].map((f) => path.join(S, f + '.js'));
 const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
 const inside = () => PAGE_FILES.filter((f) => require.cache[f]).length;
 
@@ -72,10 +74,10 @@ const spec = xspec;
 
     await test('the Settings page has every setting of the menu, each once; with the buttons off only their switch', () => {
         const r = make({ keys: true }); r.draw('settings'); const { SECTIONS, sections } = require(path.join(S, 'pagesettings'));
-        assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').concat('keys').sort(), spec.settings.map((s) => s.key).sort());
+        assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').concat('keys').sort(), spec.settings.map((s) => s.key).filter((k) => k === 'pad' || k === 'when' || PADS.indexOf(k) < 0).sort(), 'the touchpad: only its switch and when it works, the rest on its own tab');
         assert.deepStrictEqual(sections(r.pages.helpers).map((s) => s.id), SECTIONS.map((s) => s.id));
         r.cfg.keys = false;
-        assert.deepStrictEqual(sections(r.pages.helpers).map((s) => [s.id, s.keys.length]), [['mode', 8], ['keys', 1], ['log', 0], ['about', 3]]); r.screen.hide();
+        assert.deepStrictEqual(sections(r.pages.helpers).map((s) => [s.id, s.keys.length]), [['mode', 8], ['keys', 1], ['pad', 2], ['log', 0], ['about', 3]]); r.screen.hide();
     });
 
     await test('the buttons switched off on their own page: the tab goes, the app is in Settings beside the switch, the choices stay', () => {
@@ -84,13 +86,13 @@ const spec = xspec;
         r.press('keys');
         assert.strictEqual(r.cfg.keys, false); assert.strictEqual(r.state.tab, 'settings'); assert.strictEqual(r.cfg.navCarplay, 'carplay');
         r.draw(); assert.ok(r.keys.indexOf('keys') >= 0 && r.keys.indexOf('navCarplay') < 0);
-        r.tab(1); assert.strictEqual(r.state.tab, 'settings', 'the second tab is Settings now');
+        r.tab(1); assert.strictEqual(r.state.tab, 'pad'); r.tab(2); assert.strictEqual(r.state.tab, 'settings', 'the third tab is Settings now');
         r.draw(); r.press('keys'); r.tab(1); assert.strictEqual(r.state.tab, 'buttons');
     });
 
     await test('all the settings of the buttons are on the Buttons page', () => {
         const r = make({ keys: true }), has = r.draw('buttons').join(' ');
-        spec.settings.map((s) => s.key).filter((k) => ['enabled', 'low', 'high', 'up', 'down', 'delay', 'manual', 'atStart', 'language'].indexOf(k) < 0)
+        spec.settings.map((s) => s.key).filter((k) => ['enabled', 'low', 'high', 'up', 'down', 'delay', 'manual', 'atStart', 'language'].concat(PADS).indexOf(k) < 0)
             .forEach((k) => assert.ok(new RegExp('(^| )' + k + '\\d?( |$)').test(has), k + ' in ' + has));
     });
 
@@ -195,7 +197,7 @@ const spec = xspec;
         assert.ok(/load: \(\) => require\('\.\/pages'\)/.test(main)); assert.strictEqual(main.match(/require\('\.\/pages'\)/g).length, 1);
         assert.deepStrictEqual(main.match(/const PAGE_FILES = \[(.*?)\]/)[1].replace(/['\s]/g, '').split(','), PAGE_FILES.map((f) => path.basename(f, '.js')));
         const used = new Set(); const look = (f) => { if (used.has(f)) return; used.add(f); (fs.readFileSync(path.join(APP, f + '.js'), 'utf8').match(/require\('\.\/([a-z]+)'\)/g) || []).forEach((q) => look(/\.\/([a-z]+)/.exec(q)[1])); };
-        look('pages'); ['view', 'applog'].forEach((k) => used.delete(k));           // the background uses these two
+        look('pages'); ['view', 'applog', 'padlog', 'actions', 'signs'].forEach((k) => used.delete(k));           // the background uses these two
         assert.deepStrictEqual(Array.from(used).sort(), PAGE_FILES.map((f) => path.basename(f, '.js')).sort(), 'every page file is forgotten when the screen closes');
         FILES.concat('main.js').forEach((f) => {
             const s = fs.readFileSync(path.join(APP, f), 'utf8');
@@ -205,9 +207,10 @@ const spec = xspec;
     await test('the plain Auto Drive Mode and iDrive Buttons have the same page files and the tabs of their own settings; the switch of iDrive Buttons is "enabled"', () => {
         [['auto_drive_mode_basic', ['modes', 'settings'], ['mode', 'log', 'about'], 'pagebuttons.js'], ['idrive_buttons', ['buttons', 'settings'], ['keys', 'hold', 'knob', 'phone', 'log', 'about'], 'pagemodes.js']].forEach((a) => {
             const dir = path.join(ROOT, 'apps', a[0]), own = JSON.parse(fs.readFileSync(path.join(dir, 'app.json'), 'utf8')), m = fs.readFileSync(path.join(dir, 'main.js'), 'utf8');
-            FILES.filter((f) => f !== a[3]).forEach((f) => assert.strictEqual(fs.readFileSync(path.join(dir, f), 'utf8'), fs.readFileSync(path.join(APP, f), 'utf8'), a[0] + '/' + f));
+            OWN.forEach((f) => assert.ok(!fs.existsSync(path.join(dir, f)), f));
+            FILES.filter((f) => f !== a[3] && OWN.indexOf(f) < 0).forEach((f) => assert.strictEqual(fs.readFileSync(path.join(dir, f), 'utf8'), fs.readFileSync(path.join(APP, f), 'utf8'), a[0] + '/' + f));
             assert.ok(!fs.existsSync(path.join(dir, a[3])));
-            assert.deepStrictEqual(m.match(/const PAGE_FILES = \[(.*?)\]/)[1].replace(/['\s]/g, '').split(',').sort(), FILES.filter((f) => f !== a[3] && f !== 'screen.js').map((f) => f.slice(0, -3)).sort());
+            assert.deepStrictEqual(m.match(/const PAGE_FILES = \[(.*?)\]/)[1].replace(/['\s]/g, '').split(',').sort(), FILES.filter((f) => f !== a[3] && f !== 'screen.js' && OWN.indexOf(f) < 0).map((f) => f.slice(0, -3)).sort());
             assert.ok(m.indexOf("process.env.MGU_RENDERER = 'software'") < m.indexOf("require('./kit/mgu')")); assert.ok(!/'MAIN'\) \{ written|isVisible\('MAIN'\) \|\|/.test(m));
             assert.deepStrictEqual(own.screens.map((s) => s.name), ['MAIN', 'MENU', 'LOG', 'QR']);
             ['en', 'ru'].forEach((l) => {

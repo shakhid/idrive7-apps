@@ -1,20 +1,20 @@
 'use strict';
 /* pagemaps.js - the page "Maps": how the fingers zoom and move the maps */
-const D = require('./draw');
 const P = require('./pageparts');
 const { tr } = require('./view');
 
-const KEYS = ['bmwMap', 'map', 'pan', 'tap2'];
+const KEYS = ['bmwMap', 'map', 'pan', 'tap2', 'signMap'];
 const SUBS = {
     bmwMap: () => tr('two fingers zoom, one moves it', 'масштаб двумя пальцами, сдвиг одним'),
-    map: () => tr('choose the one you use; a sign that opens a map changes it', 'выберите ту, что открыта; знак, открывший карту, меняет её сам'),
+    map: () => tr('choose the one you use', 'выберите ту, что открыта'),
     pan: () => tr('in every map', 'во всех картах'),
     tap2: () => tr('after scrolling a BMW list, or moving or zooming a map', 'после листания списка BMW, сдвига или масштаба карты'),
+    signMap: () => tr('it opened Waze, Google or Apple Maps: that map is chosen above', 'открыл Waze, Google или Apple Maps: выше выбрана эта карта'),
 };
 
 function draw(cv, p) {
     const L = P.LEFT, a = L.x + 148, b = L.x + L.w - 148, cy = 262;
-    D.panel(cv, L.x, P.Y, L.w, P.H, tr('Zoom and move', 'Масштаб и сдвиг'));
+    P.left(cv, tr('Zoom and move', 'Масштаб и сдвиг'));
     P.knob(cv, a, cy, 96);
     P.knob(cv, b, cy, 96);
     [-1, 1].forEach((s) => {
@@ -25,8 +25,8 @@ function draw(cv, p) {
     (one ? [0] : [-1, 1]).forEach((s) => { P.finger(cv, b + 22 * s, cy + 26); P.arrow(cv, b + 22 * s, cy + 4, b + 22 * s, cy - 56); });
     P.caption(cv, a, 424, tr('Apart, together', 'Развести, свести'), tr('zoom', 'масштаб'), 250);
     P.caption(cv, b, 424, one ? tr('With one finger', 'Одним пальцем') : tr('Side by side', 'Вести вместе'), m === 'any' ? tr('the BMW map', 'сдвиг карты BMW') : tr('move the map', 'сдвиг карты'), 250);
-    D.panel(cv, P.RIGHT.x, P.Y, P.RIGHT.w, P.H, tr('Maps', 'Карты'));
-    P.rows(cv, p, KEYS.map((key) => ({ key, sub: SUBS[key]() })), 116, 84);
+    P.right(cv, tr('Maps', 'Карты'));
+    P.rows(cv, p, KEYS.map((key) => ({ key, sub: SUBS[key]() })), 104, 78);
 }
 
 module.exports = { draw, KEYS };

@@ -111,7 +111,8 @@ function attach(ctx) {
     const signals = ctx.signals || require('./kit/signals');
     // Native initialization is serialized inside the author's signals.watch.
     HMI.forEach((pair) => {
-        Promise.resolve().then(() => {
+        // (ctx.languageAfter: set by an app whose own signals go first)
+        Promise.resolve().then(() => ctx.languageAfter).then(() => {
             if (stopped) return null;
             return signals.watch(pair[0], pair[1], { currentDisplayLanguage: setLanguage }, ctx.log);
         }).then((sub) => {

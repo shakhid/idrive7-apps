@@ -72,14 +72,14 @@ function background(bg) {
         wanted: () => signs.list().map((s) => s.act), read: () => Promise.resolve(context),
         ask: (c) => call(hmi, 'requestGraphicalContext', { initiator: 'SPEECH', context: c }, 3000),
     });
-    const actions = createActions({ log: (l) => log.info(l), phone: () => iphone !== 0, screen: (n) => screens.show(n), carplay: (url) => call(cp, 'requestProjectedScreen', { url }, 4000) });
+    const actions = createActions({ key: (k, s) => presser.key(k).then((ok) => (ok ? undefined : screens.show(s))), track: () => Promise.reject(new Error('only in Auto Drive Mode X')), log: (l) => log.info(l), phone: () => iphone !== 0, screen: (n) => screens.show(n), carplay: (url) => call(cp, 'requestProjectedScreen', { url }, 4000) });
     const overlay = createOverlay({
         client: () => new (require('./kit/renderd').RenderClient)('idrive_touchpad_sign', log), recorder: (w, h) => new (require('./kit/record').Recorder)(w, h),
         setTimeout, clearTimeout, log: (l) => log.warn(l), closed: () => { if (!shown) require('./kit/gauges').drop(); },
     });
-    // a sign opened something: a map of CarPlay is now also the one whose buttons are pressed (Apple Maps: not sure yet that it opens)
+    // a sign opened something: a map of CarPlay is now also the one whose buttons are pressed
     const opened = (act) => {
-        if (MAPS[act] && act !== 'apple' && settings.get('map') !== act) { settings.set('map', act); log.info('map in CarPlay: ' + MAPS[act].name); }
+        if (settings.get('signMap') !== false && MAPS[act] && settings.get('map') !== act) { settings.set('map', act); log.info('map in CarPlay: ' + MAPS[act].name); }
         touch.map(!!MAPS[act] || act === 'cpmaps');
     };
     const drawn = (pts) => {
@@ -94,7 +94,7 @@ function background(bg) {
     };
     const presser = createKnob({ write: (f, t) => fs.writeFileSync(f, t), tail, setTimeout, now: Date.now, log: (l) => log.info(l) });
     const touch = createTouch({
-        knob: presser.press,
+        knob: presser.press, turn: presser.turn,
         signs: {
             hold: () => (settings.get('signs') !== false && signs.list().length ? Number(settings.get('signMs')) || 500 : 0),
             begin: () => overlay.begin(tr('Draw your sign', 'Рисуйте знак')), line: overlay.line, done: drawn, cancel: overlay.hide, more: signs.more,

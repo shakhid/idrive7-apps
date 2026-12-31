@@ -2,11 +2,12 @@
 /*
  * signs.js - signs drawn on the knob: how two drawings are compared, and the signs the person has saved. No car or kit code here.
  *
- * A sign is one line or more: a place [x, y, 1] begins a new line (the finger was lifted). Compared are POINTS places evenly along the lines, moved to a common middle and
- * scaled to one size (the longer side = 1), in the order they were drawn: size and place do not matter, the way and the slant do.
- * How near is near enough was measured on drawings from the car's log (test/idrive_touchpad_test.js has them).
+ * A sign is one line or more: a place [x, y, 1] begins a new line (the finger was lifted). A drawing becomes POINTS places evenly along its lines, moved to a
+ * common middle and scaled to one size (the longer side = 1). Compared is the picture, not the hand: which line came first, from which end, and where the
+ * finger was lifted do not matter (an X was refused as "not like the ones before" when a line of it was drawn from its other end), the slant does.
+ * How near is near enough was measured on drawings from the car's log and on 18 letters drawn unevenly (test/idrive_touchpad_test.js).
  */
-const POINTS = 32, WAY = 2, NEAR = 0.3, CLEAR = 1.15, MIN_PATH = 150, MIN_SIZE = 60, MAX = 9, DRAWS = 3;
+const POINTS = 32, WAY = 2, SLANT = 0.5, LENGTH = 0.1, NEAR = 0.2, LIKE = 0.28, KNOWN = 0.13, CLEAR = 1.15, MIN_PATH = 150, MIN_SIZE = 60, MAX = 9, DRAWS = 3;
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const pathOf = (pts) => pts.reduce((n, p, i) => n + (i && !p[2] ? dist(p, pts[i - 1]) : 0), 0);
@@ -37,22 +38,51 @@ const ways = (a) => a.map((p, i) => {
     const q = a[k], r = a[j], d = dist(q, r) || 1;
     return [(q[0] - r[0]) / d, (q[1] - r[1]) / d];
 });
-/** how far apart two shapes are, 0 = the same: the middle distance of their places, and how much their ways differ (0 the same,
- *  1 opposite). By the places alone a V is near a W and a swipe near an M */
+/** the cheapest pairing of the rows of c with its columns, each used once: the middle cost of a pair (the Hungarian method) */
+function pairs(c) {
+    const n = c.length, u = new Array(n + 1).fill(0), v = u.slice(), p = u.slice(), way = u.slice();
+    for (let i = 1; i <= n; i++) {
+        const min = new Array(n + 1).fill(Infinity), used = new Array(n + 1).fill(false);
+        let at = 0;
+        p[0] = i;
+        do {
+            used[at] = true;
+            const row = p[at];
+            let d = Infinity, next = 0;
+            for (let j = 1; j <= n; j++) {
+                if (used[j]) continue;
+                const x = c[row - 1][j - 1] - u[row] - v[j];
+                if (x < min[j]) { min[j] = x; way[j] = at; }
+                if (min[j] < d) { d = min[j]; next = j; }
+            }
+            for (let j = 0; j <= n; j++) { if (used[j]) { u[p[j]] += d; v[j] -= d; } else min[j] -= d; }
+            at = next;
+        } while (p[at]);
+        while (at) { p[at] = p[way[at]]; at = way[at]; }
+    }
+    return -v[0] / n;
+}
+/** how far apart two shapes are, 0 = the same: every place of one with a place of the other, the middle of their distance and of how much the slant of the
+ *  line differs there (either way along it), and a little of how much longer one is than the other: by the places alone a V is near a W */
 const apart = (a, b) => {
     const x = ways(a), y = ways(b);
-    return a.reduce((n, p, i) => n + dist(p, b[i]) + (1 - x[i][0] * y[i][0] - x[i][1] * y[i][1]) / 2, 0) / POINTS;
+    return pairs(a.map((p, i) => b.map((q, j) => dist(p, q) + SLANT * (1 - Math.abs(x[i][0] * y[j][0] + x[i][1] * y[j][1]))))) + LENGTH * Math.abs(Math.log(pathOf(a) / pathOf(b)));
 };
 /** the distance of a shape to a sign: to the nearest of its drawings */
 const toSign = (a, sign) => Math.min.apply(null, sign.draws.map((d) => apart(a, d)));
 
 /** how many lines */
 const lines = (pts) => pts.reduce((n, p) => n + (p[2] ? 1 : 0), 1);
-/** the first n lines of a saved drawing as a shape of their own */
-function start(d, n) {
-    const l = [];
-    for (let i = 0, k = 1; i < d.length; i++) { if (d[i][2] && ++k > n) break; l.push([d[i][0] * 400, d[i][1] * 400].concat(d[i][2] ? 1 : [])); }
-    return shape(l);
+/** n lines of a saved drawing, any of them, each choice as a shape of its own */
+function parts(d, n) {
+    const all = [], out = [];
+    d.forEach((p, i) => { if (!i || p[2]) all.push([]); all[all.length - 1].push([p[0] * 400, p[1] * 400]); });
+    const pick = (from, got) => {
+        if (got.length === n) { out.push(shape([].concat.apply([], got.map((l, k) => l.map((p, i) => (k && !i ? p.concat(1) : p)))))); return; }
+        for (let i = from; i < all.length; i++) pick(i + 1, got.concat([all[i]]));
+    };
+    pick(0, []);
+    return out.filter(Boolean);
 }
 
 /** the sign a shape is, or null: near enough, and clearly nearer than to any other */
@@ -72,11 +102,13 @@ function createSigns(o) {
         list: () => list,
         full: () => list.length >= MAX,
         match: (pts) => match(shape(pts), list),
-        /** may another line follow? Only when a saved sign has more lines: it begins like this drawing, or this drawing is no sign yet */
+        /** may another line follow? Yes while this drawing is no sign yet, or is some of the lines of a sign that has more */
         more(pts) {
-            const n = lines(pts), a = shape(pts), longer = [].concat.apply([], list.map((s) => s.draws)).filter((d) => lines(d) > n);
-            if (!longer.length) return false;
-            return !a || !match(a, list) || longer.some((d) => { const b = start(d, n); return !!b && apart(a, b) <= NEAR; });
+            const n = lines(pts), a = shape(pts);
+            if (!list.length) return false;
+            if (!a || !match(a, list)) return true;
+            const longer = [].concat.apply([], list.map((s) => s.draws)).filter((d) => lines(d) > n);
+            return longer.some((d) => lines(d) > 4 || parts(d, n).some((b) => apart(a, b) <= NEAR));
         },
         /** for the log: the nearest sign and how far it is */
         nearest: (pts) => { const a = shape(pts); return a ? list.map((s) => s.act + ' ' + toSign(a, s).toFixed(2)).sort((x, y) => x.split(' ')[1] - y.split(' ')[1])[0] : undefined; },
@@ -84,13 +116,14 @@ function createSigns(o) {
         setAct(i, act) { if (!list[i] || o.acts.indexOf(act) < 0) return; list[i].act = act; keep(); },
         /** a new sign from DRAWS shapes */
         add(draws, act) { if (list.length >= MAX || draws.length < DRAWS || o.acts.indexOf(act) < 0) return false; list = list.concat({ draws, act }); keep(); return true; },
-        /** a drawing of a new sign, after `draws`: { ok: its shape } or { no: 'small' | 'other' (not like the ones before) | 'known' (like the sign number n) } */
+        /** a drawing of a new sign, after `draws`: { ok: its shape } or { no: 'small' | 'other' (nothing like the ones before) | 'known' (like the sign number n) } */
         check(pts, draws) {
             const a = shape(pts);
             if (!a) return { no: 'small' };
-            const n = list.findIndex((s) => toSign(a, s) <= NEAR);
-            if (n >= 0) return { no: 'known', n };
-            if (draws.length && Math.min.apply(null, draws.map((d) => apart(a, d))) > NEAR) return { no: 'other' };
+            const own = draws.length ? Math.min.apply(null, draws.map((d) => apart(a, d))) : Infinity;
+            const near = list.map((s, n) => ({ n, d: toSign(a, s) })).sort((x, y) => x.d - y.d)[0];
+            if (near && near.d <= KNOWN && near.d < own) return { no: 'known', n: near.n };
+            if (draws.length && own > LIKE) return { no: 'other' };
             return { ok: a };
         },
     };

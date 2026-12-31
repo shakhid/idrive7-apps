@@ -12,6 +12,7 @@
  * radio has none, so nothing is sent. MediaSource not answering (the owner's car): the first of PLAYERS that says it plays; none
  * does (paused): the one that played last (each one's playerState is listened to), else one that says it is paused, else CarPlay's.
  * Up to 0.5.3 a paused song on USB or Bluetooth sent the track to CarPlay's player: nothing happened.
+ * toggle() (0.6.0, a tap on the touchpad): the one that plays gets PAUSE, paused by us before PLAY. Both names are from another author's code (JustAnotherPU's ridetube).
  * No name of a song or a phone is logged (a source's id can hold one).
  *
  * createTrackKeys: a short press of NAV, MAP, COM or MEDIA set to a track. Apart from carplay.js, which takes several presses
@@ -43,7 +44,8 @@ function winds(v) {
 
 /**
  * o: { watch(handlers) -> Promise: MediaSource's sources and activeSourceId, player(instance) -> Promise<{ call(method, args), get(field, ms),
- *      on(field, fn) (may be missing) }> (the same one again for the same instance), setTimeout, clearTimeout (for a wind only), log(line) }
+ *      on(field, fn) (may be missing) }> (the same one again for the same instance), setTimeout, clearTimeout (for a wind only), log(line),
+ *      onPlay() (optional): a player says that it plays }
  */
 function createTracks(o) {
     let active = '', list = null, started = false, played = '', waiting = 0, last = Promise.resolve();
@@ -53,7 +55,7 @@ function createTracks(o) {
     const listen = (inst, p) => {
         if (heard[inst] === p || typeof p.on !== 'function') return;
         heard[inst] = p;
-        Promise.resolve().then(() => p.on('playerState', (v) => { if (plays(v)) played = inst; })).catch(() => { delete heard[inst]; });
+        Promise.resolve().then(() => p.on('playerState', (v) => { if (plays(v)) { played = inst; if (o.onPlay) o.onPlay(); } })).catch(() => { delete heard[inst]; });
     };
     const warm = (inst) => Promise.resolve().then(() => o.player(inst)).then((p) => listen(inst, p)).catch(() => { /* tried again on the press */ });
     /** the playing source's player, '' when it has none (the radio), null when not known */
@@ -120,7 +122,28 @@ function createTracks(o) {
         }
         return end;                                    // the next one waits until this is let go
     }
+    let stopped = '';                                  // the player that toggle() paused
+    async function toggle() {
+        const known = named(), inst = known === null ? (await find())[0] : known;
+        if (!inst) { o.log('PAUSE: the source has no player'); return; }
+        const p = await o.player(inst), state = await p.get('playerState', STATE_MS).catch(() => null);
+        const button = plays(state) ? 'PAUSE' : paused(state) && stopped === inst ? 'PLAY' : null;
+        if (!button) { o.log('PAUSE: nothing plays, ' + inst + ' state ' + JSON.stringify(state)); return; }
+        const down = press(p, button);
+        await wait(PRESS_MS);
+        const up = await release(p, button, TRIES), bad = (await down) || up;
+        if (bad) throw bad;
+        stopped = button === 'PAUSE' ? inst : '';
+        o.log(button + ': sent to ' + inst);
+    }
     return {
+        /** the song paused, or on again if this paused it */
+        toggle() {
+            if (waiting >= QUEUE) return Promise.resolve();
+            waiting++;
+            last = last.then(toggle).catch((e) => o.log('PAUSE failed: ' + why(e))).then(() => { waiting--; });
+            return last;
+        },
         /** a key is set to a track: connect ahead of the first press (a service answers only some time after). Once */
         start() {
             if (started) return;

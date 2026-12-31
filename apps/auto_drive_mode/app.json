@@ -1,8 +1,8 @@
 {
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode X",
-  "description": "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own.",
-  "version": "0.5.9",
+  "description": "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Touchpad on the knob: off at first, switch it on in the tab Touchpad. Two fingers scroll BMW lists and CarPlay, a pinch zooms the map, a tap with two fingers selects, brings the map back or pauses the song. Your own signs open an app or press a button. Uninstall iDrive Touchpad first and restart iDrive after the update.",
+  "version": "0.6.0",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -10,6 +10,8 @@
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "bundleNotices": [
     "Auto Drive Mode X - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-apps).",
+    "",
+    "How the pad and the screen are reached was found with the help of JustAnotherPU (Moonride, RideTube), Vizualyse and IterioDev.",
     "",
     "Bundled runtime: kit/*, the request for a driving mode and the mode numbers (after eDrive's Battery Control): MIT License (cauliflowermossgrape/idrive7-apps)."
   ],
@@ -34,9 +36,20 @@
       "vehicleConditionNoCrc": "s"
     },
     "de.bmw.infotainment.controlelements.FrontCCU": {
-      "_optional": "the controller's buttons and knob (read only)",
+      "_optional": "the controller's buttons and knob (read), and touch mode of the pad on the knob (written: on only while the touchpad is switched on and may work)",
       "statusPushButtonsState": "rs",
-      "statusRotaryEncoderState": "rs"
+      "statusRotaryEncoderState": "rs",
+      "ccsControlTouchCCU": "w"
+    },
+    "de.bmw.infotainment.ControllerElements": {
+      "_optional": "the touchpad on top of the iDrive knob: where the finger is (read only)",
+      "_instances": "1",
+      "ZBETouchFrontSide": "rs"
+    },
+    "de.bmw.infrastructure.VehicleInformation": {
+      "_optional": "whether the car is in P (read only)",
+      "statusGearboxDrive": "s",
+      "DataPowerTrain2": "s"
     },
     "de.bmw.infotainment.a4a.carplay.CarPlayManager": {
       "_optional": "who has the screen, whether an iPhone is connected and whether Siri is on (read), and the request for CarPlay's screen on a NAV or MAP press or a hold",
@@ -103,6 +116,9 @@
         "noPhone",
         "noPhoneWhen",
         ["button", "BTN_RESET_KEYS", "Reset buttons"],
+        "pad",
+        "when", "padScroll", "bmwLists", "cpPages", "cpIcons", "lists", "pages", "speed", "glide",
+        "padMaps", "bmwMap", "map", "pan", "tap2", "signMap", "signs", "signMs",
         ["button", "BTN_LOG", "Log"]
       ],
       "repoLink": true,
@@ -656,6 +672,153 @@
       "type": "choice",
       "default": "both",
       "options": [["both", "Press and hold"], ["hold", "Hold only"]]
+    },
+    {
+      "key": "pad",
+      "label": "Touchpad on the knob",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "when",
+      "label": "Touchpad works",
+      "type": "choice",
+      "default": "park",
+      "options": [
+        ["park", "Only when parked (P)"],
+        ["always", "Always"]
+      ]
+    },
+    {
+      "key": "padScroll",
+      "label": "Scrolling on",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "bmwLists",
+      "label": "BMW lists, up and down",
+      "type": "choice",
+      "default": "two",
+      "options": [
+        ["two", "Two fingers"],
+        ["one", "One finger"],
+        ["off", "Off"]
+      ]
+    },
+    {
+      "key": "cpPages",
+      "label": "CarPlay lists and pages",
+      "type": "choice",
+      "default": "two",
+      "options": [
+        ["two", "Two fingers, one moves the map"],
+        ["one", "One finger, two move the map"],
+        ["any", "One or two, the map stays"],
+        ["off", "Off, two move the map"]
+      ]
+    },
+    {
+      "key": "cpIcons",
+      "label": "Frame over the CarPlay icons",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "lists",
+      "label": "Lists, up and down",
+      "type": "choice",
+      "default": "phone",
+      "options": [
+        ["phone", "As on a phone"],
+        ["reverse", "The other way round"]
+      ]
+    },
+    {
+      "key": "pages",
+      "label": "CarPlay pages, left and right",
+      "type": "choice",
+      "default": "phone",
+      "options": [
+        ["phone", "As on a phone"],
+        ["reverse", "The other way round"]
+      ]
+    },
+    {
+      "key": "speed",
+      "label": "Scrolling speed, %",
+      "type": "number",
+      "default": 100,
+      "steps": [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200]
+    },
+    {
+      "key": "glide",
+      "label": "Rolls on after the finger",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "padMaps",
+      "label": "Maps on",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "bmwMap",
+      "label": "BMW map",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "map",
+      "label": "Map in CarPlay",
+      "type": "choice",
+      "default": "waze",
+      "options": [
+        ["waze", "Waze"],
+        ["google", "Google Maps"],
+        ["apple", "Apple Maps"]
+      ]
+    },
+    {
+      "key": "pan",
+      "label": "Moving the map",
+      "type": "choice",
+      "default": "finger",
+      "options": [
+        ["finger", "With the finger"],
+        ["reverse", "The other way round"]
+      ]
+    },
+    {
+      "key": "tap2",
+      "label": "Tap with two fingers",
+      "type": "choice",
+      "default": "home",
+      "options": [
+        ["home", "Select, map to the car"],
+        ["map", "Only map to the car"],
+        ["off", "Nothing"]
+      ]
+    },
+    {
+      "key": "signMap",
+      "label": "A sign changes the map in CarPlay",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "signs",
+      "label": "Signs on",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "signMs",
+      "label": "Hold before drawing, ms",
+      "type": "number",
+      "default": 500,
+      "steps": [200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500]
     },
     {
       "key": "language",

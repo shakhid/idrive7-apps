@@ -107,7 +107,8 @@ function createButtons(o) {
         }
         return players[inst];
     };
-    const tracks = createTracks({ watch: (h) => signals.watch(SOURCES, '1', h, log), player, setTimeout, clearTimeout, log: (line) => log.info('track: ' + line) });
+    let onPlay = null;                                 // told when a player starts (pad.js)
+    const tracks = createTracks({ watch: (h) => signals.watch(SOURCES, '1', h, log), player, setTimeout, clearTimeout, log: (line) => log.info('track: ' + line), onPlay: () => { if (onPlay) onPlay(); } });
     let windEnd = null;                                // lets go of the track a hold keeps pressed
     const endWind = () => { const f = windEnd; windEnd = null; if (f) f(); };
     const longMs = (key) => (gate.words().split(' ').map((w) => w.replace('+', '')).indexOf(key) >= 0 ? 2000 : undefined);
@@ -216,6 +217,7 @@ function createButtons(o) {
     const gate = createGate({
         file: process.env.MGU_NBG_GATE,                // (the tests' own file)
         words: gateWords,
+        rest: () => !on() || (settings.get('voiceKey') !== 'siri' && !tiltWords().length && Object.keys(PRESS).every((k) => pressOf(k) === 'bmw')),
         write: writeGate,
         // another app (Auto Drive Mode or iDrive Buttons) may have written the file since, or made it (its time cannot be set
         // then): written again in both cases
@@ -281,9 +283,20 @@ function createButtons(o) {
         /** CarPlayManager.onScreenChange */
         onScreen(v) { const x = v && typeof v === 'object' ? v.screenOwner : v; if (x === 'NATIVE' || x === 'PROJECTED') owner = x; trace.onScreen(v); keys.onScreen(v); },
         /** a setting changed: a screen of the car may have to be read, the players connected */
-        watchScreens: () => { if (!on()) holds.stop(); screens.watch(); if (started) wantTracks(); },
+        watchScreens: () => { if (!on()) holds.stop(); screens.watch(); if (started) { wantTracks(); gate.start(); } },
         /** everything is connected */
         startGate: () => { started = true; gate.start(); wantTracks(); },
+        /** a sign on the touchpad (pad.js) set to the button key: what a short press of it does here -> Promise<{ did: the action, 'bmw' = nothing done, BMW's own; reply }> */
+        press(key) {
+            const p = on() && PRESS[key] ? pressOf(key) : 'bmw';
+            const done = (reply) => ({ did: p, reply });
+            if (p === 'bmw') return Promise.resolve(done());
+            if (isTrack(p)) return this.track(p).then(done);
+            return Promise.resolve(isCarplay(p) ? pressCarplay(CARPLAY[p]) : screens.show(p)).then(done);
+        },
+        track(a) { tracks.start(); return tracks.play(TRACKS[a]); },
+        /** the players for the touchpad: listen(fn) connects them, fn() when one starts to play; toggle(): pause, and on again; app(): whose screen is in front */
+        music: { listen(fn) { onPlay = fn; tracks.start(); }, toggle: () => { tracks.start(); return tracks.toggle(); }, app: () => field('currentActiveApplication') },
         /** what the keys do now: { press: [keys with their own short press], held: [keys and tilts with a hold] } */
         assigned() {
             if (!on()) return { press: [], held: [] };

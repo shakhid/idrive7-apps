@@ -19,12 +19,12 @@ const DIR = path.join(ROOT, 'tools', 'nav-buttongate');
 const INC = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'renderd', 'inputgate', 'vsomeip-include', 'interface', 'compat');
 const GATE = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'renderd', 'prebuilt', 'mgu-inputgate.so');
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'nbg-'));
-const LOG = path.join(T, 'log'), GATEF = path.join(T, 'gate'), PRESSF = path.join(T, 'press');
+const LOG = path.join(T, 'log'), GATEF = path.join(T, 'gate'), PRESSF = path.join(T, 'press'), TURNF = path.join(T, 'turn'), KEYF = path.join(T, 'key');
 const sh = (cmd, args, env) => execFileSync(cmd, args, { encoding: 'utf8', env: Object.assign({}, process.env, env || {}) });
 
 sh('g++', ['-std=c++14', '-shared', '-fPIC', '-I' + INC, '-o', path.join(T, 'libfakecapi.so'), path.join(DIR, 'test', 'fake_capi.cpp')]);
 sh('g++', ['-std=c++14', '-I' + INC, '-o', path.join(T, 'hmi'), path.join(DIR, 'test', 'fake_hmi.cpp'), '-L' + T, '-lfakecapi', '-Wl,-rpath,' + T]);
-sh('g++', ['-std=c++14', '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', '-I' + INC, '-DNBG_LOG_DIR="' + LOG + '"', '-DNBG_GATE="' + GATEF + '"', '-DNBG_PRESS="' + PRESSF + '"',
+sh('g++', ['-std=c++14', '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', '-I' + INC, '-DNBG_LOG_DIR="' + LOG + '"', '-DNBG_GATE="' + GATEF + '"', '-DNBG_PRESS="' + PRESSF + '"', '-DNBG_TURN="' + TURNF + '"', '-DNBG_KEY="' + KEYF + '"',
     '-o', path.join(T, 'nbg.so'), path.join(DIR, 'nav-buttongate.cpp'), '-ldl']);
 const SO = path.join(T, 'nbg.so'), HMI = path.join(T, 'hmi');
 const run = (n, preload) => sh(HMI, [String(n)], { LD_PRELOAD: preload || SO });
@@ -41,7 +41,7 @@ const reset = () => { fs.rmSync(LOG, { recursive: true, force: true }); fs.mkdir
 reset();
 assert.strictEqual(run(3).trim(), 'calls 9 bad 0');
 let l = log();
-assert(/^\d{13} start nav-buttongate 0\.2\.6 pid \d+ hook ok$/.test(l[0]), l[0]);
+assert(/^\d{13} start nav-buttongate 0\.2\.7 pid \d+ hook ok$/.test(l[0]), l[0]);
 assert(/^\d{13} new b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[1]), l[1]);
 assert(/^\d{13} ccu b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[2]), 'the buttons as they changed');
 assert(/^\d{13} new b508\.8002 t02 i0001 len 5: 05 00 10 00 00$/.test(l[3]), 'the knob: its first message only');
@@ -181,17 +181,19 @@ const knob = (steps, o) => {                                  // steps: [ms, seq
     o = Object.assign({ every: 20, asks: [300], words: '', tail: 600 }, o || {});
     const all = [], lead = 1300;
     steps.forEach((s) => all.push([s[0] < 0 ? 0 : lead + s[0], 'b508 8002 ' + s.slice(1, 2).map(hex) + ' 00 ' + s.slice(2).map(hex).join(' ')]));
-    for (let t = 0; t <= lead + Math.max(...o.asks) + o.tail; t += o.every) all.push([t, '1234 8001 aa']);
+    for (let t = 0; t <= lead + Math.max(0, ...o.asks) + o.tail; t += o.every) all.push([t, '1234 8001 aa']);
     all.push([lead, '1234 8009 55']);
     all.sort((a, b) => a[0] - b[0]);
     let last = 0;
     const input = all.map((x) => { const l = (x[0] - last) + ' ' + x[1]; last = x[0]; return l; }).join('\n') + '\n';
-    reset(); fs.rmSync(PRESSF, { force: true });
+    reset(); fs.rmSync(PRESSF, { force: true }); fs.rmSync(TURNF, { force: true });
+    (o.turns || []).forEach((q) => { o.tail = Math.max(o.tail, q[0]); });
     if (o.old) { fs.writeFileSync(PRESSF, 'x'); const t = Date.now() / 1000 - 5; fs.utimesSync(PRESSF, t, t); }
     if (o.words) gate(o.words);
     const sh2 = [];
     const spawn = require('child_process').spawn;
     if (o.words) sh2.push(spawn('sh', ['-c', 'while :; do touch "$0"; sleep 0.1; done', GATEF]));
+    (o.turns || []).forEach((q) => sh2.push(spawn('sh', ['-c', 'sleep ' + (lead + q[0]) / 1000 + '; printf %s "$1" > "$0"', TURNF, String(q[1])])));
     if (!o.old) o.asks.forEach((ms) => sh2.push(spawn('sh', ['-c', 'sleep ' + (lead + ms) / 1000 + '; echo 1 > "$0"', PRESSF])));
     try {
         const got = execFileSync(HMI, ['any'], { encoding: 'utf8', env: Object.assign({}, process.env, { LD_PRELOAD: SO, FAKE_SAY: '1' }), input }).trim().split('\n').map((x) => x.split(' '));
@@ -216,6 +218,59 @@ assert.deepStrictEqual(bytes(knob([[-1, 1, 0, 0, 0], [0, 2, 0, 0, 1], [600, 3, 0
 k = bytes(knob([[-1, 5, 16, 0, 0]].concat(Array.from({ length: 20 }, (x, i) => [200 + 40 * i, i % 15, 17 + i, 0, 0]))));
 assert.strictEqual(k.filter((x) => x[3] === 1).length, 1); k.forEach((x, i) => { if (x[3] === 1) assert.deepStrictEqual(k[i + 1].slice(1), [0, x[2], 0, 0], 'let go before the knob goes on'); });
 assert.deepStrictEqual(Array.from(new Set(k.map((x) => x[2]))), [16].concat(Array.from({ length: 20 }, (x, i) => 17 + i)));
+
+// 0.2.7: the knob turned for an app: the position goes on, and the car's own later ones too; a press after it is at the new place
+const turned = (steps, turns, o) => bytes(knob(steps, Object.assign({ asks: [], turns, tail: 1100 }, o || {})));
+assert.deepStrictEqual(turned([[-1, 5, 16, 0, 0], [800, 6, 17, 0, 0]], [[200, 1], [400, 1], [600, -1]]), [[5, 0, 16, 0, 0], [6, 0, 17, 0, 0], [7, 0, 18, 0, 0], [8, 0, 17, 0, 0], [6, 0, 18, 0, 0]]);
+assert.deepStrictEqual(kn(), ['turned for the app'], 'one line for a row of them');
+assert.deepStrictEqual(turned([[-1, 5, 0, 0, 0]], [[200, -2]]), [[5, 0, 0, 0, 0], [6, 255, 254, 0, 0]], 'below 0 it goes round');
+assert.deepStrictEqual(turned([[-1, 5, 0, 0, 0]], [[200, -1]]), [[5, 0, 0, 0, 0], [6, 255, 254, 0, 0]], 'never ffff');
+assert.deepStrictEqual(turned([[-1, 5, 255, 0, 0]], [[200, 1]]), [[5, 0, 255, 0, 0], [6, 1, 0, 0, 0]], 'both bytes');
+assert.deepStrictEqual(turned([[-1, 5, 16, 0, 0]], [[200, 1]], { asks: [500] }), [[5, 0, 16, 0, 0], [6, 0, 17, 0, 0], [7, 0, 17, 1, 0], [8, 0, 17, 0, 0]], 'then pressed');
+assert.deepStrictEqual(turned([[0, 5, 16, 1, 0]], [[200, 1]]), [[5, 0, 16, 1, 0]]); assert.deepStrictEqual(kn(), ['not turned, it is in use']);
+for (const bad of [9, 0, 'x', '-']) assert.deepStrictEqual(turned([[-1, 5, 16, 0, 0]], [[200, bad]]), [[5, 0, 16, 0, 0]], String(bad));
+assert.deepStrictEqual(turned([[-1, 5, 16, 0, 0]], [[200, 1]], { every: 500 }), [[5, 0, 16, 0, 0]]); assert.deepStrictEqual(kn(), ['not turned, too few messages']);
+// 0.2.7: a button pressed for an app: down, 0.12 s later up; the car's own repeats meanwhile do not end it
+const button = (steps, asks, o) => {                          // steps: [ms, eight bytes]; asks: [ms, name]
+    o = Object.assign({ every: 20, words: '' }, o || {});
+    const all = [], lead = 1300;
+    steps.forEach((s) => all.push([s[0] < 0 ? 0 : lead + s[0], 'b508 8001 ' + s[1]]));
+    for (let t = 0; t <= lead + 1100; t += o.every) all.push([t, '1234 8001 aa']);
+    all.push([lead, '1234 8009 55']);
+    all.sort((a, b) => a[0] - b[0]);
+    let last = 0;
+    const input = all.map((x) => { const l = (x[0] - last) + ' ' + x[1]; last = x[0]; return l; }).join('\n') + '\n';
+    reset(); fs.rmSync(KEYF, { force: true });
+    if (o.words) gate(o.words);
+    const { spawn } = require('child_process'), kids = asks.map((q) => spawn('sh', ['-c', 'sleep ' + (lead + q[0]) / 1000 + '; printf %s "$1" > "$0"', KEYF, q[1]]));
+    if (o.words) kids.push(spawn('sh', ['-c', 'while :; do touch "$0"; sleep 0.1; done', GATEF]));
+    try {
+        const got = execFileSync(HMI, ['any'], { encoding: 'utf8', env: Object.assign({}, process.env, { LD_PRELOAD: SO, FAKE_SAY: '1' }), input }).trim().split('\n').map((x) => x.split(' '));
+        const t0 = Number(got.find((x) => x[2] === '8009')[0]);
+        return got.filter((x) => x[2] === '8001' && x.length > 6).map((x) => [x.slice(3).map((b) => parseInt(b, 16)).join(''), Number(x[0]) - t0]);
+    } finally { kids.forEach((c) => c.kill()); fs.rmSync(GATEF, { force: true }); fs.rmSync(KEYF, { force: true }); }
+};
+const bn = () => log().filter((x) => / button: /.test(x)).map((x) => x.replace(/^\d+ button: /, '')), Z = '00 00 00 00 00 00 00 07';
+for (const [w, i] of [['menu', 0], ['com', 3], ['media', 4], ['nav', 5], ['map', 6]]) {
+    const r = button([[-1, Z]], [[200, w]]), want = ['0', '0', '0', '0', '0', '0', '0', '7'];
+    want[i] = '1';
+    assert.deepStrictEqual(r.map((x) => x[0]), ['00000007', want.join(''), '00000007'], w);
+    assert(r[2][1] - r[1][1] >= 115 && r[2][1] - r[1][1] < 220, w + ' ' + JSON.stringify(r));
+    assert.deepStrictEqual(bn(), [w + ' pressed for the app']);
+}
+{
+    const r = button([[-1, Z]].concat([0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500].map((t) => [t, Z])), [[200, 'nav']]).map((x) => x[0]);
+    const a = r.indexOf('00000107'), b = r.lastIndexOf('00000107');
+    assert(a > 0 && b > a && r.slice(a, b + 1).every((x) => x === '00000107') && r[b + 1] === '00000007', 'the repeats: ' + r);
+}
+assert.deepStrictEqual(button([[-1, Z]], [[200, 'volume']]).length, 1); assert.deepStrictEqual(bn(), []);
+assert.deepStrictEqual(button([[-1, Z]], [[200, 'map']], { every: 500 }).length, 1); assert.deepStrictEqual(bn(), ['map not pressed, too few messages']);
+assert.deepStrictEqual(button([[0, '01 00 00 00 00 00 00 07']], [[200, 'map']]).length, 1); assert.deepStrictEqual(bn(), ['map not pressed, a button is held']);
+// a button hidden from the HMI for the app is held too; and the app's sign for a button it has itself reaches the HMI
+assert.deepStrictEqual(button([[-1, Z], [0, '00 00 00 00 00 01 00 07']], [[200, 'map']], { words: 'nav+' }).map((x) => x[0]), ['00000007', '00000007']); assert.deepStrictEqual(bn(), ['map not pressed, a button is held']);
+assert.deepStrictEqual(button([[-1, Z]], [[200, 'nav']], { words: 'nav+' }).map((x) => x[0]), ['00000007', '00000107', '00000007']);
+// the joystick kept for an app after a turn: its message has the new place too
+assert.deepStrictEqual(turned([[-1, 1, 0, 0, 0], [500, 2, 0, 0, 1], [600, 3, 0, 0, 0]], [[200, 1]], { words: 'tn400' }).map((x) => x.slice(1)), [[0, 0, 0, 0], [0, 1, 0, 0], [0, 1, 0, 1], [0, 1, 0, 0]]);
 
 // the line limit, and the size limit (256 KB, then a new file and one old one)
 reset();
@@ -248,11 +303,11 @@ vers.forEach((v) => {
     if (m[1] === 'GLIBC') assert(n[0] === 2 && (n[1] || 0) <= 27, v + ': the unit has glibc 2.27');
     if (m[1] === 'GLIBCXX') assert((n[2] || 0) <= 24, v + ': the unit has GCC 7\'s libstdc++');
 });
-assert(/nav-buttongate 0\.2\.6: hides a short NAV\/MAP\/COM\/MEDIA press/.test(sh('strings', [bin])), 'the committed library is this version');
+assert(/nav-buttongate 0\.2\.7: hides a short NAV\/MAP\/COM\/MEDIA press/.test(sh('strings', [bin])), 'the committed library is this version');
 
 // the Store package: files, units, drop-in; the guard as mgu-inputgate's with our names
 const comp = JSON.parse(fs.readFileSync(path.join(DIR, 'component.json'), 'utf8'));
-assert.strictEqual(comp.version, '0.2.6');
+assert.strictEqual(comp.version, '0.2.7');
 assert.strictEqual(comp.title, 'iDrive Buttons Service');
 assert.deepStrictEqual(comp.restart, [], 'an install restarts nothing: it loads at the next start');
 sh('python3', [path.join(ROOT, 'release', 'pack_tool.py'), DIR, T]);

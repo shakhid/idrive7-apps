@@ -48,6 +48,14 @@ fingers in a list; each new time of that file (younger than 0.8 s) is one press:
 The knob's own message in between ends it. No app writes the file: nothing changes, so iDrive Buttons and Auto Drive Mode X work as with
 0.2.5. The log has a `knob: ...` line for each.
 
+**0.2.7: the knob turned for an app.** iDrive Touchpad writes `1` or `-1` (at most 3) into `/run/nav-buttongate/turn`: the HMI gets the knob's
+last message with its position that much further, under the same conditions as a press. The steps so far are added to every later position of the
+car's, so the knob does not jump back when it is turned by hand. No app writes the file: no position is changed. The log has one line for a row of turns.
+
+Also in 0.2.7: **a button pressed for an app.** Auto Drive Mode X writes `menu`, `com`, `media`, `nav` or `map` into `/run/nav-buttongate/key` when a sign drawn on the
+pad is set to that button: the HMI gets one short press of it (0.12 s) and does what the button does. Not while a button is held, nor when messages come too rarely.
+The apps do not see this press. The log has a `button: ...` line for each.
+
 Build: `./build.sh` (g++ 7 and glibc 2.27 from Ubuntu 18.04, the head unit's glibc; downloads the packages into
 `/tmp/bionic` the first time). Test: `node test/nav_buttongate_test.js` (builds the library for this machine with a
 stand-in HMI from `test/`).
