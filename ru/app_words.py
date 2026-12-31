@@ -437,9 +437,48 @@ IDRIVE_BUTTONS = {
     'Service log': 'Лог сервиса',
 }
 
+IDRIVE_TOUCHPAD = {
+    "The touchpad on top of the iDrive knob scrolls and zooms. One finger: BMW menus and lists, CarPlay lists and pages. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps; moved together: the map moves. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons.": "The touchpad on top of the iDrive knob scrolls and zooms. One finger: BMW menus and lists, CarPlay lists and pages. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps; moved together: the map moves. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons.",
+    "iDrive Touchpad": "iDrive Touchpad",
+    "Language": "Язык",
+    "As in the car": "Как в машине",
+    "English": "English",
+    "Touchpad on": "Сенсор включён",
+    "When it works": "Когда работает",
+    "Only when parked (P)": "Только на стоянке (P)",
+    "Always": "Всегда",
+    "BMW menus and lists": "Меню и списки BMW",
+    "CarPlay lists and pages": "Списки и страницы CarPlay",
+    "BMW menu, left and right": "Меню BMW, влево и вправо",
+    "Lists, up and down": "Списки, вверх и вниз",
+    "CarPlay pages, left and right": "Страницы CarPlay, влево и вправо",
+    "With the finger": "За пальцем",
+    "The other way round": "Наоборот",
+    "As on a phone": "Как на телефоне",
+    "Scrolling speed, %": "Скорость, %",
+    "Rolls on after the finger": "Катится дальше после пальца",
+    "BMW map": "Карта BMW",
+    "Map in CarPlay": "Карта в CarPlay",
+    "Waze": "Waze",
+    "Google Maps": "Google Maps",
+    "Apple Maps": "Apple Maps",
+    "Two fingers together in CarPlay": "Два пальца вместе в CarPlay",
+    "Move the map": "Сдвигают карту",
+    "Scroll like one finger": "Листают, как один",
+    "Moving the map": "Сдвиг карты",
+    "Reset everything": "Сбросить всё",
+    "Log": "Журнал",
+    "Newest lines": "Последние события",
+    "Last start": "Последний запуск",
+    "To your phone (QR codes)": "На телефон (QR-коды)",
+    "Next page": "Следующая страница",
+    "Previous page": "Предыдущая страница",
+    "Code size": "Размер кода",
+}
+
 # программы, которым словарь набора не нужен: всё, что видно на экране, переведено здесь
 OWN_WORDS_ONLY = ('vr_hud_turn',)
 # Redline: кнопка «Range» между стрелками узкая, «Запас хода» из общего словаря в неё не помещается
 REDLINE = {'Range': 'Запас'}
 
-APP_WORDS = {'redline': REDLINE, 'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'auto_drive_mode_basic': AUTO_DRIVE_MODE_BASIC, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'idrive_buttons': IDRIVE_BUTTONS}
+APP_WORDS = {'redline': REDLINE, 'ambient_config': AMBIENT_CONFIG, 'vr_hud_turn': VR_HUD_TURN, 'auto_drive_mode': AUTO_DRIVE_MODE, 'auto_drive_mode_basic': AUTO_DRIVE_MODE_BASIC, 'carplay_turn': CARPLAY_TURN, 'nav_probe': NAV_PROBE, 'idrive_buttons': IDRIVE_BUTTONS, 'idrive_touchpad': IDRIVE_TOUCHPAD}

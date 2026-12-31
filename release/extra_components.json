@@ -251,6 +251,26 @@
       "description": "Reassigns the iDrive buttons: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own."
     },
     {
+      "id": "idrive_touchpad",
+      "requires": {
+        "idrive7-renderd": "2.1.7",
+        "mgu-inputgate": "1.0.0"
+      },
+      "title": "iDrive Touchpad",
+      "build": {
+        "python": "ru/build_auto.py",
+        "sdkFlag": "--no-sdk",
+        "args": [
+          "third_party/cauliflowermossgrape-idrive7-apps",
+          "{id}",
+          "--app-root",
+          "."
+        ],
+        "output": "dist/{id}@{version}.tgz"
+      },
+      "description": "The touchpad on top of the iDrive knob scrolls and zooms. One finger: BMW menus and lists, CarPlay lists and pages. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps; moved together: the map moves. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons."
+    },
+    {
       "id": "cluster_themes",
       "path": "third_party/bimmer-lab-apps/apps/cluster_themes",
       "requires": {

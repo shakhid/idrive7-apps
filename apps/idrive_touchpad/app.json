@@ -1,0 +1,537 @@
+{
+  "id": "idrive_touchpad",
+  "title": "iDrive Touchpad",
+  "description": "The touchpad on top of the iDrive knob scrolls and zooms. One finger: BMW menus and lists, CarPlay lists and pages. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps; moved together: the map moves. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons.",
+  "version": "0.1.0",
+  "autostart": true,
+  "license": "MIT",
+  "vendor": "custom",
+  "repoTitle": "GitHub Repository",
+  "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
+  "bundleNotices": [
+    "iDrive Touchpad - MIT License. Copyright (c) 2026 shakhid (https://github.com/shakhid/idrive7-apps).",
+    "",
+    "How the pad and the screen are reached was found with the help of JustAnotherPU (Moonride, RideTube), Vizualyse and IterioDev.",
+    "",
+    "Bundled runtime: kit/*: MIT License (cauliflowermossgrape/idrive7-apps)."
+  ],
+  "loggingId": "IDTP",
+  "iconGlyph": "PAD",
+  "mguHmi": [
+    "ID7"
+  ],
+  "signals": {
+    "de.bmw.infotainment.controlelements.FrontCCU": {
+      "_optional": "touch mode of the pad on the knob (written: on while the app works, off after), and whether the knob is being turned (read)",
+      "statusRotaryEncoderState": "rs",
+      "ccsControlTouchCCU": "w"
+    },
+    "de.bmw.infotainment.ControllerElements": {
+      "_optional": "the touchpad on top of the iDrive knob: where the finger is (read only)",
+      "_instances": "1",
+      "ZBETouchFrontSide": "rs"
+    },
+    "de.bmw.infrastructure.VehicleInformation": {
+      "_optional": "whether the car is in P (read only)",
+      "statusGearboxDrive": "s",
+      "DataPowerTrain2": "s"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "_optional": "whether the car stands (read only)",
+      "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infotainment.hmi.hmicontext.HMIContext": {
+      "_optional": "which screen is in front: CarPlay, BMW's map or another one (read only)",
+      "_instances": "HMI_CID",
+      "currentGraphicalContext": "rs"
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "iDrive Touchpad",
+      "buttons": [
+        [
+          "BTN_PAGE",
+          "Next page"
+        ],
+        [
+          "BTN_MENU",
+          "Settings"
+        ]
+      ]
+    },
+    {
+      "name": "MENU",
+      "kind": "menu",
+      "title": "iDrive Touchpad",
+      "settings": [
+        "enabled",
+        "when",
+        "bmw",
+        "carplay",
+        "bmwSide",
+        "lists",
+        "pages",
+        "speed",
+        "glide",
+        "bmwMap",
+        "map",
+        "two",
+        "pan",
+        [
+          "button",
+          "BTN_RESET",
+          "Reset everything"
+        ],
+        [
+          "button",
+          "BTN_LOG",
+          "Log"
+        ]
+      ],
+      "repoLink": true,
+      "items": [
+        [
+          "text",
+          "STATUS",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "LOG",
+      "kind": "menu",
+      "title": "Log",
+      "items": [
+        [
+          "button",
+          "BTN_LOG_REFRESH",
+          "Newest lines"
+        ],
+        [
+          "button",
+          "BTN_LOG_START",
+          "Last start"
+        ],
+        [
+          "button",
+          "BTN_LOG_QR",
+          "To your phone (QR codes)"
+        ],
+        [
+          "button",
+          "LOG_0",
+          ""
+        ],
+        [
+          "button",
+          "LOG_1",
+          ""
+        ],
+        [
+          "button",
+          "LOG_2",
+          ""
+        ],
+        [
+          "button",
+          "LOG_3",
+          ""
+        ],
+        [
+          "button",
+          "LOG_4",
+          ""
+        ],
+        [
+          "button",
+          "LOG_5",
+          ""
+        ],
+        [
+          "button",
+          "LOG_6",
+          ""
+        ],
+        [
+          "button",
+          "LOG_7",
+          ""
+        ],
+        [
+          "button",
+          "LOG_8",
+          ""
+        ],
+        [
+          "button",
+          "LOG_9",
+          ""
+        ],
+        [
+          "button",
+          "LOG_10",
+          ""
+        ],
+        [
+          "button",
+          "LOG_11",
+          ""
+        ],
+        [
+          "button",
+          "LOG_12",
+          ""
+        ],
+        [
+          "button",
+          "LOG_13",
+          ""
+        ],
+        [
+          "button",
+          "LOG_14",
+          ""
+        ],
+        [
+          "button",
+          "LOG_15",
+          ""
+        ],
+        [
+          "button",
+          "LOG_16",
+          ""
+        ],
+        [
+          "button",
+          "LOG_17",
+          ""
+        ],
+        [
+          "button",
+          "LOG_18",
+          ""
+        ],
+        [
+          "button",
+          "LOG_19",
+          ""
+        ],
+        [
+          "button",
+          "LOG_20",
+          ""
+        ],
+        [
+          "button",
+          "LOG_21",
+          ""
+        ],
+        [
+          "button",
+          "LOG_22",
+          ""
+        ],
+        [
+          "button",
+          "LOG_23",
+          ""
+        ],
+        [
+          "button",
+          "LOG_24",
+          ""
+        ],
+        [
+          "button",
+          "LOG_25",
+          ""
+        ],
+        [
+          "button",
+          "LOG_26",
+          ""
+        ],
+        [
+          "button",
+          "LOG_27",
+          ""
+        ],
+        [
+          "button",
+          "LOG_28",
+          ""
+        ],
+        [
+          "button",
+          "LOG_29",
+          ""
+        ],
+        [
+          "button",
+          "LOG_30",
+          ""
+        ],
+        [
+          "button",
+          "LOG_31",
+          ""
+        ],
+        [
+          "button",
+          "LOG_32",
+          ""
+        ],
+        [
+          "button",
+          "LOG_33",
+          ""
+        ],
+        [
+          "button",
+          "LOG_34",
+          ""
+        ],
+        [
+          "button",
+          "LOG_35",
+          ""
+        ],
+        [
+          "button",
+          "LOG_36",
+          ""
+        ],
+        [
+          "button",
+          "LOG_37",
+          ""
+        ],
+        [
+          "button",
+          "LOG_38",
+          ""
+        ],
+        [
+          "button",
+          "LOG_39",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "QR",
+      "kind": "canvas",
+      "title": "Log",
+      "buttons": [
+        [
+          "BTN_QR_NEXT",
+          "Next page"
+        ],
+        [
+          "BTN_QR_PREV",
+          "Previous page"
+        ],
+        [
+          "BTN_QR_SIZE",
+          "Code size"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "enabled",
+      "label": "Touchpad on",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "when",
+      "label": "When it works",
+      "type": "choice",
+      "default": "park",
+      "options": [
+        [
+          "park",
+          "Only when parked (P)"
+        ],
+        [
+          "always",
+          "Always"
+        ]
+      ]
+    },
+    {
+      "key": "bmw",
+      "label": "BMW menus and lists",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "carplay",
+      "label": "CarPlay lists and pages",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "bmwSide",
+      "label": "BMW menu, left and right",
+      "type": "choice",
+      "default": "finger",
+      "options": [
+        [
+          "finger",
+          "With the finger"
+        ],
+        [
+          "reverse",
+          "The other way round"
+        ]
+      ]
+    },
+    {
+      "key": "lists",
+      "label": "Lists, up and down",
+      "type": "choice",
+      "default": "phone",
+      "options": [
+        [
+          "phone",
+          "As on a phone"
+        ],
+        [
+          "reverse",
+          "The other way round"
+        ]
+      ]
+    },
+    {
+      "key": "pages",
+      "label": "CarPlay pages, left and right",
+      "type": "choice",
+      "default": "phone",
+      "options": [
+        [
+          "phone",
+          "As on a phone"
+        ],
+        [
+          "reverse",
+          "The other way round"
+        ]
+      ]
+    },
+    {
+      "key": "speed",
+      "label": "Scrolling speed, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        50,
+        60,
+        70,
+        80,
+        90,
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160,
+        170,
+        180,
+        190,
+        200
+      ]
+    },
+    {
+      "key": "glide",
+      "label": "Rolls on after the finger",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "bmwMap",
+      "label": "BMW map",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "map",
+      "label": "Map in CarPlay",
+      "type": "choice",
+      "default": "waze",
+      "options": [
+        [
+          "waze",
+          "Waze"
+        ],
+        [
+          "google",
+          "Google Maps"
+        ],
+        [
+          "apple",
+          "Apple Maps"
+        ]
+      ]
+    },
+    {
+      "key": "two",
+      "label": "Two fingers together in CarPlay",
+      "type": "choice",
+      "default": "map",
+      "options": [
+        [
+          "map",
+          "Move the map"
+        ],
+        [
+          "scroll",
+          "Scroll like one finger"
+        ]
+      ]
+    },
+    {
+      "key": "pan",
+      "label": "Moving the map",
+      "type": "choice",
+      "default": "finger",
+      "options": [
+        [
+          "finger",
+          "With the finger"
+        ],
+        [
+          "reverse",
+          "The other way round"
+        ]
+      ]
+    },
+    {
+      "key": "language",
+      "label": "Language",
+      "type": "choice",
+      "default": "car",
+      "options": [
+        [
+          "car",
+          "As in the car"
+        ],
+        [
+          "ru",
+          "Русский"
+        ],
+        [
+          "en",
+          "English"
+        ]
+      ]
+    }
+  ]
+}

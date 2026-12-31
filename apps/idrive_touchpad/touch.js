@@ -1,0 +1,192 @@
+'use strict';
+/*
+ * touch.js - what a finger on the touchpad on top of the iDrive knob does: one finger scrolls BMW's menus and lists and CarPlay's
+ * lists and pages, two fingers zoom and move the maps. No car or kit code here; main.js connects it, hand.js touches the screen.
+ *
+ * The pad (ControllerElements.ZBETouchFrontSide) sends places only in touch mode, statusSystemModeFrontSide 3, which BMW's
+ * letter input turns on by FrontCCU.ccsControlTouchCCU. How that works was found by JustAnotherPU (Moonride, RideTube); the
+ * code here is our own, tried in the car with NAV Probe (docs/MAINTAINING.md).
+ * X / Y 0..about 470, Y grows upwards, 0 / 0 = no finger, each sample comes twice.
+ *
+ * Touch mode is on only while the app is allowed to work (the switch, and P unless chosen otherwise). It is asked for at most
+ * MAX_ASKS times when BMW switches it off: never a fight. o.flag remembers it: a start after a crash turns it off (off()).
+ */
+const { MAPS, tap } = require('./hand');
+const MODE = 3, MAX_ASKS = 5, ASK_AGAIN_MS = 1500, HELD_MS = 10000, QUIET_MS = 400, TICK_MS = 50;
+// the numbers of the screens in front (HMIContext.currentGraphicalContext): CarPlay, and BMW's own map
+const CARPLAY = 21238, BMW_MAP = 20027;
+// two fingers: apart or together by PAIR and more than the hand moved as a whole = a zoom, moved by PAIR together = one drag
+const PAIR = 40, PAIR_MORE = 1.2;
+// CarPlay's zoom: a press of + / - for every ZOOM_STEP the distance between the fingers grows / shrinks, at most ZOOM_MAX waiting
+const ZOOM_STEP = 60, ZOOM_MAX = 5, PRESS_MS = 350;
+// the map's mode with + and -: MODE_MS to open or close, closed again DONE_MS after the last press
+const MODE_MS = 800, DONE_MS = 2500;
+
+/**
+ * o: { now(), setTimeout, setMode(on) -> Promise, screen() -> the number in front, parked() -> bool, get(key) -> a setting,
+ *      hand: hand.js, log(line), flag(on) }
+ */
+function createTouch(o) {
+    const { hand, get, log } = o;
+    let on = false, mode = -1, modeAt = 0, asks = 0, askedAt = -ASK_AGAIN_MS, ticket = 0, sending = Promise.resolve(), gaveUp = false;
+    let s = null, knob = null, ticking = false;
+    let presses = [], nextAt = 0, usedAt = 0, opened = null;
+
+    /* ---------- touch mode ---------- */
+    const allowed = () => get('enabled') !== false && (get('when') === 'always' || o.parked());
+    function ask(v) {
+        askedAt = o.now(); asks++;
+        if (o.flag) o.flag(true);                      // until the car took "off"
+        const mine = ++ticket;
+        sending = sending.then(() => o.setMode(v)).then(() => { if (mine !== ticket) return; if (!v && o.flag) o.flag(false); log('touch mode ' + (v ? 'on' : 'off')); }, (e) => {
+            log('touch mode ' + (v ? 'on' : 'off') + ' failed: ' + String(e && e.message || e).slice(0, 80));
+            if (mine === ticket && asks < MAX_ASKS) o.setTimeout(() => { if (mine === ticket) ask(v); }, ASK_AGAIN_MS);
+        });
+        return sending;
+    }
+    /** a setting, the gear or the speed changed */
+    function update() {
+        const w = allowed();
+        if (w === on) return sending;
+        on = w; asks = 0; gaveUp = false; mode = -1;
+        if (!w) { end(); hand.stop(); presses = []; opened = null; }
+        return ask(w);
+    }
+
+    /* ---------- where the finger works, and which way ---------- */
+    const place = () => { const n = o.screen(); return !n ? null : n === CARPLAY ? 'carplay' : n === BMW_MAP ? 'map' : 'bmw'; };
+    const way = (key) => (get(key) === 'reverse' ? -1 : 1);
+    // [sideways, up and down] for hand.js: 1 = the drag goes with the finger, as on a phone; -1 = against it, so the view goes with it
+    const DIRS = {
+        bmw: () => [-way('bmwSide'), way('lists')],
+        carplay: () => [way('pages'), way('lists')],
+        map: () => [-way('pan'), -way('pan')],
+    };
+
+    /* ---------- strokes ---------- */
+    function end() {
+        const f = s;
+        s = null;
+        if (!f) return;
+        if (!f.dead) hand.lift();
+        if (!f.did) return;
+        log('finger: ' + f.did + (f.zoom ? ' ' + f.zoom.from + ' > ' + f.zoom.last : '') + (f.why || '') + ', ' + f.place + ' ' + f.screen + ', ' + Math.round(f.at - f.t) + ' ms');
+    }
+    /** this stroke does nothing more, until every finger is up */
+    const kill = (why) => { if (s && !s.dead) { hand.lift(true); s.dead = true; s.why = ', stopped: ' + why; } };
+    const drag = (x, y, dirs, what) => { if (hand.finger(x, y, dirs)) s.did = what; };
+
+    function feed(v) {
+        if (!v || !on) return;
+        const now = o.now(), m = v.statusSystemModeFrontSide;
+        if (m !== mode) { if (mode === MODE && now - modeAt >= HELD_MS) { asks = 0; gaveUp = false; } mode = m; modeAt = now; }
+        if (m !== MODE) {
+            end();
+            if (now - askedAt > ASK_AGAIN_MS) { if (asks < MAX_ASKS) ask(true); else if (!gaveUp) { gaveUp = true; log('BMW keeps touch mode off'); } }
+            return;
+        }
+        const x1 = v.touchCoordinatesX1FrontSide | 0, y1 = v.touchCoordinatesY1FrontSide | 0;
+        const x2 = (v.touchCcoordinatesX2FrontSide || v.touchCoordinatesX2FrontSide) | 0, y2 = v.touchCoordinatesY2FrontSide | 0;
+        // Z1 2: no finger though the places are not 0 (measured by Moonride)
+        if (!(x1 || y1) || (v.touchCoordinatesZ1FrontSide | 0) === 2) { end(); return; }
+        const p = place();
+        if (!s) { s = { t: now, at: now, place: p, screen: o.screen(), did: '', dead: !p, two: null, zoom: null }; run(); }
+        s.at = now;
+        if (p !== s.place) kill('another screen');
+        if (s.dead) return;
+        const two = !!(x2 || y2);
+        if (p === 'carplay') carplay(x1, y1, x2, y2, two, now); else bmw(p, x1, y1, x2, y2, two);
+    }
+
+    /** BMW's screens. Two fingers apart or together zoom (two fingers on the screen), else they scroll like one */
+    function bmw(p, x1, y1, x2, y2, two) {
+        if (get('bmwMap') !== false && zoomBmw(p, x1, y1, x2, y2, two)) return;
+        if (get(p === 'map' ? 'bmwMap' : 'bmw') !== false) drag(x1, y1, DIRS[p](), p === 'map' ? 'map moved' : 'scroll');
+    }
+    /** true = they zoom, and nothing is dragged until both are up. On BMW's map also when a drag has begun (the second finger came late) */
+    function zoomBmw(p, x1, y1, x2, y2, two) {
+        const d = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, q = s.two;
+        if (s.zoom) { if (!two) { if (!s.zoom.over) { s.zoom.over = true; hand.lift(); } } else if (!s.zoom.over) { s.zoom.last = Math.round(d); hand.pinch(d); } return true; }
+        if (!two) return false;
+        if (!q) { s.two = { d, mx, my, a: Math.atan2(y2 - y1, x2 - x1) }; return false; }
+        if ((hand.busy() && p !== 'map') || Math.abs(d - q.d) < PAIR || Math.abs(d - q.d) < PAIR_MORE * Math.hypot(mx - q.mx, my - q.my)) return false;
+        s.zoom = { from: Math.round(q.d), last: Math.round(d) }; s.did = 'zoom';
+        hand.pinch(q.d, q.a); hand.pinch(d);
+        return true;
+    }
+
+    /** CarPlay: one finger scrolls; two are first watched for a moment: apart or together = zoom, together one way = the map moves */
+    function carplay(x1, y1, x2, y2, two, now) {
+        const free = !presses.length && now >= nextAt;                       // no press of the map's buttons is on its way
+        if (!two) { if (!s.two && free && get('carplay') !== false) drag(x1, y1, DIRS.carplay(), 'scroll'); return; }
+        const d = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        if (!s.two) { hand.lift(true); s.did = ''; s.two = { d, mx, my, act: null }; return; }
+        const q = s.two, far = Math.abs(d - q.d), moved = Math.hypot(mx - q.mx, my - q.my);
+        if (!q.act) {
+            if (far >= PAIR && far >= PAIR_MORE * moved) { q.act = 'zoom'; s.did = 'zoom'; s.zoom = { from: Math.round(q.d), last: 0, done: 0 }; } else if (moved >= PAIR && moved > far) q.act = 'move'; else return;
+        }
+        if (q.act === 'zoom') { zoomCarplay(d); return; }
+        const map = get('two') !== 'scroll';
+        if (!free || (!map && get('carplay') === false)) return;
+        const dirs = map ? DIRS.map() : DIRS.carplay(), what = map ? 'map moved' : 'scroll';
+        if (!q.began) { q.began = true; drag(q.mx, q.my, dirs, what); }
+        drag(mx, my, dirs, what);
+    }
+    function zoomCarplay(d) {
+        const z = s.zoom, n = Math.trunc((d - z.from) / ZOOM_STEP);
+        z.last = Math.round(d);
+        while (z.done !== n) {
+            const plus = n > z.done;
+            z.done += plus ? 1 : -1;
+            // turned back before its press went out: the two cancel out
+            if (presses.length && presses[presses.length - 1] !== plus) presses.pop(); else if (presses.length < ZOOM_MAX) presses.push(plus);
+        }
+    }
+    /**
+     * The waiting presses, one at a time. The first opens the mode with the buttons (Apple Maps needs none); some time after the last,
+     * with no finger on the knob, Done closes it. We only close what we opened: elsewhere Done's place is another button.
+     */
+    function press(now) {
+        if (place() !== 'carplay') { presses = []; opened = null; return; }
+        if (now < nextAt) return;
+        const hit = (c, ms) => { nextAt = now + ms; usedAt = now; hand.play(tap, c); };
+        const map = opened || MAPS[get('map')] || MAPS.waze;
+        if (presses.length && map.pan && !opened) { opened = map; hit(map.pan, MODE_MS); return; }
+        if (presses.length) hit(presses.shift() ? map.plus : map.minus, PRESS_MS);
+        else if (opened && !s && now - usedAt >= DONE_MS) { opened = null; hit(map.done, MODE_MS); }
+    }
+
+    /** runs only while a finger is on the knob or a press waits: nothing ticks otherwise */
+    function run() {
+        if (ticking) return;
+        ticking = true;
+        const step = () => {
+            ticking = false;
+            const now = o.now();
+            if (s && now - s.at > QUIET_MS) end();
+            if (!on) return;
+            press(now);
+            hand.tick();
+            if (s || presses.length || opened) { ticking = true; o.setTimeout(step, TICK_MS); }
+        };
+        o.setTimeout(step, TICK_MS);
+    }
+
+    return {
+        feed, update,
+        /** left on by a start that ended badly */
+        off: () => (on ? sending : ask(false)),
+        on: () => on,
+        /** FrontCCU.statusRotaryEncoderState: the knob turned, pushed or tilted: the finger on it is not scrolling */
+        onKnob(v) {
+            if (!v || typeof v !== 'object') return;
+            const now = [v.frontRotaryEncoderOperation, v.frontRotaryEncoderPushButton, v.frontRotaryEncoderDeflection].join(' ');
+            if (knob !== null && now !== knob) kill('the knob was used');
+            knob = now;
+        },
+        /** another screen in front: BMW may give the pad back after its letter input */
+        onScreen() { if (on && mode !== MODE && asks >= MAX_ASKS) { asks = MAX_ASKS - 1; gaveUp = false; } },
+    };
+}
+
+module.exports = { createTouch, CARPLAY, BMW_MAP, MAX_ASKS };
