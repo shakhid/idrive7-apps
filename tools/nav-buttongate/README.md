@@ -42,6 +42,12 @@ action for the hold. The words `tn700`, `te700`, `ts700`, `tw700` (north, east, 
 app has an action for: such a tilt is kept from the HMI. Let go earlier, the HMI gets the car's own two messages, the tilt and
 0.06 s later its end; held that long, it never hears of it. The other tilts, the turning and the press are never changed.
 
+**0.2.6: the knob pressed for an app.** iDrive Touchpad writes `/run/nav-buttongate/press` when the pad on the knob is tapped with two
+fingers in a list; each new time of that file (younger than 0.8 s) is one press: the HMI gets the knob's last message with "pressed",
+0.1 s later with "let go". Not while the knob itself is pressed or tilted, nor when messages come too rarely (as for the voice key).
+The knob's own message in between ends it. No app writes the file: nothing changes, so iDrive Buttons and Auto Drive Mode X work as with
+0.2.5. The log has a `knob: ...` line for each.
+
 Build: `./build.sh` (g++ 7 and glibc 2.27 from Ubuntu 18.04, the head unit's glibc; downloads the packages into
 `/tmp/bionic` the first time). Test: `node test/nav_buttongate_test.js` (builds the library for this machine with a
 stand-in HMI from `test/`).

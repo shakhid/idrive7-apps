@@ -75,6 +75,10 @@ int g_nwheel;
 #define NBG_GATE "/run/nav-buttongate/gate"
 #endif
 const char *GATE_FILE = NBG_GATE;
+#ifndef NBG_PRESS
+#define NBG_PRESS "/run/nav-buttongate/press"
+#endif
+const char *PRESS_FILE = NBG_PRESS;
 const long GATE_MS = 600;                  // the gate file older than this: open (the HMI gets every key)
 const uint8_t B_NONE = 0x00, B_SHORT = 0x01, B_LONG = 0x02;
 struct Key { const char *word, *all; unsigned idx; bool hidden, held_too; uint8_t was; };
@@ -113,6 +117,18 @@ struct Tilt {
     void *self;
     std::shared_ptr<vsomeip::message> *down, *up;
 } g_tilt;
+// 0.2.6: a press of the knob asked for by an app (iDrive Touchpad: a tap with two fingers on the pad). The app writes PRESS_FILE; each new
+// time of the file is one press: the HMI gets the knob's last message with "pressed", PRESS_TAP_MS later with "let go". Nothing is given while
+// the knob itself is pressed or tilted, or when messages come too rarely to end it in time. Nobody writes the file: nothing here ever happens
+const long PRESS_FRESH_MS = 800, PRESS_TAP_MS = 100;
+struct Press {
+    void *self;
+    uint8_t d[16];                         // the knob's last message, as the car sent it
+    uint32_t n;
+    std::shared_ptr<vsomeip::message> *msg;
+    long checked, until, due;              // until: the wish is good till then (0 = none); due: the let go
+    long long at;                          // the file's time already seen to
+} g_press;
 struct Conn { void *self; long last, from, worst, before; int windows; };
 Conn g_conns[8];                           // how often messages come on each connection
 int g_nconns;
@@ -441,6 +457,73 @@ void tilt_tick(void *self, bool now)
     if (m) send_on(self, m);
 }
 
+// [0] of the knob's message counts them, 0..14 or a whole byte
+uint8_t next_count(uint8_t c) { return c < 15 ? uint8_t((c + 1) % 15) : uint8_t(c + 1); }
+
+// before each message on the knob's connection: the press an app asked for, and its end
+void press_tick(void *self)
+{
+    if (t_sending) return;
+    std::shared_ptr<vsomeip::message> m;
+    uint8_t d[16];
+    uint32_t n = 0;
+    const char *note = 0;
+    const long now = mono_ms();
+    pthread_mutex_lock(&g_mu);
+    Press &k = g_press;
+    if (k.msg && *k.msg && k.self == self) {
+        if (k.due) {
+            if (now >= k.due && (k.msg->use_count() == 1 || now >= k.due + VOICE_BUSY_MS)) { k.d[3] = 0; k.due = 0; m = *k.msg; }
+        } else {
+            struct stat st;
+            if (now - k.checked >= 50) {
+                k.checked = now;
+                if (lstat(PRESS_FILE, &st) == 0 && S_ISREG(st.st_mode)) {
+                    const long long at = st.st_mtim.tv_sec * 1000000000LL + st.st_mtim.tv_nsec;
+                    if (at != k.at) {
+                        k.at = at;
+                        const long age = now_ms() - long(at / 1000000LL);
+                        k.until = age > -50 && age < PRESS_FRESH_MS ? now + PRESS_FRESH_MS - age : 0;
+                    }
+                }
+            }
+            if (k.until) {
+                const long gap = worst_gap(self);
+                if (k.d[3] || k.d[4] || g_tilt.due) { k.until = 0; note = "knob: not pressed, it is in use"; }
+                else if (gap < 0 || gap > VOICE_GAP_MS) { k.until = 0; note = "knob: not pressed, too few messages"; }
+                else if (k.msg->use_count() == 1) { k.until = 0; k.d[3] = 1; k.due = now + PRESS_TAP_MS; m = *k.msg; note = "knob: pressed for the app"; }
+                else if (now >= k.until) { k.until = 0; note = "knob: not pressed, the HMI is busy"; }
+            }
+        }
+        if (m) { k.d[0] = next_count(k.d[0]); n = k.n; memcpy(d, k.d, n); }
+    }
+    pthread_mutex_unlock(&g_mu);
+    if (note) log_text(note);
+    if (!m) return;
+    m->get_payload()->set_data(d, n);
+    send_on(self, m);
+}
+
+// the knob's own message: remembered for the next press. One that comes in the middle of ours: ours ends first (the car's may be kept from the HMI)
+void press_look(void *self, const std::shared_ptr<vsomeip::message> &msg)
+{
+    if (t_sending || !msg || msg->get_service() != SVC_CCU || msg->get_method() != EVT_ROTARY || msg->get_message_type() != vsomeip::message_type_e::MT_NOTIFICATION) return;
+    std::shared_ptr<vsomeip::payload> pl = msg->get_payload();
+    const uint32_t n = pl ? pl->get_length() : 0;
+    if (n < 5 || n > sizeof g_press.d) return;
+    std::shared_ptr<vsomeip::message> end;
+    uint8_t d[16];
+    uint32_t len = 0;
+    pthread_mutex_lock(&g_mu);
+    Press &k = g_press;
+    if (k.due && k.self == self) { k.d[3] = 0; k.d[0] = next_count(k.d[0]); len = k.n; memcpy(d, k.d, len); end = *k.msg; }
+    if (!k.msg) k.msg = new std::shared_ptr<vsomeip::message>();
+    memcpy(k.d, static_cast<const vsomeip::payload &>(*pl).get_data(), n);
+    k.n = n; k.self = self; k.due = 0; *k.msg = msg;
+    pthread_mutex_unlock(&g_mu);
+    if (end) { end->get_payload()->set_data(d, len); send_on(self, end); }
+}
+
 // the knob's own message; true = not for the HMI (now)
 bool tilt(void *self, const std::shared_ptr<vsomeip::message> &msg)
 {
@@ -517,14 +600,14 @@ bool look(void *self, const std::shared_ptr<vsomeip::message> &msg)
 
 // For a look in /proc/<HMI>/maps: what this library is.
 extern "C" __attribute__((visibility("default"), used))
-const char nav_buttongate_mode[] = "nav-buttongate 0.2.5: hides a short NAV/MAP/COM/MEDIA press, swaps the voice key, keeps a held joystick, while the gate is fresh";
+const char nav_buttongate_mode[] = "nav-buttongate 0.2.6: hides a short NAV/MAP/COM/MEDIA press, swaps the voice key, keeps a held joystick, while the gate is fresh; presses the knob when asked";
 
 extern "C" void _ZN9CommonAPI6SomeIP10Connection18handleProxyReceiveERKSt10shared_ptrIN7vsomeip7messageEE(
     void *self, const std::shared_ptr<vsomeip::message> &msg)
 {
     if (!g_real) g_real = reinterpret_cast<handle_proxy_receive_t>(dlsym(RTLD_NEXT, SYM));
     bool hide = false;
-    try { voice_tick(self); tilt_tick(self, false); hide = look(self, msg); } catch (...) { /* never break the HMI */ }
+    try { voice_tick(self); tilt_tick(self, false); press_tick(self); press_look(self, msg); hide = look(self, msg); } catch (...) { /* never break the HMI */ }
     if (g_real && !hide) g_real(self, msg);
 }
 
@@ -532,6 +615,6 @@ __attribute__((constructor)) static void init()
 {
     g_real = reinterpret_cast<handle_proxy_receive_t>(dlsym(RTLD_NEXT, SYM));
     char s[96];
-    snprintf(s, sizeof s, "start nav-buttongate 0.2.5 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
+    snprintf(s, sizeof s, "start nav-buttongate 0.2.6 pid %d hook %s", int(getpid()), g_real ? "ok" : "MISSING");
     log_text(s);
 }

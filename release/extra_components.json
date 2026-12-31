@@ -253,6 +253,7 @@
     {
       "id": "idrive_touchpad",
       "requires": {
+        "nav-buttongate": "0.2.6",
         "idrive7-renderd": "2.1.7",
         "mgu-inputgate": "1.0.0"
       },
@@ -268,7 +269,7 @@
         ],
         "output": "dist/{id}@{version}.tgz"
       },
-      "description": "The touchpad on top of the iDrive knob scrolls and zooms. Two fingers: BMW lists, up and down; the BMW menu, left and right, is off at first. CarPlay lists and pages: one or two fingers, the other way moves the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers brings a moved map back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times."
+      "description": "The touchpad on top of the iDrive knob scrolls and zooms. Two fingers: BMW lists, up and down; the BMW menu, left and right, is off at first. CarPlay lists and pages: one or two fingers, the other way moves the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers: in a BMW list just scrolled it selects like a press of the knob, a moved map goes back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times."
     },
     {
       "id": "cluster_themes",
@@ -360,7 +361,7 @@
       "kind": "tool",
       "path": "tools/nav-buttongate",
       "title": "iDrive Buttons Service",
-      "description": "Needed for iDrive Buttons and Auto Drive Mode X. Keeps the BMW screen from flashing when you press a reassigned button."
+      "description": "Needed for iDrive Buttons, Auto Drive Mode X and iDrive Touchpad. Keeps the BMW screen from flashing when you press a reassigned button."
     }
   ],
   "removed": [
