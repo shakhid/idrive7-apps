@@ -33,6 +33,9 @@ const powerOf = (app) => (app.tacho_power === 'electric' || app.tacho_power === 
 const letterOf = (app) => share(app.tacho_mode_scale, 100);
 /* the height of the shift lights */
 const tallOf = (app) => share(app.tacho_light_tall, 100);
+/* the height of the scale itself, and how far under the ramp all goes down with it, with the power meter and larger numbers */
+const bodyOf = (app) => share(app.tacho_body, 100);
+const lowOf = (app) => drawing.rampDown(powerOf(app) !== 'off', digitsOf(app), bodyOf(app));
 const withLetter = (app) => app.tacho_gear !== false && app.tacho_mode !== false;
 /* what the look fills with this size of numbers, this height of the lights and this size of the mode's letter, which grows over the top of the wings */
 function fillOf(app, look) {
@@ -41,16 +44,18 @@ function fillOf(app, look) {
     if (look === 'ramp') return [Math.min(22, 28 - d), top, Math.max(376, 373 + d), 94];
     if (look === 'arc') return [FILLS.arc[0], top, FILLS.arc[2], FILLS.arc[3]];
     if (look !== 'wings' || !withLetter(app)) return FILLS[look];
-    const q = drawing.letterAt(look, letterOf(app), 0, tallOf(app));
+    const q = drawing.letterAt(look, letterOf(app), 0, tallOf(app), bodyOf(app));
     return [0, up(8, q[1] - q[2] * 0.72 - 1), 400, 133];
 }
 function place(app) {
-    const k = share(app.tacho_scale, 85), look = lookOf(app), f = fillOf(app, look), low = look === 'ramp' ? drawing.rampDown(powerOf(app) !== 'off', digitsOf(app)) : 0;
-    const w = Math.min(W, Math.ceil((f[2] - f[0]) * k) + 2 * CLEAR), h = Math.min(H, Math.ceil((f[3] + low - f[1]) * k) + 2 * CLEAR);
+    const k = share(app.tacho_scale, 85), look = lookOf(app), f = fillOf(app, look), more = Math.max(0, drawing.bodyMore(look, bodyOf(app)));
+    // room for a higher scale, by whole px too
+    const low = look === 'ramp' ? drawing.rampDown(powerOf(app) !== 'off', digitsOf(app), 1) : 0, add = look === 'ramp' || look === 'wings' ? Math.ceil(more * k) : 0;
+    const w = Math.min(W, Math.ceil((f[2] - f[0]) * k) + 2 * CLEAR), h = Math.min(H, Math.ceil((f[3] + low - f[1]) * k) + add + 2 * CLEAR);
     const left = W / 2 + num(app.tacho_shift, -110) + (f[0] - MID[0]) * k - CLEAR, top = H / 2 - num(app.tacho_up, 80) + (f[1] - MID[1]) * k - CLEAR;
     const x = Math.round(clamp(left, 0, W - w)), y = Math.round(clamp(top, 0, H - h));
     // a scale wider than the HUD: its middle in the middle
-    const ox = (w - (f[2] - f[0]) * k) / 2 - f[0] * k, oy = (h - (f[3] + low - f[1]) * k) / 2 - f[1] * k;
+    const ox = (w - (f[2] - f[0]) * k) / 2 - f[0] * k, oy = (h - add - (f[3] + low - f[1]) * k) / 2 - f[1] * k;
     return { x, y, w, h, k, ox, oy };
 }
 
@@ -75,7 +80,7 @@ function frame(app, s) {
     const g = app.tacho_gear !== false ? s.gear : null, room = powerOf(app) !== 'off' && s.power !== undefined;
     return { look: lookOf(app), rpm: s.rpm, now: s.now === undefined ? s.rpm : s.now, gear: g, mode: g && app.tacho_mode !== false && ['P', 'R', 'N'].indexOf(s.gear) < 0 ? s.mode : null, redline: l.redline, max: l.max, shift: l.shift, cold: l.cold,
         blink: !!s.blink, peak: app.tacho_peak !== false ? s.peak : 0, lights, lightLook: app.tacho_light_look === 'race' ? 'race' : 'm', cue: { from: c.from, at: c.at, flash: flash && up, limiter: flash && !!c.limiter, full: up && !flash },
-        digits: digitsOf(app), letter: letterOf(app), tall: tallOf(app), room, alone: !!s.alone, power: room && !(s.runs && powerOf(app) === 'electric') ? { v: s.power, lo: POWER.lo, hi: POWER.hi } : null };
+        digits: digitsOf(app), letter: letterOf(app), tall: tallOf(app), body: bodyOf(app), room, alone: !!s.alone, power: room && !(s.runs && powerOf(app) === 'electric') ? { v: s.power, lo: POWER.lo, hi: POWER.hi } : null };
 }
 
 /* an example that shows all there is (the battery's power too, where it is chosen for driving on electricity only), for the app's picture and for "Show on HUD": shortly before the shift point; the temperatures cold where the normal ones are not shown */
@@ -118,7 +123,7 @@ function tempsView(app, data, all) {
     const wide = Math.max.apply(null, parts.map((q) => (q.mark ? q.mark.w : 0))), pitch = Math.max(S, none ? 0 : M * (icons ? 1.2 : 1.2)) * 1.09;
     const own = parts.map((q) => (q.mark ? q.mark.w : 0) + gap + q.tw), all1 = own.reduce((a, b) => a + b, 0) + apart * (parts.length - 1);
     let x = (at[0] === null ? at[2] * k - all1 : at[0] * k) + p.x + p.ox + num(app.temps_shift, 0);
-    const y = (at[1] + (look === 'ramp' ? drawing.rampDown(powerOf(app) !== 'off', digitsOf(app)) : 0)) * k + p.y + p.oy - num(app.temps_up, 0) + Math.max(0, R - VALUE * k) * layout.CAP / 2;
+    const y = (at[1] + (look === 'ramp' ? lowOf(app) : 0)) * k + p.y + p.oy - num(app.temps_up, 0) + Math.max(0, R - VALUE * k) * layout.CAP / 2;
     parts.forEach((q, i) => {
         q.mid = row ? y : y + i * pitch;
         if (q.mark) q.mark.x = row ? x : x + (icons ? (wide - q.mark.w) / 2 : 0);

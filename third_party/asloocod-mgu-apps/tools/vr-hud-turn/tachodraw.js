@@ -14,6 +14,7 @@
  *     f = { look, rpm (where the scale stands, or null), now (the revs themselves: for the lights and the peak mark, never late), gear (text or null), mode (a letter or null), redline, max, shift, cold, blink, peak (rpm, 0: none), lights, lightLook 'm' | 'race',
  *           cue: { from, at, flash, limiter, full (at the shift point, not flashing) }, digits (the size of the ramp's numbers, 1: as in Redline), letter (the mode's),
  *           tall (the height of the lights, on the wings their size, 1: as in Redline),
+ *           body (the height of the scale itself, on the dial the ring's width, 1: as in Redline),
  *           power: { v, lo, hi } kW or null: no meter, room: keep the ramp's room for it, alone: the meter and nothing else }
  *   scaled(cv, k, x, y, dim)   a surface that draws k times as large from (x, y), dim (0-1) times as bright
  */
@@ -29,22 +30,26 @@ const counted = (f) => (f.cue.full ? 1 : isNum(f.now) ? clamp((f.now - f.cue.fro
 const peaked = (f) => isNum(f.peak) && f.peak > 0 && !(isNum(f.now) && f.now >= f.peak - 50);
 const turning = (f) => isNum(f.rpm) && f.rpm > 50;
 
+/* how much higher (below 1: lower) than Redline's the scale itself is with f.body: it grows away from the lights, on the dial inwards; what stands behind it makes room */
+const BODY = { ramp: 13.4, arc: 18, dial: 10, wings: 32 };
+const bodyMore = (look, body) => BODY[look] * (body - 1);
+
 /*
  * The gearbox mode's letter (D, S, M) at the gear, f.letter: its size, 1: as in Redline. -> [left edge, baseline, size]. A larger one grows to where there is room: on ramp
  * and arc its top stays, on the dial it keeps inside the ring (an M, the widest, does), on the wings it grows upwards, over the lights, and larger lights (tall) lift it.
  */
 const CAP = 0.7, WIDE = 0.8;
-function letterAt(look, m, foot, tall) {
+function letterAt(look, m, foot, tall, body) {
     const more = Math.max(0, m - 1);
     if (look === 'ramp') return [135, foot - 16 + 14 * CAP * (m - 1), 14 * m];
     if (look === 'arc') return [230, 86 + 16 * CAP * (m - 1), 16 * m];
     if (look === 'wings') return [234, 24 - 5 * more - 8 * Math.max(0, tall - 1), 18 * m];
-    const S = 14 * m, x = 24 - 5 * more, right = x + S * WIDE, top = -Math.min(14 + 14 * CAP, Math.sqrt(Math.max(0, 45 * 45 - right * right)));
+    const S = 14 * m, x = 24 - 5 * more, right = x + S * WIDE, room = 45 - Math.max(0, bodyMore('dial', body)), top = -Math.min(14 + 14 * CAP, Math.sqrt(Math.max(0, room * room - right * right)));
     return [200 + x, 70 + top + S * CAP, S];
 }
 function letter(cv, f, col, foot) {
     if (!f.mode) return;
-    const q = letterAt(f.look, f.letter, foot, f.tall);
+    const q = letterAt(f.look, f.letter, foot, f.tall, f.body);
     cv.text(f.mode, q[0], q[1], q[2], withAlpha(col, 0.85), 'left', 'bold');
 }
 
@@ -71,7 +76,7 @@ function ringMeter(cv, cx, cy, r0, r1, a0, a1, t0, t1, bar, c, layer) {
     if (k > 0.01) cv.arc(cx, cy, r0, r1, bar.v < 0 ? az - (az - a0) * k : az, bar.v < 0 ? az : az + (a1 - az) * k, bar.v < 0 ? c.low : bar.v >= 0.85 * bar.hi ? c.warm : c.fill);
 }
 function drawArc(cv, f, layer) {
-    const cue = f.cue, bg = layer !== 'fg', fg = layer !== 'bg', R = (r) => -A.span + 2 * A.span * clamp(r / f.max, 0, 1), warn = Math.max(0, f.redline - 500);
+    const cue = f.cue, bg = layer !== 'fg', fg = layer !== 'bg', R = (r) => -A.span + 2 * A.span * clamp(r / f.max, 0, 1), warn = Math.max(0, f.redline - 500), b0 = A.b0 - bodyMore('arc', f.body);
     if (f.lights) {
         const n = 8, gap = 1.3, step = 2 * A.span / n, lit = cue.flash || cue.full ? n : Math.ceil(counted(f) * (n - 1)), top = A.l0 + (A.l1 - A.l0) * f.tall;
         for (let i = 0; i < n; i++) {
@@ -81,21 +86,21 @@ function drawArc(cv, f, layer) {
         }
     }
     if (bg) {
-        cv.arc(A.cx, A.cy, A.b0, A.b1, R(0), R(warn), withAlpha(AC.unlit, 0.9));
-        cv.arc(A.cx, A.cy, A.b0, A.b1, R(warn), R(f.redline), withAlpha(AC.warn, 0.55));
-        cv.arc(A.cx, A.cy, A.b0, A.b1, R(f.redline), R(f.max), withAlpha(AC.zone, 0.55));
+        cv.arc(A.cx, A.cy, b0, A.b1, R(0), R(warn), withAlpha(AC.unlit, 0.9));
+        cv.arc(A.cx, A.cy, b0, A.b1, R(warn), R(f.redline), withAlpha(AC.warn, 0.55));
+        cv.arc(A.cx, A.cy, b0, A.b1, R(f.redline), R(f.max), withAlpha(AC.zone, 0.55));
     }
     if (fg && turning(f)) {
         const top = Math.min(f.rpm, f.max), one = cue.limiter ? (f.blink ? AC.zone : withAlpha(AC.zone, 0.4)) : null;
-        cv.arc(A.cx, A.cy, A.b0, A.b1, R(0), R(Math.min(top, warn)), one || AC.fill);
-        if (top > warn) cv.arc(A.cx, A.cy, A.b0, A.b1, R(warn), R(Math.min(top, f.redline)), one || AC.warn);
-        if (top > f.redline) cv.arc(A.cx, A.cy, A.b0, A.b1, R(f.redline), R(top), one || AC.zone);
+        cv.arc(A.cx, A.cy, b0, A.b1, R(0), R(Math.min(top, warn)), one || AC.fill);
+        if (top > warn) cv.arc(A.cx, A.cy, b0, A.b1, R(warn), R(Math.min(top, f.redline)), one || AC.warn);
+        if (top > f.redline) cv.arc(A.cx, A.cy, b0, A.b1, R(f.redline), R(top), one || AC.zone);
     }
     if (bg) {
         cv.arc(A.cx, A.cy, A.b1, A.b1 + A.rim, R(0) - 0.4, R(f.max) + 0.4, AC.rim);
-        for (let r = 1000; r < f.max; r += 1000) { const p = aPt(R(r), A.b1), q = aPt(R(r), A.b0 + 6); cv.line(p[0], p[1], q[0], q[1], 1.6, AC.rim); }
+        for (let r = 1000; r < f.max; r += 1000) { const p = aPt(R(r), A.b1), q = aPt(R(r), b0 + 6); cv.line(p[0], p[1], q[0], q[1], 1.6, AC.rim); }
     }
-    if (fg && peaked(f)) { const a = R(f.peak), p = aPt(a, A.b1 + A.rim), q = aPt(a, A.b0); cv.line(p[0], p[1], q[0], q[1], 2.4, COL.text); }
+    if (fg && peaked(f)) { const a = R(f.peak), p = aPt(a, A.b1 + A.rim), q = aPt(a, b0); cv.line(p[0], p[1], q[0], q[1], 2.4, COL.text); }
     meter(cv, f, layer);
     if (!fg) return;
     if (f.gear) cv.text(f.gear, A.cx, 124, 62, cue.limiter && f.blink ? AC.red : AC.rim, 'center', 'gear');
@@ -169,6 +174,14 @@ function rTick(cv, s, d0, d1, w, c) { const p = rAtS(s), a = off(p, d0), b = off
  * the V's half-width and depth; the gap; the split's half-width.
  */
 const RD = { rt: 3.4, uw: 2.7, uwOdd: 2.1, rb: 1.5, td: 4.8, rf: 0.3, vw: 1.5, vd: 3.0, endVw: 2.2, endVd: 5.0, endIn: 3.6, gap: 1.0, split: 0.55 };
+/* the band's depth and the tabs' with the height m of the whole; what was worked out for another height is dropped */
+const TD = RD.td, ENDVD = RD.endVd, FT = RP.ft;
+let bodyNow = 1;
+function rBody(m) {
+    if (m === bodyNow) return;
+    bodyNow = m; gaps.n = 0;
+    RP.ft = FT + bodyMore('ramp', m); RD.td = TD * m; RD.endVd = ENDVD * m;
+}
 const RW = RD.uw + RD.rf;     // a numbered tab's half-width with its shoulders (the widest)
 /** The marks along the rail: { s (px), big (numbered: a V and the wider tab) }, one every 1,000 rpm and one at each end. */
 const marks = {};
@@ -371,18 +384,18 @@ function sqText(cv, str, cx, y, h, c) {
 
 /* the ramp's power meter: a strip under the band, its zero at the knee, recovery down the climb, power along the flat */
 // 3 px, a 3 px gap under the band (closer it read as a second rev band)
-const RM = { d0: RP.rt + RP.ft + 3, d1: RP.rt + RP.ft + 6, start: 0.14 };
+const RM = { gap: 3, h: 3, start: 0.14 };
 function rampMeter(cv, bar, layer) {
-    const zero = RPATH.knee, s0 = zero * RM.start, end = RPATH.all;
+    const zero = RPATH.knee, s0 = zero * RM.start, end = RPATH.all, d0 = RP.rt + RP.ft + RM.gap, d1 = d0 + RM.h;
     if (layer !== 'fg') {
-        rStrip(cv, s0, end, RM.d0, RM.d1, withAlpha(RC.line, 0.25));
+        rStrip(cv, s0, end, d0, d1, withAlpha(RC.line, 0.25));
         // the zero: a short mark across the strip at the knee
-        rTick(cv, zero, RM.d0 - 1.5, RM.d1 + 1.5, 1.6, RC.line);
+        rTick(cv, zero, d0 - 1.5, d1 + 1.5, 1.6, RC.line);
     }
     if (layer === 'bg' || !isNum(bar.v)) return;
     const lo = isNum(bar.lo) && bar.lo < 0 ? bar.lo : -1, hi = isNum(bar.hi) && bar.hi > 0 ? bar.hi : 1;
-    if (bar.v < 0) { const k = clamp(bar.v / lo, 0, 1); if (k > 0.01) rStrip(cv, zero - (zero - s0) * k, zero, RM.d0, RM.d1, COL.low); }
-    else if (bar.v > 0) { const k = clamp(bar.v / hi, 0, 1); if (k > 0.01) rStrip(cv, zero, zero + (end - zero) * k, RM.d0, RM.d1, bar.v >= 0.85 * hi ? RC.yellow : RC.fill); }
+    if (bar.v < 0) { const k = clamp(bar.v / lo, 0, 1); if (k > 0.01) rStrip(cv, zero - (zero - s0) * k, zero, d0, d1, COL.low); }
+    else if (bar.v > 0) { const k = clamp(bar.v / hi, 0, 1); if (k > 0.01) rStrip(cv, zero, zero + (end - zero) * k, d0, d1, bar.v >= 0.85 * hi ? RC.yellow : RC.fill); }
 }
 /** The 8 bars' corners (bottom left first); the last twice as wide. m: how high they are, 1: as in Redline; they grow up from the rail, the row as wide as ever, a low one less slanted. */
 const barTop = (m) => RL.y1 - (RL.y1 - RL.y0) * m;
@@ -399,15 +412,16 @@ function rBars(m) {
 /* the top edge of the lights m times as high, in a look where they may stand over all else; null: they never do */
 const lightsTop = (look, m) => (look === 'ramp' ? barTop(m) : look === 'arc' ? A.cy - A.l0 - (A.l1 - A.l0) * m : null);
 /* how far the gear and what stands under the rail go down with the power meter and larger numbers */
-const rampDown = (room, digits) => (room ? 5 : 0) + Math.max(0, 10 * (digits - 1));
+const rampDown = (room, digits, body) => (room ? 5 : 0) + bodyMore('ramp', body) + Math.max(0, 10 * (digits - 1));
 function drawRamp(cv, f, layer) {
     const cue = f.cue, bg = layer !== 'fg', fg = layer !== 'bg', max = f.max, dn = f.room ? 5 : 0;
+    rBody(f.body);
     if (bg) {
         rRail(cv, max, RC.line);
         const lab = max <= 9000 ? 2000 : 3000;
         for (let r = 0; r <= max; r += lab) {
             const p = rAtS(rS(r, max));
-            if (r / 1000 < 10) sqText(cv, String(r / 1000), p[0], r === 0 ? p[1] + 8 + dn : RP.ky + RP.rt + RP.ft + 4 + dn, 10 * f.digits, RC.text);
+            if (r / 1000 < 10) sqText(cv, String(r / 1000), p[0], r === 0 ? p[1] + 8 + dn + Math.max(0, bodyMore('ramp', f.body)) : RP.ky + RP.rt + RP.ft + 4 + dn, 10 * f.digits, RC.text);
         }
     }
     if (fg && turning(f)) {
@@ -417,7 +431,7 @@ function drawRamp(cv, f, layer) {
     }
     if (fg) {
         // the red zone: a yellow dash and dot, then a thin red line into the last cup; only ahead of the needle and clear of the tabs
-        const zs = rS(f.redline, max), zm = RP.rt + 2, from = turning(f) ? rS(f.rpm, max) + 0.8 : -Infinity, tabs = rMarks(max);
+        const zs = rS(f.redline, max), zm = RP.rt + Math.min(2, RP.ft / 2), from = turning(f) ? rS(f.rpm, max) + 0.8 : -Infinity, tabs = rMarks(max);
         const zOf = (m) => (m.end ? uwOf(m) : reachOf(m) + RD.gap);
         const seg = (a, b, col) => {
             let v = Math.max(a, from);
@@ -442,7 +456,7 @@ function drawRamp(cv, f, layer) {
     }
     meter(cv, f, layer);
     if (!fg) return;
-    const foot = RP.y0 + 18 + rampDown(f.room, f.digits);
+    const foot = RP.y0 + 18 + rampDown(f.room, f.digits, f.body);
     if (f.gear) sqText(cv, f.gear, 113, foot - 27, 27, cue.limiter && f.blink ? RC.red : RC.text);
     letter(cv, f, RC.text, foot);
 }
@@ -452,15 +466,15 @@ const D = { cx: 200, cy: 70, r0: 50, r1: 60, a0: -125, a1: 110 };
 const DM = { r0: 64, r1: 70 };
 const DC = { green: '#a6d64a', orange: '#ff8a2e', red: '#f0313a', text: '#ff8a2e' };
 function drawDial(cv, f, layer) {
-    const cue = f.cue, bg = layer !== 'fg', fg = layer !== 'bg', max = f.max, step = 250, warn = Math.max(0, f.redline - 1000);
+    const cue = f.cue, bg = layer !== 'fg', fg = layer !== 'bg', max = f.max, step = 250, r0 = D.r0 - bodyMore('dial', f.body), warn = Math.max(0, f.redline - 1000);
     const ang = (r) => D.a0 + (D.a1 - D.a0) * clamp(r / max, 0, 1), gapOf = (r) => ((r + step) % 1000 === 0 ? 0.9 : 0);
     const Z = f.lightLook === 'race' ? [COL.low, COL.high, COL.blue] : [DC.green, DC.orange, DC.red], zone = (r) => (r >= f.redline ? Z[2] : r >= warn ? Z[1] : Z[0]);
-    if (bg) for (let r = 0; r < max; r += step) cv.arc(D.cx, D.cy, D.r0, D.r1, ang(r), ang(r + step) - gapOf(r), withAlpha(zone(r), 0.22));
+    if (bg) for (let r = 0; r < max; r += step) cv.arc(D.cx, D.cy, r0, D.r1, ang(r), ang(r + step) - gapOf(r), withAlpha(zone(r), 0.22));
     if (fg && turning(f) && !(cue.flash && !f.blink)) {
         const top = Math.min(f.rpm, max);
-        for (let r = 0; r < top; r += step) cv.arc(D.cx, D.cy, D.r0, D.r1, ang(r), ang(Math.min(top, r + step)) - (r + step <= top ? gapOf(r) : 0), cue.flash ? flashCol(f, DC.red) : zone(r));
+        for (let r = 0; r < top; r += step) cv.arc(D.cx, D.cy, r0, D.r1, ang(r), ang(Math.min(top, r + step)) - (r + step <= top ? gapOf(r) : 0), cue.flash ? flashCol(f, DC.red) : zone(r));
     }
-    if (fg && peaked(f)) cv.arc(D.cx, D.cy, D.r0 - 3, f.power ? D.r1 : D.r1 + 3, ang(f.peak) - 0.8, ang(f.peak) + 0.8, COL.text);
+    if (fg && peaked(f)) cv.arc(D.cx, D.cy, r0 - 3, f.power ? D.r1 : D.r1 + 3, ang(f.peak) - 0.8, ang(f.peak) + 0.8, COL.text);
     meter(cv, f, layer);
     if (!fg) return;
     if (f.gear) cv.text(f.gear, D.cx, D.cy + 20, 56, cue.limiter && f.blink ? DC.red : DC.text, 'center', 'gear');
@@ -470,7 +484,7 @@ function drawDial(cv, f, layer) {
 /* ---- wings ---- */
 /* the bar's slanted pieces of 500 rpm, a mark over it at the shift point and at the redline */
 function drawBar(cv, f, layer) {
-    const bg = layer !== 'fg', fg = layer !== 'bg', cue = f.cue, y = 92, h = 32, slant = 10, X = (r) => clamp(r / f.max, 0, 1) * (W - slant);
+    const bg = layer !== 'fg', fg = layer !== 'bg', cue = f.cue, y = 92, h = 32 * f.body, slant = 10 * Math.min(1, f.body), X = (r) => clamp(r / f.max, 0, 1) * (W - 10);
     const seg = (a, b, c) => {
         const xa = X(a) + 2, xb = X(b) - 2;
         if (xb > xa) cv.quad([[xa + slant, y], [xb + slant, y], [xb, y + h], [xa, y + h]], c);
@@ -494,8 +508,8 @@ function drawBar(cv, f, layer) {
     if (peaked(f)) { const x = X(f.peak); cv.line(x + slant, y, x, y + h, 2, COL.text); }
 }
 /* the power meter under it: 18 slanted pieces, a third of them for recovery */
-function drawBarMeter(cv, bar, layer) {
-    const y = 126.5, h = 4, sl = 2, n = 18, nl = clamp(Math.round(n * -bar.lo / (bar.hi - bar.lo)), 1, n - 1), nr = n - nl, stepL = -bar.lo / nl, stepR = bar.hi / nr;
+function drawBarMeter(cv, bar, layer, y) {
+    const h = 4, sl = 2, n = 18, nl = clamp(Math.round(n * -bar.lo / (bar.hi - bar.lo)), 1, n - 1), nr = n - nl, stepL = -bar.lo / nl, stepR = bar.hi / nr;
     const X = (v) => clamp((v - bar.lo) / (bar.hi - bar.lo), 0, 1) * (W - 12);
     const seg = (a, b, c) => { const xa = X(a) + 1, xb = X(b) - 1; if (xb > xa) cv.quad([[xa + sl, y], [xb + sl, y], [xb, y + h], [xa, y + h]], c); };
     if (layer !== 'fg') {
@@ -527,12 +541,12 @@ function drawWings(cv, f, layer) {
 
 /* each look's power meter, in the scale or, f.alone, by itself at the same place */
 const METERS = {
-    ramp: (cv, bar, layer) => rampMeter(cv, bar, layer),
-    arc: (cv, bar, layer) => ringMeter(cv, A.cx, A.cy, AM.r0, AM.r1, -AM.span, AM.span, AM.r0 - 3, AM.r1 + 2, bar, { line: withAlpha(AC.rim, 0.6), tick: AC.rim, low: COL.low, fill: AC.fill, warm: AC.amber }, layer),
+    ramp: (cv, bar, layer, f) => { rBody(f.body); rampMeter(cv, bar, layer); },
+    arc: (cv, bar, layer, f, m) => ringMeter(cv, A.cx, A.cy, AM.r0 - m, AM.r1 - m, -AM.span, AM.span, AM.r0 - 3 - m, AM.r1 + 2 - m, bar, { line: withAlpha(AC.rim, 0.6), tick: AC.rim, low: COL.low, fill: AC.fill, warm: AC.amber }, layer),
     dial: (cv, bar, layer) => ringMeter(cv, D.cx, D.cy, DM.r0, DM.r1, D.a0, D.a1, DM.r0, DM.r1 + 3, bar, { line: withAlpha(DC.text, 0.6), tick: DC.text, low: COL.low, fill: DC.orange, warm: DC.red }, layer),
-    wings: (cv, bar, layer) => drawBarMeter(cv, bar, layer),
+    wings: (cv, bar, layer, f, m) => drawBarMeter(cv, bar, layer, 126.5 + m),
 };
-function meter(cv, f, layer) { if (f.power) METERS[f.look](cv, f.power, layer); }
+function meter(cv, f, layer) { if (f.power) METERS[f.look](cv, f.power, layer, f, bodyMore(f.look, f.body)); }
 
 const LOOKS = { ramp: drawRamp, arc: drawArc, dial: drawDial, wings: drawWings };
 const draw = (cv, f, layer) => (f.alone ? meter : LOOKS[f.look])(cv, f, layer);
@@ -560,4 +574,4 @@ function scaled(r, k, ox, oy, dim) {
     return o;
 }
 
-module.exports = { W, H, LOOKS: Object.keys(LOOKS), draw, scaled, rampDown, letterAt, lightsTop };
+module.exports = { W, H, LOOKS: Object.keys(LOOKS), draw, scaled, rampDown, bodyMore, letterAt, lightsTop };

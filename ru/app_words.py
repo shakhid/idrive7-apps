@@ -124,6 +124,7 @@ VR_HUD_TURN = {
     '10 frames/s': '10 кадров/с',
     '20 frames/s': '20 кадров/с',
     '30 frames/s': '30 кадров/с',
+    'Height of the scale, %': 'Высота шкалы, %',
     'Height of the lights, %': 'Высота лампочек, %',
     'Shift at': 'Переключать на',
     'Flash when it is time': 'Мигать, когда пора',

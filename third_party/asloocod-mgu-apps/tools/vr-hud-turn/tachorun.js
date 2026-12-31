@@ -156,7 +156,7 @@ function createPicture(p, ground, bright) {
     const on = (cv, dim) => drawing.scaled(cv, p.k, p.ox, p.oy, dim);
     /* black under all the scale can light and CLEAR px round it */
     function groundOf(f) {
-        const key = [f.look, f.gear !== null, f.mode !== null, f.lights, f.digits, f.letter, f.tall, f.power !== null, f.room, f.alone, f.max].join(' ');
+        const key = [f.look, f.gear !== null, f.mode !== null, f.lights, f.digits, f.letter, f.tall, f.body, f.power !== null, f.room, f.alone, f.max].join(' ');
         if (key === blackKey) return black;
         const cv = new Canvas(p.w, p.h), lit = on(cv, 1), full = Object.assign({}, f, { rpm: f.max, peak: 0, blink: true, cue: { from: 0, at: 1, flash: true, limiter: false, full: false }, gear: f.gear && '8', mode: f.mode && 'M' });
         drawing.draw(lit, full);
@@ -172,7 +172,7 @@ function createPicture(p, ground, bright) {
     return {
         place: p,
         draw(f) {
-            const key = JSON.stringify([f.look, f.redline, f.max, f.lights, f.lightLook, f.digits, f.letter, f.tall, f.gear !== null, f.mode !== null, f.power !== null, f.room, f.alone]);
+            const key = JSON.stringify([f.look, f.redline, f.max, f.lights, f.lightLook, f.digits, f.letter, f.tall, f.body, f.gear !== null, f.mode !== null, f.power !== null, f.room, f.alone]);
             if (key !== baseKey) {
                 baseKey = key;
                 if (ground) groundOf(f).copy(base.d); else base.d.fill(0);
