@@ -84,6 +84,7 @@ const RU = [
     [/^sign: drawing (\d) taken$/, 'Рисунок $1 принят'],
     [/^sign: drawing not taken: (\w+)$/, (m, a) => 'Рисунок не принят: ' + ({ small: 'мелкий', other: 'не похож на предыдущие', known: 'похож на другой знак' }[a] || a)],
     [/^sign: drawing broken off, (\d+) places$/, 'Рисунок прерван, точек: $1'],
+    [/^sign: apple way (\d) (.*)$/, 'Apple Maps, способ $1: $2'],
     [/^sign: (\w+) opened$/, (m, a) => 'Знак: ' + act(a) + ', открыто'],
     [/^sign: (\w+) saved$/, (m, a) => 'Новый знак: ' + act(a)],
     [/^sign: (\w+) not opened: (.*)$/, (m, a, b) => 'Знак: ' + act(a) + ', НЕ открыто: ' + (b === 'no iPhone' ? 'нет iPhone' : b)],

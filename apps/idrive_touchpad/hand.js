@@ -69,6 +69,8 @@ const MAPS = {
     google: { name: 'Google Maps', pan: { x: 1864, y: 668 }, back: { x: 1582, y: 53 }, plus: PLUS, minus: MINUS, done: DONE },
     apple: { name: 'Apple Maps', plus: { x: 1864, y: 580 }, minus: { x: 1864, y: 668 }, here: { x: 1864, y: 57 } },
 };
+/** BMW's own map, "Back to current location": there only while the map is moved or zoomed, wide (about 750-1390) and always in the same place (photo and video of 2026-12-31) */
+const BMW_HERE = { x: 1040, y: 656 };
 /** Does anybody listen on the HMI's touch port? /proc/net/udp's text -> true / false (the app's log) */
 const listening = (text) => String(text || '').split('\n').some((l) => new RegExp('^\\s*\\d+: [0-9A-F]{8}:' + PORT.toString(16).toUpperCase() + ' ').test(l));
 
@@ -206,4 +208,4 @@ function createHand(o) {
     };
 }
 
-module.exports = { createHand, speed, tap, MAPS, sender, pdu, listening, PORT };
+module.exports = { createHand, speed, tap, MAPS, BMW_HERE, sender, pdu, listening, PORT };

@@ -9,7 +9,7 @@ const SUBS = {
     bmwMap: () => tr('two fingers zoom, one moves it', 'масштаб двумя пальцами, сдвиг одним'),
     map: () => tr('choose the one you use; a sign that opens a map changes it', 'выберите ту, что открыта; знак, открывший карту, меняет её сам'),
     pan: () => tr('in every map', 'во всех картах'),
-    tap2: () => tr('in CarPlay, once the map was moved or zoomed', 'в CarPlay, если карту сдвинули или меняли масштаб'),
+    tap2: () => tr('once the map was moved or zoomed', 'если карту сдвинули или меняли масштаб'),
 };
 
 function draw(cv, p) {

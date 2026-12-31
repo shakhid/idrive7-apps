@@ -14,11 +14,14 @@
  * while the car stands). It is asked for at most
  * MAX_ASKS times when BMW switches it off: never a fight. o.flag remembers it: a start after a crash turns it off (off()).
  */
-const { MAPS, tap } = require('./hand');
+const { MAPS, BMW_HERE, tap } = require('./hand');
+const { pathOf } = require('./signs');
 const MODE = 3, MAX_ASKS = 5, ASK_AGAIN_MS = 1500, HELD_MS = 10000, QUIET_MS = 400, TICK_MS = 50;
 // a finger that rests stays within REST; it is given up only after REST_QUIET_MS without a sample (nothing is touched
 // meanwhile). Longer than REST_MAX_MS it is a hand that lies on the knob: it scrolls as ever
 const REST = 16, REST_QUIET_MS = 1500, REST_MAX_MS = 3000;
+// a sign of several lines: the next one within PEN_MS after the finger was lifted, with no rest before it; shorter than DOT it is a slip
+const PEN_MS = 800, DOT = 20;
 // the numbers of the screens in front (HMIContext.currentGraphicalContext): CarPlay, and BMW's own map
 const CARPLAY = 21238, BMW_MAP = 20027;
 // two fingers: apart or together by PAIR and more than the hand moved as a whole = a zoom, moved by PAIR together = one drag
@@ -37,7 +40,7 @@ const MAP_MS = 60000;
 /**
  * o: { now(), setTimeout, setMode(on) -> Promise, screen() -> the number in front, parked() -> bool, standing() -> bool, get(key) -> a setting,
  *      hand: hand.js, log(line), flag(on),
- *      signs: { hold() -> ms, 0 = no signs; begin(), line(pts), done(pts), cancel() } }
+ *      signs: { hold() -> ms, 0 = no signs; begin(), line(pts), done(pts), cancel(), more(pts) -> may another line follow } }
  */
 function createTouch(o) {
     const { hand, get, log } = o;
@@ -45,7 +48,8 @@ function createTouch(o) {
     let s = null, knob = null, ticking = false;
     let presses = [], nextAt = 0, usedAt = 0, opened = null, again = false;
     // home: what a tap still has to do ('mode' = close the mode that may be open, or go through it to its own Reset, 'done' = close it, 'here' = back to the car's place, 'here2' = once more)
-    let home = '', movedAt = -Infinity, unsure = false, mapAt = -Infinity;
+    let home = '', movedAt = -Infinity, unsure = false, mapAt = -Infinity, bmwAt = -Infinity;     // bmwAt: BMW's own map was moved or zoomed
+    let pen = null;                                    // a drawing between two of its lines: { pts, rec, at }
     let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
 
     /* ---------- touch mode ---------- */
@@ -65,7 +69,7 @@ function createTouch(o) {
         const w = allowed();
         if (w === on) return sending;
         on = w; asks = 0; gaveUp = false; mode = -1;
-        if (!w) { end(true); hand.stop(); left(); }
+        if (!w) { end(true); penUp(true); hand.stop(); left(); }
         return ask(w);
     }
 
@@ -86,15 +90,29 @@ function createTouch(o) {
         const f = s;
         s = null;
         if (!f) return;
-        if (f.rec) { if (f.rec === rec) rec(stopped || f.dead ? [] : f.pts, true); return; }
-        if (f.sign) { if (!f.dead) { if (stopped) o.signs.cancel(); else o.signs.done(f.pts); } return; }
+        if (f.rec || f.sign) {
+            if (f.rec ? f.rec !== rec : f.dead) return;
+            if (f.from && pathOf(f.pts.slice(f.from)) < DOT) f.pts.length = f.from;
+            pen = { pts: stopped || f.dead ? [] : f.pts, rec: f.rec, at: f.at };
+            if (stopped || f.dead || !(f.rec || o.signs.more(f.pts))) penUp(stopped); else run();
+            return;
+        }
         if (!f.dead) hand.lift();
         const q = f.two;
         if (!stopped && !f.dead && f.place === 'carplay' && q && q.alone && !q.act && f.at - f.t <= TAP_MS) tapped(f.at);
+        if (!stopped && !f.dead && f.place === 'map' && q && !f.did && f.at - f.t <= TAP_MS) tappedBmw(f.at);
+        if (f.did && f.place === 'map') bmwAt = f.at;
         if (f.did && f.place === 'carplay' && /^(map|zoom)/.test(f.did)) movedAt = f.at;
         if (f.did && f.place === 'carplay' && (f.zoom || f.at - mapAt <= MAP_MS)) mapAt = f.at;
         if (!f.did) return;
         log('finger: ' + f.did + (f.zoom ? ' ' + f.zoom.from + ' > ' + f.zoom.last : '') + (f.why || '') + ', ' + f.place + ' ' + f.screen + ', ' + Math.round(f.at - f.t) + ' ms');
+    }
+    /** the drawing is over */
+    function penUp(stopped) {
+        const p = pen;
+        pen = null;
+        if (!p) return;
+        if (p.rec) { if (p.rec === rec) rec(stopped ? [] : p.pts, true); } else if (stopped) o.signs.cancel(); else o.signs.done(p.pts);
     }
     /** a tap with two fingers: the map back to the car's place (setting tap2) */
     function tapped(now) {
@@ -102,6 +120,13 @@ function createTouch(o) {
         log('tap: two fingers');
         presses = []; home = opened || unsure || (MAPS[get('map')] || MAPS.waze).back ? 'mode' : 'here';
         run();
+    }
+    /** the same on BMW's own map: its button is there only while the map is moved or zoomed */
+    function tappedBmw(now) {
+        if (get('tap2') === 'off' || now - bmwAt > MOVED_MS) { log('tap: two fingers, nothing to do'); return; }
+        log('tap: two fingers'); log('press: centre of BMW');
+        bmwAt = -Infinity;
+        hand.play(tap, BMW_HERE);
     }
     /** this stroke does nothing more, until every finger is up */
     const kill = (why) => { if (s && !s.dead) { if (s.sign) o.signs.cancel(); hand.lift(true); s.dead = true; s.why = ', stopped: ' + why; } };
@@ -112,7 +137,7 @@ function createTouch(o) {
         const now = o.now(), m = v.statusSystemModeFrontSide;
         if (m !== mode) { if (mode === MODE && now - modeAt >= HELD_MS) { asks = 0; gaveUp = false; } mode = m; modeAt = now; }
         if (m !== MODE) {
-            end(true);
+            end(true); penUp(true);
             if (now - askedAt > ASK_AGAIN_MS) { if (asks < MAX_ASKS) ask(true); else if (!gaveUp) { gaveUp = true; log('BMW keeps touch mode off'); } }
             return;
         }
@@ -121,7 +146,12 @@ function createTouch(o) {
         // Z1 2: no finger though the places are not 0 (measured by Moonride)
         if (!(x1 || y1) || (v.touchCoordinatesZ1FrontSide | 0) === 2) { end(); return; }
         const p = place();
-        if (!s) { s = { t: now, at: now, place: p, screen: o.screen(), did: '', dead: !p, two: null, zoom: null, sign: false, still: !!p && holdMs() > 0, pts: [[x1, y1]], rec }; if (rec) s.dead = false; run(); }
+        if (!s) { s = { t: now, at: now, place: p, screen: o.screen(), did: '', dead: !p, two: null, zoom: null, sign: false, still: !!p && holdMs() > 0, pts: [[x1, y1]], rec };
+            if (rec) s.dead = false;
+            if (pen && pen.rec === rec) { s.from = pen.pts.length; s.pts = pen.pts.concat([[x1, y1, 1]]); s.sign = !rec; s.still = false; s.dead = false; }
+            pen = null;
+            run();
+        }
         s.at = now;
         if (!s.sign && !s.rec && p !== s.place) kill('another screen');
         if (s.dead) return;
@@ -233,10 +263,11 @@ function createTouch(o) {
             ticking = false;
             const now = o.now();
             if (s && now - s.at > (s.still || s.sign || s.rec ? REST_QUIET_MS : QUIET_MS)) end();
+            if (!s && pen && now - pen.at > PEN_MS) penUp();
             if (!on) return;
             press(now);
             hand.tick();
-            if (s || presses.length || opened || home) { ticking = true; o.setTimeout(step, TICK_MS); }
+            if (s || pen || presses.length || opened || home) { ticking = true; o.setTimeout(step, TICK_MS); }
         };
         o.setTimeout(step, TICK_MS);
     }
@@ -244,7 +275,7 @@ function createTouch(o) {
     return {
         feed, update,
         /** fn(pts, finished) gets every stroke in place of the screen, null = no more: a new sign is drawn on the app's page */
-        record(fn) { if (s && s.rec) s.dead = true; rec = fn || null; update(); },
+        record(fn) { if (s && s.rec) s.dead = true; pen = null; rec = fn || null; update(); },
         /** a sign opened a map in CarPlay, or something else */
         map(yes) { mapAt = yes ? o.now() : -Infinity; },
         /** left on by a start that ended badly */
@@ -255,7 +286,7 @@ function createTouch(o) {
             if (!v || typeof v !== 'object') return;
             const now = [v.frontRotaryEncoderOperation, v.frontRotaryEncoderPushButton, v.frontRotaryEncoderDeflection].join(' ');
             // the person works the knob: another screen of CarPlay may come, so nothing more is pressed there, Done neither
-            if (knob !== null && now !== knob) { kill('the knob was used'); if (opened) unsure = true; presses = []; opened = null; again = false; home = ''; mapAt = -Infinity; }
+            if (knob !== null && now !== knob) { kill('the knob was used'); penUp(true); if (opened) unsure = true; presses = []; opened = null; again = false; home = ''; mapAt = -Infinity; }
             knob = now;
         },
         /** another screen in front: BMW may give the pad back after its letter input */
