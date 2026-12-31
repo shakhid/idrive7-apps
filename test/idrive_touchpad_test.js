@@ -175,6 +175,11 @@ test('CarPlay, a tap with two fingers: the moved map goes back to the car, an op
     r.cfg.map = 'apple'; assert.deepStrictEqual(await tap2(), [at(A.here)]);
     r.cfg.map = 'google'; await move(); assert.deepStrictEqual(await tap2(), []); assert.ok(/not known in Google Maps/.test(r.logs.join()));
     await apart(); await r.advance(2500); r.presses(); assert.deepStrictEqual(await tap2(), [at(MAPS.google.done)]);
+    // two fingers together: a list's way, the map's way once it is surely a map, till the knob is used or a minute goes by
+    r.cfg.map = 'waze'; r.t.map(false); const both = async () => { await r.stroke([100, 230], [300, 230], [160, 230], [360, 230]); return Math.sign(r.went()[0]); };
+    await move(); assert.strictEqual(await both(), 1, 'one finger proves no map'); await apart(); await r.advance(9000); r.presses(); assert.strictEqual(await both(), -1); await r.advance(50000); assert.strictEqual(await both(), -1);
+    await r.advance(50000); assert.strictEqual(await both(), -1, 'every stroke counts'); await r.advance(61000); assert.strictEqual(await both(), 1);
+    r.t.map(true); assert.strictEqual(await both(), -1, 'a sign opened it'); knob(5); assert.strictEqual(await both(), 1, 'the knob may have opened a list'); r.cfg.map = 'google';
     await move(); await r.advance(301000); assert.deepStrictEqual(await tap2(), [], 'long ago');
 });
 

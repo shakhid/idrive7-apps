@@ -30,6 +30,9 @@ const MODE_MS = 1000, DONE_MS = 4000;
 // two fingers down and up again within TAP_MS, moved less than PAIR = a tap. It presses only a map that this app moved or zoomed in the last
 // MOVED_MS: elsewhere in CarPlay the same places are other buttons and rows of lists
 const TAP_MS = 500, MOVED_MS = 300000;
+// surely a map in front: after a zoom or a sign that opened one, and MAP_MS after every stroke from then on. Then two fingers move it like one
+// does (cpPages 'two'), else they would drag it as a list, the other way
+const MAP_MS = 60000;
 
 /**
  * o: { now(), setTimeout, setMode(on) -> Promise, screen() -> the number in front, parked() -> bool, standing() -> bool, get(key) -> a setting,
@@ -42,7 +45,7 @@ function createTouch(o) {
     let s = null, knob = null, ticking = false;
     let presses = [], nextAt = 0, usedAt = 0, opened = null, again = false;
     // home: what a tap still has to do ('mode' = close the mode that may be open, 'here' = back to the car's place, 'here2' = once more)
-    let home = '', movedAt = -Infinity, unsure = false;
+    let home = '', movedAt = -Infinity, unsure = false, mapAt = -Infinity;
     let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
 
     /* ---------- touch mode ---------- */
@@ -89,6 +92,7 @@ function createTouch(o) {
         const q = f.two;
         if (!stopped && !f.dead && f.place === 'carplay' && q && q.alone && !q.act && f.at - f.t <= TAP_MS) tapped(f.at);
         if (f.did && f.place === 'carplay' && /^(map|zoom)/.test(f.did)) movedAt = f.at;
+        if (f.did && f.place === 'carplay' && (f.zoom || f.at - mapAt <= MAP_MS)) mapAt = f.at;
         if (!f.did) return;
         log('finger: ' + f.did + (f.zoom ? ' ' + f.zoom.from + ' > ' + f.zoom.last : '') + (f.why || '') + ', ' + f.place + ' ' + f.screen + ', ' + Math.round(f.at - f.t) + ' ms');
     }
@@ -165,7 +169,7 @@ function createTouch(o) {
     /** CarPlay: two fingers are first watched for a moment: apart or together = zoom. What one finger, and two together one way, do is
      *  the setting cpPages: a list and a map cannot be told apart, so one way scrolls and the other moves the map */
     function inCarplay(x, y, two, first) {
-        const m = get('cpPages'), map = m === (two ? 'one' : 'two') || (two && m === 'off');
+        const m = get('cpPages'), map = m === (two ? 'one' : 'two') || (two && (m === 'off' || (m === 'two' && s.t - mapAt <= MAP_MS)));
         if (!map && m === 'off') return;
         const dirs = map ? DIRS.map() : DIRS.carplay(), what = map ? 'map moved' : 'scroll';
         if (first) drag(first.mx, first.my, dirs, what);
@@ -218,7 +222,7 @@ function createTouch(o) {
         if (presses.length) { const plus = presses.shift(); hit(plus ? map.plus : map.minus, PRESS_MS, plus ? '+' : '-'); } else if (opened && !s && now - usedAt >= DONE_MS) { hit(map.done, MODE_MS, 'Done'); opened = null; unsure = false; }
     }
     /** CarPlay is gone from the screen, or the pad is switched off */
-    function left() { presses = []; opened = null; again = false; home = ''; unsure = false; movedAt = -Infinity; }
+    function left() { presses = []; opened = null; again = false; home = ''; unsure = false; movedAt = mapAt = -Infinity; }
 
     /** runs only while a finger is on the knob or a press waits: nothing ticks otherwise */
     function run() {
@@ -240,6 +244,8 @@ function createTouch(o) {
         feed, update,
         /** fn(pts, finished) gets every stroke in place of the screen, null = no more: a new sign is drawn on the app's page */
         record(fn) { if (s && s.rec) s.dead = true; rec = fn || null; update(); },
+        /** a sign opened a map in CarPlay, or something else */
+        map(yes) { mapAt = yes ? o.now() : -Infinity; },
         /** left on by a start that ended badly */
         off: () => (on ? sending : ask(false)),
         on: () => on,
@@ -248,7 +254,7 @@ function createTouch(o) {
             if (!v || typeof v !== 'object') return;
             const now = [v.frontRotaryEncoderOperation, v.frontRotaryEncoderPushButton, v.frontRotaryEncoderDeflection].join(' ');
             // the person works the knob: another screen of CarPlay may come, so nothing more is pressed there, Done neither
-            if (knob !== null && now !== knob) { kill('the knob was used'); if (opened) unsure = true; presses = []; opened = null; again = false; home = ''; }
+            if (knob !== null && now !== knob) { kill('the knob was used'); if (opened) unsure = true; presses = []; opened = null; again = false; home = ''; mapAt = -Infinity; }
             knob = now;
         },
         /** another screen in front: BMW may give the pad back after its letter input */
