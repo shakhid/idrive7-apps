@@ -144,21 +144,46 @@ test('as the app comes: every map moves with one finger, lists and pages scroll 
 test('CarPlay, two fingers apart or together: presses of the chosen map\'s + and -; its mode is opened before and closed after', async () => {
     const r = await rig({}, CARPLAY).start(), W = MAPS.waze, A = MAPS.apple;
     const apart = () => r.stroke([200, 230], [140, 230], [260, 230], [320, 230]), closer = () => r.stroke([140, 230], [200, 230], [320, 230], [260, 230]);
-    await apart(); await r.advance(9000);
-    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.plus), at(W.plus), at(W.done)], 'the arrows twice: the first touch may only bring the bar back');
-    await closer(); await r.advance(9000);
-    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.minus), at(W.minus), at(W.done)]);
+    await apart(); await r.advance(12000);
+    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.plus), at(W.plus), at(W.pan), at(W.done)], 'the arrows twice: the first touch may only bring the bar back');
+    await closer(); await r.advance(12000);
+    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.minus), at(W.minus), at(W.pan), at(W.done)]);
     // the next pinch on the heels of the first cuts no press short; the knob used: nothing more is pressed, not even Done
-    r.sent.length = 0; await r.stroke([200, 230], [140, 230], [260, 230], [320, 230], true); r.sample(null); await closer(); await r.advance(9000);
+    r.sent.length = 0; await r.stroke([200, 230], [140, 230], [260, 230], [320, 230], true); r.sample(null); await closer(); await r.advance(12000);
     const f = [].concat(...r.sent).filter((q) => q.id === 0), n = f.filter((q) => q.ev === 1).length; assert.strictEqual(f.filter((q) => q.ev === 3).length, n); r.sent.length = 0;
-    r.t.onKnob({ frontRotaryEncoderOperation: 1 }); await apart(); r.presses(); r.t.onKnob({ frontRotaryEncoderOperation: 2 }); await r.advance(9000); assert.deepStrictEqual(r.presses(), []);
-    r.cfg.map = 'apple'; await apart(); await r.advance(9000);
+    r.t.onKnob({ frontRotaryEncoderOperation: 1 }); await apart(); r.presses(); r.t.onKnob({ frontRotaryEncoderOperation: 2 }); await r.advance(12000); assert.deepStrictEqual(r.presses(), []);
+    r.cfg.map = 'apple'; await apart(); await r.advance(12000);
     assert.deepStrictEqual(r.presses(), [at(A.plus), at(A.plus)], 'no mode there');
-    r.cfg.map = 'google'; await apart(); r.screen = 20022; await r.advance(9000);
+    r.cfg.map = 'google'; await apart(); r.screen = 20022; await r.advance(12000);
     assert.ok(r.presses().every((q) => q[0] !== MAPS.google.done.x), 'CarPlay left: nothing more is pressed');
-    r.screen = CARPLAY; await r.advance(9000); assert.strictEqual(r.sent.length, 0);
+    r.screen = CARPLAY; await r.advance(12000); assert.strictEqual(r.sent.length, 0);
 });
 
+test('Waze, whose top bar hides itself: the mode is closed again and the microphone never pressed, however long the bar stays and whether a touch of the map hides it', async () => {
+    const W = MAPS.waze, is = (q, p) => q[0] === p.x && q[1] === p.y;
+    for (const HIDES of [1500, 3000, 5000]) for (const toggles of [false, true]) for (const shown of [false, true]) for (const then of ['wait', 'tap', 'zoom']) {
+        const r = await rig({ cpPages: 'two' }, CARPLAY).start();
+        let mode = false, bar = shown, ms = 0, at0 = 0, zooms = 0;
+        const go = async (n) => {                       // Waze lives on while the time goes by
+            for (let i = 0; i < n; i += 20) {
+                await r.advance(20); ms += 20;
+                if (bar && ms - at0 >= HIDES) bar = false;
+                r.presses().forEach((q) => {
+                    at0 = ms;
+                    if (is(q, W.plus)) { assert.ok(mode, 'the search'); zooms++; return; }
+                    if (!bar) { bar = true; return; }
+                    if (is(q, W.done)) { assert.ok(mode, 'the microphone'); mode = false; } else if (is(q, W.pan) && !mode) mode = true; else if (toggles) bar = false;
+                });
+            }
+        };
+        const apart = async () => { for (let i = 0; i <= 15; i++) { r.sample([200 - 4 * i, 230], [260 + 4 * i, 230]); await go(20); } r.sample(null); };
+        await apart(); await go(2500); assert.ok(mode && zooms === 2, 'zoomed');
+        if (then === 'tap') { for (let i = 0; i < 6; i++) { r.sample([150, 230], [300, 230]); await go(20); } r.sample(null); }
+        if (then === 'zoom') await apart();
+        await go(14000);
+        assert.ok(!mode, [HIDES, toggles, shown, then].join(' ') + ': still open');
+    }
+});
 test('BMW\'s map, a tap with two fingers: its own button is pressed, only once the map was moved or zoomed', async () => {
     const r = await rig({}, 20027).start();
     const tap2 = async (ms) => { for (let i = 0; i < (ms || 120); i += 20) { r.sample([150 + i / 20 % 3, 230], [300, 230]); await r.advance(20); } r.sample(null); await r.advance(1000); return r.presses(); };
@@ -171,14 +196,14 @@ test('BMW\'s map, a tap with two fingers: its own button is pressed, only once t
 });
 test('CarPlay, a tap with two fingers: the moved map goes back to the car, an open mode is closed first; no other tap presses anything', async () => {
     const r = await rig({ cpPages: 'two' }, CARPLAY).start(), W = MAPS.waze, A = MAPS.apple;
-    const tap2 = async (ms) => { for (let i = 0; i < (ms || 120); i += 20) { r.sample([150 + i / 20 % 3, 230], [300, 230]); await r.advance(20); } r.sample(null); await r.advance(9000); return r.presses(); };
+    const tap2 = async (ms) => { for (let i = 0; i < (ms || 120); i += 20) { r.sample([150 + i / 20 % 3, 230], [300, 230]); await r.advance(20); } r.sample(null); await r.advance(12000); return r.presses(); };
     const move = async () => { await r.stroke(...RIGHT); assert.ok(r.went()); }, knob = (n) => r.t.onKnob({ frontRotaryEncoderOperation: n });
     assert.deepStrictEqual(await tap2(), [], 'nothing was moved: it may be a list');
     await move(); assert.deepStrictEqual(await tap2(), [at(W.here), at(W.here)]); assert.deepStrictEqual(await tap2(), [], 'it is back already');
     const apart = () => r.stroke([200, 230], [140, 230], [260, 230], [320, 230]);
-    await apart(); await r.advance(2500); r.presses(); assert.deepStrictEqual(await tap2(), [at(W.done), at(W.here), at(W.here)], 'at once, not after the wait');
-    knob(1); await apart(); await r.advance(2500); r.presses(); knob(2); await r.advance(9000); assert.deepStrictEqual(r.presses(), []);
-    assert.deepStrictEqual(await tap2(), [at(W.pan), at(W.pan), at(W.done), at(W.here), at(W.here)], 'open or not: closed after this');
+    await apart(); await r.advance(2500); r.presses(); assert.deepStrictEqual(await tap2(), [at(W.pan), at(W.done), at(W.here), at(W.here)], 'once its bar is surely hidden');
+    knob(1); await apart(); await r.advance(2500); r.presses(); knob(2); await r.advance(12000); assert.deepStrictEqual(r.presses(), []);
+    assert.deepStrictEqual(await tap2(), [at(W.pan), at(W.pan), at(W.pan), at(W.done), at(W.here), at(W.here)], 'open or not: closed after this');
     await move(); assert.deepStrictEqual(await tap2(900), [], 'two that rest'); for (let i = 0; i < 2; i++) await r.stroke([150, 230], [150, 230], null, null, true); assert.deepStrictEqual(await tap2(), [], 'the second came late');
     r.screen = 20022; r.t.onScreen(); r.screen = CARPLAY; assert.deepStrictEqual(await tap2(), [], 'CarPlay was left');
     await move(); r.cfg.tap2 = 'off'; assert.deepStrictEqual(await tap2(), []); r.cfg.tap2 = 'home';
@@ -187,7 +212,7 @@ test('CarPlay, a tap with two fingers: the moved map goes back to the car, an op
     await apart(); await r.advance(2500); r.presses(); assert.deepStrictEqual(await tap2(), [at(G.back), at(G.done)]);
     // two fingers together: a list's way, the map's way once it is surely a map, till the knob is used or a minute goes by
     r.cfg.map = 'waze'; r.t.map(false); const both = async () => { await r.stroke([100, 230], [300, 230], [160, 230], [360, 230]); return Math.sign(r.went()[0]); };
-    await move(); assert.strictEqual(await both(), 1, 'one finger proves no map'); await apart(); await r.advance(9000); r.presses(); assert.strictEqual(await both(), -1); await r.advance(50000); assert.strictEqual(await both(), -1);
+    await move(); assert.strictEqual(await both(), 1, 'one finger proves no map'); await apart(); await r.advance(12000); r.presses(); assert.strictEqual(await both(), -1); await r.advance(50000); assert.strictEqual(await both(), -1);
     await r.advance(50000); assert.strictEqual(await both(), -1, 'every stroke counts'); await r.advance(61000); assert.strictEqual(await both(), 1);
     r.t.map(true); assert.strictEqual(await both(), -1, 'a sign opened it'); knob(5); assert.strictEqual(await both(), 1, 'the knob may have opened a list'); r.cfg.map = 'google';
     await move(); await r.advance(301000); assert.deepStrictEqual(await tap2(), [], 'long ago');
@@ -399,7 +424,7 @@ JSON.parse(fs.readFileSync(path.join(KIT, 'localization', 'fonts', 'cyrillic-ru.
 test('the pages: every setting is there once, both languages, inside the picture; the reset asks; the log in Russian', () => {
     const { Recorder } = require(path.join(S, 'kit', 'record')), themes = require(path.join(S, 'kit', 'themes')), i18n = require(path.join(S, 'kit', 'i18n')), D = require(path.join(S, 'draw'));
     const file = path.join(S, 'x.log'), seen = [], text = D.text;
-    fs.writeFileSync(file, ['starting idrive_touchpad 0.1.0', 'gear P', 'touch mode on', 'touch mode off failed: x', 'BMW keeps touch mode off', 'the HMI listens for touches: no', 'finger: scroll, stopped: the knob was used, carplay 21238, 300 ms', 'finger: zoom 100 > 200, map 20027, 5 ms', 'press: arrows of Waze', 'press: + of Google Maps', 'press: Done of Waze', 'press: centre of Waze', 'press: centre of BMW', 'tap: two fingers', 'tap: two fingers, nothing to do', 'press: Reset of Google Maps', 'map in CarPlay: Google Maps', 'sign: recording, touchpad off', 'sign: drawing 2 taken', 'sign: drawing not taken: other', 'sign: drawing broken off, 3 places', 'sign: waze opened', 'sign: apple way 2 maps://?t=m', 'sign: cpnow saved', 'sign: sport not opened: no iPhone', 'sign: not known, nearest waze 0.31', 'sign: not known, too small', 'all settings reset']
+    fs.writeFileSync(file, ['starting idrive_touchpad 0.1.0', 'gear P', 'touch mode on', 'touch mode off failed: x', 'BMW keeps touch mode off', 'the HMI listens for touches: no', 'finger: scroll, stopped: the knob was used, carplay 21238, 300 ms', 'finger: zoom 100 > 200, map 20027, 5 ms', 'press: arrows of Waze', 'press: + of Google Maps', 'press: Done of Waze', 'press: centre of Waze', 'press: centre of BMW', 'press: bar of Waze', 'tap: two fingers', 'tap: two fingers, nothing to do', 'press: Reset of Google Maps', 'map in CarPlay: Google Maps', 'sign: recording, touchpad off', 'sign: drawing 2 taken', 'sign: drawing not taken: other', 'sign: drawing broken off, 3 places', 'sign: waze opened', 'sign: apple way 2 maps://?t=m', 'sign: cpnow saved', 'sign: sport not opened: no iPhone', 'sign: not known, nearest waze 0.31', 'sign: not known, too small', 'all settings reset']
         .map((l) => '2026-12-31T12:00:00.000Z INFO ' + l).join('\n') + '\n');
     let lang = 'en';
     i18n.getLanguage = () => lang; i18n.t = (s) => (lang === 'ru' ? words[s] || s : s);

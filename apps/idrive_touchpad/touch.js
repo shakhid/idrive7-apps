@@ -30,6 +30,10 @@ const PAIR = 40, PAIR_MORE = 1.2;
 const ZOOM_STEP = 60, ZOOM_MAX = 5, PRESS_MS = 350;
 // the map's mode with + and -: MODE_MS to open or close, closed again DONE_MS after the last press (2.5 s closed it between two pinches)
 const MODE_MS = 1000, DONE_MS = 4000;
+// Waze hides its top bar, Done with it, some seconds after the last touch, and then a press there only brings it back (photos of 2026-12-31:
+// the mode stayed open). Pressing Done twice would meet the microphone when the first one worked. So: HIDE_MS without a touch, the bar is hidden; a
+// touch of the bare map brings it back; then Done. Should the bar still be there, that touch at worst hides it, and nothing else is pressed
+const HIDE_MS = 6000;
 // two fingers down and up again within TAP_MS, moved less than PAIR = a tap. It presses only a map that this app moved or zoomed in the last
 // MOVED_MS: elsewhere in CarPlay the same places are other buttons and rows of lists
 const TAP_MS = 500, MOVED_MS = 300000;
@@ -46,7 +50,7 @@ function createTouch(o) {
     const { hand, get, log } = o;
     let on = false, mode = -1, modeAt = 0, asks = 0, askedAt = -ASK_AGAIN_MS, ticket = 0, sending = Promise.resolve(), gaveUp = false;
     let s = null, knob = null, ticking = false;
-    let presses = [], nextAt = 0, usedAt = 0, opened = null, again = false;
+    let presses = [], nextAt = 0, usedAt = 0, opened = null, again = false, closing = false;     // closing: the bar was brought back, Done is next
     // home: what a tap still has to do ('mode' = close the mode that may be open, or go through it to its own Reset, 'done' = close it, 'here' = back to the car's place, 'here2' = once more)
     let home = '', movedAt = -Infinity, unsure = false, mapAt = -Infinity, bmwAt = -Infinity;     // bmwAt: BMW's own map was moved or zoomed
     let pen = null;                                    // a drawing between two of its lines: { pts, rec, at }
@@ -103,6 +107,7 @@ function createTouch(o) {
         if (!stopped && !f.dead && f.place === 'map' && q && !f.did && f.at - f.t <= TAP_MS) tappedBmw(f.at);
         if (f.did && f.place === 'map') bmwAt = f.at;
         if (f.did && f.place === 'carplay' && /^(map|zoom)/.test(f.did)) movedAt = f.at;
+        if (f.did && !f.zoom && f.place === 'carplay') usedAt = Math.max(usedAt, f.at);     // it touched the map
         if (f.did && f.place === 'carplay' && (f.zoom || f.at - mapAt <= MAP_MS)) mapAt = f.at;
         if (!f.did) return;
         log('finger: ' + f.did + (f.zoom ? ' ' + f.zoom.from + ' > ' + f.zoom.last : '') + (f.why || '') + ', ' + f.place + ' ' + f.screen + ', ' + Math.round(f.at - f.t) + ' ms');
@@ -239,10 +244,16 @@ function createTouch(o) {
         if (now < nextAt) return;
         const hit = (c, ms, what) => { nextAt = now + ms; usedAt = now; log('press: ' + what + ' of ' + (opened || map).name); hand.play(tap, c); };
         const map = opened || MAPS[get('map')] || MAPS.waze;
+        const done = () => { hit(map.done, MODE_MS, 'Done'); opened = null; unsure = false; closing = false; };
+        const quiet = () => !s && now - usedAt >= (map.bar ? HIDE_MS : DONE_MS);
+        if (closing) { done(); if (home) home = 'here'; return; }
         if ((presses.length || home === 'mode') && map.pan && !opened) { opened = map; again = !!map.bar; hit(map.pan, MODE_MS, 'arrows'); return; }
         if (again) { again = false; hit(map.pan, MODE_MS, 'arrows'); return; }
         if (home === 'mode' && map.back) { hit(map.back, MODE_MS, 'Reset'); home = 'done'; return; }
-        if (home === 'mode' || home === 'done') { hit(map.done, MODE_MS, 'Done'); opened = null; unsure = false; home = map.here ? 'here' : ''; if (!home) movedAt = -Infinity; return; }
+        if (home === 'mode' && map.bar) {
+            if (presses.length) home = ''; else { if (quiet()) { closing = true; hit(map.pan, MODE_MS, 'bar'); } return; }
+        }
+        if (home === 'mode' || home === 'done') { done(); home = map.here ? 'here' : ''; if (!home) movedAt = -Infinity; return; }
         if (home) {                                        // (Waze's buttons may hide like its bar: twice there; the second meets only the map)
             const more = home === 'here' && !!map.bar;
             home = more ? 'here2' : '';
@@ -250,10 +261,10 @@ function createTouch(o) {
             if (!home) movedAt = -Infinity;
             return;
         }
-        if (presses.length) { const plus = presses.shift(); hit(plus ? map.plus : map.minus, PRESS_MS, plus ? '+' : '-'); } else if (opened && !s && now - usedAt >= DONE_MS) { hit(map.done, MODE_MS, 'Done'); opened = null; unsure = false; }
+        if (presses.length) { const plus = presses.shift(); hit(plus ? map.plus : map.minus, PRESS_MS, plus ? '+' : '-'); } else if (opened && quiet()) { if (map.bar) { closing = true; hit(map.pan, MODE_MS, 'bar'); } else done(); }
     }
     /** CarPlay is gone from the screen, or the pad is switched off */
-    function left() { presses = []; opened = null; again = false; home = ''; unsure = false; movedAt = mapAt = -Infinity; }
+    function left() { presses = []; opened = null; again = false; closing = false; home = ''; unsure = false; movedAt = mapAt = -Infinity; }
 
     /** runs only while a finger is on the knob or a press waits: nothing ticks otherwise */
     function run() {
@@ -286,7 +297,7 @@ function createTouch(o) {
             if (!v || typeof v !== 'object') return;
             const now = [v.frontRotaryEncoderOperation, v.frontRotaryEncoderPushButton, v.frontRotaryEncoderDeflection].join(' ');
             // the person works the knob: another screen of CarPlay may come, so nothing more is pressed there, Done neither
-            if (knob !== null && now !== knob) { kill('the knob was used'); penUp(true); if (opened) unsure = true; presses = []; opened = null; again = false; home = ''; mapAt = -Infinity; }
+            if (knob !== null && now !== knob) { kill('the knob was used'); penUp(true); if (opened) unsure = true; presses = []; opened = null; again = false; closing = false; home = ''; mapAt = -Infinity; }
             knob = now;
         },
         /** another screen in front: BMW may give the pad back after its letter input */
