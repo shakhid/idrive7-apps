@@ -338,7 +338,7 @@ test('signs: the owner\'s M from the car is known, other lines and swipes are no
     const c = b.s.check(DRAWN[7], []); assert.ok(c.ok); assert.strictEqual(b.s.check(DRAWN[8], [c.ok]).no, 'other');
     b.s.setAct(0, 'apps'); b.s.setAct(0, 'nonsense'); assert.strictEqual(book(b.kept).s.list()[0].act, 'apps', 'kept');
     assert.strictEqual(b.s.add([c.ok], 'waze'), false, 'three drawings are needed'); b.s.remove(0); assert.deepStrictEqual(b.kept, []);
-    for (let i = 0; i < 12; i++) b.s.add([c.ok, c.ok, c.ok], 'waze'); assert.strictEqual(b.s.list().length, MAX); assert.ok(b.s.full());
+    for (let i = 0; i < 20; i++) b.s.add([c.ok, c.ok, c.ok], 'waze'); assert.strictEqual(b.s.list().length, MAX); assert.ok(b.s.full());
     [null, 5, {}, [null], [{ act: 'waze', draws: [[1]] }], [{ act: 'x', draws: [c.ok] }]].forEach((x) => assert.deepStrictEqual(book(x).s.list(), [], 'a broken file'));
 });
 
@@ -521,8 +521,10 @@ test('the pages: every setting is there once, both languages, inside the picture
         assert.strictEqual(b.s.list()[0].draws.length, 3); press('sign:add'); three([2]); press('rec:again'); assert.strictEqual(rec.fn, null, 'nothing drawn yet: cancelled');
         press('sign:0'); sheet.move(1); sheet.press(); sheet.onClose(); assert.strictEqual(b.s.list()[0].act, 'google');
         press('sign:add'); three([7]); press('rec:again'); assert.ok(rec.fn, 'drawn again'); press('rec:act'); sheet.move(2); sheet.press(); sheet.onClose(); pg.go('maps'); assert.strictEqual(rec.fn, null); pg.go('signs');
-        const c = b.s.check(DRAWN[7], []).ok; for (let i = 0; i < 9; i++) b.s.add([c, c, c], IDS[i]);
-        draw(); press('sign:more'); press('sign:more'); press('sign:del8'); assert.strictEqual(b.s.list().length, 9); press('sign:del8'); assert.strictEqual(b.s.list().length, 8);
+        const c = b.s.check(DRAWN[7], []).ok; for (let i = 0; i < MAX; i++) b.s.add([c, c, c], IDS[i]);
+        assert.strictEqual(b.s.list().length, 15); const on = (i) => draw().indexOf('sign:' + i) >= 0;
+        for (let i = 0; i < 15; i += 3) { assert.ok(on(i) && on(i + 2), 'page of ' + i); press('sign:more'); } assert.ok(on(0), 'round'); press('sign:back'); assert.ok(on(12)); press('sign:back'); assert.ok(on(9)); press('sign:more');
+        press('sign:del14'); assert.strictEqual(b.s.list().length, 15); press('sign:del14'); assert.strictEqual(b.s.list().length, 14); assert.ok(on(11) && on(13)); press('sign:back'); assert.ok(on(9)); press('sign:back'); press('sign:back'); press('sign:back'); assert.ok(on(0)); 
         press('signs'); assert.strictEqual(cfg.signs, false); press('signMs1'); assert.strictEqual(cfg.signMs, 550);
         pg.go('settings'); pg.helpers.open('work', 'x'); press('reset'); assert.strictEqual(resets, 0); press('reset'); assert.strictEqual(resets, 1);
         pg.helpers.open('log', 'x'); draw(); press('log:qr'); draw(); pg.close();
