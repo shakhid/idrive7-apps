@@ -161,17 +161,20 @@ function createHand(o) {
     return {
         start() { drop(); on = true; },
         stop() { on = false; drop(); },
-        /** the finger's place on the pad; -> true when a drag starts. A finger or a hand that only rests touches nothing. */
-        finger(x, y) {
+        /**
+         * The finger's place on the pad; -> true when a drag starts. A finger or a hand that only rests touches nothing.
+         * back [sideways, up and down] = -1: the drag goes against the finger, so the view goes with it (0.6.3); kept for the whole stroke.
+         */
+        finger(x, y, back) {
             if (!on) return false;
             const now = o.now();
             if (f && f.gone) drop();                             // the next stroke takes over from a glide
             if (f && f.pair) return false;
-            if (!f) { f = { x, y, from: null, pts: [[now, x, y]], gap: 0 }; return false; }
+            if (!f) { f = { x, y, back: back || [1, 1], from: null, pts: [[now, x, y]], gap: 0 }; return false; }
             const last = f.pts[f.pts.length - 1];
             if (last[1] === x && last[2] === y) return false;    // each sample comes twice
             f.gap = Math.max(f.gap, now - last[0]); f.pts.push([now, x, y]); if (f.pts.length > 100) f.pts.shift();
-            const dx = x - f.x, dy = f.y - y;                    // the pad's Y grows upwards
+            const dx = (x - f.x) * f.back[0], dy = (f.y - y) * f.back[1];      // the pad's Y grows upwards
             let began = false;
             if (!f.from) {
                 const ax = Math.abs(dx), ay = Math.abs(dy), d = Math.hypot(dx, dy);
@@ -216,7 +219,7 @@ function createHand(o) {
             if (!(f.from || f.pair) || now) { drop(); return; }
             if (f.pair) { f.gone = true; o.log('HAND two fingers up, ' + Math.round(f.to) + ' apart'); return; }
             const v = speed(f.pts, o.now());
-            f.gone = true; f.v = v && [v[0] * GAIN, -v[1] * GAIN];
+            f.gone = true; f.v = v && [v[0] * GAIN * f.back[0], -v[1] * GAIN * f.back[1]];
             o.log('HAND lift, ' + (f.v ? 'glide ' + f.v.map((q) => q.toFixed(1)).join(',') + ' px/ms' : 'no glide') + ', longest wait for a place ' + Math.round(f.gap) + ' ms');
         },
         /** the display repeats a finger that rests */

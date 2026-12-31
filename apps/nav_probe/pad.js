@@ -23,6 +23,13 @@ const SCROLL_MS = 90000, GO_MS = 12000, STEP_MS = 4500, PLAY_MS = 1200, VIEW_MS 
 // two fingers: a press of + / - for every ZOOM_STEP the distance between them grows / shrinks, at most ZOOM_MAX waiting
 // over BMW's screens: apart or together by PAIR, and more than the hand moved as a whole = a zoom, else the two scroll like one
 const PAIR = 40, PAIR_MORE = 1.2;
+// BMW's own map: there a second finger may still turn a drag into a zoom (the car's log: 5 of 20 zooms had begun as a drag)
+const BMW_MAP = 20027;
+/**
+ * Which way a drag goes, [sideways, up and down], -1 = against the finger (the owner in the car, 0.6.2): in a map the view goes with the
+ * finger, as BMW's menu does sideways; lists and CarPlay's pages go as on a phone. A map opened in CarPlay by hand cannot be told from a list.
+ */
+const AGAINST = { map: [-1, -1], bmw: [-1, 1], carplay: [1, 1] };
 const ZOOM_STEP = 60, ZOOM_MAX = 5, PRESS_MS = 350;
 // the map's mode with + and -: MODE_MS to open or close, closed again DONE_MS after the last press
 const MODE_MS = 800, DONE_MS = 2500;
@@ -114,9 +121,9 @@ function createPad(o) {
         if (!finger) { finger = { t: now, at: now, pts: [], two: false, place }; trace = finger.pts; second = []; }
         finger.at = now;
         if (x2 || y2) { finger.two = true; second.push([x2, y2]); if (second.length > 600) second.shift(); }
-        if (test && test.live && place === 'carplay') { if (x2 || y2) zoom(Math.round(Math.hypot(x2 - x1, y2 - y1))); else if (!finger.two && !presses.length && now >= nextAt) o.hand.finger(x1, y1); }
+        if (test && test.live && place === 'carplay') { if (x2 || y2) zoom(Math.round(Math.hypot(x2 - x1, y2 - y1))); else if (!finger.two && !presses.length && now >= nextAt) o.hand.finger(x1, y1, AGAINST.map); }
         // not over this page: a finger there would press our own buttons
-        if (test && test.kind === 'scroll' && finger.place !== 'own' && !(finger.place === 'bmw' && pair(x1, y1, x2, y2)) && o.hand.finger(x1, y1)) { scrolled[finger.place]++; changed(); }
+        if (test && test.kind === 'scroll' && finger.place !== 'own' && !(finger.place === 'bmw' && pair(x1, y1, x2, y2)) && o.hand.finger(x1, y1, AGAINST[o.screen() === BMW_MAP ? 'map' : finger.place])) { scrolled[finger.place]++; changed(); }
         if (last && last[0] === x1 && last[1] === y1) return;                       // each sample comes twice
         last = [x1, y1];
         finger.pts.push(last); if (finger.pts.length > 600) finger.pts.shift();
@@ -130,7 +137,7 @@ function createPad(o) {
         if (p && p.on) { if (!there) { if (!p.over) { p.over = true; o.hand.lift(); } } else if (!p.over) o.hand.pinch(d); return true; }
         if (!there) return false;
         if (!p) { finger.pair = { d, mx, my, a: Math.atan2(y2 - y1, x2 - x1) }; return false; }
-        if (o.hand.busy() || Math.abs(d - p.d) < PAIR || Math.abs(d - p.d) < PAIR_MORE * Math.hypot(mx - p.mx, my - p.my)) return false;
+        if ((o.hand.busy() && o.screen() !== BMW_MAP) || Math.abs(d - p.d) < PAIR || Math.abs(d - p.d) < PAIR_MORE * Math.hypot(mx - p.mx, my - p.my)) return false;
         p.on = true; zooms++;
         o.hand.pinch(p.d, p.a); o.hand.pinch(d);
         changed();
