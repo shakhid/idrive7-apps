@@ -132,7 +132,7 @@ test('the gate: a timer only while a button can want something', () => {
     words = ['nav']; step(); assert.strictEqual(wrote, 1); rest = true; step(); assert.strictEqual(timers.length, 1, 'words are still there'); words = []; step(); assert.strictEqual(timers.length, 0);
 });
 
-test('the page: off, only the switch, at the top; on, the three sections, every setting once, in both languages and inside the picture', () => {
+test('the page: off, the tab is gone and its switch is in Settings; on, the three sections, every setting once, in both languages and inside the picture', () => {
     const { Recorder } = require(path.join(S, 'kit', 'record')), { createPages } = require(path.join(S, 'pages')), themes = require(path.join(S, 'kit', 'themes'));
     const cfg = {}; spec.settings.forEach((s) => { cfg[s.key] = s.default; });
     const parts = { signs: { list: () => [{ act: 'waze', draws: [[[0, 0], [0.3, 0.3]]] }, { act: 'bmap', draws: [[[0, 0], [0.3, 0.3]]] }], full: () => false, check() {}, add() {}, remove() {}, setAct() {} }, touch: { on: () => true, record() {} }, note() {} };
@@ -141,8 +141,14 @@ test('the page: off, only the switch, at the top; on, the three sections, every 
     const pages = createPages({ ctx, state, later() {}, reset() {}, logFile: '/dev/null', pad: { parts: () => (cfg.pad ? parts : null) } });
     const draw = () => { const cv = new Recorder(1600, 520, {}); pages.draw(cv); const t = cv.targets || []; return t.map ? t.map((x) => x.key) : []; };
     for (lang of ['en', 'ru']) {
-        cfg.pad = false; state.tab = 'pad'; let k = draw();
-        assert.ok(k.indexOf('pad') >= 0 && k.every((x) => !/^pad:|^sign|^cp/.test(x || '')), 'off: ' + k);
+        // off: no tab, as with the buttons; switched on in Settings the tab is there, switched off on its own page Settings are open at the switch
+        cfg.pad = false; state.tab = 'settings'; state.section = 'mode'; assert.deepStrictEqual(pages.tabs(), ['modes', 'settings']); state.tab = 'pad'; let k = draw(); assert.strictEqual(state.tab, 'settings');
+        state.section = 'pad'; k = draw(); assert.ok(k.indexOf('pad') >= 0 && k.indexOf('when') >= 0 && !k.some((x) => /^pad:/.test(x)));
+        const press = (key) => { const cv = new Recorder(1600, 520, {}); pages.draw(cv); cv.targets.find((x) => x.key === key).run(); pages.setting(key); };
+        press('pad'); assert.deepStrictEqual([cfg.pad, pages.tabs().join()], [true, 'modes,pad,settings']); assert.strictEqual(state.tab, 'settings', 'nothing jumps');
+        state.tab = 'pad'; state.section = 'mode'; d.focusKey = 'tgt:pad'; press('pad'); assert.deepStrictEqual([cfg.pad, state.tab, state.section, d.focusKey], [false, 'settings', 'pad', 'tgt:pad']); d.focusKey = null;
+        cfg.pad = true; state.tab = 'pad'; ['padScroll', 'padMaps', 'signs'].forEach((x, n) => { state.pad = ['scroll', 'maps', 'signs'][n]; press(x); assert.strictEqual(cfg[x], false); assert.strictEqual(state.tab, 'pad', 'one part off: the tab stays'); cfg[x] = true; });
+        cfg.pad = false; pages.setting('pad'); assert.strictEqual(state.tab, 'settings', 'MENU held 25 s with the page open'); state.tab = 'pad';
         cfg.pad = true; let all = [];
         ['scroll', 'maps', 'signs'].forEach((s) => { state.pad = s; k = draw(); assert.ok(k.indexOf('pad') >= 0 && ['pad:scroll', 'pad:maps', 'pad:signs'].every((x) => k.indexOf(x) >= 0), s); all = all.concat(k); });
         ['bmwLists', 'cpPages', 'cpIcons', 'lists', 'pages', 'speed', 'glide', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs'].forEach((x) => assert.ok(all.some((q) => q === x || (q || '').indexOf(x) === 0), lang + ' ' + x));

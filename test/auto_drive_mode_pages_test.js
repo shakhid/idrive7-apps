@@ -86,7 +86,7 @@ const spec = xspec;
         r.press('keys');
         assert.strictEqual(r.cfg.keys, false); assert.strictEqual(r.state.tab, 'settings'); assert.strictEqual(r.cfg.navCarplay, 'carplay');
         r.draw(); assert.ok(r.keys.indexOf('keys') >= 0 && r.keys.indexOf('navCarplay') < 0);
-        r.tab(1); assert.strictEqual(r.state.tab, 'pad'); r.tab(2); assert.strictEqual(r.state.tab, 'settings', 'the third tab is Settings now');
+        r.tab(0); r.tab(1); assert.strictEqual(r.state.tab, 'settings', 'the second tab is Settings now: the touchpad is off too');
         r.draw(); r.press('keys'); r.tab(1); assert.strictEqual(r.state.tab, 'buttons');
     });
 

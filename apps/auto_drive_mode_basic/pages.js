@@ -27,7 +27,7 @@ function createPages(o) {
     let armed = null, taps = [], padPage = null;
     const logPage = require('./pagelog').createLogPage({ file: o.logFile, name: ctx.spec.id + ' ' + ctx.spec.version, service: o.service });
     const keysOn = () => settings.get(SW) === true;
-    const tabs = () => all.filter((k) => k !== 'buttons' || keysOn());
+    const tabs = () => all.filter((k) => (k === 'buttons' ? keysOn() : k !== 'pad' || settings.get('pad') === true));
 
     /* ---------- the settings, as the pages show them ---------- */
     const values = (key) => { const s = item(key); return s.type === 'choice' ? s.options : (s.steps || []).map((v) => [v, String(v)]); };
@@ -113,9 +113,14 @@ function createPages(o) {
         },
         tap(x, y) { const q = taps.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h); if (q) q.run(); },
         scroll: (dy) => logShown() && logPage.scroll(dy),
-        /* a setting changed: the buttons switched off, their tab goes */
+        /* a setting changed: the buttons or the touchpad switched off, their tab goes and comes back by the switch in Settings */
         setting(key) {
-            if (key === 'pad') padStop();
+            if (key === 'pad' && item('pad')) {
+                padStop();
+                if (settings.get('pad') === true) return;
+                if (state.tab === 'pad') { state.tab = 'settings'; state.section = 'pad'; if (d.focusKey) d.focusKey = 'tgt:pad'; }
+                return;
+            }
             if (key !== SW || !item('navCarplay') || keysOn()) return;
             if (state.tab === 'buttons') { state.tab = 'settings'; if (d.focusKey) d.focusKey = 'tgt:' + SW; }
             state.section = 'keys';

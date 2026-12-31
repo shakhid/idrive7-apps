@@ -2,7 +2,7 @@
 /*
  * pagepad.js - the tab "Touchpad": the touchpad on top of the iDrive knob (pad.js), as in the test app iDrive Touchpad: its pages "Scrolling", "Maps" and
  * "Signs" (the same files), chosen by three buttons over the drawn knobs, the switch of all of it at the top and beside it, at the title, the one of the page
- * that is open. Off, the page has only its switch; the settings stay.
+ * that is open. Off, the page has only its switch; the settings stay. All of it off, the tab goes, as that of the buttons (pages.js), and comes back in Settings.
  */
 const D = require('./draw');
 const P = require('./pageparts');
@@ -43,29 +43,21 @@ function createPadPage(o) {
         D.toggle(cv, x + w - 82, P.Y + 14, on);
         cv.target(x + w - 250, P.Y + 8, 242, 44, () => { stop(); p.flip('pad'); o.later(); }, 'pad', 6);
     }
-    function off(cv) {
-        const L = P.LEFT, x = P.RIGHT.x + P.RIGHT.w / 2;
-        P.left(cv, tr('Touchpad on the knob', 'Сенсор на шайбе'), true);
-        P.knob(cv, L.x + L.w / 2, 285, 124);
-        P.right(cv, tr('Switched off', 'Выключен'));
-        D.text(cv, tr('Turn it on at the top', 'Включите его сверху'), x, 262, 27, C.text, { a: 'center', bold: true });
-        D.text(cv, tr('scrolling, the maps and your own signs', 'листание, карты и свои знаки'), x, 298, 21, C.dim, { a: 'center' });
-    }
     /* a page switched off */
-    function rest(cv, s) {
+    function rest(cv, s, failed) {
         const L = P.LEFT, x = P.RIGHT.x + P.RIGHT.w / 2;
         P.left(cv, s[1]());
         P.knob(cv, L.x + L.w / 2, 285, 124);
         P.right(cv, s[1]());
         D.text(cv, s[3](), x, 262, 27, C.text, { a: 'center', bold: true });
-        D.text(cv, tr('its settings are kept', 'настройки сохранены'), x, 298, 21, C.dim, { a: 'center' });
+        D.text(cv, failed ? tr('see the log in Settings', 'смотрите лог в настройках') : tr('its settings are kept', 'настройки сохранены'), x, 298, 21, C.dim, { a: 'center' });
     }
     return {
         stop,
         draw(cv, p) {
             P.own.left = (c) => buttons(c, p); P.own.right = (c) => toggle(c, p);
             const core = p.get('pad') === true && o.pad ? o.pad.parts() : null;
-            if (!core) { off(cv); return; }
+            if (!core) { rest(cv, [0, () => tr('Touchpad', 'Сенсор'), 0, () => tr('The touchpad did not start', 'Сенсор не запустился')], true); return; }
             const id = section(), s = SECTIONS.find((q) => q[0] === id);
             P.own.right = (c) => { part(c, p); toggle(c, p); };
             if (p.get(s[2]) === false) { rest(cv, s); return; }
