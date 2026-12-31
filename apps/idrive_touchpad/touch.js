@@ -8,11 +8,16 @@
  * code here is our own, tried in the car with NAV Probe (docs/MAINTAINING.md).
  * X / Y 0..about 470, Y grows upwards, 0 / 0 = no finger, each sample comes twice.
  *
+ * A finger that rests HOLD (a setting) long before it moves draws a sign (signs.js): o.signs gets its places, nothing is scrolled.
+ *
  * Touch mode is on only while the app is allowed to work (the switch, and P unless chosen otherwise). It is asked for at most
  * MAX_ASKS times when BMW switches it off: never a fight. o.flag remembers it: a start after a crash turns it off (off()).
  */
 const { MAPS, tap } = require('./hand');
 const MODE = 3, MAX_ASKS = 5, ASK_AGAIN_MS = 1500, HELD_MS = 10000, QUIET_MS = 400, TICK_MS = 50;
+// a finger that rests stays within REST; it is given up only after REST_QUIET_MS without a sample (nothing is touched
+// meanwhile). Longer than REST_MAX_MS it is a hand that lies on the knob: it scrolls as ever
+const REST = 16, REST_QUIET_MS = 1500, REST_MAX_MS = 3000;
 // the numbers of the screens in front (HMIContext.currentGraphicalContext): CarPlay, and BMW's own map
 const CARPLAY = 21238, BMW_MAP = 20027;
 // two fingers: apart or together by PAIR and more than the hand moved as a whole = a zoom, moved by PAIR together = one drag
@@ -24,13 +29,15 @@ const MODE_MS = 800, DONE_MS = 2500;
 
 /**
  * o: { now(), setTimeout, setMode(on) -> Promise, screen() -> the number in front, parked() -> bool, get(key) -> a setting,
- *      hand: hand.js, log(line), flag(on) }
+ *      hand: hand.js, log(line), flag(on),
+ *      signs: { hold() -> ms, 0 = no signs; begin(), line(pts), done(pts), cancel() } }
  */
 function createTouch(o) {
     const { hand, get, log } = o;
     let on = false, mode = -1, modeAt = 0, asks = 0, askedAt = -ASK_AGAIN_MS, ticket = 0, sending = Promise.resolve(), gaveUp = false;
     let s = null, knob = null, ticking = false;
     let presses = [], nextAt = 0, usedAt = 0, opened = null;
+    let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
 
     /* ---------- touch mode ---------- */
     const allowed = () => get('enabled') !== false && (get('when') === 'always' || o.parked());
@@ -49,7 +56,7 @@ function createTouch(o) {
         const w = allowed();
         if (w === on) return sending;
         on = w; asks = 0; gaveUp = false; mode = -1;
-        if (!w) { end(); hand.stop(); presses = []; opened = null; }
+        if (!w) { end(true); hand.stop(); presses = []; opened = null; }
         return ask(w);
     }
 
@@ -64,16 +71,20 @@ function createTouch(o) {
     };
 
     /* ---------- strokes ---------- */
-    function end() {
+    const holdMs = () => (o.signs ? o.signs.hold() : 0);
+    /** stopped: nothing more is to come of it */
+    function end(stopped) {
         const f = s;
         s = null;
         if (!f) return;
+        if (f.rec) { if (f.rec === rec) rec(stopped || f.dead ? [] : f.pts, true); return; }
+        if (f.sign) { if (!f.dead) { if (stopped) o.signs.cancel(); else o.signs.done(f.pts); } return; }
         if (!f.dead) hand.lift();
         if (!f.did) return;
         log('finger: ' + f.did + (f.zoom ? ' ' + f.zoom.from + ' > ' + f.zoom.last : '') + (f.why || '') + ', ' + f.place + ' ' + f.screen + ', ' + Math.round(f.at - f.t) + ' ms');
     }
     /** this stroke does nothing more, until every finger is up */
-    const kill = (why) => { if (s && !s.dead) { hand.lift(true); s.dead = true; s.why = ', stopped: ' + why; } };
+    const kill = (why) => { if (s && !s.dead) { if (s.sign) o.signs.cancel(); hand.lift(true); s.dead = true; s.why = ', stopped: ' + why; } };
     const drag = (x, y, dirs, what) => { if (hand.finger(x, y, dirs)) s.did = what; };
 
     function feed(v) {
@@ -81,7 +92,7 @@ function createTouch(o) {
         const now = o.now(), m = v.statusSystemModeFrontSide;
         if (m !== mode) { if (mode === MODE && now - modeAt >= HELD_MS) { asks = 0; gaveUp = false; } mode = m; modeAt = now; }
         if (m !== MODE) {
-            end();
+            end(true);
             if (now - askedAt > ASK_AGAIN_MS) { if (asks < MAX_ASKS) ask(true); else if (!gaveUp) { gaveUp = true; log('BMW keeps touch mode off'); } }
             return;
         }
@@ -90,12 +101,29 @@ function createTouch(o) {
         // Z1 2: no finger though the places are not 0 (measured by Moonride)
         if (!(x1 || y1) || (v.touchCoordinatesZ1FrontSide | 0) === 2) { end(); return; }
         const p = place();
-        if (!s) { s = { t: now, at: now, place: p, screen: o.screen(), did: '', dead: !p, two: null, zoom: null }; run(); }
+        if (!s) { s = { t: now, at: now, place: p, screen: o.screen(), did: '', dead: !p, two: null, zoom: null, sign: false, still: !!p && holdMs() > 0, pts: [[x1, y1]], rec }; if (rec) s.dead = false; run(); }
         s.at = now;
-        if (p !== s.place) kill('another screen');
+        if (!s.sign && !s.rec && p !== s.place) kill('another screen');
         if (s.dead) return;
         const two = !!(x2 || y2);
-        if (p === 'carplay') carplay(x1, y1, x2, y2, two, now); else bmw(p, x1, y1, x2, y2, two);
+        if (s.rec || s.sign) { line(x1, y1); return; }
+        const go = (a, b) => { if (p === 'carplay') carplay(a, b, x2, y2, two, now); else bmw(p, a, b, x2, y2, two); };
+        if (s.still) {
+            const q = s.pts[0], rested = now - s.t;
+            if (!two && Math.hypot(x1 - q[0], y1 - q[1]) <= REST) { s.last = [x1, y1]; return; }
+            s.still = false;
+            if (!two && rested >= holdMs() && rested <= REST_MAX_MS) { hand.lift(true); s.sign = true; s.pts = [s.last || q]; o.signs.begin(); line(x1, y1); return; }
+            if (!two) go(q[0], q[1]);                    // it scrolls, from where it came down
+        }
+        go(x1, y1);
+    }
+
+    /** the next place of a sign; each sample comes twice */
+    function line(x, y) {
+        const l = s.pts[s.pts.length - 1];
+        if (l[0] === x && l[1] === y) return;
+        if (s.pts.length < 1000) s.pts.push([x, y]);
+        if (s.rec) s.rec(s.pts, false); else o.signs.line(s.pts);
     }
 
     /** BMW's screens. Two fingers apart or together zoom (two fingers on the screen), else they scroll like one */
@@ -163,7 +191,7 @@ function createTouch(o) {
         const step = () => {
             ticking = false;
             const now = o.now();
-            if (s && now - s.at > QUIET_MS) end();
+            if (s && now - s.at > (s.still || s.sign || s.rec ? REST_QUIET_MS : QUIET_MS)) end();
             if (!on) return;
             press(now);
             hand.tick();
@@ -174,6 +202,8 @@ function createTouch(o) {
 
     return {
         feed, update,
+        /** fn(pts, finished) gets every stroke in place of the screen, null = no more: a new sign is drawn on the app's page */
+        record(fn) { if (s && s.rec) s.dead = true; rec = fn || null; },
         /** left on by a start that ended badly */
         off: () => (on ? sending : ask(false)),
         on: () => on,

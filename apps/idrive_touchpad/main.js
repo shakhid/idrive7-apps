@@ -17,6 +17,10 @@ const mgu = require('./kit/mgu');
 const Car = require('./kit/car');
 const { createTouch, CARPLAY } = require('./touch');
 const { createHand, sender, listening } = require('./hand');
+const { createSigns } = require('./signs');
+const { createActions, IDS, SCREENS, name: actName } = require('./actions');
+const { createScreens } = require('./screens');
+const { createOverlay } = require('./overlay');
 const { statusLine, tr } = require('./view');
 const applog = require('./applog');
 const { createQrPage } = require('./qrpage');
@@ -24,15 +28,19 @@ const { createScreen, forget } = require('./screen');
 
 const LOG_FILE = 'idrive_touchpad.log';           // the kit's, by the app's id
 const FLAG_FILE = 'idrive_touchpad-pad.on';       // there while touch mode is on
+const SIGNS_FILE = 'idrive_touchpad-signs.json';   // the person's signs
+const SCREENS_FILE = 'idrive_touchpad-screens.json';
 const ARM_MS = 5000;
 const CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
 const PAD = 'de.bmw.infotainment.ControllerElements';
 const GEAR = 'de.bmw.infrastructure.VehicleInformation';
 const SPEED = 'de.bmw.infotainment.vehicle.Vehicle2';
 const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
+const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
+const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
 
 /* what pages.js loads; forgotten when the screen is closed */
-const PAGE_FILES = ['pages', 'pageparts', 'pagescroll', 'pagemaps', 'pagesettings', 'pagelog', 'draw'].map((f) => path.join(__dirname, f + '.js'));
+const PAGE_FILES = ['pages', 'pageparts', 'pagescroll', 'pagemaps', 'pagesigns', 'pagesettings', 'pagelog', 'draw'].map((f) => path.join(__dirname, f + '.js'));
 /* the memory of a closed screen given back at once: Node by itself would keep it for hours. One run of a few ms. (The flag stays
  * on: switched off again, the next collection stops the program on Node 8) */
 function collect() {
@@ -46,14 +54,39 @@ function background(bg) {
     const log = applog.createLog(bg.log, { file: path.join(bg.dataDir || '.', LOG_FILE) });
     log.mark('start: reason ' + (bg.app && bg.app.startReason) + ', the head unit is up ' + Math.round(os.uptime()) + ' s');
     const flagFile = path.join(bg.dataDir || '.', FLAG_FILE);
-    let alive = 0, stage, speed, front = 0, ccu = null;
+    let alive = 0, stage, speed, front = 0, ccu = null, context = null, hmi = null, cp = null, iphone, shown = false;
     const clock = () => { const h = process.hrtime(); return h[0] * 1000 + h[1] / 1e6; };
     const udp = sender((l) => log.warn(l));
     const hand = createHand({
         now: clock, setTimeout, send: udp.send, log() {}, middle: () => (front === CARPLAY ? 1200 : 960),
         gain: () => (Number(settings.get('speed')) || 100) / 100, coast: () => settings.get('glide') !== false,
     });
+    // JSON files of our own: a broken or missing one is as none, and a new one takes the old one's place whole
+    const load = (f) => { try { return JSON.parse(fs.readFileSync(path.join(bg.dataDir || '.', f), 'utf8')); } catch (e) { return null; } };
+    const save = (f, v) => { const file = path.join(bg.dataDir || '.', f); try { fs.writeFileSync(file + '.tmp', JSON.stringify(v)); fs.renameSync(file + '.tmp', file); } catch (e) { log.warn(f + ': ' + (e && e.message || e)); } };
+    const signs = createSigns({ acts: IDS, load: () => load(SIGNS_FILE), save: (l) => { save(SIGNS_FILE, l); screens.watch(); } });
+    const call = (p, method, args, ms) => (p ? signals.call(p, method, args, ms) : Promise.reject(new Error('no connection')));
+    const screens = createScreens({
+        screens: SCREENS, saved: load(SCREENS_FILE), save: (v) => save(SCREENS_FILE, v), setTimeout,
+        wanted: () => signs.list().map((s) => s.act), read: () => Promise.resolve(context),
+        ask: (c) => call(hmi, 'requestGraphicalContext', { initiator: 'SPEECH', context: c }, 3000),
+    });
+    const actions = createActions({ log: (l) => log.info(l), phone: () => iphone !== 0, screen: (n) => screens.show(n), carplay: (url) => call(cp, 'requestProjectedScreen', { url }, 4000) });
+    const overlay = createOverlay({
+        client: () => new (require('./kit/renderd').RenderClient)('idrive_touchpad_sign', log), recorder: (w, h) => new (require('./kit/record').Recorder)(w, h),
+        setTimeout, clearTimeout, log: (l) => log.warn(l), closed: () => { if (!shown) require('./kit/gauges').drop(); },
+    });
+    const drawn = (pts) => {
+        const s = signs.match(pts);
+        if (!s) { const n = signs.nearest(pts); log.info('sign: not known' + (n ? ', nearest ' + n : ', too small')); overlay.end(tr('Unknown sign', 'Знак не узнан'), false); return; }
+        overlay.end(tr('Opening ', 'Открываю ') + actName(s.act, tr), true);
+        actions.open(s.act).then((r) => { if (r !== 'ok') overlay.end(r === 'phone' ? tr('No iPhone connected', 'iPhone не подключён') : tr('Did not open', 'Не открылось'), false); });
+    };
     const touch = createTouch({
+        signs: {
+            hold: () => (settings.get('signs') !== false && signs.list().length ? Number(settings.get('signHold')) || 500 : 0),
+            begin: () => overlay.begin(tr('Draw your sign', 'Рисуйте знак')), line: overlay.line, done: drawn, cancel: overlay.hide,
+        },
         now: clock, setTimeout, hand, log: (l) => log.info(l), get: (k) => settings.get(k), screen: () => front,
         parked: () => stage === 'P' && !(speed >= 1),
         setMode: (on) => (ccu ? signals.set(ccu, 'ccsControlTouchCCU', {
@@ -72,6 +105,7 @@ function background(bg) {
         .then((s) => { if (s && s.error) log.warn('knob: ' + s.error); ccu = s && s.proxy; })
         .then(() => signals.watch(HMC, 'HMI_CID', { currentGraphicalContext: safe('screen in front', (v) => {
             const n = v && v.visibleContext !== undefined ? Number(v.visibleContext) : 0;
+            context = v;
             if (n === front) return;
             front = n; touch.onScreen();
         }) }, log))
@@ -93,9 +127,19 @@ function background(bg) {
             if (fs.existsSync(flagFile)) touch.off().catch(() => {});
             update();
         })
+        // what signs open with; the finger works without them
+        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone', (v) => {
+            const x = v && typeof v === 'object' ? (v.entryButtonSetup !== undefined ? v.entryButtonSetup : v.value) : v;
+            if (x !== undefined && x !== null && x !== '' && typeof x !== 'boolean' && isFinite(Number(x))) iphone = Number(x);
+        }) }, log))
+        .then((s) => { if (s && s.error) log.warn('CarPlay: ' + s.error); cp = s && s.proxy; })
+        .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
+        .then((s) => { if (s && s.error) log.warn('HMI: ' + s.error); hmi = s && s.proxy; screens.watch(); })
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
     return {
-        touch,
+        touch, signs,
+        shown(on) { shown = on; if (!on) touch.record(null); },
+        signSaved: (act) => log.info('sign: ' + act + ' saved'),
         status: () => ({ enabled: settings.get('enabled') !== false, always: settings.get('when') === 'always', on: touch.on() }),
         reset() { (bg.spec.settings || []).forEach((s) => { if (settings.get(s.key) !== s.default) settings.set(s.key, s.default); }); log.info('all settings reset'); },
     };
@@ -108,10 +152,10 @@ mgu.run({
         const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
         const reset = () => { if (bgx) bgx.reset(); };
         // the drawn pages: loaded while the screen is open
-        const screen = createScreen({ ctx, load: () => require('./pages'), failed: () => ui.open('MENU'), gc: collect, pages: { reset, logFile },
+        const screen = createScreen({ ctx, load: () => require('./pages'), failed: () => ui.open('MENU'), gc: collect, pages: { reset, logFile, signs: bgx && bgx.signs, touch: bgx && bgx.touch, saved: bgx && bgx.signSaved },
             unload: () => { forget(PAGE_FILES, require.cache); require('./kit/gauges').drop(); } });
         ui.onVisible((name, on) => {
-            if (name === 'MAIN') { if (on) screen.show(); else screen.hide(); }
+            if (name === 'MAIN') { if (bgx) bgx.shown(on); if (on) screen.show(); else screen.hide(); }
             // the car's own menu lies over the drawn screen: the kit takes the picture away for its screen "SETTINGS" (display.js)
             if (name === 'MENU' && typeof ui._setVisible === 'function') ui._setVisible('SETTINGS', on);
         });

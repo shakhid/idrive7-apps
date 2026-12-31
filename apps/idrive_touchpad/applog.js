@@ -10,6 +10,7 @@
 const fs = require('fs');
 const { tr } = require('./view');
 
+const act = (id) => require('./actions').name(id, (en, ru) => ru);
 const ROWS = 40, WIDTH = 72, TAIL_BYTES = 48 * 1024, MAX_BYTES = 128 * 1024, KEEP_BYTES = 64 * 1024, LOOK_EVERY = 50, SAME_MS = 60000, LINE_MAX = 200;
 const secs = (s) => (Math.round(s * 10) / 10).toFixed(1);
 
@@ -75,6 +76,10 @@ const RU = [
     [/^gear (\S+)$/, 'Передача: $1'],
     [/^finger: (scroll|map moved|zoom)( \d+ > \d+)?(, stopped: [^,]+)?, (\w+) (\d+), (\d+) ms$/, (m, a, z, why, p, n, ms) =>
         ({ scroll: 'Листание', 'map moved': 'Сдвиг карты', zoom: 'Масштаб' }[a]) + (z || '') + (why ? /knob/.test(why) ? ', прервано: шайбу повернули' : ', прервано: другой экран' : '') + ', ' + ({ carplay: 'CarPlay', map: 'карта BMW', bmw: 'BMW' }[p]) + ' ' + n + ', ' + ms + ' мс'],
+    [/^sign: (\w+) opened$/, (m, a) => 'Знак: ' + act(a) + ', открыто'],
+    [/^sign: (\w+) saved$/, (m, a) => 'Новый знак: ' + act(a)],
+    [/^sign: (\w+) not opened: (.*)$/, (m, a, b) => 'Знак: ' + act(a) + ', НЕ открыто: ' + (b === 'no iPhone' ? 'нет iPhone' : b)],
+    [/^sign: not known(?:, too small|, nearest (\w+) (\S+))$/, (m, a, n) => 'Знак не узнан' + (a ? ', ближе всего ' + act(a) + ' (' + n + ')' : ', слишком мелкий')],
     [/^all settings reset$/, 'Все настройки сброшены'],
     [/^.*: no answer from HMI after (\d+) s$/, 'iDrive не ответил экрану программы за $1 с'],
 ];
@@ -90,7 +95,7 @@ function parse(text) {
     String(text).split('\n').forEach((l) => {
         const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d:\d\d:\d\d)\.\d+Z (\w+) (.*)$/.exec(l);
         if (!m || m[5] === 'SDK_INFO' || m[5] === 'SDK_WARN') return;             // stack lines, and BMW's own chatter
-        const bad = m[5] !== 'INFO' || /^(touch mode \w+ failed|BMW keeps touch mode off|the HMI listens for touches: no)/.test(m[6]);
+        const bad = m[5] !== 'INFO' || /^(touch mode \w+ failed|BMW keeps touch mode off|sign: \w+ not opened|the HMI listens for touches: no)/.test(m[6]);
         const msg = m[6].replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, LINE_MAX);
         if (!bad && NOISE.test(msg) || CHATTER.test(msg)) return;
         out.push({ day: m[3] + '.' + m[2], time: m[4], bad, msg });

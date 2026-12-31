@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pageparts.js - what the pages "Scrolling" and "Maps" are drawn with: the knob from above with the fingers on its touchpad, and the
+ * pageparts.js - what the pages "Scrolling", "Maps" and "Signs" are drawn with: the knob from above with the fingers on its touchpad, and the
  * rows of settings at the right.
  */
 const D = require('./draw');

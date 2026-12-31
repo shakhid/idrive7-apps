@@ -439,7 +439,7 @@ IDRIVE_BUTTONS = {
 }
 
 IDRIVE_TOUCHPAD = {
-    "The touchpad on top of the iDrive knob scrolls and zooms. One finger: BMW menus and lists, CarPlay lists and pages. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps; moved together: the map moves. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons.": "The touchpad on top of the iDrive knob scrolls and zooms. One finger: BMW menus and lists, CarPlay lists and pages. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps; moved together: the map moves. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons.",
+    "The touchpad on top of the iDrive knob scrolls and zooms. One finger: BMW menus and lists, CarPlay lists and pages. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps; moved together: the map moves. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, CarPlay or a BMW screen. Hold the finger still for half a second, then draw it in one line; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.": "The touchpad on top of the iDrive knob scrolls and zooms. One finger: BMW menus and lists, CarPlay lists and pages. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps; moved together: the map moves. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Знаки: рисуйте на шайбе свой знак и выбирайте, что он открывает: Waze, Google Maps, CarPlay или экран BMW. Подержите палец на месте полсекунды и рисуйте одной линией; без задержки палец листает. Новый знак добавляется в программе, вкладка «Знаки»: нарисуйте его три раза.",
     "iDrive Touchpad": "iDrive Touchpad",
     "Language": "Язык",
     "As in the car": "Как в машине",
@@ -467,6 +467,11 @@ IDRIVE_TOUCHPAD = {
     "Move the map": "Сдвигают карту",
     "Scroll like one finger": "Листают, как один",
     "Moving the map": "Сдвиг карты",
+    "Signs on": "Знаки включены",
+    "Start drawing": "Начать рисовать",
+    "Hold the finger 0.5 s": "Подержать палец 0,5 с",
+    "Hold the finger 0.8 s": "Подержать палец 0,8 с",
+    "Hold the finger 1.2 s": "Подержать палец 1,2 с",
     "Reset everything": "Сбросить всё",
     "Log": "Журнал",
     "Newest lines": "Последние события",
