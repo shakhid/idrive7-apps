@@ -1,6 +1,6 @@
 'use strict';
 /*
- * knob.js - presses the knob for a tap with two fingers in a list. An app cannot: iDrive Buttons Service (nav-buttongate 0.2.6, a library
+ * knob.js - presses the knob for a tap with two fingers on an icon of CarPlay. An app cannot: iDrive Buttons Service (nav-buttongate 0.2.6, a library
  * in the car's HMI) gives the HMI one press each time PRESS is written. An update of the service works after the next start of iDrive;
  * till then nothing happens, so its log is read a moment later and ours says what became of the press.
  * key('menu' | 'com' | 'media' | 'nav' | 'map') -> Promise: one press of that button of the car's (0.2.7), as BMW has it; false when the service did not do it.

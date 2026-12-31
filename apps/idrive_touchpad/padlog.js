@@ -6,7 +6,7 @@ const RU = [
     [/^touch mode on$/, 'Сенсор включён'],
     [/^touch mode off$/, 'Сенсор выключен'],
     [/^touch mode (on|off) failed: (.*)$/, (m, a, b) => 'Сенсор не ' + (a === 'on' ? 'включился' : 'выключился') + ': ' + b],
-    [/^touchpad off: MENU held 25 s$/, 'Сенсор шайбы выключен: MENU держали 25 с'],
+    [/^touchpad off: MENU held (\d+) s$/, 'Сенсор шайбы выключен: MENU держали $1 с'],
     [/^touchpad switched (on|off)$/, (m, a) => 'Сенсор шайбы ' + (a === 'on' ? 'включён' : 'выключен') + ' в настройках'],
     [/^touch mode lost: (\d+), screen (\d+)$/, 'BMW взяла сенсор себе (режим $1, экран $2)'],
     [/^touch mode is back$/, 'Режим касаний вернулся'],
