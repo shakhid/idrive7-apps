@@ -44,7 +44,7 @@ function createTouch(o) {
     let on = false, mode = -1, modeAt = 0, asks = 0, askedAt = -ASK_AGAIN_MS, ticket = 0, sending = Promise.resolve(), gaveUp = false;
     let s = null, knob = null, ticking = false;
     let presses = [], nextAt = 0, usedAt = 0, opened = null, again = false;
-    // home: what a tap still has to do ('mode' = close the mode that may be open, 'here' = back to the car's place, 'here2' = once more)
+    // home: what a tap still has to do ('mode' = close the mode that may be open, or go through it to its own Reset, 'done' = close it, 'here' = back to the car's place, 'here2' = once more)
     let home = '', movedAt = -Infinity, unsure = false, mapAt = -Infinity;
     let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
 
@@ -100,7 +100,7 @@ function createTouch(o) {
     function tapped(now) {
         if (get('tap2') === 'off' || now - movedAt > MOVED_MS) { log('tap: two fingers, nothing to do'); return; }
         log('tap: two fingers');
-        presses = []; home = opened || unsure ? 'mode' : 'here';
+        presses = []; home = opened || unsure || (MAPS[get('map')] || MAPS.waze).back ? 'mode' : 'here';
         run();
     }
     /** this stroke does nothing more, until every finger is up */
@@ -211,11 +211,12 @@ function createTouch(o) {
         const map = opened || MAPS[get('map')] || MAPS.waze;
         if ((presses.length || home === 'mode') && map.pan && !opened) { opened = map; again = !!map.bar; hit(map.pan, MODE_MS, 'arrows'); return; }
         if (again) { again = false; hit(map.pan, MODE_MS, 'arrows'); return; }
-        if (home === 'mode') { hit(map.done, MODE_MS, 'Done'); opened = null; unsure = false; home = 'here'; return; }
+        if (home === 'mode' && map.back) { hit(map.back, MODE_MS, 'Reset'); home = 'done'; return; }
+        if (home === 'mode' || home === 'done') { hit(map.done, MODE_MS, 'Done'); opened = null; unsure = false; home = map.here ? 'here' : ''; if (!home) movedAt = -Infinity; return; }
         if (home) {                                        // (Waze's buttons may hide like its bar: twice there; the second meets only the map)
             const more = home === 'here' && !!map.bar;
             home = more ? 'here2' : '';
-            if (map.here) hit(map.here, MODE_MS, 'centre'); else log('tap: the place of this button is not known in ' + map.name);
+            hit(map.here, MODE_MS, 'centre');
             if (!home) movedAt = -Infinity;
             return;
         }

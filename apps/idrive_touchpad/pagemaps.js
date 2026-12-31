@@ -7,7 +7,7 @@ const { tr } = require('./view');
 const KEYS = ['bmwMap', 'map', 'pan', 'tap2'];
 const SUBS = {
     bmwMap: () => tr('two fingers zoom, one moves it', 'масштаб двумя пальцами, сдвиг одним'),
-    map: () => tr('the app cannot see which map is open', 'программа не видит, какая карта открыта'),
+    map: () => tr('choose the one you use; a sign that opens a map changes it', 'выберите ту, что открыта; знак, открывший карту, меняет её сам'),
     pan: () => tr('in every map', 'во всех картах'),
     tap2: () => tr('in CarPlay, once the map was moved or zoomed', 'в CarPlay, если карту сдвинули или меняли масштаб'),
 };
