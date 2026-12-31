@@ -263,12 +263,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.5.5');
+        assert.strictEqual(comp.version, '0.5.6');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.4.4');
+        assert.strictEqual(app.version, '0.4.5');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -1438,7 +1438,7 @@ const OFF = 'BLINKEN_AUS';
 
     await test('передача на G80 квадратная, как в Redline: у каждой свой рисунок; на «Крыльях» свой шрифт', () => {
         const { Canvas } = require(path.join(TOOL, 'tachocanvas.js')), drawing = require(path.join(TOOL, 'tachodraw.js')), cue = { from: 4500, at: 6000, limiter: false };
-        const pic = (look, gear) => { const cv = new Canvas(400, 134); drawing.draw(cv, { look, rpm: null, gear, mode: null, redline: 6500, max: 8000, blink: true, peak: 0, lights: false, lightLook: 'm', cue, power: null, digits: 1, letter: 1 }, 'fg'); return cv.d; };
+        const pic = (look, gear) => { const cv = new Canvas(400, 134); drawing.draw(cv, { look, rpm: null, gear, mode: null, redline: 6500, max: 8000, blink: true, peak: 0, lights: false, lightLook: 'm', cue, power: null, digits: 1, letter: 1, tall: 1, body: 1 }, 'fg'); return cv.d; };
         for (const look of drawing.LOOKS) {
             const none = pic(look, null), all = ['P', 'R', 'N', 'D', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((g) => pic(look, g));
             all.forEach((p, i) => assert.ok(!p.equals(none) && all.every((q, k) => k === i || !p.equals(q)), look + ' ' + i));
@@ -1478,6 +1478,35 @@ const OFF = 'BLINKEN_AUS';
                 }
                 assert.ok(n > 5, look + ' ' + scale);
                 if (mode === 'D') { assert.ok(n > was, look + ' grows'); was = n; }
+            }
+        }
+    });
+
+    await test('высота шкалы: 100 % как было, верх и лампочки на месте, растёт от лампочек, целиком на картинке', () => {
+        const { Canvas } = require(path.join(TOOL, 'tachocanvas.js')), drawing = require(path.join(TOOL, 'tachodraw.js')), tacho = require(path.join(TOOL, 'tacho.js'));
+        const pic = (look, body, scale, more) => {
+            const app = Object.assign({ tacho: true, tacho_look: look, tacho_scale: scale || 100, tacho_body: body, tacho_up: 0 }, more), p = tacho.place(app), one = new Canvas(p.w, p.h), all = new Canvas(800, 480);
+            const f = tacho.frame(app, { rpm: 5900, gear: '4', mode: 'D', type: null, oil: 90, blink: true, peak: 6200, cue: { from: 4500, at: 6000, shift: false, limiter: false }, power: 22 });
+            drawing.draw(drawing.scaled(one, p.k, p.ox, p.oy, 1), f);
+            for (let y = 0; y < p.h; y++) one.d.copy(all.d, ((p.y + y) * 800 + p.x) * 4, y * p.w * 4, (y + 1) * p.w * 4);
+            return { p, one, all };
+        };
+        // the first row of the scale itself (on the wings of the marks, which lean with it), on the canvas: what is over it stays as it is
+        const top = { ramp: 21, arc: 26, wings: 83 };
+        for (const look of drawing.LOOKS) {
+            assert.ok(pic(look, undefined).one.d.equals(pic(look, 100).one.d), look);
+            for (const scale of [100, 85, 130]) for (const more of [{}, { tacho_power: 'off', tacho_gear: false }]) {
+                const usual = pic(look, 100, scale, more); let was = 0;
+                for (const body of [50, 75, 100, 125, 150]) {
+                    const q = pic(look, body, scale, more), name = [look, body, scale].join(' '); let n = 0;
+                    for (let y = 0; y < q.p.h; y++) for (let x = 0; x < q.p.w; x++) {
+                        const i = (y * q.p.w + x) * 4;
+                        if (!q.one.d[i + 3]) continue;
+                        n++; assert.ok(x > 0 && y > 0 && x < q.p.w - 1 && y < q.p.h - 1, name + ': cut off');
+                    }
+                    if (look !== 'dial') { const end = Math.floor(usual.p.y + usual.p.oy + top[look] * usual.p.k) * 800 * 4; assert.ok(q.all.d.slice(0, end).equals(usual.all.d.slice(0, end)), name + ': what is over it moved'); }
+                    assert.ok(n > was, name + ' grows'); was = n;
+                }
             }
         }
     });
