@@ -139,7 +139,7 @@ test('CarPlay, two fingers apart or together: presses of the chosen map\'s + and
     const r = await rig({}, CARPLAY).start(), W = MAPS.waze, A = MAPS.apple;
     const apart = () => r.stroke([200, 230], [140, 230], [260, 230], [320, 230]), closer = () => r.stroke([140, 230], [200, 230], [320, 230], [260, 230]);
     await apart(); await r.advance(12000);
-    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.pan), at(W.plus), at(W.plus)], 'the arrows twice: the first touch may only bring the bar back, a third one hides it');
+    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.plus), at(W.plus)], 'the arrows twice: the first touch only brings the bar back');
     await closer(); await r.advance(12000);
     assert.deepStrictEqual(r.presses(), [at(W.minus), at(W.minus)], 'Waze\'s mode stays open: only a tap closes it');
     // the next pinch on the heels of the first cuts no press short; the knob used: nothing more is pressed, not even Done
@@ -153,55 +153,61 @@ test('CarPlay, two fingers apart or together: presses of the chosen map\'s + and
     r.screen = CARPLAY; await r.advance(12000); assert.strictEqual(r.sent.length, 0);
 });
 
-test('Waze, whose top bar hides itself: only a tap closes the mode, at any time, and the microphone is never pressed', async () => {
+test('Waze: its top bar hides itself outside the arrows mode and stays inside it; one tap presses Done at once, the microphone is never pressed', async () => {
     const W = MAPS.waze, is = (q, p) => q[0] === p.x && q[1] === p.y;
-    for (const HIDES of [1500, 3000, 5000]) for (const toggles of [false, true]) for (const shown of [false, true]) for (const then of ['wait', 'tap', 'soon', 'zoom', 'long', 'away', 'knob', 'twice', 'busy']) {
-        const r = await rig({ cpPages: 'two' }, CARPLAY).start();
-        let mode = false, bar = shown, ms = 0, at0 = 0, zooms = 0;
+    // drag: does a dragged map bring the bar back; shown: it is there at first though we touched nothing (a finger on the screen)
+    for (const HIDES of [4200, 5000, 5900]) for (const drag of [false, true]) for (const shown of [false, true]) for (const then of ['soon', 'tap', 'wait', 'long', 'away', 'knob', 'moved', 'again', 'first', 'many', 'hand']) {
+        const r = await rig({ cpPages: 'two' }, CARPLAY).start(), name = [HIDES, drag, shown, then].join(' ');
+        let mode = false, bar = shown, ms = 0, at0 = 0, zooms = 0, down = null, doneAt = 0;
+        const touched = (q, moved) => {
+            at0 = ms;
+            if (moved) { if (drag) bar = true; return; }
+            if (is(q, W.plus)) { assert.ok(mode, name + ': the search'); zooms++; return; }
+            if (!bar) { bar = true; return; }
+            if (is(q, W.done)) { assert.ok(mode, name + ': the microphone'); mode = false; doneAt = ms; } else if (is(q, W.pan) && !mode) mode = true; else bar = false;
+        };
         const go = async (n) => {                       // Waze lives on while the time goes by
             for (let i = 0; i < n; i += 20) {
                 await r.advance(20); ms += 20;
-                if (bar && ms - at0 >= HIDES) bar = false;
-                r.presses().forEach((q) => {
-                    at0 = ms;
-                    if (is(q, W.plus)) { assert.ok(mode, 'the search'); zooms++; return; }
-                    if (!bar) { bar = true; return; }
-                    if (is(q, W.done)) { assert.ok(mode, 'the microphone'); mode = false; } else if (is(q, W.pan) && !mode) mode = true; else if (toggles) bar = false;
-                });
+                if (bar && !mode && ms - at0 >= HIDES) bar = false;
+                r.sent.splice(0).forEach((f) => f.forEach((q) => { const p = [q.x, q.y]; if (q.ev === 1) down = { p, far: false }; else if (down && Math.hypot(p[0] - down.p[0], p[1] - down.p[1]) > 20) down.far = true; if (q.ev === 3 && down) { touched(down.p, down.far); down = null; } }));
             }
         };
         const apart = async () => { for (let i = 0; i <= 15; i++) { r.sample([200 - 4 * i, 230], [260 + 4 * i, 230]); await go(20); } r.sample(null); };
-        await apart(); await go(3200); assert.ok(mode && zooms === 2, 'zoomed');
+        const move = async () => { for (let i = 0; i <= 15; i++) { r.sample([150 + 10 * i, 230]); await go(20); } r.sample(null); await go(600); };
         const tap2 = async () => { for (let i = 0; i < 6; i++) { r.sample([150, 230], [300, 230]); await go(20); } r.sample(null); };
-        if (then === 'tap' || then === 'soon') {
-            if (then === 'tap') await go(2000);
-            await tap2(); await go(1600);
-            // the bar was there though we touched nothing (a finger on the screen): the first tap may only bring it back, the second one closes the mode
-            if (!shown || !toggles) assert.ok(!mode, [HIDES, toggles, shown, then].join(' ') + ': not back within 1.6 s');
-            else if (mode) { await go(3000); await tap2(); }
-        }
-        else if (then === 'twice') {                    // the owner's log, 0.6.0: the second tap a second after Done opened the mode again
-            await tap2(); await go(900); await tap2(); await go(700); await tap2(); await go(1200); await tap2();
-            if (!shown || !toggles) for (let i = 0; i < 10; i++) { assert.ok(!mode, 'opened again'); await go(1000); }
-            else if (mode) { await go(3000); await tap2(); }
-        } else if (then === 'busy') {                   // + and - keep the bar there: one tap waits for it, more taps meanwhile change nothing
-            await tap2(); await go(14000); if (mode && shown && toggles) { await tap2(); await go(14000); } assert.ok(!mode); zooms = 0;
-            for (let i = 0; i <= 15; i++) { r.sample([150 + 10 * i, 230]); await go(20); } r.sample(null); await go(2000);
-            for (let i = 0; i < 4; i++) { await apart(); await go(2600); }
-            assert.ok(mode && zooms === 8, 'zoomed ' + zooms);
-            for (let i = 0; i < 4; i++) { await tap2(); await go(1500); } await go(3500);
-            assert.ok(!mode, [HIDES, toggles, shown].join(' ') + ': one tap is enough'); await go(12000); assert.ok(!mode);
+        // back with one tap within so many ms; when the bar was not known, the second tap does it
+        const back = async (within, second) => {
+            const t0 = ms; await tap2(); await go(5600);
+            if (second && mode) { await tap2(); await go(5600); } else assert.ok(!mode && doneAt - t0 <= within, name + ': ' + (doneAt - t0) + ' ms');
+            assert.ok(!mode, name + ': still open');
+        };
+        if (then === 'first') { await move(); await go(1500); }            // the map was dragged a moment ago: is the bar there?
+        await apart(); await go(3200); assert.ok(mode && zooms === 2, name + ': zoomed');
+        const lost = shown || then === 'first' && drag;
+        if (then === 'soon') await back(500, lost);
+        else if (then === 'tap') { await go(2000); await back(500, lost); }
+        else if (then === 'moved') { for (let i = 0; i < 3; i++) await move(); await back(500, lost && !drag); }       // 0.6.2 waited 6 s after this
+        else if (then === 'first') await back(500, lost);
+        else if (then === 'many') {                     // the owner's log, 0.6.0: the second tap a second after Done opened the mode again
+            await tap2(); await go(900); await tap2(); await go(700); await tap2(); await go(900); await tap2(); await go(3500);
+            if (lost && mode) { await tap2(); await go(3500); } assert.ok(!mode, name + ': opened again');
+        } else if (then === 'again') {                  // in and out, many times, no pause
+            await back(500, lost); await go(9000);
+            for (let i = 0; i < 4; i++) { zooms = 0; await apart(); await go(2600); assert.ok(mode && zooms === 2, name + ' ' + i + ', zoomed ' + zooms); await go(i * 1000); const t0 = ms; await tap2(); await go(700); assert.ok(!mode && doneAt - t0 <= 500, name + ' ' + i); }
+        } else if (then === 'hand') {                   // closed by the person's own finger, over a minute ago; then the map is moved and tapped: no microphone
+            mode = false; bar = true; at0 = ms; await go(70000); await tap2(); await go(3500);
         } else {
             // it stays as Waze has it, and + works on in it; then a tap, also ten minutes later or after another screen
-            await go(then === 'long' ? 600000 : 14000); assert.ok(mode, 'closed by itself');
+            await go(then === 'long' ? 600000 : 14000); assert.ok(mode, name + ': closed by itself');
             if (then === 'away') { r.screen = 20022; r.t.onScreen(); await go(3000); r.screen = CARPLAY; r.t.onScreen(); await go(1000); }
             if (then === 'knob') { r.t.onKnob({ frontRotaryEncoderOperation: 1 }); r.t.onKnob({ frontRotaryEncoderOperation: 2 }); await go(1000); }
-            if (then !== 'wait' && then !== 'long') { zooms = 0; await apart(); await go(9000); assert.ok(mode && zooms === 2, then + ' ' + zooms); }
-            await tap2();
+            if (then === 'away' || then === 'knob') { zooms = 0; await apart(); await go(4000); assert.ok(mode && zooms === 2, name + ' ' + zooms); }
+            // a tap long after the last press goes the sure way: the arrows twice, then Done
+            await back(then === 'long' ? 2600 : 500, lost);
         }
-        await go(14000);
-        assert.ok(!mode, [HIDES, toggles, shown, then].join(' ') + ': still open');
-        await tap2(); await go(16000); assert.ok(!mode, 'a tap too many');
+        await go(14000); assert.ok(!mode, name + ': still open');
+        await tap2(); await go(16000); assert.ok(!mode, name + ': a tap too many');
     }
 });
 test('CarPlay\'s icons: two fingers slowly sideways turn the knob step by step, quickly they turn the page; then a tap with two fingers presses the knob, once', async () => {
@@ -261,9 +267,9 @@ test('CarPlay, a tap with two fingers: the moved map goes back to the car, an op
     assert.deepStrictEqual(await tap2(), [], 'nothing was moved: it may be a list');
     await move(); assert.deepStrictEqual(await tap2(), [at(W.here), at(W.here)]); assert.deepStrictEqual(await tap2(), [], 'it is back already');
     const apart = () => r.stroke([200, 230], [140, 230], [260, 230], [320, 230]);
-    await apart(); await r.advance(2500); r.presses(); assert.deepStrictEqual(await tap2(), [at(W.pan), at(W.done)], 'its bar is hidden already');
+    await apart(); await r.advance(2500); r.presses(); assert.deepStrictEqual(await tap2(), [at(W.done)], 'Done is there all the time');
     knob(1); await apart(); await r.advance(2500); r.presses(); knob(2); await r.advance(12000); assert.deepStrictEqual(r.presses(), []);
-    assert.deepStrictEqual(await tap2(), [at(W.pan), at(W.pan), at(W.pan), at(W.done)], 'open or not: closed after this');
+    assert.deepStrictEqual(await tap2(), [at(W.pan), at(W.pan), at(W.done)], 'open or not: closed after this');
     await r.advance(20000); await move(); await r.stroke([150, 230], [165, 230], [300, 230], [330, 230]); await r.advance(4000); assert.deepStrictEqual(r.presses(), [at(W.here), at(W.here)], 'a tap that shakes');
     await move(); assert.deepStrictEqual(await tap2(900), [], 'two that rest'); for (let i = 0; i < 2; i++) await r.stroke([150, 230], [150, 230], null, null, true); assert.deepStrictEqual(await tap2(), [], 'the second came late');
     r.screen = 20022; r.t.onScreen(); r.screen = CARPLAY; assert.deepStrictEqual(await tap2(), [], 'CarPlay was left');

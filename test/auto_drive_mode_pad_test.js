@@ -78,7 +78,7 @@ test('switched on in P: two connections, touch mode on; off again: BMW has the p
     const b = await boot({}, { flag: true }); await wait(60); assert.deepStrictEqual(b.touch(), ['TOUCH_NICHT_AKTIV'], 'left on by a start that ended badly');
 });
 
-test('MENU held 25 s switches the touchpad off, also with the buttons of the app off; its settings and signs stay', async () => {
+test('MENU held 15 s switches the touchpad off, also with the buttons of the app off; its settings and signs stay', async () => {
     const { createPad } = require(path.join(S, 'pad')), cfg = { pad: true, signMs: 300, when: 'always' }, sent = [];
     let pad = null;
     const settings = { get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; pad.changed(); } };
@@ -87,7 +87,8 @@ test('MENU held 25 s switches the touchpad off, also with the buttons of the app
     const b = (x) => pad.onButtons({ frontOperationButton1: x });
     b('KEINE_BETAETIGUNG'); b('TASTE_KURZ_GEDRUECKT'); await wait(20); b('KEINE_BETAETIGUNG'); await wait(80); assert.strictEqual(cfg.pad, true, 'let go before');
     b('TASTE_KURZ_GEDRUECKT'); b('TASTE_LANG_GEDRUECKT'); await wait(90); assert.deepStrictEqual(cfg, { pad: false, signMs: 300, when: 'always' }); assert.deepStrictEqual(sent, ['TOUCH_AKTIV', 'TOUCH_NICHT_AKTIV']);
-    const m = fs.readFileSync(path.join(APP, 'main.js'), 'utf8'); assert.ok(/first\('buttons', \(v\) => \{ pad\.onButtons\(v\); if \(keysOn\(\)\)/.test(m) && !/menuMs/.test(m), '25 s in the app, and not behind the switch of the buttons');
+    const m = fs.readFileSync(path.join(APP, 'main.js'), 'utf8'); assert.ok(/first\('buttons', \(v\) => \{ pad\.onButtons\(v\); if \(keysOn\(\)\)/.test(m) && !/menuMs/.test(m), 'the time of pad.js in the app, and not behind the switch of the buttons');
+    assert.ok(/MENU_MS = 15000/.test(fs.readFileSync(path.join(APP, 'pad.js'), 'utf8')), 'the owner\'s 15 s: before the buttons are reset at 25 s');
 });
 
 test('a sign for a button: what the app has for that button, else BMW\'s own; the next and the previous track', async () => {
@@ -146,7 +147,7 @@ test('the page: off, the tab is gone and its switch is in Settings; on, the thre
         press('pad'); assert.deepStrictEqual([cfg.pad, pages.tabs().join()], [true, 'modes,pad,settings']); assert.strictEqual(state.tab, 'settings', 'nothing jumps');
         state.tab = 'pad'; state.section = 'mode'; d.focusKey = 'tgt:pad'; press('pad'); assert.deepStrictEqual([cfg.pad, state.tab, state.section, d.focusKey], [false, 'settings', 'pad', 'tgt:pad']); d.focusKey = null;
         cfg.pad = true; state.tab = 'pad'; ['padScroll', 'padMaps', 'signs'].forEach((x, n) => { state.pad = ['scroll', 'maps', 'signs'][n]; press(x); assert.strictEqual(cfg[x], false); assert.strictEqual(state.tab, 'pad', 'one part off: the tab stays'); cfg[x] = true; });
-        cfg.pad = false; pages.setting('pad'); assert.strictEqual(state.tab, 'settings', 'MENU held 25 s with the page open'); state.tab = 'pad';
+        cfg.pad = false; pages.setting('pad'); assert.strictEqual(state.tab, 'settings', 'MENU held 15 s with the page open'); state.tab = 'pad';
         cfg.pad = true; let all = [];
         ['scroll', 'maps', 'signs'].forEach((s) => { state.pad = s; k = draw(); assert.ok(k.indexOf('pad') >= 0 && ['pad:scroll', 'pad:maps', 'pad:signs'].every((x) => k.indexOf(x) >= 0), s); all = all.concat(k); });
         ['cpPages', 'cpIcons', 'pages', 'speed', 'glide', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'].forEach((x) => assert.ok(all.some((q) => q === x || (q || '').indexOf(x) === 0), lang + ' ' + x));

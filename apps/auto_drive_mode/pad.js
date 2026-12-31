@@ -7,7 +7,8 @@
  * Off (the default) nothing of it is loaded, connected or asked of the car: only the last values of signals that the app reads anyway are kept.
  * Switched on: the modules, two connections of its own (the pad, the gear), and touch mode, on in P (or always, setting "when").
  * Switched off again: touch mode off, the pad then sends nothing; the two connections stay till the next start.
- * MENU held 25 s (keyreset.js, a way out of a black screen) switches it off too, also without the buttons of the app; the signs and settings stay.
+ * MENU held MENU_MS (15 s, the owner, 2026-12-31; keyreset.js, a way out of a black screen) switches it off too, also without the buttons of the app; the
+ * signs and settings stay. Held on to 25 s the buttons are reset as well (buttons.js).
  * No other app may use the pad at the same time: iDrive Touchpad has to be uninstalled.
  */
 const fs = require('fs');
@@ -15,7 +16,7 @@ const path = require('path');
 const { createKeyReset } = require('./keyreset');
 const { tr } = require('./view');
 
-const PAD = 'de.bmw.infotainment.ControllerElements', GEAR = 'de.bmw.infrastructure.VehicleInformation';
+const PAD = 'de.bmw.infotainment.ControllerElements', GEAR = 'de.bmw.infrastructure.VehicleInformation', MENU_MS = 15000;
 
 /**
  * o: { settings, signals, log: { info, warn }, dataDir, name (of the files and of the renderer's connection), taken() - a sign opens something: whatever
@@ -143,7 +144,7 @@ function createPad(o) {
     }
     const need = () => { if (!core && started) { try { core = build(); } catch (e) { log.warn('pad: ' + (e && e.message || e)); } } return core; };
     const tell = (k, v) => { last[k] = v; if (core) core.on[k](v); };
-    const menu = createKeyReset({ setTimeout, clearTimeout, holdMs: o.menuMs, reset: () => { if (isOn()) { log.info('touchpad off: MENU held 25 s'); settings.set('pad', false); } } });
+    const menu = createKeyReset({ setTimeout, clearTimeout, holdMs: o.menuMs || MENU_MS, reset: () => { if (isOn()) { log.info('touchpad off: MENU held 15 s'); settings.set('pad', false); } } });
     let was = isOn();
     return {
         /** FrontCCU.statusPushButtonsState */

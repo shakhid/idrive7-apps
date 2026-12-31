@@ -31,20 +31,18 @@ const PAIR = 40, PAIR_MORE = 1.2;
 const ZOOM_STEP = 60, ZOOM_MAX = 5, PRESS_MS = 350;
 // the map's mode with + and -: MODE_MS to open or close, closed again DONE_MS after the last press (2.5 s closed it between two pinches)
 const MODE_MS = 1000, DONE_MS = 4000;
-// Waze hides its top bar, Done with it, some seconds after the last touch, and then a press there only brings it back (photos of 2026-12-31:
-// the mode stayed open). Pressing Done twice would meet the microphone when the first one worked. So: HIDE_MS without a touch, the bar is hidden; a
-// touch of the bare map brings it back; then Done. Should the bar still be there, that touch at worst hides it, and nothing else is pressed
-// A tap with two fingers need not wait for that (the owner waited 8 s; his video of 2026-12-31): a touch of the bare map switches the bar over, there or
-// gone, + and - leave it hidden, and Done brings the map to the car by itself. So when the mode is opened the bar is hidden at once by one more touch,
-// if it was there: hidden before the first one (no touch of ours for HIDE_MS) or shown (a touch within BAR_SURE_MS); else it is hidden HIDE_MS later.
-// Waze's mode is not closed by itself (the owner, 0.6.1: "leave it as it is in the original"): only a tap with two fingers presses Done, however long
-// the mode was open. Left open when CarPlay went away or the knob was used, it is remembered (stays): the next tap goes the slow and sure way.
-// Then: bar, BAR_MS later Done. A finger on the screen itself is not seen by us: then Done only brings the bar, and a second tap within DOUBT_MS
-// goes the slow and sure way. The microphone is not pressed in any case
-// + and - pressed while the bar shows keep it there (his car, 0.6.1: 4-5 taps): unless it was hidden by us, HIDE_MS counts from the last press of
-// any kind. Taps while this goes on, or within REPEAT_MS after Done, are the same wish: a second tap opened the mode again (his log, 0.6.0)
-const REPEAT_MS = 3000;
-const HIDE_MS = 6000, BAR_MS = 700, SHOW_MS = 1000, BAR_SURE_MS = 1000, DOUBT_MS = 15000;
+// Waze's top bar, Done with it. Outside the mode it hides itself some seconds after the last touch (more than 4: the owner's video of 2026-12-31,
+// 21:47), and a touch of the bare map switches it over, there or gone. INSIDE the mode it does not hide by itself: in that video Done stood there 12 s
+// with nothing touched, twice, and + and the arrows leave it there. Up to 0.6.2 we took it for hidden after 6 s and "brought it back", which hid it:
+// so 4-5 taps, and 7 s of waiting. Now the bar is left alone and a tap presses Done at once.
+// To open the mode: the bar shown for sure (SHOWN_MS after our own Done) = one press on the arrows; hidden (some seconds without a touch) = two,
+// the first only brings it back. In between, after a drag, or after a finger on the screen, which we do not see, two as well: the mode is open then
+// too, but the bar may be gone. Then the first Done only brings it back, and a second tap within DOUBT_MS goes the sure way: the arrows twice (whatever the
+// bar does, the mode is open after it and never is Done's place the microphone), Done. The same when the mode was left open and CarPlay went away or the
+// knob was used (stays), or nothing was pressed for LONG_MS: the person may have closed it by hand.
+// Waze's mode is not closed by itself (the owner, 0.6.1: "leave it as it is in the original"): only a tap with two fingers presses Done. Taps while
+// this goes on, or within REPEAT_MS after Done, are the same wish: a second tap opened the mode again (his log, 0.6.0)
+const REPEAT_MS = 3000, SHOWN_MS = 3500, DOUBT_MS = 30000, LONG_MS = 60000;
 // two fingers down and up again within TAP_MS (CarPlay: TAP_CP_MS), moved less than PAIR = a tap; apart by less than one press of the zoom it is one too. It presses only a map that this app moved or zoomed in the last
 // MOVED_MS, or whose mode it left open: elsewhere in CarPlay the same places are other buttons and rows of lists
 const TAP_MS = 500, TAP_CP_MS = 800, MOVED_MS = 300000;
@@ -67,10 +65,10 @@ function createTouch(o) {
     let on = false, mode = -1, modeAt = 0, asks = 0, askedAt = -ASK_AGAIN_MS, ticket = 0, sending = Promise.resolve(), gaveUp = false;
     let lost = false, waits = 0, round = 0, waiting = false;       // lost: the car says that touch mode is not there, or refused it
     let s = null, knob = null, ticking = false;
-    let presses = [], nextAt = 0, usedAt = -Infinity, opened = null, again = 0, closing = false;     // closing: the bar was brought back, Done is next
+    let presses = [], nextAt = 0, usedAt = -Infinity, opened = null, again = 0;     // again: presses of the arrows still to go
     // home: what a tap still has to do ('mode' = close the mode that may be open, or go through it to its own Reset, 'done' = close it, 'here' = back to the car's place, 'here2' = once more)
     let home = '', movedAt = -Infinity, unsure = false, stays = false, mapAt = -Infinity, bmwAt = -Infinity;     // bmwAt: BMW's own map was moved or zoomed
-    let barAt = -Infinity, hiddenAt = 0, sure = false, doubt = -Infinity, doneAt = -Infinity;     // Waze's bar: our last touch that may have moved it, from when it is hidden (sure: known at once), a quick Done
+    let barAt = -Infinity, shownAt = -Infinity, doneAt = -Infinity;     // Waze's bar: our last touch that may have moved it, when it was there for sure, and the last Done of a tap
     let turns = 0, turnAt = -Infinity, walkedAt = -Infinity;     // steps of the knob still to go, the last one sent, and when the frame was last walked
     let pen = null;                                    // a drawing between two of its lines: { pts, rec, at }
     let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
@@ -150,7 +148,7 @@ function createTouch(o) {
         if (f.did && f.place === 'map') bmwAt = f.at;
         if (f.did && f.place === 'carplay' && /^(map|zoom)/.test(f.did)) movedAt = f.at;
         if (f.did && f.did !== 'icons' && f.place === 'carplay') { walkedAt = -Infinity; turns = 0; }      // a touch takes the frame away
-        if (f.did && f.did !== 'icons' && !f.zoom && f.place === 'carplay') { usedAt = Math.max(usedAt, f.at); barAt = f.at; hiddenAt = f.at + HIDE_MS; sure = false; }     // it touched the map
+        if (f.did && f.did !== 'icons' && !f.zoom && f.place === 'carplay') { usedAt = Math.max(usedAt, f.at); barAt = f.at; }     // it touched the map
         if (f.did && f.did !== 'icons' && f.place === 'carplay' && (f.zoom || f.at - mapAt <= MAP_MS)) mapAt = f.at;
         if (!f.did) return;
         log('finger: ' + f.did + (f.zoom ? ' ' + f.zoom.from + ' > ' + f.zoom.last : '') + (f.why || '') + ', ' + f.place + ' ' + f.screen + ', ' + Math.round(f.at - f.t) + ' ms');
@@ -170,10 +168,11 @@ function createTouch(o) {
             o.knob();
             return;
         }
-        if (get('tap2') !== 'off' && (home || closing || now - doneAt < REPEAT_MS)) { log('tap: two fingers, under way already'); return; }
+        if (get('tap2') !== 'off' && (home || !opened && now - doneAt < REPEAT_MS)) { log('tap: two fingers, under way already'); return; }
         if (get('tap2') === 'off' || !opened && now - movedAt > MOVED_MS) { log('tap: two fingers, nothing to do'); return; }
         log('tap: two fingers');
-        presses = []; home = opened || unsure || stays && (MAPS[get('map')] || MAPS.waze).bar || now - doubt <= DOUBT_MS || (MAPS[get('map')] || MAPS.waze).back ? 'mode' : 'here';
+        if (opened && opened.bar && now - usedAt > LONG_MS) { opened = null; stays = true; }
+        presses = []; home = opened || unsure || (stays || now - doneAt <= DOUBT_MS) && (MAPS[get('map')] || MAPS.waze).bar || (MAPS[get('map')] || MAPS.waze).back ? 'mode' : 'here';
         run();
     }
     /** the same on BMW's own map: its button is there only while the map is moved or zoomed */
@@ -325,37 +324,31 @@ function createTouch(o) {
         if (now < nextAt) return;
         const hit = (c, ms, what) => { nextAt = now + ms; usedAt = now; if (what !== '+' && what !== '-') barAt = now; log('press: ' + what + ' of ' + (opened || map).name); hand.play(tap, c); };
         const map = opened || MAPS[get('map')] || MAPS.waze;
-        const done = () => { hit(map.done, MODE_MS, 'Done'); if (map.bar) stays = false; opened = null; unsure = false; closing = false; };
+        const done = () => { hit(map.done, MODE_MS, 'Done'); if (map.bar) { stays = false; shownAt = now; } opened = null; unsure = false; };
         const quiet = () => !s && now - usedAt >= DONE_MS;
-        // for a tap: the bar is hidden by now, as far as we know
-        const hidden = () => !s && now >= hiddenAt && now - usedAt >= (sure ? BAR_MS : HIDE_MS);
-        if (closing) { done(); home = ''; doneAt = movedAt = now; return; }      // (Done brings the map to the car by itself)
         if ((presses.length || home === 'mode') && map.pan && !opened) {
-            const slow = unsure || map.bar && stays || now - doubt <= DOUBT_MS, cold = now - Math.max(barAt, usedAt) >= HIDE_MS;
-            sure = !slow && (cold || now - barAt <= BAR_SURE_MS);
-            opened = map; doubt = -Infinity; again = !map.bar ? 0 : sure && cold ? 2 : 1;
+            const there = !unsure && !stays && home !== 'mode' && barAt <= shownAt && now - shownAt <= SHOWN_MS;
+            opened = map; again = map.bar && !there ? 1 : 0;
             hit(map.pan, MODE_MS, 'arrows');
             return;
         }
-        if (again) { again--; hiddenAt = sure ? now : now + HIDE_MS; hit(map.pan, sure ? BAR_MS : MODE_MS, 'arrows'); return; }
+        if (again) { again--; hit(map.pan, MODE_MS, 'arrows'); return; }
         if (home === 'mode' && map.back) { hit(map.back, MODE_MS, 'Reset'); home = 'done'; return; }
-        if (home === 'mode' && map.bar) {
-            if (presses.length) home = ''; else { if (hidden()) { closing = true; doubt = now; hit(map.pan, SHOW_MS, 'bar'); } return; }
-        }
+        if (home === 'mode' && map.bar) { done(); home = ''; doneAt = movedAt = now; return; }      // (Done brings the map to the car by itself)
         if (home === 'mode' || home === 'done') { done(); home = map.here ? 'here' : ''; if (!home) movedAt = -Infinity; return; }
         if (home) {                                        // (Waze's buttons may hide like its bar: twice there; the second meets only the map)
             const more = home === 'here' && !!map.bar;
             home = more ? 'here2' : '';
             hit(map.here, MODE_MS, 'centre');
-            if (!home) movedAt = now - doubt <= DOUBT_MS ? now : -Infinity;
+            if (!home) movedAt = -Infinity;
             return;
         }
-        if (presses.length) { if (map.bar && now - usedAt >= HIDE_MS) sure = true; const plus = presses.shift(); hit(plus ? map.plus : map.minus, PRESS_MS, plus ? '+' : '-'); } else if (opened && !map.bar && quiet()) done();
+        if (presses.length) { const plus = presses.shift(); hit(plus ? map.plus : map.minus, PRESS_MS, plus ? '+' : '-'); } else if (opened && !map.bar && quiet()) done();
     }
     /** the mode we opened is no longer surely in front: nothing more is pressed for it. Waze's stays open */
-    function drop() { if (opened && opened.bar) stays = true; presses = []; opened = null; again = 0; closing = false; home = ''; }
+    function drop() { if (opened && opened.bar) stays = true; presses = []; opened = null; again = 0; home = ''; }
     /** CarPlay is gone from the screen, or the pad is switched off */
-    function left() { drop(); unsure = false; doubt = doneAt = movedAt = mapAt = walkedAt = -Infinity; turns = 0; }
+    function left() { drop(); unsure = false; shownAt = doneAt = movedAt = mapAt = walkedAt = -Infinity; turns = 0; }
 
     /** runs only while a finger is on the knob or a press waits: nothing ticks otherwise */
     function run() {
@@ -370,7 +363,7 @@ function createTouch(o) {
             press(now);
             step1(now);
             hand.tick();
-            if (s || pen || presses.length || again || closing || opened && !opened.bar || home || turns) { ticking = true; o.setTimeout(step, TICK_MS); }
+            if (s || pen || presses.length || again || opened && !opened.bar || home || turns) { ticking = true; o.setTimeout(step, TICK_MS); }
         };
         o.setTimeout(step, TICK_MS);
     }
