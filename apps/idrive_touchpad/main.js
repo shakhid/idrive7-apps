@@ -16,7 +16,7 @@ process.env.MGU_RENDERER = 'software';
 const mgu = require('./kit/mgu');
 const Car = require('./kit/car');
 const { createTouch, CARPLAY } = require('./touch');
-const { createHand, sender, listening } = require('./hand');
+const { createHand, MAPS, sender, listening } = require('./hand');
 const { createSigns } = require('./signs');
 const { createActions, IDS, SCREENS, name: actName } = require('./actions');
 const { createScreens } = require('./screens');
@@ -76,11 +76,16 @@ function background(bg) {
         client: () => new (require('./kit/renderd').RenderClient)('idrive_touchpad_sign', log), recorder: (w, h) => new (require('./kit/record').Recorder)(w, h),
         setTimeout, clearTimeout, log: (l) => log.warn(l), closed: () => { if (!shown) require('./kit/gauges').drop(); },
     });
+    // a sign opened something: a map of CarPlay is now also the one whose buttons are pressed
+    const opened = (act) => {
+        if (MAPS[act] && settings.get('map') !== act) { settings.set('map', act); log.info('map in CarPlay: ' + MAPS[act].name); }
+        touch.map(!!MAPS[act] || act === 'cpmaps');
+    };
     const drawn = (pts) => {
         const s = signs.match(pts);
         if (!s) { const n = signs.nearest(pts); log.info('sign: not known' + (n ? ', nearest ' + n : ', too small')); overlay.end(tr('Unknown sign', 'Знак не узнан'), false); return; }
         overlay.end(tr('Opening ', 'Открываю ') + actName(s.act, tr), true);
-        actions.open(s.act).then((r) => { if (r === 'ok') touch.map(['waze', 'google', 'apple', 'cpmaps'].indexOf(s.act) >= 0); else overlay.end(r === 'phone' ? tr('No iPhone connected', 'iPhone не подключён') : tr('Did not open', 'Не открылось'), false); });
+        actions.open(s.act).then((r) => { if (r === 'ok') opened(s.act); else overlay.end(r === 'phone' ? tr('No iPhone connected', 'iPhone не подключён') : tr('Did not open', 'Не открылось'), false); });
     };
     const touch = createTouch({
         signs: {

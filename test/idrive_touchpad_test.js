@@ -173,8 +173,8 @@ test('CarPlay, a tap with two fingers: the moved map goes back to the car, an op
     r.screen = 20022; r.t.onScreen(); r.screen = CARPLAY; assert.deepStrictEqual(await tap2(), [], 'CarPlay was left');
     await move(); r.cfg.tap2 = 'off'; assert.deepStrictEqual(await tap2(), []); r.cfg.tap2 = 'home';
     r.cfg.map = 'apple'; assert.deepStrictEqual(await tap2(), [at(A.here)]);
-    r.cfg.map = 'google'; await move(); assert.deepStrictEqual(await tap2(), []); assert.ok(/not known in Google Maps/.test(r.logs.join()));
-    await apart(); await r.advance(2500); r.presses(); assert.deepStrictEqual(await tap2(), [at(MAPS.google.done)]);
+    r.cfg.map = 'google'; const G = MAPS.google; await move(); assert.deepStrictEqual(await tap2(), [at(G.pan), at(G.back), at(G.done)], 'through the mode'); assert.deepStrictEqual(await tap2(), []);
+    await apart(); await r.advance(2500); r.presses(); assert.deepStrictEqual(await tap2(), [at(G.back), at(G.done)]);
     // two fingers together: a list's way, the map's way once it is surely a map, till the knob is used or a minute goes by
     r.cfg.map = 'waze'; r.t.map(false); const both = async () => { await r.stroke([100, 230], [300, 230], [160, 230], [360, 230]); return Math.sign(r.went()[0]); };
     await move(); assert.strictEqual(await both(), 1, 'one finger proves no map'); await apart(); await r.advance(9000); r.presses(); assert.strictEqual(await both(), -1); await r.advance(50000); assert.strictEqual(await both(), -1);
@@ -337,7 +337,7 @@ test('main.js: connects to the car, on in P and standing, off on leaving it, the
     assert.ok(bg.signs.add(sg, 'waze')); assert.ok(fs.existsSync(path.join(data, 'idrive_touchpad-signs.json')));
     const pad = (q) => h.ZBETouchFrontSide({ statusSystemModeFrontSide: 3, touchCoordinatesX1FrontSide: q ? q[0] : 0, touchCoordinatesY1FrontSide: q ? q[1] : 0, touchCoordinatesZ1FrontSide: q ? 1 : 2 });
     const draw = async () => { pad(DRAWN[2][0]); await wait(560); DRAWN[2].forEach(pad); pad(null); await wait(20); };
-    pad(null); h.entryButtonSetup(15); await draw(); assert.deepStrictEqual(calls, [['requestProjectedScreen', { url: 'waze://' }]]);
+    pad(null); h.entryButtonSetup(15); cfg.map = 'google'; await draw(); assert.deepStrictEqual(calls, [['requestProjectedScreen', { url: 'waze://' }]]); assert.strictEqual(cfg.map, 'waze', 'the map it opened is the one it presses');
     calls.length = 0; h.entryButtonSetup(0); await draw(); assert.deepStrictEqual(calls, []);
     bg.signs.setAct(0, 'apps'); await draw(); assert.deepStrictEqual(calls, [['requestGraphicalContext', { initiator: 'SPEECH', context: { visibleContext: 20588, focusIndex: 23259, listIndex: 1 } }]]);
     h.statusGearboxDrive({ statusActualStageDrive: 4 }); await wait(10);
@@ -359,7 +359,7 @@ JSON.parse(fs.readFileSync(path.join(KIT, 'localization', 'fonts', 'cyrillic-ru.
 test('the pages: every setting is there once, both languages, inside the picture; the reset asks; the log in Russian', () => {
     const { Recorder } = require(path.join(S, 'kit', 'record')), themes = require(path.join(S, 'kit', 'themes')), i18n = require(path.join(S, 'kit', 'i18n')), D = require(path.join(S, 'draw'));
     const file = path.join(S, 'x.log'), seen = [], text = D.text;
-    fs.writeFileSync(file, ['starting idrive_touchpad 0.1.0', 'gear P', 'touch mode on', 'touch mode off failed: x', 'BMW keeps touch mode off', 'the HMI listens for touches: no', 'finger: scroll, stopped: the knob was used, carplay 21238, 300 ms', 'finger: zoom 100 > 200, map 20027, 5 ms', 'press: arrows of Waze', 'press: + of Google Maps', 'press: Done of Waze', 'press: centre of Waze', 'tap: two fingers', 'tap: two fingers, nothing to do', 'tap: the place of this button is not known in Google Maps', 'sign: recording, touchpad off', 'sign: drawing 2 taken', 'sign: drawing not taken: other', 'sign: drawing broken off, 3 places', 'sign: waze opened', 'sign: cpnow saved', 'sign: sport not opened: no iPhone', 'sign: not known, nearest waze 0.31', 'sign: not known, too small', 'all settings reset']
+    fs.writeFileSync(file, ['starting idrive_touchpad 0.1.0', 'gear P', 'touch mode on', 'touch mode off failed: x', 'BMW keeps touch mode off', 'the HMI listens for touches: no', 'finger: scroll, stopped: the knob was used, carplay 21238, 300 ms', 'finger: zoom 100 > 200, map 20027, 5 ms', 'press: arrows of Waze', 'press: + of Google Maps', 'press: Done of Waze', 'press: centre of Waze', 'tap: two fingers', 'tap: two fingers, nothing to do', 'press: Reset of Google Maps', 'map in CarPlay: Google Maps', 'sign: recording, touchpad off', 'sign: drawing 2 taken', 'sign: drawing not taken: other', 'sign: drawing broken off, 3 places', 'sign: waze opened', 'sign: cpnow saved', 'sign: sport not opened: no iPhone', 'sign: not known, nearest waze 0.31', 'sign: not known, too small', 'all settings reset']
         .map((l) => '2026-12-31T12:00:00.000Z INFO ' + l).join('\n') + '\n');
     let lang = 'en';
     i18n.getLanguage = () => lang; i18n.t = (s) => (lang === 'ru' ? words[s] || s : s);

@@ -60,12 +60,13 @@ const tap = (ms) => (ms >= 120 ? null : ms < 80 ? [[0, 0]] : []);
  * (2026-12-31, 0.1.1) one press left the mode closed, and + / - / Done met the search, the report and the microphone: the same places. CarPlay does not tell
  * which map is in front: the person chooses it in the settings.
  * here = back to the car's place. Waze (photo of 2026-12-31) shows it only when the map was moved, over the house; else, and with the mode open,
- * there is only the map. Apple Maps: the arrow at the top, always there (its place with a moved map is a guess). Google Maps: not seen yet.
+ * there is only the map. Apple Maps: the arrow at the top, always there. Google Maps has "Where am I" in
+ * the place of its search field, so not that: back = "Reset", there only in the mode and with a moved map, else the map (photos of 2026-12-31).
  */
 const PLUS = { x: 1864, y: 560 }, MINUS = { x: 1864, y: 664 }, DONE = { x: 1812, y: 56 };
 const MAPS = {
     waze: { name: 'Waze', bar: true, pan: { x: 348, y: 52 }, here: { x: 1867, y: 334 }, plus: PLUS, minus: MINUS, done: DONE },
-    google: { name: 'Google Maps', pan: { x: 1864, y: 668 }, plus: PLUS, minus: MINUS, done: DONE },
+    google: { name: 'Google Maps', pan: { x: 1864, y: 668 }, back: { x: 1582, y: 53 }, plus: PLUS, minus: MINUS, done: DONE },
     apple: { name: 'Apple Maps', plus: { x: 1864, y: 580 }, minus: { x: 1864, y: 668 }, here: { x: 1864, y: 57 } },
 };
 /** Does anybody listen on the HMI's touch port? /proc/net/udp's text -> true / false (the app's log) */
