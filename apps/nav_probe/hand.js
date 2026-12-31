@@ -3,7 +3,8 @@
  * hand.js - fingers on the car's display, for the Sensor page of NAV Probe (since 0.5.6). Each finger is sent the way the display
  * itself sends it: a touch PDU to the HMI's port 30567 on this unit. Two uses:
  *   - Scroll: a finger that moves on the knob becomes a finger dragged over the screen (BMW's menus, CarPlay's lists, its map);
- *     Since 0.6.1 it moves in even steps, glides on after the finger and is surer of the direction;
+ *     Since 0.6.1 it moves in even steps, glides on after the finger and is surer of the direction; since 0.6.2 two fingers
+ *     moved apart or together over BMW's screens are two on the display (BMW's own map zooms by them);
  *   - Waze, Google Maps, Apple Maps (0.6.1; Start test before): presses of that map's own + and - in CarPlay, each with its number
  *     over the screen, then the same by two fingers moved apart or together on the knob: CarPlay in this car hands the iPhone
  *     one finger, so a pinch cannot zoom.
@@ -24,6 +25,7 @@ const EASE = 0.4;
 // a finger slows down and stops for about 0.1 s before it leaves the pad (the car's log), so 0.6.0's drags ended at rest: lists stood still and
 // CarPlay's home pages sprang back. The drag goes on at its speed of the last RECENT_MS, FLING_MS long, and lifts moving, so lists glide
 const RECENT_MS = 350, SPAN_MS = 60, REST_MS = 220, REST = 10, FLING_MS = 100, FLING_MIN = 0.3, FLING_MAX = 3;
+const PAIR_AT = { x: 960, y: 360 };  // a zoom's two fingers stand around the middle of BMW's screen
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** One frame of the display. fingers = [{ x, y, ev, id }] in screen px, [] = none. 16 bytes of header, 96 of payload. */
@@ -164,6 +166,7 @@ function createHand(o) {
             if (!on) return false;
             const now = o.now();
             if (f && f.gone) drop();                             // the next stroke takes over from a glide
+            if (f && f.pair) return false;
             if (!f) { f = { x, y, from: null, pts: [[now, x, y]], gap: 0 }; return false; }
             const last = f.pts[f.pts.length - 1];
             if (last[1] === x && last[2] === y) return false;    // each sample comes twice
@@ -182,16 +185,42 @@ function createHand(o) {
             f.to = inside([f.from[0] + dx * GAIN, f.from[1] + dy * GAIN]);
             return began;
         },
+        /**
+         * Two fingers d apart on the pad, a = the angle between them when they came: two on the screen, for BMW's own map, which zooms by
+         * them (0.6.2; CarPlay gets one finger only). They stay around the middle and only their distance follows: no turn, no drag.
+         */
+        pinch(d, a) {
+            if (!on) return;
+            if (f && f.pair && !f.gone) { f.to = d; return; }
+            drop();
+            const g = f = { pair: true, to: d, mid: d, out: d, end: 0 }, mine = run;
+            const at = () => [-1, 1].map((s) => inside([PAIR_AT.x + s * Math.cos(a) * g.out * GAIN / 2, PAIR_AT.y - s * Math.sin(a) * g.out * GAIN / 2]));
+            put([at()[0]]);                                      // one after the other, as fingers come
+            const step = () => {
+                if (mine !== run) return;
+                if (g.gone && !g.end) g.end = o.now() + FLING_MS;
+                if (g.gone && o.now() >= g.end) { drop(); return; }
+                const was = g.out;
+                g.mid += (g.to - g.mid) * EASE; g.out += (g.mid - g.out) * EASE;
+                if (Object.keys(held).length < 2 || Math.abs(g.out - was) >= 0.5) put(at());
+                o.setTimeout(step, FRAME_MS);
+            };
+            o.setTimeout(step, FRAME_MS);
+            o.log('HAND two fingers, ' + Math.round(d) + ' apart');
+        },
+        /** a drag or a zoom has begun */
+        busy: () => !!(f && !f.gone && (f.from || f.pair)),
         /** the finger left the pad; now: no glide (another finger came, a button is to be pressed) */
         lift(now) {
             if (!f || f.gone) { if (now) drop(); return; }
-            if (!f.from || now) { drop(); return; }
+            if (!(f.from || f.pair) || now) { drop(); return; }
+            if (f.pair) { f.gone = true; o.log('HAND two fingers up, ' + Math.round(f.to) + ' apart'); return; }
             const v = speed(f.pts, o.now());
             f.gone = true; f.v = v && [v[0] * GAIN, -v[1] * GAIN];
             o.log('HAND lift, ' + (f.v ? 'glide ' + f.v.map((q) => q.toFixed(1)).join(',') + ' px/ms' : 'no glide') + ', longest wait for a place ' + Math.round(f.gap) + ' ms');
         },
         /** the display repeats a finger that rests */
-        tick() { if (on && f && f.from && held[0] && o.now() - sentAt >= KEEP_MS) put([held[0]]); },
+        tick() { if (on && f && (f.from || f.pair) && held[0] && o.now() - sentAt >= KEEP_MS) put(Object.keys(held).map((id) => held[id])); },
         /** one made-up gesture; at(ms) counts frames, so a late timer makes it slower but never loses a lift */
         play(at, c) {
             drop();

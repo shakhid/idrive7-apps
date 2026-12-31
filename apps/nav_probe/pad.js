@@ -21,6 +21,8 @@ const { MAPS, auto: steps, tap } = require('./hand');
 const MODE = 3, MAX_ASKS = 5, ASK_AGAIN_MS = 1500, QUIET_MS = 400, TAP_MS = 250, TAP_MOVE = 14, SWIPE = 90;
 const SCROLL_MS = 90000, GO_MS = 12000, STEP_MS = 4500, PLAY_MS = 1200, VIEW_MS = 3000;
 // two fingers: a press of + / - for every ZOOM_STEP the distance between them grows / shrinks, at most ZOOM_MAX waiting
+// over BMW's screens: apart or together by PAIR, and more than the hand moved as a whole = a zoom, else the two scroll like one
+const PAIR = 40, PAIR_MORE = 1.2;
 const ZOOM_STEP = 60, ZOOM_MAX = 5, PRESS_MS = 350;
 // the map's mode with + and -: MODE_MS to open or close, closed again DONE_MS after the last press
 const MODE_MS = 800, DONE_MS = 2500;
@@ -59,7 +61,7 @@ function createPad(o) {
     let trace = [], second = [], finger = null, last = null, lastKind = '', mode = -1;
     let visible = false, on = false, asks = 0, askedAt = 0, modeError = '';
     let test = null, why = '', scrolled = null, auto = null, viewAt = -VIEW_MS, ticket = 0;
-    let pinch = null, presses = [], nextAt = 0, usedAt = 0, opened = false, zoomed = null;
+    let pinch = null, presses = [], nextAt = 0, usedAt = 0, opened = false, zoomed = null, zooms = 0;
     PLACES.forEach((p) => { seen[p] = { n: 0, two: 0, lost: 0, tried: false }; });
     const changed = () => { if (o.changed) o.changed(); };
 
@@ -114,11 +116,25 @@ function createPad(o) {
         if (x2 || y2) { finger.two = true; second.push([x2, y2]); if (second.length > 600) second.shift(); }
         if (test && test.live && place === 'carplay') { if (x2 || y2) zoom(Math.round(Math.hypot(x2 - x1, y2 - y1))); else if (!finger.two && !presses.length && now >= nextAt) o.hand.finger(x1, y1); }
         // not over this page: a finger there would press our own buttons
-        if (test && test.kind === 'scroll' && finger.place !== 'own' && o.hand.finger(x1, y1)) { scrolled[finger.place]++; changed(); }
+        if (test && test.kind === 'scroll' && finger.place !== 'own' && !(finger.place === 'bmw' && pair(x1, y1, x2, y2)) && o.hand.finger(x1, y1)) { scrolled[finger.place]++; changed(); }
         if (last && last[0] === x1 && last[1] === y1) return;                       // each sample comes twice
         last = [x1, y1];
         finger.pts.push(last); if (finger.pts.length > 600) finger.pts.shift();
         changed();
+    }
+
+    /** two fingers over a BMW screen: true = they zoom, and nothing is dragged until both are up */
+    function pair(x1, y1, x2, y2) {
+        const d = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, there = !!(x2 || y2);
+        const p = finger.pair;
+        if (p && p.on) { if (!there) { if (!p.over) { p.over = true; o.hand.lift(); } } else if (!p.over) o.hand.pinch(d); return true; }
+        if (!there) return false;
+        if (!p) { finger.pair = { d, mx, my, a: Math.atan2(y2 - y1, x2 - x1) }; return false; }
+        if (o.hand.busy() || Math.abs(d - p.d) < PAIR || Math.abs(d - p.d) < PAIR_MORE * Math.hypot(mx - p.mx, my - p.my)) return false;
+        p.on = true; zooms++;
+        o.hand.pinch(p.d, p.a); o.hand.pinch(d);
+        changed();
+        return true;
     }
 
     /** the distance of the two fingers now: each ZOOM_STEP further apart or closer is one press */
@@ -157,7 +173,7 @@ function createPad(o) {
         if (!test) return Promise.resolve();
         lift();
         o.log('PAD test ' + test.kind + ' over' + (reason ? ': ' + reason : '') + '; ' + JSON.stringify(seen));
-        if (test.kind === 'scroll') o.log('PAD scrolled ' + JSON.stringify(scrolled));
+        if (test.kind === 'scroll') o.log('PAD scrolled ' + JSON.stringify(scrolled) + ', BMW zooms ' + zooms);
         const back = test.kind === 'auto' && !reason;
         o.hand.stop(); o.label.hide();
         presses = []; pinch = null; opened = false;
@@ -172,7 +188,7 @@ function createPad(o) {
         if (!o.parked()) { why = 'park'; changed(); return Promise.resolve(); }
         return begin(fn(map));
     };
-    const startScroll = starter(() => { o.hand.start(); scrolled = { bmw: 0, carplay: 0 }; return { kind: 'scroll', end: SCROLL_MS }; });
+    const startScroll = starter(() => { o.hand.start(); scrolled = { bmw: 0, carplay: 0 }; zooms = 0; return { kind: 'scroll', end: SCROLL_MS }; });
     const startAuto = starter((map) => { const list = steps(MAPS[map]); auto = { shown: 0, skipped: 0, of: list.filter((x) => x.at).length }; zoomed = { plus: 0, minus: 0 }; return { kind: 'auto', map, list, end: Infinity, at: -1, step: 0 }; });
     /** the next line of the map's test; after the last one the test is over */
     const next = () => {

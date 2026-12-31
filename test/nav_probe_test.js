@@ -85,7 +85,7 @@ assert(services({ 'de.bmw.a.B': { available: true }, 'de.bmw.a.C': null }).join(
 
 /* ---------- app.json: read only, autostart; the Russian words cover every English one, the font has them ---------- */
 assert.strictEqual(spec.id, 'nav_probe');
-assert.strictEqual(spec.version, '0.6.1');
+assert.strictEqual(spec.version, '0.6.2');
 assert.strictEqual(spec.autostart, true);
 assert.strictEqual(spec.screens[0].kind, 'canvas');
 Object.keys(spec.signals).forEach((k) => Object.keys(spec.signals[k]).filter((f) => !/^_/.test(f)).forEach((f) => assert.strictEqual(spec.signals[k][f], f === 'ccsControlTouchCCU' ? 'w' : /VehicleInformation$/.test(k) ? 's' : 'rs', k + '.' + f)));
@@ -231,12 +231,25 @@ async function padTest() {
     p.feed(at(0, 0)); frames(20); for (let i = 0; i < 6; i++) { p.feed(at(200, 100 + 20 * i)); frames(20); } assert.strictEqual(lifts(), 1); assert.strictEqual(sent.filter((x) => x.length && x[0][0] === 1).length, 2);
     p.feed(at(0, 0)); frames(200);
     assert.strictEqual(speed([[0, 0, 0], [20, 30, 0]], 20), null, 'too short to know'); assert.deepStrictEqual(speed([[0, 0, 0], [60, 600, 0]], 60), [3, 0], 'never faster than 3'); assert.strictEqual(speed([[0, 0, 0], [60, 90, 0], [120, 60, 0], [180, 20, 0], [240, -40, 0]], 240)[0], -1, 'there and back: the way back');
+    // two fingers over a BMW screen: moved the same way they scroll like one, apart or together they are two on the display
+    const both = (x1, y1, x2, y2) => at(x1, y1, 3, { touchCcoordinatesX2FrontSide: x2, touchCoordinatesY2FrontSide: y2 });
+    sent.length = 0; for (let i = 0; i < 8; i++) { p.feed(both(300 + 4 * i, 160 + 20 * i, 90, 140 + 20 * i)); frames(20); } p.feed(at(0, 0)); frames(200);
+    assert(sent.every((x) => x.length < 2) && lifts() === 1, 'a scroll with two fingers');
+    sent.length = 0; for (let i = 0; i < 8; i++) { p.feed(both(300 + 15 * i, 200, 200 - 15 * i, 200)); frames(20); } frames(200); p.tick();
+    const two = sent.filter((x) => x.length === 2), apart = two.map((x) => x[0][1] - x[1][1]);
+    assert.deepStrictEqual([sent[0].length, two[0].map((q) => q[0])], [1, [2, 1]], 'one comes down after the other');
+    assert(apart.every((d, i) => !i || d >= apart[i - 1]) && apart[0] < 200 && Math.abs(apart[apart.length - 1] - 1.4 * 310) < 5, 'they move apart: ' + apart);
+    assert(two.every((x) => x[0][2] === 360 && Math.abs(x[0][1] + x[1][1] - 1920) <= 2), 'around the middle');
+    // one of them goes first: both come up on the screen, and the other drags nothing
+    p.feed(at(400, 200)); frames(20); p.feed(at(300, 200)); p.feed(at(200, 200)); frames(200);
+    assert.deepStrictEqual(sent.slice(-2).map((x) => x.map((q) => q[0])), [[3, 3], []]); p.feed(at(0, 0)); frames(100); assert.deepStrictEqual(sent[sent.length - 1], []);
+    sent.length = 0; for (let i = 0; i < 8; i++) { p.feed(at(200, 100 + 20 * i)); frames(20); } assert.strictEqual(sent[0][0][0], 1, 'the next stroke drags again'); p.feed(at(0, 0)); frames(200);
     sent.length = 0; place = 'own'; [100, 200].forEach((x1) => { now += 40; p.feed(at(x1, 100)); }); p.feed(at(0, 0)); assert.strictEqual(sent.length, 0, 'never on our own page');
     place = 'carplay'; [100, 200].forEach((x1) => { now += 40; p.feed(at(x1, 100)); });
     assert.deepStrictEqual(sent[0], [[1, 860, 360, 0]], 'to the right: from the left, beside the panel of Apple Maps');
     p.tick(); now += 90000; p.tick(); await settle();
     assert.deepStrictEqual(sent.slice(-2).map((x) => x.map((f) => f[0])), [[3], []], 'the end lifts the finger');
-    assert.strictEqual(p.page('en').rows[3].text, 'BMW: 4, CarPlay: 1');
+    assert.strictEqual(p.page('en').rows[3].text, 'BMW: 6, CarPlay: 1');
     assert.strictEqual(set[set.length - 1], false, 'off after the test'); assert.strictEqual(flags[flags.length - 1], false);
     assert.strictEqual(p.testing(), null);
     // a second press leaves a test alone, Clear stops it
@@ -332,7 +345,7 @@ async function mainTest() {
     const ev = bg.events().join('\n');
     assert.strictEqual((ev.match(/BTN\.statusPushButtonsState \{"button":"PRESSED","id":7\}/g) || []).length, 1, ev);
     assert(/RELEASED/.test(ev) && /---- mark 1 /.test(ev) && /CP\.projectedGuidanceActive true/.test(ev) && /NAV\.guidingProvider "CAR_PLAY"/.test(ev), ev);
-    assert(/^==== start 0\.6\.1 /.test(bg.events()[0]));
+    assert(/^==== start 0\.6\.2 /.test(bg.events()[0]));
     assert(/CP\.projectedGuidanceActive true/.test(fs.readFileSync(path.join(data, 'nav_probe-events.txt'), 'utf8')), 'kept in the data folder');
     assert(/now CP\.projectedGuidanceActive true/.test(bg.live().join('\n')), 'the latest values on top');
     assert(/CP\.onScreenChange! \[\{"owner":"CONNECTED"\}\]/.test(bg.events().join('\n')) && /HMI\.currentActiveApplication "NAVIGATION"/.test(bg.events().join('\n')), 'events and the HMI');
