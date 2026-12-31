@@ -130,15 +130,19 @@ test('CarPlay, two fingers together: the map moves (or it scrolls), and nothing 
 test('CarPlay, two fingers apart or together: presses of the chosen map\'s + and -; its mode is opened before and closed after', async () => {
     const r = await rig({}, CARPLAY).start(), W = MAPS.waze, A = MAPS.apple;
     const apart = () => r.stroke([200, 230], [140, 230], [260, 230], [320, 230]), closer = () => r.stroke([140, 230], [200, 230], [320, 230], [260, 230]);
-    await apart(); await r.advance(6000);
-    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.plus), at(W.plus), at(W.done)]);
-    await closer(); await r.advance(6000);
-    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.minus), at(W.minus), at(W.done)]);
-    r.cfg.map = 'apple'; await apart(); await r.advance(6000);
+    await apart(); await r.advance(9000);
+    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.plus), at(W.plus), at(W.done)], 'the arrows twice: the first touch may only bring the bar back');
+    await closer(); await r.advance(9000);
+    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.minus), at(W.minus), at(W.done)]);
+    // the next pinch on the heels of the first cuts no press short; the knob used: nothing more is pressed, not even Done
+    r.sent.length = 0; await r.stroke([200, 230], [140, 230], [260, 230], [320, 230], true); r.sample(null); await closer(); await r.advance(9000);
+    const f = [].concat(...r.sent).filter((q) => q.id === 0), n = f.filter((q) => q.ev === 1).length; assert.strictEqual(f.filter((q) => q.ev === 3).length, n); r.sent.length = 0;
+    r.t.onKnob({ frontRotaryEncoderOperation: 1 }); await apart(); r.presses(); r.t.onKnob({ frontRotaryEncoderOperation: 2 }); await r.advance(9000); assert.deepStrictEqual(r.presses(), []);
+    r.cfg.map = 'apple'; await apart(); await r.advance(9000);
     assert.deepStrictEqual(r.presses(), [at(A.plus), at(A.plus)], 'no mode there');
-    r.cfg.map = 'google'; await apart(); r.screen = 20022; await r.advance(6000);
+    r.cfg.map = 'google'; await apart(); r.screen = 20022; await r.advance(9000);
     assert.ok(r.presses().every((q) => q[0] !== MAPS.google.done.x), 'CarPlay left: nothing more is pressed');
-    r.screen = CARPLAY; await r.advance(6000); assert.strictEqual(r.sent.length, 0);
+    r.screen = CARPLAY; await r.advance(9000); assert.strictEqual(r.sent.length, 0);
 });
 
 test('the knob turned or pushed, or another screen: the stroke stops at once and does nothing more', async () => {
@@ -311,7 +315,7 @@ JSON.parse(fs.readFileSync(path.join(KIT, 'localization', 'fonts', 'cyrillic-ru.
 test('the pages: every setting is there once, both languages, inside the picture; the reset asks; the log in Russian', () => {
     const { Recorder } = require(path.join(S, 'kit', 'record')), themes = require(path.join(S, 'kit', 'themes')), i18n = require(path.join(S, 'kit', 'i18n')), D = require(path.join(S, 'draw'));
     const file = path.join(S, 'x.log'), seen = [], text = D.text;
-    fs.writeFileSync(file, ['starting idrive_touchpad 0.1.0', 'gear P', 'touch mode on', 'touch mode off failed: x', 'BMW keeps touch mode off', 'the HMI listens for touches: no', 'finger: scroll, stopped: the knob was used, carplay 21238, 300 ms', 'finger: zoom 100 > 200, map 20027, 5 ms', 'sign: waze opened', 'sign: cpnow saved', 'sign: sport not opened: no iPhone', 'sign: not known, nearest waze 0.31', 'sign: not known, too small', 'all settings reset']
+    fs.writeFileSync(file, ['starting idrive_touchpad 0.1.0', 'gear P', 'touch mode on', 'touch mode off failed: x', 'BMW keeps touch mode off', 'the HMI listens for touches: no', 'finger: scroll, stopped: the knob was used, carplay 21238, 300 ms', 'finger: zoom 100 > 200, map 20027, 5 ms', 'press: arrows of Waze', 'press: + of Google Maps', 'press: Done of Waze', 'sign: waze opened', 'sign: cpnow saved', 'sign: sport not opened: no iPhone', 'sign: not known, nearest waze 0.31', 'sign: not known, too small', 'all settings reset']
         .map((l) => '2026-12-31T12:00:00.000Z INFO ' + l).join('\n') + '\n');
     let lang = 'en';
     i18n.getLanguage = () => lang; i18n.t = (s) => (lang === 'ru' ? words[s] || s : s);
