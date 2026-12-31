@@ -26,9 +26,9 @@ function tile(cv, x, y, s, shape) {
 }
 const EXAMPLE = [[-0.5, 0.36], [-0.25, -0.36], [0, 0.18], [0.25, -0.36], [0.5, 0.36]];
 
-/* o: { signs, touch, saved(act), d (the kit's display), log, later() } */
+/* o: { signs, touch, note(line for the log), d (the kit's display), log, later() } */
 function createSignsPage(o) {
-    const { signs, touch, d, later } = o;
+    const { signs, touch, d, later, note } = o;
     let from = 0, armed = null, timer = null;              // the first row shown; the sign asked to be deleted
     let rec = null, due = null;                            // a new sign: { draws, act, live, no }
     const soon = () => { if (!due) due = setTimeout(() => { due = null; later(); }, PAINT_MS); };
@@ -46,19 +46,22 @@ function createSignsPage(o) {
         touch.record((pts, over) => {
             if (!rec || rec.draws.length >= DRAWS) return;
             if (!over) { rec.live = pts; soon(); return; }
-            if (pts.length >= 6) {                         // fewer: a tap, or the hand on its way to the knob
+            if (pts.length < 6) note('drawing broken off, ' + pts.length + ' places');
+            else {                         // fewer: a tap, or the hand on its way to the knob
                 const r = signs.check(pts, rec.draws);
                 if (r.ok) { rec.draws.push(r.ok); rec.no = null; } else rec.no = r;
+                note(r.ok ? 'drawing ' + rec.draws.length + ' taken' : 'drawing not taken: ' + r.no);
             }
             if (rec.draws.length < DRAWS) rec.live = [];
             soon();
         });
+        note('recording, touchpad ' + (touch.on() ? 'on' : 'off'));
         later();
     }
     function save() {
         if (!rec || rec.draws.length < DRAWS) return;
         const act = rec.act;
-        if (signs.add(rec.draws, act) && o.saved) o.saved(act);
+        if (signs.add(rec.draws, act)) note(act + ' saved');
         stop();
         from = Math.max(0, signs.list().length - SHOWN);
         focus('rec:save', 'sign:add');
@@ -120,13 +123,13 @@ function createSignsPage(o) {
     function fresh(cv, p) {
         const x = P.RIGHT.x, w = P.RIGHT.w, n = rec.draws.length, ready = n >= DRAWS, off = !touch.on(), no = rec.no;
         const live = rec.live.map((q) => [(q[0] - PAD) / PAD, (q[1] - PAD) / PAD]);
-        if (off) left(cv, tr('New sign', 'Новый знак'), tr('The touchpad is off now', 'Сенсор сейчас выключен'), p.get('enabled') === false ? tr('turn it on in Settings', 'включите его в настройках') : tr('it works in P', 'он работает на стоянке (P)'), [], 1);
+        if (off) left(cv, tr('New sign', 'Новый знак'), tr('The touchpad is off now', 'Сенсор сейчас выключен'), p.get('enabled') === false ? tr('turn it on in Settings', 'включите его в настройках') : tr('it works while the car stands', 'он работает, пока машина стоит'), [], 1);
         else left(cv, tr('New sign', 'Новый знак'), ready ? tr('Three drawings are there', 'Три рисунка готовы') : tr('Draw your sign on the knob', 'Нарисуйте свой знак на шайбе'), ready ? tr('choose what it opens and save', 'выберите, что он открывает, и сохраните') : tr('in one line, without lifting the finger', 'одним движением, не отрывая палец'), live, 112);
-        D.panel(cv, x, P.Y, w, P.H, tr('Three drawings of one sign', 'Три одинаковых рисунка'));
+        D.panel(cv, x, P.Y, w, P.H, tr('Draw the same sign three times', 'Нарисуйте один и тот же знак три раза'));
         for (let i = 0; i < DRAWS; i++) {
             const tx = x + 18 + i * 196;
             tile(cv, tx, 104, 176, rec.draws[i]);
-            if (!rec.draws[i]) D.text(cv, String(i + 1), tx + 88, 212, 54, C.dim, { a: 'center' });
+            if (!rec.draws[i]) D.text(cv, [tr('1st time', '1-й раз'), tr('2nd time', '2-й раз'), tr('3rd time', '3-й раз')][i], tx + 88, 202, 27, i === n ? C.text : C.dim, { a: 'center', bold: i === n });
         }
         const say = (s, y, c) => D.text(cv, s, x + 626, y, 21, c, { max: w - 644 });
         D.text(cv, n + tr(' of ', ' из ') + DRAWS, x + 626, 180, 34, C.text, { bold: true });
@@ -137,6 +140,9 @@ function createSignsPage(o) {
         } else if (n) {
             if (n > 1) say(tr('like each other', 'похожи друг на друга'), 214, C.ok);
             say(tr('unlike your other signs', 'на другие знаки не похож'), n > 1 ? 246 : 214, C.ok);
+        } else if (!off) {
+            say(tr('move the finger at once,', 'ведите пальцем сразу,'), 214, C.dim);
+            say(tr('no hold is needed here', 'задержка здесь не нужна'), 246, C.dim);
         }
         cv.fillRect(x + 18, 306, w - 36, 1, C.line);
         D.text(cv, tr('What it opens', 'Что открывает'), x + 18, 350, 23, C.text);

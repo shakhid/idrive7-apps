@@ -77,6 +77,10 @@ const RU = [
     [/^finger: (scroll|map moved|zoom)( \d+ > \d+)?(, stopped: [^,]+)?, (\w+) (\d+), (\d+) ms$/, (m, a, z, why, p, n, ms) =>
         ({ scroll: 'Листание', 'map moved': 'Сдвиг карты', zoom: 'Масштаб' }[a]) + (z || '') + (why ? /knob/.test(why) ? ', прервано: шайбу повернули' : ', прервано: другой экран' : '') + ', ' + ({ carplay: 'CarPlay', map: 'карта BMW', bmw: 'BMW' }[p]) + ' ' + n + ', ' + ms + ' мс'],
     [/^press: (\S+) of (.*)$/, (m, a, b) => 'Нажатие в ' + b + ': ' + ({ arrows: 'стрелки', Done: 'Готово' }[a] || a)],
+    [/^sign: recording, touchpad (on|off)$/, (m, a) => 'Запись знака, сенсор ' + (a === 'on' ? 'включён' : 'ВЫКЛЮЧЕН')],
+    [/^sign: drawing (\d) taken$/, 'Рисунок $1 принят'],
+    [/^sign: drawing not taken: (\w+)$/, (m, a) => 'Рисунок не принят: ' + ({ small: 'мелкий', other: 'не похож на предыдущие', known: 'похож на другой знак' }[a] || a)],
+    [/^sign: drawing broken off, (\d+) places$/, 'Рисунок прерван, точек: $1'],
     [/^sign: (\w+) opened$/, (m, a) => 'Знак: ' + act(a) + ', открыто'],
     [/^sign: (\w+) saved$/, (m, a) => 'Новый знак: ' + act(a)],
     [/^sign: (\w+) not opened: (.*)$/, (m, a, b) => 'Знак: ' + act(a) + ', НЕ открыто: ' + (b === 'no iPhone' ? 'нет iPhone' : b)],

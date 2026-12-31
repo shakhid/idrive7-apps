@@ -15,13 +15,13 @@ const TABS = { scroll: () => tr('Scrolling', 'Листание'), maps: () => tr
 const ALL = Object.keys(TABS);
 
 /* o: { ctx, state { tab, section } (kept from one opening to the next), later() (draw again), reset() (every setting back), logFile,
- *      signs (signs.js), touch (touch.js), saved(act) } */
+ *      signs (signs.js), touch (touch.js), note(line for the log) } */
 function createPages(o) {
     const ctx = o.ctx, settings = ctx.settings, d = ctx.display, log = ctx.log, state = o.state, later = o.later;
     if (ALL.indexOf(state.tab) < 0) state.tab = ALL[0];
     let armed = null, taps = [];
     const logPage = require('./pagelog').createLogPage({ file: o.logFile, name: ctx.spec.id + ' ' + ctx.spec.version });
-    const signs = require('./pagesigns').createSignsPage({ signs: o.signs, touch: o.touch, saved: o.saved, d, log, later });
+    const signs = require('./pagesigns').createSignsPage({ signs: o.signs, touch: o.touch, note: o.note || (() => {}), d, log, later });
     const own = () => typeof d.own === 'function' && d.own();
 
     /* ---------- the settings, as the pages show them ---------- */

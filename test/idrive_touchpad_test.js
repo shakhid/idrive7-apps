@@ -41,7 +41,7 @@ function rig(cfg, screen) {
     r.sign = [];
     const sg = (n) => (v) => { r.sign.push(v ? [n, v.length] : [n]); };
     r.t = createTouch({ signs: { hold: () => r.hold || 0, begin: sg('begin'), line() {}, done: (p) => r.sign.push(['done', p]), cancel: sg('cancel') },
-        now: () => t, setTimeout: setT, hand: r.hand, log: (l) => r.logs.push(l), get: (k) => r.cfg[k], screen: () => r.screen, parked: () => r.parked,
+        now: () => t, setTimeout: setT, hand: r.hand, log: (l) => r.logs.push(l), get: (k) => r.cfg[k], screen: () => r.screen, parked: () => r.parked, standing: () => !!r.standing,
         setMode: (on) => { r.modes.push(on); return r.fail ? Promise.reject(new Error('no')) : Promise.resolve(); }, flag: (on) => r.flags.push(on) });
     r.advance = async (ms) => {
         const end = t + ms;
@@ -246,6 +246,11 @@ test('recording: every stroke goes to the page, none to the screen, also with no
     await r.stroke(...RIGHT); assert.strictEqual(r.sent.length, 0); assert.ok(got.length > 10 && got[got.length - 1][1] && got[got.length - 1][0] > 10);
     r.screen = 0; got.length = 0; await r.stroke(...UP); assert.ok(got.length); r.screen = 20022;
     r.t.record(null); got.length = 0; await r.stroke(...RIGHT); assert.ok(r.went()); assert.strictEqual(got.length, 0);
+    // in D: the pad comes on for the recording alone, and only while the car stands
+    r.parked = false; await r.t.update(); assert.strictEqual(r.t.on(), false); r.t.record((p) => got.push(p.length)); assert.strictEqual(r.t.on(), false, 'the car moves');
+    r.t.record(null); r.standing = true; r.t.record((p) => got.push(p.length)); await flush(); assert.strictEqual(r.t.on(), true); r.sample(null); r.sent.length = 0;
+    await r.stroke(...RIGHT); assert.ok(got.length > 10); assert.strictEqual(r.sent.length, 0);
+    r.standing = false; await r.t.update(); assert.strictEqual(r.t.on(), false); r.standing = true; await r.t.update(); r.t.record(null); await flush(); assert.strictEqual(r.t.on(), false);
 });
 
 test('what a sign opens: CarPlay by its url, BMW\'s screens by their numbers, maps: when the maps app is refused, nothing of CarPlay without an iPhone', async () => {
@@ -315,7 +320,7 @@ JSON.parse(fs.readFileSync(path.join(KIT, 'localization', 'fonts', 'cyrillic-ru.
 test('the pages: every setting is there once, both languages, inside the picture; the reset asks; the log in Russian', () => {
     const { Recorder } = require(path.join(S, 'kit', 'record')), themes = require(path.join(S, 'kit', 'themes')), i18n = require(path.join(S, 'kit', 'i18n')), D = require(path.join(S, 'draw'));
     const file = path.join(S, 'x.log'), seen = [], text = D.text;
-    fs.writeFileSync(file, ['starting idrive_touchpad 0.1.0', 'gear P', 'touch mode on', 'touch mode off failed: x', 'BMW keeps touch mode off', 'the HMI listens for touches: no', 'finger: scroll, stopped: the knob was used, carplay 21238, 300 ms', 'finger: zoom 100 > 200, map 20027, 5 ms', 'press: arrows of Waze', 'press: + of Google Maps', 'press: Done of Waze', 'sign: waze opened', 'sign: cpnow saved', 'sign: sport not opened: no iPhone', 'sign: not known, nearest waze 0.31', 'sign: not known, too small', 'all settings reset']
+    fs.writeFileSync(file, ['starting idrive_touchpad 0.1.0', 'gear P', 'touch mode on', 'touch mode off failed: x', 'BMW keeps touch mode off', 'the HMI listens for touches: no', 'finger: scroll, stopped: the knob was used, carplay 21238, 300 ms', 'finger: zoom 100 > 200, map 20027, 5 ms', 'press: arrows of Waze', 'press: + of Google Maps', 'press: Done of Waze', 'sign: recording, touchpad off', 'sign: drawing 2 taken', 'sign: drawing not taken: other', 'sign: drawing broken off, 3 places', 'sign: waze opened', 'sign: cpnow saved', 'sign: sport not opened: no iPhone', 'sign: not known, nearest waze 0.31', 'sign: not known, too small', 'all settings reset']
         .map((l) => '2026-12-31T12:00:00.000Z INFO ' + l).join('\n') + '\n');
     let lang = 'en';
     i18n.getLanguage = () => lang; i18n.t = (s) => (lang === 'ru' ? words[s] || s : s);
@@ -325,7 +330,7 @@ test('the pages: every setting is there once, both languages, inside the picture
         lang = l; seen.length = 0;
         const cfg = defaults(), state = {}; let resets = 0, sheet = null, keys = [];
         const b = book(), rec = { on: true, fn: null }, touch = { on: () => rec.on, record: (f) => { rec.fn = f; } }, saved = [];
-        const pg = pages.createPages({ signs: b.s, touch, saved: (a) => saved.push(a), state, later() {}, reset() { resets++; }, logFile: file, ctx: { spec, log: { warn(m) { throw new Error(m); } }, theme: () => themes.theme(),
+        const pg = pages.createPages({ signs: b.s, touch, note: (a) => saved.push(a), state, later() {}, reset() { resets++; }, logFile: file, ctx: { spec, log: { warn(m) { throw new Error(m); } }, theme: () => themes.theme(),
             settings: { get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; } }, display: { own: () => true, openSheet: (s) => { sheet = s; return true; } } } });
         let targets;
         const draw = () => { const cv = new Recorder(1600, 520, {}); pg.draw(cv); targets = cv.targets; targets.forEach((q) => assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= 1600 && q.y + q.h <= 520, q.key)); return targets.map((q) => q.key); };
@@ -338,7 +343,7 @@ test('the pages: every setting is there once, both languages, inside the picture
         // a sign: added from three drawings, changed, deleted; the page left while recording
         const three = (l) => l.forEach((i) => { rec.fn(DRAWN[i].slice(0, 5), false); draw(); rec.fn(DRAWN[i], true); draw(); });
         pg.go('signs'); press('sign:add'); assert.ok(rec.fn); rec.on = false; draw(); rec.on = true; rec.fn([[1, 1]], true); rec.fn([], true); draw(); three([0]);
-        assert.ok(draw().indexOf('rec:save') < 0); three([7, 1, 3, 5]); press('rec:save'); assert.strictEqual(rec.fn, null); assert.strictEqual(b.s.list().length, 1); assert.deepStrictEqual(saved, ['waze']);
+        assert.ok(draw().indexOf('rec:save') < 0); three([7, 1, 3, 5]); press('rec:save'); assert.strictEqual(rec.fn, null); assert.strictEqual(b.s.list().length, 1); assert.ok(saved.indexOf('waze saved') > 0 && saved.indexOf('drawing 1 taken') > 0 && saved.indexOf('drawing not taken: other') > 0, saved.join());
         assert.strictEqual(b.s.list()[0].draws.length, 3); press('sign:add'); three([2]); press('rec:again'); assert.strictEqual(rec.fn, null, 'nothing drawn yet: cancelled');
         press('sign:0'); sheet.move(1); sheet.press(); sheet.onClose(); assert.strictEqual(b.s.list()[0].act, 'google');
         press('sign:add'); three([7]); press('rec:again'); assert.ok(rec.fn, 'drawn again'); press('rec:act'); sheet.move(2); sheet.press(); sheet.onClose(); pg.go('maps'); assert.strictEqual(rec.fn, null); pg.go('signs');
