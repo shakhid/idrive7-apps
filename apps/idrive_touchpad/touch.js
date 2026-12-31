@@ -10,7 +10,8 @@
  *
  * A finger that rests HOLD (a setting) long before it moves draws a sign (signs.js): o.signs gets its places, nothing is scrolled.
  *
- * Touch mode is on only while the app is allowed to work (the switch, and P unless chosen otherwise). It is asked for at most
+ * Touch mode is on only while the app is allowed to work (the switch, and P unless chosen otherwise; a sign is recorded in any gear
+ * while the car stands). It is asked for at most
  * MAX_ASKS times when BMW switches it off: never a fight. o.flag remembers it: a start after a crash turns it off (off()).
  */
 const { MAPS, tap } = require('./hand');
@@ -28,7 +29,7 @@ const ZOOM_STEP = 60, ZOOM_MAX = 5, PRESS_MS = 350;
 const MODE_MS = 1000, DONE_MS = 4000;
 
 /**
- * o: { now(), setTimeout, setMode(on) -> Promise, screen() -> the number in front, parked() -> bool, get(key) -> a setting,
+ * o: { now(), setTimeout, setMode(on) -> Promise, screen() -> the number in front, parked() -> bool, standing() -> bool, get(key) -> a setting,
  *      hand: hand.js, log(line), flag(on),
  *      signs: { hold() -> ms, 0 = no signs; begin(), line(pts), done(pts), cancel() } }
  */
@@ -40,7 +41,7 @@ function createTouch(o) {
     let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
 
     /* ---------- touch mode ---------- */
-    const allowed = () => get('enabled') !== false && (get('when') === 'always' || o.parked());
+    const allowed = () => get('enabled') !== false && (get('when') === 'always' || o.parked() || (!!rec && o.standing()));
     function ask(v) {
         askedAt = o.now(); asks++;
         if (o.flag) o.flag(true);                      // until the car took "off"
@@ -204,7 +205,7 @@ function createTouch(o) {
     return {
         feed, update,
         /** fn(pts, finished) gets every stroke in place of the screen, null = no more: a new sign is drawn on the app's page */
-        record(fn) { if (s && s.rec) s.dead = true; rec = fn || null; },
+        record(fn) { if (s && s.rec) s.dead = true; rec = fn || null; update(); },
         /** left on by a start that ended badly */
         off: () => (on ? sending : ask(false)),
         on: () => on,

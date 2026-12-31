@@ -89,6 +89,7 @@ function background(bg) {
         },
         now: clock, setTimeout, hand, log: (l) => log.info(l), get: (k) => settings.get(k), screen: () => front,
         parked: () => stage === 'P' && !(speed >= 1),
+        standing: () => speed < 1,
         setMode: (on) => (ccu ? signals.set(ccu, 'ccsControlTouchCCU', {
             aliveControlTouchZBEFrontSide: alive = (alive + 1) % 15, controlTouchActiveFrontSide: on ? 'TOUCH_AKTIV' : 'TOUCH_NICHT_AKTIV', controlIcon: 15 }, 3000)
             : Promise.reject(new Error('no connection to the knob'))),
@@ -139,7 +140,7 @@ function background(bg) {
     return {
         touch, signs,
         shown(on) { shown = on; if (!on) touch.record(null); },
-        signSaved: (act) => log.info('sign: ' + act + ' saved'),
+        note: (l) => log.info('sign: ' + l),
         status: () => ({ enabled: settings.get('enabled') !== false, always: settings.get('when') === 'always', on: touch.on() }),
         reset() { (bg.spec.settings || []).forEach((s) => { if (settings.get(s.key) !== s.default) settings.set(s.key, s.default); }); log.info('all settings reset'); },
     };
@@ -152,7 +153,7 @@ mgu.run({
         const logFile = path.join(ctx.dataDir || '.', LOG_FILE);
         const reset = () => { if (bgx) bgx.reset(); };
         // the drawn pages: loaded while the screen is open
-        const screen = createScreen({ ctx, load: () => require('./pages'), failed: () => ui.open('MENU'), gc: collect, pages: { reset, logFile, signs: bgx && bgx.signs, touch: bgx && bgx.touch, saved: bgx && bgx.signSaved },
+        const screen = createScreen({ ctx, load: () => require('./pages'), failed: () => ui.open('MENU'), gc: collect, pages: { reset, logFile, signs: bgx && bgx.signs, touch: bgx && bgx.touch, note: bgx && bgx.note },
             unload: () => { forget(PAGE_FILES, require.cache); require('./kit/gauges').drop(); } });
         ui.onVisible((name, on) => {
             if (name === 'MAIN') { if (bgx) bgx.shown(on); if (on) screen.show(); else screen.hide(); }
