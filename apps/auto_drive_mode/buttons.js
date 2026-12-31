@@ -107,8 +107,20 @@ function createButtons(o) {
         }
         return players[inst];
     };
+    // the names of a player's buttons in the car's own description of it, for tracks.js: any object there that has ITEM_NEXT, as a key or a value
+    const buttonNames = () => {
+        const seen = (x, d) => {
+            if (!x || typeof x !== 'object' || d > 12) return null;
+            const keys = Object.keys(x), vals = keys.map((k) => x[k]), own = (v) => (typeof v === 'string' ? v : v && typeof v.name === 'string' ? v.name : '');
+            if (keys.indexOf('ITEM_NEXT') >= 0) return keys;
+            if (vals.some((v) => own(v) === 'ITEM_NEXT')) return vals.map(own);
+            for (const v of vals) { const r = seen(v, d + 1); if (r) return r; }
+            return null;
+        };
+        return typeof signals.loadConfig === 'function' ? (seen(signals.loadConfig(PLAYER), 0) || []).filter((n) => /^[A-Z_]{3,30}$/.test(n)).slice(0, 40) : [];
+    };
     let onPlay = null;                                 // told when a player starts (pad.js)
-    const tracks = createTracks({ watch: (h) => signals.watch(SOURCES, '1', h, log), player, setTimeout, clearTimeout, log: (line) => log.info('track: ' + line), onPlay: () => { if (onPlay) onPlay(); } });
+    const tracks = createTracks({ watch: (h) => signals.watch(SOURCES, '1', h, log), player, setTimeout, clearTimeout, log: (line) => log.info('track: ' + line), names: buttonNames, onPlay: () => { if (onPlay) onPlay(); } });
     let windEnd = null;                                // lets go of the track a hold keeps pressed
     const endWind = () => { const f = windEnd; windEnd = null; if (f) f(); };
     const longMs = (key) => (gate.words().split(' ').map((w) => w.replace('+', '')).indexOf(key) >= 0 ? 2000 : undefined);

@@ -4,10 +4,12 @@
  * is opened. Its own connection to the renderer (kit/renderd.js), there only while the picture shows; without the renderer nothing
  * is shown and signs work all the same. Nothing here may stop the app: every error is logged once.
  */
-const W = 400, H = 340, X = 1920 - W - 40, Y = 190, FRAME_MS = 50, KEEP_MS = 1000, SHOW_MS = 1500;
+const W = 400, H = 340, Y = 190, FRAME_MS = 50, KEEP_MS = 1000, SHOW_MS = 1500;
+// where it stands (the setting signPlace): left is beside CarPlay's column of apps, right as before 0.6.1
+const PLACES = { left: 170, middle: (1920 - W) / 2, right: 1920 - W - 40 };
 const CX = W / 2, CY = 145, R = 108, PAD = 235;      // the pad's middle and half its width, in its own units
 
-/** o: { client() -> a RenderClient, recorder(w, h) -> the kit's Recorder, setTimeout, clearTimeout, log(line), closed() } */
+/** o: { client() -> a RenderClient, recorder(w, h) -> the kit's Recorder, setTimeout, clearTimeout, log(line), closed(), place() (optional) -> left, middle or right } */
 function createOverlay(o) {
     let gpu = null, cv = null, pts = [], text = '', good = true, due = null, keep = null, over = null, failed = false;
     const safe = (fn) => { try { fn(); } catch (e) { if (!failed) { failed = true; o.log('overlay: ' + (e && e.message || e)); } } };
@@ -37,9 +39,9 @@ function createOverlay(o) {
             hide(); text = s; good = true;
             safe(() => {
                 cv = o.recorder(W, H); gpu = o.client();
-                const g = gpu;
-                g.on('ready', () => { if (gpu === g) { g.place({ x: X, y: Y, w: W, h: H, scale: 1, ox: 0, oy: 0 }); frame(); } });
-                g.place({ x: X, y: Y, w: W, h: H, scale: 1, ox: 0, oy: 0 }); g.show(true); g.connect();
+                const g = gpu, x = PLACES[o.place ? o.place() : ''] || PLACES.right;
+                g.on('ready', () => { if (gpu === g) { g.place({ x, y: Y, w: W, h: H, scale: 1, ox: 0, oy: 0 }); frame(); } });
+                g.place({ x, y: Y, w: W, h: H, scale: 1, ox: 0, oy: 0 }); g.show(true); g.connect();
             });
             alive();
         },

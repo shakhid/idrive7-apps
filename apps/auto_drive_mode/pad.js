@@ -71,7 +71,7 @@ function createPad(o) {
             log: (l) => log.info(l), phone: () => iphone !== 0, screen: (n) => screens.show(n), carplay: (url) => call('cp', 'requestProjectedScreen', { url }, 4000) });
         const overlay = createOverlay({
             client: () => new (require('./kit/renderd').RenderClient)(o.name + '_sign', log), recorder: (w, h) => new (require('./kit/record').Recorder)(w, h),
-            setTimeout, clearTimeout, log: (l) => log.warn(l), closed: () => { if (!shown) require('./kit/gauges').drop(); },
+            setTimeout, clearTimeout, log: (l) => log.warn(l), place: () => settings.get('signPlace'), closed: () => { if (!shown) require('./kit/gauges').drop(); },
         });
         // a sign opened something: a map of CarPlay is then also the one whose buttons are pressed, unless the person chooses it
         const opened = (act) => {
@@ -104,8 +104,9 @@ function createPad(o) {
                 const app = String(a && typeof a === 'object' ? a.name || a.value || a.currentActiveApplication || '' : a || '').slice(0, 40);
                 const yes = n === MEDIA_MENU || songs[n] || MUSIC.test(app);
                 log.info('tap: ' + (yes ? 'the song' : 'nothing to do') + ', screen ' + n + ' ' + (app || '?'));
-                if (yes) return o.music.toggle();
-            }).catch((e) => log.warn('tap: ' + (e && e.message || e))),
+                if (yes) o.music.toggle();
+                return !!yes;
+            }).catch((e) => { log.warn('tap: ' + (e && e.message || e)); return true; }),
         };
         const touch = createTouch(Object.assign({}, music, {
             knob: presser.press, turn: presser.turn,

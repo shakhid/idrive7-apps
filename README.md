@@ -27,7 +27,7 @@ An [MGU Store](https://github.com/robertnisipeanu/mgu-store) source with apps fo
 * **Manual choice wins**: if you pick another mode yourself, the app leaves it alone.
 * **Settings**: the language (as in the car, Russian or English) and a log that can be sent to a phone as QR codes.
 
-> **Auto Drive Mode X** (app 0.6.0 + service 0.2.7) is Auto Drive Mode and [iDrive Buttons](#idrive-buttons) in one app; the buttons are turned on with a tick. **Want 2 in 1? Install X.** If not, you can install the two separately. X and a separate app at the same time get in each other's way.
+> **Auto Drive Mode X** (app 0.6.1 + service 0.2.7) is Auto Drive Mode and [iDrive Buttons](#idrive-buttons) in one app; the buttons are turned on with a tick. **Want 2 in 1? Install X.** If not, you can install the two separately. X and a separate app at the same time get in each other's way.
 >
 > Auto Drive Mode 0.5.1 and older becomes X with the update and keeps its settings. Don't need the buttons? Remove X and install Auto Drive Mode.
 >
@@ -101,7 +101,7 @@ Screenshots from the app's demo mode (not photos from the car):
 | App | Version | Based on |
 |---|---|---|
 | **Auto Drive Mode**: switches the drive mode by speed | 0.5.6 | my own app |
-| **Auto Drive Mode X**: Auto Drive Mode and iDrive Buttons in one app | 0.6.0, service 0.2.7 | my own app |
+| **Auto Drive Mode X**: Auto Drive Mode and iDrive Buttons in one app | 0.6.1, service 0.2.7 | my own app |
 | **iDrive Buttons**: reassigns the controller buttons and the joystick: they open CarPlay, CarPlay maps, Apps or a BMW screen, or change the track | 0.3.0, service 0.2.7 | my own app |
 | **HUD Signals**: turn signal arrows, time, temperature, range, consumption, fuel level and a tachometer on the projection | 0.4.5, service 0.5.6 | my own app, based on [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) 0.1.2, service 0.2.3; the tachometer from Redline, [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT) |
 | **Cluster+**: Stock+ style cluster and HUD | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |
@@ -153,7 +153,7 @@ Apps by other authors come with a Russian translation. Authors and licences are 
 * **Ручной выбор главнее**: если выбрать другой режим самому, программа его не трогает.
 * **Настройки**: язык (как в машине, русский или английский) и лог, который можно передать на телефон QR-кодами.
 
-> **Auto Drive Mode X** (приложение 0.6.0 + сервис 0.2.7): Auto Drive Mode и [iDrive Buttons](#idrive-buttons-ru) в одной программе, кнопки включаются галочкой. **Хотите 2 в 1? Ставьте X.** Если нет, можно поставить обе отдельно. X и отдельная программа одновременно мешают друг другу.
+> **Auto Drive Mode X** (приложение 0.6.1 + сервис 0.2.7): Auto Drive Mode и [iDrive Buttons](#idrive-buttons-ru) в одной программе, кнопки включаются галочкой. **Хотите 2 в 1? Ставьте X.** Если нет, можно поставить обе отдельно. X и отдельная программа одновременно мешают друг другу.
 >
 > Auto Drive Mode 0.5.1 и старше после обновления станет X, настройки сохранятся. Кнопки не нужны? Удалите X и поставьте Auto Drive Mode.
 >
@@ -227,7 +227,7 @@ Cockpit Plus: моя доработка [Cockpit 3.3.3 от snorkmitzumi](https:
 | Приложение | Версия | Основа |
 |---|---|---|
 | **Auto Drive Mode** — режим движения переключается по скорости | 0.5.6 | моё приложение |
-| **Auto Drive Mode X** — Auto Drive Mode и iDrive Buttons в одной программе | 0.6.0, сервис 0.2.7 | моё приложение |
+| **Auto Drive Mode X** — Auto Drive Mode и iDrive Buttons в одной программе | 0.6.1, сервис 0.2.7 | моё приложение |
 | **iDrive Buttons** — переназначает кнопки контроллера и джойстик: открывают CarPlay, карты CarPlay, Apps или экран BMW либо переключают трек | 0.3.0, сервис 0.2.7 | моё приложение |
 | **HUD Signals** — стрелки поворотников, время, температура, запас хода, расход, уровень топлива и тахометр на проекции | 0.4.5, сервис 0.5.6 | моё приложение, на основе [asloocod/bmw-mgu-apps-public](https://github.com/asloocod/bmw-mgu-apps-public) (автор asloocod) 0.1.2, сервис 0.2.3; тахометр из Redline, [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) (MIT) |
 | **Cluster+** — приборка и HUD в стиле Stock+ | 0.10.9 | [chyiz/idrive7-cluster-plus](https://github.com/chyiz/idrive7-cluster-plus) 0.10.9 |

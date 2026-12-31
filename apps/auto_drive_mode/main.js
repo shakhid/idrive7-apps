@@ -66,7 +66,7 @@ const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
     'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
 // the settings of the touchpad on the knob: in the menu only while "pad" is on
-const PAD_ROWS = ['when', 'padScroll', 'bmwLists', 'cpPages', 'cpIcons', 'lists', 'pages', 'speed', 'glide', 'padMaps', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs'];
+const PAD_ROWS = ['when', 'padScroll', 'bmwLists', 'cpPages', 'cpIcons', 'lists', 'pages', 'speed', 'glide', 'padMaps', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'];
 
 /* what pages.js loads; forgotten when the screen is closed */
 const PAGE_FILES = ['pages', 'pagemodes', 'pagebuttons', 'pagesettings', 'pagelog', 'draw', 'pagepad', 'pageparts', 'pagescroll', 'pagemaps', 'pagesigns'].map((f) => path.join(__dirname, f + '.js'));

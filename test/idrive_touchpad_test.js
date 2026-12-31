@@ -145,9 +145,9 @@ test('CarPlay, two fingers apart or together: presses of the chosen map\'s + and
     const r = await rig({}, CARPLAY).start(), W = MAPS.waze, A = MAPS.apple;
     const apart = () => r.stroke([200, 230], [140, 230], [260, 230], [320, 230]), closer = () => r.stroke([140, 230], [200, 230], [320, 230], [260, 230]);
     await apart(); await r.advance(12000);
-    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.pan), at(W.plus), at(W.plus), at(W.pan), at(W.done)], 'the arrows twice: the first touch may only bring the bar back, a third one hides it');
+    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.pan), at(W.plus), at(W.plus)], 'the arrows twice: the first touch may only bring the bar back, a third one hides it');
     await closer(); await r.advance(12000);
-    assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.minus), at(W.minus), at(W.pan), at(W.done)]);
+    assert.deepStrictEqual(r.presses(), [at(W.minus), at(W.minus)], 'Waze\'s mode stays open: only a tap closes it');
     // the next pinch on the heels of the first cuts no press short; the knob used: nothing more is pressed, not even Done
     r.sent.length = 0; await r.stroke([200, 230], [140, 230], [260, 230], [320, 230], true); r.sample(null); await closer(); await r.advance(12000);
     const f = [].concat(...r.sent).filter((q) => q.id === 0), n = f.filter((q) => q.ev === 1).length; assert.strictEqual(f.filter((q) => q.ev === 3).length, n); r.sent.length = 0;
@@ -159,9 +159,9 @@ test('CarPlay, two fingers apart or together: presses of the chosen map\'s + and
     r.screen = CARPLAY; await r.advance(12000); assert.strictEqual(r.sent.length, 0);
 });
 
-test('Waze, whose top bar hides itself: the mode is closed again and the microphone never pressed; a tap brings the map back at once', async () => {
+test('Waze, whose top bar hides itself: only a tap closes the mode, at any time, and the microphone is never pressed', async () => {
     const W = MAPS.waze, is = (q, p) => q[0] === p.x && q[1] === p.y;
-    for (const HIDES of [1500, 3000, 5000]) for (const toggles of [false, true]) for (const shown of [false, true]) for (const then of ['wait', 'tap', 'soon', 'zoom']) {
+    for (const HIDES of [1500, 3000, 5000]) for (const toggles of [false, true]) for (const shown of [false, true]) for (const then of ['wait', 'tap', 'soon', 'zoom', 'long', 'away', 'knob']) {
         const r = await rig({ cpPages: 'two' }, CARPLAY).start();
         let mode = false, bar = shown, ms = 0, at0 = 0, zooms = 0;
         const go = async (n) => {                       // Waze lives on while the time goes by
@@ -186,9 +186,17 @@ test('Waze, whose top bar hides itself: the mode is closed again and the microph
             if (!shown || !toggles) assert.ok(!mode, [HIDES, toggles, shown, then].join(' ') + ': not back within 1.6 s');
             else if (mode) { await go(1000); await tap2(); }
         }
-        if (then === 'zoom') await apart();
+        else {
+            // it stays as Waze has it, and + works on in it; then a tap, also ten minutes later or after another screen
+            await go(then === 'long' ? 600000 : 14000); assert.ok(mode, 'closed by itself');
+            if (then === 'away') { r.screen = 20022; r.t.onScreen(); await go(3000); r.screen = CARPLAY; r.t.onScreen(); await go(1000); }
+            if (then === 'knob') { r.t.onKnob({ frontRotaryEncoderOperation: 1 }); r.t.onKnob({ frontRotaryEncoderOperation: 2 }); await go(1000); }
+            if (then !== 'wait' && then !== 'long') { zooms = 0; await apart(); await go(9000); assert.ok(mode && zooms === 2, then + ' ' + zooms); }
+            await tap2();
+        }
         await go(14000);
         assert.ok(!mode, [HIDES, toggles, shown, then].join(' ') + ': still open');
+        await tap2(); await go(16000); assert.ok(!mode, 'a tap too many');
     }
 });
 test('a list of BMW\'s, a tap with two fingers: the knob is pressed once, only just after the pad scrolled that very screen', async () => {
@@ -476,13 +484,14 @@ test('what a sign opens: CarPlay by its url, BMW\'s screens by their numbers, ma
 test('the picture over the screen: placed inside it, drawn, kept alive, gone after the last word and on a cancel; no renderer: no harm', async () => {
     const { createOverlay } = require(path.join(S, 'overlay')), { Recorder } = require(path.join(S, 'kit', 'record'));
     let t = 0, timers = [], log = [], made = [], closed = 0, broken = false;
-    const o = createOverlay({ setTimeout: (fn, ms) => { const q = { at: t + ms, fn }; timers.push(q); return q; }, clearTimeout: (q) => { timers = timers.filter((x) => x !== q); }, log: (l) => log.push(l), closed: () => closed++, recorder: (w, h) => new Recorder(w, h),
+    let where; const o = createOverlay({ place: () => where, setTimeout: (fn, ms) => { const q = { at: t + ms, fn }; timers.push(q); return q; }, clearTimeout: (q) => { timers = timers.filter((x) => x !== q); }, log: (l) => log.push(l), closed: () => closed++, recorder: (w, h) => new Recorder(w, h),
         client: () => { if (broken) throw new Error('gone'); const g = { frames: 0, on: (n, f) => { g.ready = f; }, place: (p) => { g.at = p; }, show: (v) => { g.v = v; }, connect() {}, close() { g.closed = true; }, frame: () => { g.frames++; } }; made.push(g); return g; } });
     const go = (ms) => { const end = t + ms; for (;;) { timers.sort((a, b) => a.at - b.at); if (!timers.length || timers[0].at > end) break; const q = timers.shift(); t = q.at; q.fn(); } t = end; };
     o.begin('x'); const g = made[0]; g.ready(); assert.ok(g.at.x >= 0 && g.at.x + g.at.w <= 1920 && g.at.y >= 0 && g.at.y + g.at.h <= 720);
     const n = g.frames; o.line([[100, 100], [200, 200]]); o.line([[100, 100], [200, 200], [300, 200]]); go(60); assert.strictEqual(g.frames, n + 1, 'many places, one frame'); go(3000); assert.ok(g.frames >= n + 3);
     o.end('Opening Waze', true); go(1000); assert.ok(!g.closed); go(1000); assert.ok(g.closed && g.v === false && closed === 1 && !timers.length);
     o.begin('x'); o.hide(); assert.ok(made[1].closed && !timers.length);
+    const xs = ['left', 'middle', 'right', 'x'].map((p) => { where = p; o.begin('x'); const q = made[made.length - 1]; o.hide(); return q.at.x; }); assert.ok(xs[0] >= 150 && xs[0] + 400 < 760 && xs[1] === 760 && xs[2] === g.at.x && xs[3] === xs[2]);
     broken = true; o.begin('x'); o.line([[1, 1]]); o.end('y', true); o.begin('x'); o.hide(); assert.strictEqual(log.length, 1); assert.ok(!timers.length);
 });
 
