@@ -1,7 +1,7 @@
 'use strict';
 /*
- * pad.js - the touchpad on top of the iDrive knob (settings "pad" and after it): turns CarPlay's pages, walks the frame over
- * CarPlay's icons, moves and zooms the maps, opens things by the person's own signs. Made and tried as the app iDrive Touchpad (2026-12-31,
+ * pad.js - the touchpad on top of the iDrive knob (settings "pad" and after it): turns CarPlay's pages,
+ * moves and zooms the maps, opens things by the person's own signs. Made and tried as the app iDrive Touchpad (2026-12-31,
  * apps/idrive_touchpad: touch.js, hand.js, signs.js, actions.js, knob.js, overlay.js and the pages are the same files; a test looks).
  *
  * Off (the default) nothing of it is loaded, connected or asked of the car: only the last values of signals that the app reads anyway are kept.
@@ -90,7 +90,6 @@ function createPad(o) {
         };
         const presser = createKnob({ write: (f, t) => fs.writeFileSync(f, t), tail, setTimeout, now: Date.now, log: (l) => log.info(l) });
         const touch = createTouch({
-            knob: presser.press, turn: presser.turn,
             signs: {
                 hold: () => (settings.get('signs') !== false && signs.list().length ? Number(settings.get('signMs')) || 500 : 0),
                 begin: () => overlay.begin(tr('Draw your sign', 'Рисуйте знак')), line: overlay.line, done: drawn, cancel: overlay.hide, more: signs.more,

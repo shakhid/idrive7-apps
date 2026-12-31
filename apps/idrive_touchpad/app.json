@@ -1,7 +1,7 @@
 {
   "id": "idrive_touchpad",
   "title": "iDrive Touchpad",
-  "description": "The touchpad on top of the iDrive knob turns pages and zooms. CarPlay pages: one or two fingers, the other way moves the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers: it opens the CarPlay icon in the frame, a moved map goes back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.",
+  "description": "The touchpad on top of the iDrive knob turns pages and zooms. CarPlay pages: one or two fingers, the other way moves the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers: a moved map goes back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.",
   "version": "0.1.8",
   "autostart": true,
   "license": "MIT",
@@ -85,7 +85,6 @@
         "enabled",
         "when",
         "cpPages",
-        "cpIcons",
         "pages",
         "speed",
         "glide",
@@ -406,12 +405,6 @@
       ]
     },
     {
-      "key": "cpIcons",
-      "label": "Frame over the CarPlay icons",
-      "type": "bool",
-      "default": true
-    },
-    {
       "key": "pages",
       "label": "Direction of the pages",
       "type": "choice",
@@ -507,11 +500,7 @@
       "options": [
         [
           "home",
-          "Select, map to the car"
-        ],
-        [
-          "map",
-          "Only map to the car"
+          "Map to the car"
         ],
         [
           "off",

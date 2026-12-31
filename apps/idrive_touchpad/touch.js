@@ -49,15 +49,10 @@ const TAP_MS = 500, TAP_CP_MS = 800, MOVED_MS = 300000;
 // surely a map in front: after a zoom or a sign that opened one, and MAP_MS after every stroke from then on. Then two fingers move it like one
 // does (cpPages 'two'), else they would drag it as a page, the other way
 const MAP_MS = 60000;
-// CarPlay's home screen shows its frame only when the knob is turned (the owner's car), so the pad turns the knob (knob.js): what would scroll
-// sideways walks the frame, a step for every WALK_STEP, while it goes slowly; quicker than SWIPE (units a ms, over the first WALK_SURE) it turns
-// the page as before. Steps go out WALK_MS apart, at most WALK_MAX wait. A tap with two fingers within FRAME_MS presses the knob: the app in the frame opens
-const WALK_SURE = 50, WALK_REST = 12, SWIPE = 0.4, WALK_STEP = 55, WALK_MS = 130, WALK_MAX = 3, FRAME_MS = 60000;
 
 /**
  * o: { now(), setTimeout, setMode(on) -> Promise, screen() -> the number in front, parked() -> bool, standing() -> bool, get(key) -> a setting,
  *      hand: hand.js, log(line), flag(on),
- *      knob() - presses the knob, turn(1 / -1) - turns it by one step (knob.js),
  *      signs: { hold() -> ms, 0 = no signs; begin(), line(pts), done(pts), cancel(), more(pts) -> may another line follow } }
  */
 function createTouch(o) {
@@ -69,7 +64,6 @@ function createTouch(o) {
     // home: what a tap still has to do ('mode' = close the mode that may be open, or go through it to its own Reset, 'done' = close it, 'here' = back to the car's place, 'here2' = once more)
     let home = '', movedAt = -Infinity, unsure = false, stays = false, mapAt = -Infinity, bmwAt = -Infinity;     // bmwAt: BMW's own map was moved or zoomed
     let barAt = -Infinity, shownAt = -Infinity, doneAt = -Infinity;     // Waze's bar: our last touch that may have moved it, when it was there for sure, and the last Done of a tap
-    let turns = 0, turnAt = -Infinity, walkedAt = -Infinity;     // steps of the knob still to go, the last one sent, and when the frame was last walked
     let pen = null;                                    // a drawing between two of its lines: { pts, rec, at }
     let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
 
@@ -147,9 +141,8 @@ function createTouch(o) {
         if (!stopped && !f.dead && f.place === 'map' && q && !f.did && f.at - f.t <= TAP_MS) tappedBmw(f.at);
         if (f.did && f.place === 'map') bmwAt = f.at;
         if (f.did && f.place === 'carplay' && /^(map|zoom)/.test(f.did)) movedAt = f.at;
-        if (f.did && f.did !== 'icons' && f.place === 'carplay') { walkedAt = -Infinity; turns = 0; }      // a touch takes the frame away
-        if (f.did && f.did !== 'icons' && !f.zoom && f.place === 'carplay') { usedAt = Math.max(usedAt, f.at); barAt = f.at; }     // it touched the map
-        if (f.did && f.did !== 'icons' && f.place === 'carplay' && (f.zoom || f.at - mapAt <= MAP_MS)) mapAt = f.at;
+        if (f.did && !f.zoom && f.place === 'carplay') { usedAt = Math.max(usedAt, f.at); barAt = f.at; }     // it touched the map
+        if (f.did && f.place === 'carplay' && (f.zoom || f.at - mapAt <= MAP_MS)) mapAt = f.at;
         if (!f.did) return;
         log('finger: ' + f.did + (f.zoom ? ' ' + f.zoom.from + ' > ' + f.zoom.last : '') + (f.why || '') + ', ' + f.place + ' ' + f.screen + ', ' + Math.round(f.at - f.t) + ' ms');
     }
@@ -162,12 +155,6 @@ function createTouch(o) {
     }
     /** a tap with two fingers: the map back to the car's place (setting tap2) */
     function tapped(now) {
-        if (get('tap2') === 'home' && now - walkedAt <= FRAME_MS) {
-            log('tap: two fingers'); log('press: knob of CarPlay');
-            walkedAt = -Infinity; turns = 0; drop();
-            o.knob();
-            return;
-        }
         if (get('tap2') !== 'off' && (home || !opened && now - doneAt < REPEAT_MS)) { log('tap: two fingers, under way already'); return; }
         if (get('tap2') === 'off' || !opened && now - movedAt > MOVED_MS) { log('tap: two fingers, nothing to do'); return; }
         log('tap: two fingers');
@@ -257,46 +244,17 @@ function createTouch(o) {
         const m = get('cpPages'), map = m === (two ? 'one' : 'two') || (two && (m === 'off' || (m === 'two' && maps() && s.t - mapAt <= MAP_MS)));
         if (map ? !maps() : m === 'off' || !scrolls()) return;
         const dirs = map ? DIRS.map() : DIRS.carplay(), what = map ? 'map moved' : 'scroll';
-        if (!map && get('cpIcons') !== false && walk(x, y, first)) return;
         if (first) drag(first.mx, first.my, dirs, what);
         drag(x, y, dirs, what);
-    }
-    /** slowly sideways: the frame walks. true = nothing is to be dragged (yet) */
-    function walk(x, y, first) {
-        const now = s.at;
-        if (!s.walk) s.walk = { x: first ? first.mx : x, y: first ? first.my : y, at: first ? first.at : now, way: '', done: 0 };
-        const w = s.walk, dx = x - w.x, dy = y - w.y;
-        if (w.way === 'drag') return false;
-        if (!w.way) {
-            const d = Math.hypot(dx, dy);
-            if (d <= WALK_REST) w.at = now;
-            if (d < WALK_SURE) return true;
-            w.way = Math.abs(dx) <= Math.abs(dy) || d / Math.max(1, now - w.at) >= SWIPE ? 'drag' : 'icons';
-            if (w.way === 'drag') { drag(w.x, w.y, DIRS.carplay(), 'scroll'); return false; }
-            s.did = 'icons';
-        }
-        const n = Math.trunc(dx / (WALK_STEP * 100 / (Number(get('speed')) || 100)));
-        turns = Math.max(-WALK_MAX, Math.min(WALK_MAX, turns + n - w.done));
-        w.done = n;
-        return true;
-    }
-    /** the waiting steps, one at a time */
-    function step1(now) {
-        if (!turns || now - turnAt < WALK_MS) return;
-        if (place() !== 'carplay') { turns = 0; return; }
-        const d = Math.sign(turns);
-        turns -= d; turnAt = walkedAt = now;
-        o.turn(d);
     }
     function carplay(x1, y1, x2, y2, two, now) {
         const free = !presses.length && now >= nextAt;                       // no press of the map's buttons is on its way
         if (!two) { if (!s.two && free) inCarplay(x1, y1, false); return; }
         const d = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
         // (a press on its way is not cut short: half a press on the arrows would leave their mode closed)
-        if (!s.two) { if (free) hand.lift(true); s.two = { d, mx, my, at: now, act: null, alone: !s.did && now - s.t <= TAP_MS }; s.did = ''; return; }
+        if (!s.two) { if (free) hand.lift(true); s.two = { d, mx, my, act: null, alone: !s.did && now - s.t <= TAP_MS }; s.did = ''; return; }
         const q = s.two, far = Math.abs(d - q.d), moved = Math.hypot(mx - q.mx, my - q.my);
         if (!q.act) {
-            if (moved <= WALK_REST) q.at = now;
             if (far >= PAIR && far >= PAIR_MORE * moved) { q.act = 'zoom'; s.did = 'zoom'; s.zoom = { from: Math.round(q.d), last: 0, done: 0 }; } else if (moved >= PAIR && moved > far) q.act = 'move'; else return;
         }
         if (q.act === 'zoom') { zoomCarplay(d); return; }
@@ -348,7 +306,7 @@ function createTouch(o) {
     /** the mode we opened is no longer surely in front: nothing more is pressed for it. Waze's stays open */
     function drop() { if (opened && opened.bar) stays = true; presses = []; opened = null; again = 0; home = ''; }
     /** CarPlay is gone from the screen, or the pad is switched off */
-    function left() { drop(); unsure = false; shownAt = doneAt = movedAt = mapAt = walkedAt = -Infinity; turns = 0; }
+    function left() { drop(); unsure = false; shownAt = doneAt = movedAt = mapAt = -Infinity; }
 
     /** runs only while a finger is on the knob or a press waits: nothing ticks otherwise */
     function run() {
@@ -361,9 +319,8 @@ function createTouch(o) {
             if (!s && pen && now - pen.at > PEN_MS) penUp();
             if (!on) return;
             press(now);
-            step1(now);
             hand.tick();
-            if (s || pen || presses.length || again || opened && !opened.bar || home || turns) { ticking = true; o.setTimeout(step, TICK_MS); }
+            if (s || pen || presses.length || again || opened && !opened.bar || home) { ticking = true; o.setTimeout(step, TICK_MS); }
         };
         o.setTimeout(step, TICK_MS);
     }
@@ -373,16 +330,14 @@ function createTouch(o) {
         /** fn(pts, finished) gets every stroke in place of the screen, null = no more: a new sign is drawn on the app's page */
         record(fn) { if (s && s.rec) s.dead = true; pen = null; rec = fn || null; update(); },
         /** a sign opened a map in CarPlay, or something else */
-        map(yes) { drop(); barAt = o.now(); mapAt = yes ? o.now() : -Infinity; walkedAt = -Infinity; turns = 0; },
+        map(yes) { drop(); barAt = o.now(); mapAt = yes ? o.now() : -Infinity; },
         /** left on by a start that ended badly */
         off: () => (on ? sending : ask(false)),
         on: () => on,
         /** FrontCCU.statusRotaryEncoderState: the knob turned, pushed or tilted: the finger on it is not scrolling */
         onKnob(v) {
             if (!v || typeof v !== 'object') return;
-            const now = [v.frontRotaryEncoderOperation, v.frontRotaryEncoderPushButton, v.frontRotaryEncoderDeflection].join(' '), push = now.slice(now.indexOf(' '));
-            if (now !== knob) turns = 0;
-            if (knob !== null && push !== knob.slice(knob.indexOf(' '))) walkedAt = -Infinity;      // pushed or tilted: another screen may come. Turned by hand the frame is still there
+            const now = [v.frontRotaryEncoderOperation, v.frontRotaryEncoderPushButton, v.frontRotaryEncoderDeflection].join(' ');
             // the person works the knob: another screen of CarPlay may come, so nothing more is pressed there, Done neither
             if (knob !== null && now !== knob) { kill('the knob was used'); penUp(true); if (opened) unsure = true; drop(); mapAt = -Infinity; barAt = o.now(); }
             knob = now;

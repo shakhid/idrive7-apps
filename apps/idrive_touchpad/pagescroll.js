@@ -3,7 +3,7 @@
 const P = require('./pageparts');
 const { tr } = require('./view');
 
-const KEYS = ['cpPages', 'cpIcons', 'pages', 'speed', 'glide'];
+const KEYS = ['cpPages', 'pages', 'speed', 'glide'];
 
 function draw(cv, p) {
     const L = P.LEFT, cx = L.x + L.w / 2, cy = 262, cp = p.get('cpPages'), dx = cp === 'two' ? 20 : 0;
@@ -16,7 +16,7 @@ function draw(cv, p) {
     }
     P.caption(cv, cx, 424, tr('CarPlay pages', 'Страницы CarPlay'), cp === 'off' ? tr('off', 'выключено') : cp === 'any' ? tr('one or two fingers', 'одним или двумя') : cp === 'two' ? tr('two fingers', 'двумя пальцами') : tr('one finger', 'одним пальцем'), 500);
     P.right(cv, tr('Scrolling', 'Листание'));
-    P.rows(cv, p, KEYS.map((key) => ({ key })), 110, 72);
+    P.rows(cv, p, KEYS.map((key) => ({ key })), 112, 84);
 }
 
 module.exports = { draw, KEYS };

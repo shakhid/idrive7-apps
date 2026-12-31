@@ -463,7 +463,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.6.3');
+    assert.strictEqual(spec.version, '0.6.4');
     assert.strictEqual(spec.title, 'Auto Drive Mode X', 'the id stays, so the installed app updates');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
@@ -1283,7 +1283,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     const onDisk = () => JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
     const moved = { navCarplay: 'carplay', mapCarplay: 'carplay' };             // the checkboxes of 0.4.0 as choices
     assert.deepStrictEqual(onDisk(), Object.assign({}, mine, moved, { keys: true, _keysV: 1 }), 'every value as it was');
-    { const p = Object.keys(r.vis).filter((k) => r.vis[k] === false); assert.strictEqual(p.length, 16, 'the touchpad is off'); p.forEach((k) => { delete r.vis[k]; }); }
+    { const p = Object.keys(r.vis).filter((k) => r.vis[k] === false); assert.strictEqual(p.length, 15, 'the touchpad is off'); p.forEach((k) => { delete r.vis[k]; }); }
     assert.strictEqual(Object.keys(r.vis).length, 21, 'the rows of the buttons and the reset');
     assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === true));
     await holdMenu(r);
@@ -1298,7 +1298,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     r = await boot(dir);
     assert.deepStrictEqual(onDisk(), Object.assign({}, mine, moved, { keys: false, _keysV: 1 }));
     r.settings.set('keys', true);
-    { const p = Object.keys(r.vis).filter((k) => r.vis[k] !== true); assert.strictEqual(p.length, 16, 'shown at once, all but the touchpad\'s'); assert.strictEqual(r.vis.BTN_RESET_KEYS, true); }
+    { const p = Object.keys(r.vis).filter((k) => r.vis[k] !== true); assert.strictEqual(p.length, 15, 'shown at once, all but the touchpad\'s'); assert.strictEqual(r.vis.BTN_RESET_KEYS, true); }
     r.calls.length = 0;
     await holdMenu(r);
     assert.deepStrictEqual(r.calls, ['requestGraphicalContext'], 'on again: the old choice works at once, without a restart');
@@ -1313,7 +1313,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     for (const v of [Object.assign({ _reset_knobHold: 1 }, defaults, { up: 40 }), null]) {
         const n = await boot(saved(v));
         assert.strictEqual(n.settings.get('keys'), false);
-        assert.ok(Object.keys(n.vis).length === 37 && Object.keys(n.vis).every((k) => n.vis[k] === false));
+        assert.ok(Object.keys(n.vis).length === 36 && Object.keys(n.vis).every((k) => n.vis[k] === false));
     }
 });
 

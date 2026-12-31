@@ -8,7 +8,7 @@ const SUBS = {
     bmwMap: () => tr('two fingers zoom, one moves it', 'масштаб двумя пальцами, сдвиг одним'),
     map: () => tr('choose the one you use', 'выберите ту, что открыта'),
     pan: () => tr('in every map', 'во всех картах'),
-    tap2: () => tr('opens the CarPlay icon in the frame, brings a moved map back', 'открывает иконку в рамке, возвращает сдвинутую карту'),
+    tap2: () => tr('after moving or zooming a map', 'после сдвига или масштаба карты'),
     signMap: () => tr('it opened Waze, Google or Apple Maps: that map is chosen above', 'открыл Waze, Google или Apple Maps: выше выбрана эта карта'),
 };
 

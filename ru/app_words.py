@@ -196,7 +196,6 @@ AUTO_DRIVE_MODE = {
     'One finger, two move the map': 'Одним (карту двумя)',
     'One or two, the map stays': 'Одним или двумя',
     'Off, two move the map': 'Не листать',
-    'Frame over the CarPlay icons': 'Рамка по иконкам CarPlay',
     'As on a phone': 'Как на телефоне',
     'The other way round': 'Наоборот',
     'Direction of the pages': 'Направление страниц',
@@ -209,8 +208,7 @@ AUTO_DRIVE_MODE = {
     'Moving the map': 'Сдвиг карты',
     'With the finger': 'За пальцем',
     'Tap with two fingers': 'Коснуться двумя пальцами',
-    'Select, map to the car': 'Выбор, карта к машине',
-    'Only map to the car': 'Только карта к машине',
+    'Map to the car': 'Карта к машине',
     'A sign changes the map in CarPlay': 'Знак меняет карту в CarPlay',
     'Signs on': 'Знаки включены',
     'Scrolling on': 'Листание включено',
@@ -303,7 +301,7 @@ AUTO_DRIVE_MODE = {
     'Sport': 'Sport',
     'Sport Individual': 'Sport Individual',
     'Sport Plus / XtraBoost': 'Sport Plus / XtraBoost',
-    "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Touchpad on the knob: off at first, switch it on in the tab Touchpad. Two fingers turn the CarPlay pages or, slowly, move the frame over the icons, a pinch zooms the map, a tap with two fingers opens the icon or brings the map back. Your own signs open an app or press a button. Uninstall iDrive Touchpad first and restart iDrive after the update.": "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Touchpad on the knob: off at first, switch it on in the tab Touchpad. Two fingers turn the CarPlay pages or, slowly, move the frame over the icons, a pinch zooms the map, a tap with two fingers opens the icon or brings the map back. Your own signs open an app or press a button. Uninstall iDrive Touchpad first and restart iDrive after the update.",
+    "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Touchpad on the knob: off at first, switch it on in the tab Touchpad. Two fingers turn the CarPlay pages, a pinch zooms the map, a tap with two fingers brings the map back. Your own signs open an app or press a button. Uninstall iDrive Touchpad first and restart iDrive after the update.": "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Touchpad on the knob: off at first, switch it on in the tab Touchpad. Two fingers turn the CarPlay pages, a pinch zooms the map, a tap with two fingers brings the map back. Your own signs open an app or press a button. Uninstall iDrive Touchpad first and restart iDrive after the update.",
 }
 
 # Auto Drive Mode without the buttons: the same words, its own description
@@ -476,7 +474,7 @@ IDRIVE_BUTTONS = {
 }
 
 IDRIVE_TOUCHPAD = {
-    "The touchpad on top of the iDrive knob turns pages and zooms. CarPlay pages: one or two fingers, the other way moves the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers: it opens the CarPlay icon in the frame, a moved map goes back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.": "Сенсор на шайбе iDrive листает страницы и меняет масштаб карт. Страницы CarPlay: одним или двумя пальцами, другой способ двигает карту. Развести или свести два пальца: масштаб карты BMW, Waze, Google Maps и Apple Maps. Коснуться двумя пальцами: открывается иконка CarPlay в рамке, а сдвинутая карта возвращается к машине. Каждое направление можно сделать наоборот. Сначала работает только на стоянке (P). Карта в CarPlay: выберите свою, программа не видит, какая открыта. Масштаб в CarPlay меняйте, только когда на экране эта карта: программа нажимает её кнопки + и -. Знаки: нарисуйте на шайбе свой знак и выберите, что он открывает: Waze, Google Maps, Apple Maps, CarPlay или экран BMW. Подержите палец на месте (0,5 с, можно изменить) и рисуйте одной линией или несколькими; без задержки палец листает. Новый знак добавляется в программе, вкладка «Знаки»: нарисуйте его три раза.",
+    "The touchpad on top of the iDrive knob turns pages and zooms. CarPlay pages: one or two fingers, the other way moves the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers: a moved map goes back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.": "Сенсор на шайбе iDrive листает страницы и меняет масштаб карт. Страницы CarPlay: одним или двумя пальцами, другой способ двигает карту. Развести или свести два пальца: масштаб карты BMW, Waze, Google Maps и Apple Maps. Коснуться двумя пальцами: сдвинутая карта возвращается к машине. Каждое направление можно сделать наоборот. Сначала работает только на стоянке (P). Карта в CarPlay: выберите свою, программа не видит, какая открыта. Масштаб в CarPlay меняйте, только когда на экране эта карта: программа нажимает её кнопки + и -. Знаки: нарисуйте на шайбе свой знак и выберите, что он открывает: Waze, Google Maps, Apple Maps, CarPlay или экран BMW. Подержите палец на месте (0,5 с, можно изменить) и рисуйте одной линией или несколькими; без задержки палец листает. Новый знак добавляется в программе, вкладка «Знаки»: нарисуйте его три раза.",
     "iDrive Touchpad": "iDrive Touchpad",
     "Language": "Язык",
     "As in the car": "Как в машине",
@@ -493,7 +491,6 @@ IDRIVE_TOUCHPAD = {
     "One or two, the map stays": "Одним или двумя",
     "Off, two move the map": "Не листать",
     "CarPlay pages": "Страницы CarPlay",
-    "Frame over the CarPlay icons": "Рамка по иконкам CarPlay",
     "A sign changes the map in CarPlay": "Знак меняет карту в CarPlay",
     "Direction of the pages": "Направление страниц",
     "With the finger": "За пальцем",
@@ -508,8 +505,7 @@ IDRIVE_TOUCHPAD = {
     "Apple Maps": "Apple Maps",
     "Moving the map": "Сдвиг карты",
     "Tap with two fingers": "Коснуться двумя пальцами",
-    "Select, map to the car": "Выбор, карта к машине",
-    "Only map to the car": "Только карта к машине",
+    "Map to the car": "Карта к машине",
     "Nothing": "Ничего",
     "Signs on": "Знаки включены",
     "Hold before drawing, ms": "Удержание перед рисунком, мс",
