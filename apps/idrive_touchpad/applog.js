@@ -76,6 +76,7 @@ const RU = [
     [/^gear (\S+)$/, 'Передача: $1'],
     [/^finger: (scroll|map moved|zoom)( \d+ > \d+)?(, stopped: [^,]+)?, (\w+) (\d+), (\d+) ms$/, (m, a, z, why, p, n, ms) =>
         ({ scroll: 'Листание', 'map moved': 'Сдвиг карты', zoom: 'Масштаб' }[a]) + (z || '') + (why ? /knob/.test(why) ? ', прервано: шайбу повернули' : ', прервано: другой экран' : '') + ', ' + ({ carplay: 'CarPlay', map: 'карта BMW', bmw: 'BMW' }[p]) + ' ' + n + ', ' + ms + ' мс'],
+    [/^press: (\S+) of (.*)$/, (m, a, b) => 'Нажатие в ' + b + ': ' + ({ arrows: 'стрелки', Done: 'Готово' }[a] || a)],
     [/^sign: (\w+) opened$/, (m, a) => 'Знак: ' + act(a) + ', открыто'],
     [/^sign: (\w+) saved$/, (m, a) => 'Новый знак: ' + act(a)],
     [/^sign: (\w+) not opened: (.*)$/, (m, a, b) => 'Знак: ' + act(a) + ', НЕ открыто: ' + (b === 'no iPhone' ? 'нет iPhone' : b)],

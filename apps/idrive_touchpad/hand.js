@@ -55,14 +55,16 @@ const tap = (ms) => (ms >= 120 ? null : ms < 80 ? [[0, 0]] : []);
 /**
  * Where the maps have their buttons, screen px, measured on the owner's photos of 2026-12-30. Waze and Google Maps: pan (four arrows,
  * on the normal screen) opens the mode with + / - / Done, which stays until Done; Apple Maps has + and - on its normal screen. Waze's pan
- * is pressed at its right edge: with the mode already open the middle would meet the end of its Overview button. CarPlay does not tell
+ * is on CarPlay's top bar, which hides itself when nothing is touched: the first touch only brings it back (Apple, CPMapTemplate). So it is
+ * pressed twice (bar), at its right edge: with the mode open there is only the map there (Overview ends at 325, pan at 374). In the car
+ * (2026-12-31, 0.1.1) one press left the mode closed, and + / - / Done met the search, the report and the microphone: the same places. CarPlay does not tell
  * which map is in front: the person chooses it in the settings.
  */
 const PLUS = { x: 1864, y: 560 }, MINUS = { x: 1864, y: 664 }, DONE = { x: 1812, y: 56 };
 const MAPS = {
-    waze: { pan: { x: 322, y: 52 }, plus: PLUS, minus: MINUS, done: DONE },
-    google: { pan: { x: 1864, y: 668 }, plus: PLUS, minus: MINUS, done: DONE },
-    apple: { plus: { x: 1864, y: 580 }, minus: { x: 1864, y: 668 } },
+    waze: { name: 'Waze', bar: true, pan: { x: 348, y: 52 }, plus: PLUS, minus: MINUS, done: DONE },
+    google: { name: 'Google Maps', pan: { x: 1864, y: 668 }, plus: PLUS, minus: MINUS, done: DONE },
+    apple: { name: 'Apple Maps', plus: { x: 1864, y: 580 }, minus: { x: 1864, y: 668 } },
 };
 /** Does anybody listen on the HMI's touch port? /proc/net/udp's text -> true / false (the app's log) */
 const listening = (text) => String(text || '').split('\n').some((l) => new RegExp('^\\s*\\d+: [0-9A-F]{8}:' + PORT.toString(16).toUpperCase() + ' ').test(l));
