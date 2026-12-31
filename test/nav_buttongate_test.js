@@ -19,12 +19,12 @@ const DIR = path.join(ROOT, 'tools', 'nav-buttongate');
 const INC = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'renderd', 'inputgate', 'vsomeip-include', 'interface', 'compat');
 const GATE = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'renderd', 'prebuilt', 'mgu-inputgate.so');
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'nbg-'));
-const LOG = path.join(T, 'log'), GATEF = path.join(T, 'gate');
+const LOG = path.join(T, 'log'), GATEF = path.join(T, 'gate'), PRESSF = path.join(T, 'press');
 const sh = (cmd, args, env) => execFileSync(cmd, args, { encoding: 'utf8', env: Object.assign({}, process.env, env || {}) });
 
 sh('g++', ['-std=c++14', '-shared', '-fPIC', '-I' + INC, '-o', path.join(T, 'libfakecapi.so'), path.join(DIR, 'test', 'fake_capi.cpp')]);
 sh('g++', ['-std=c++14', '-I' + INC, '-o', path.join(T, 'hmi'), path.join(DIR, 'test', 'fake_hmi.cpp'), '-L' + T, '-lfakecapi', '-Wl,-rpath,' + T]);
-sh('g++', ['-std=c++14', '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', '-I' + INC, '-DNBG_LOG_DIR="' + LOG + '"', '-DNBG_GATE="' + GATEF + '"',
+sh('g++', ['-std=c++14', '-O2', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', '-I' + INC, '-DNBG_LOG_DIR="' + LOG + '"', '-DNBG_GATE="' + GATEF + '"', '-DNBG_PRESS="' + PRESSF + '"',
     '-o', path.join(T, 'nbg.so'), path.join(DIR, 'nav-buttongate.cpp'), '-ldl']);
 const SO = path.join(T, 'nbg.so'), HMI = path.join(T, 'hmi');
 const run = (n, preload) => sh(HMI, [String(n)], { LD_PRELOAD: preload || SO });
@@ -41,7 +41,7 @@ const reset = () => { fs.rmSync(LOG, { recursive: true, force: true }); fs.mkdir
 reset();
 assert.strictEqual(run(3).trim(), 'calls 9 bad 0');
 let l = log();
-assert(/^\d{13} start nav-buttongate 0\.2\.5 pid \d+ hook ok$/.test(l[0]), l[0]);
+assert(/^\d{13} start nav-buttongate 0\.2\.6 pid \d+ hook ok$/.test(l[0]), l[0]);
 assert(/^\d{13} new b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[1]), l[1]);
 assert(/^\d{13} ccu b508\.8001 t02 i0001 len 9: 01 00 00 00 00 00 01 00 00$/.test(l[2]), 'the buttons as they changed');
 assert(/^\d{13} new b508\.8002 t02 i0001 len 5: 05 00 10 00 00$/.test(l[3]), 'the knob: its first message only');
@@ -176,6 +176,46 @@ assert.deepStrictEqual(brief(tilts([[0, 0], [50, 1], [600, 4], [50, 0]])), [[1, 
 assert.deepStrictEqual(brief(tilts([[0, 0], [50, 1], [100, 0]], { every: 500 })), [[1, 0], [2, 1], [3, 0]], 'few messages: both at once');
 assert.deepStrictEqual(brief(tilts([[0, 0], [50, 1], [600, 0]], { words: 'nav+ media voice' })), [[1, 0], [2, 1], [3, 0]], 'no word: as in the original');
 fs.rmSync(GATEF, { force: true });
+// 0.2.6: the knob pressed for an app: each new time of the press file is one press, let go 0.1 s later
+const knob = (steps, o) => {                                  // steps: [ms, seq, position, press, tilt]; asks: when the file is written, ms
+    o = Object.assign({ every: 20, asks: [300], words: '', tail: 600 }, o || {});
+    const all = [], lead = 1300;
+    steps.forEach((s) => all.push([s[0] < 0 ? 0 : lead + s[0], 'b508 8002 ' + s.slice(1, 2).map(hex) + ' 00 ' + s.slice(2).map(hex).join(' ')]));
+    for (let t = 0; t <= lead + Math.max(...o.asks) + o.tail; t += o.every) all.push([t, '1234 8001 aa']);
+    all.push([lead, '1234 8009 55']);
+    all.sort((a, b) => a[0] - b[0]);
+    let last = 0;
+    const input = all.map((x) => { const l = (x[0] - last) + ' ' + x[1]; last = x[0]; return l; }).join('\n') + '\n';
+    reset(); fs.rmSync(PRESSF, { force: true });
+    if (o.old) { fs.writeFileSync(PRESSF, 'x'); const t = Date.now() / 1000 - 5; fs.utimesSync(PRESSF, t, t); }
+    if (o.words) gate(o.words);
+    const sh2 = [];
+    const spawn = require('child_process').spawn;
+    if (o.words) sh2.push(spawn('sh', ['-c', 'while :; do touch "$0"; sleep 0.1; done', GATEF]));
+    if (!o.old) o.asks.forEach((ms) => sh2.push(spawn('sh', ['-c', 'sleep ' + (lead + ms) / 1000 + '; echo 1 > "$0"', PRESSF])));
+    try {
+        const got = execFileSync(HMI, ['any'], { encoding: 'utf8', env: Object.assign({}, process.env, { LD_PRELOAD: SO, FAKE_SAY: '1' }), input }).trim().split('\n').map((x) => x.split(' '));
+        const t0 = Number(got.find((x) => x[2] === '8009')[0]);
+        return got.filter((x) => x[2] === '8002').map((x) => x.slice(3).map((b) => parseInt(b, 16)).concat(Number(x[0]) - t0));
+    } finally { sh2.forEach((c) => c.kill()); fs.rmSync(GATEF, { force: true }); fs.rmSync(PRESSF, { force: true }); }
+};
+const bytes = (r) => r.map((x) => x.slice(0, 5)), kn = () => log().filter((x) => / knob: /.test(x)).map((x) => x.replace(/^\d+ knob: /, ''));
+let k = knob([[-1, 5, 16, 0, 0]]);
+assert.deepStrictEqual(bytes(k), [[5, 0, 16, 0, 0], [6, 0, 16, 1, 0], [7, 0, 16, 0, 0]], 'pressed and let go, the knob where it was');
+assert(k[1][5] >= 280 && k[1][5] < 600 && k[2][5] - k[1][5] >= 95 && k[2][5] - k[1][5] < 250, JSON.stringify(k));
+assert.deepStrictEqual(kn(), ['pressed for the app']);
+assert.deepStrictEqual(bytes(knob([[-1, 14, 16, 0, 0]], { asks: [200, 700] })), [[14, 0, 16, 0, 0], [0, 0, 16, 1, 0], [1, 0, 16, 0, 0], [2, 0, 16, 1, 0], [3, 0, 16, 0, 0]], 'twice; the count goes round after 14');
+assert.deepStrictEqual(bytes(knob([[-1, 5, 16, 0, 0]], { old: true })), [[5, 0, 16, 0, 0]], 'a file from before');
+assert.deepStrictEqual(bytes(knob([[0, 5, 16, 1, 0], [600, 6, 16, 0, 0]])), [[5, 0, 16, 1, 0], [6, 0, 16, 0, 0]], 'the knob is pressed by hand');
+assert.deepStrictEqual(kn(), ['not pressed, it is in use']);
+assert.deepStrictEqual(bytes(knob([[-1, 5, 16, 0, 0]], { every: 500 })), [[5, 0, 16, 0, 0]]);
+assert.deepStrictEqual(kn(), ['not pressed, too few messages']);
+assert.deepStrictEqual(knob([], {}), [], 'the knob never said anything yet');
+// the joystick beside it, with its word: kept from the HMI as before; and turned right after: every message of the car arrives
+assert.deepStrictEqual(bytes(knob([[-1, 1, 0, 0, 0], [0, 2, 0, 0, 1], [600, 3, 0, 0, 0]], { asks: [900], words: 'tn400' })), [[1, 0, 0, 0, 0], [3, 0, 0, 0, 0], [4, 0, 0, 1, 0], [5, 0, 0, 0, 0]]);
+k = bytes(knob([[-1, 5, 16, 0, 0]].concat(Array.from({ length: 20 }, (x, i) => [200 + 40 * i, i % 15, 17 + i, 0, 0]))));
+assert.strictEqual(k.filter((x) => x[3] === 1).length, 1); k.forEach((x, i) => { if (x[3] === 1) assert.deepStrictEqual(k[i + 1].slice(1), [0, x[2], 0, 0], 'let go before the knob goes on'); });
+assert.deepStrictEqual(Array.from(new Set(k.map((x) => x[2]))), [16].concat(Array.from({ length: 20 }, (x, i) => 17 + i)));
 
 // the line limit, and the size limit (256 KB, then a new file and one old one)
 reset();
@@ -208,11 +248,11 @@ vers.forEach((v) => {
     if (m[1] === 'GLIBC') assert(n[0] === 2 && (n[1] || 0) <= 27, v + ': the unit has glibc 2.27');
     if (m[1] === 'GLIBCXX') assert((n[2] || 0) <= 24, v + ': the unit has GCC 7\'s libstdc++');
 });
-assert(/nav-buttongate 0\.2\.5: hides a short NAV\/MAP\/COM\/MEDIA press/.test(sh('strings', [bin])), 'the committed library is this version');
+assert(/nav-buttongate 0\.2\.6: hides a short NAV\/MAP\/COM\/MEDIA press/.test(sh('strings', [bin])), 'the committed library is this version');
 
 // the Store package: files, units, drop-in; the guard as mgu-inputgate's with our names
 const comp = JSON.parse(fs.readFileSync(path.join(DIR, 'component.json'), 'utf8'));
-assert.strictEqual(comp.version, '0.2.5');
+assert.strictEqual(comp.version, '0.2.6');
 assert.strictEqual(comp.title, 'iDrive Buttons Service');
 assert.deepStrictEqual(comp.restart, [], 'an install restarts nothing: it loads at the next start');
 sh('python3', [path.join(ROOT, 'release', 'pack_tool.py'), DIR, T]);
@@ -226,7 +266,7 @@ const ext = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_compone
 const tool = ext.components.find((c) => c.id === 'nav-buttongate');
 assert(tool && tool.kind === 'tool' && tool.title === comp.title, 'in the Store under its new name');
 assert.strictEqual(tool.description, comp.description, 'the owner (2026-12-25): short, in English only');
-assert(/^Needed for iDrive Buttons and Auto Drive Mode X\./.test(comp.description));
+assert(/^Needed for iDrive Buttons, Auto Drive Mode X and iDrive Touchpad\./.test(comp.description));
 assert(ext.removed.indexOf('nav_probe') >= 0 && !ext.components.some((c) => c.id === 'nav_probe'), 'NAV Probe is out of the Store again: iDrive Touchpad does its work (2026-12-31)');
 
 fs.rmSync(T, { recursive: true, force: true });

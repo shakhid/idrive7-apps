@@ -37,6 +37,8 @@ const HIDE_MS = 6000;
 // two fingers down and up again within TAP_MS, moved less than PAIR = a tap. It presses only a map that this app moved or zoomed in the last
 // MOVED_MS: elsewhere in CarPlay the same places are other buttons and rows of lists
 const TAP_MS = 500, MOVED_MS = 300000;
+// in a list of BMW's the frame goes along with the scrolling (the owner's car), so a tap presses the knob: only within LIST_MS after the pad scrolled that very screen
+const LIST_MS = 60000;
 // surely a map in front: after a zoom or a sign that opened one, and MAP_MS after every stroke from then on. Then two fingers move it like one
 // does (cpPages 'two'), else they would drag it as a list, the other way
 const MAP_MS = 60000;
@@ -44,6 +46,7 @@ const MAP_MS = 60000;
 /**
  * o: { now(), setTimeout, setMode(on) -> Promise, screen() -> the number in front, parked() -> bool, standing() -> bool, get(key) -> a setting,
  *      hand: hand.js, log(line), flag(on),
+ *      knob() - presses the knob (knob.js),
  *      signs: { hold() -> ms, 0 = no signs; begin(), line(pts), done(pts), cancel(), more(pts) -> may another line follow } }
  */
 function createTouch(o) {
@@ -53,6 +56,7 @@ function createTouch(o) {
     let presses = [], nextAt = 0, usedAt = 0, opened = null, again = false, closing = false;     // closing: the bar was brought back, Done is next
     // home: what a tap still has to do ('mode' = close the mode that may be open, or go through it to its own Reset, 'done' = close it, 'here' = back to the car's place, 'here2' = once more)
     let home = '', movedAt = -Infinity, unsure = false, mapAt = -Infinity, bmwAt = -Infinity;     // bmwAt: BMW's own map was moved or zoomed
+    let listed = null;                                 // the last list of BMW's that the pad scrolled: { at, screen }
     let pen = null;                                    // a drawing between two of its lines: { pts, rec, at }
     let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
 
@@ -106,6 +110,8 @@ function createTouch(o) {
         if (!stopped && !f.dead && f.place === 'carplay' && q && q.alone && !q.act && f.at - f.t <= TAP_MS) tapped(f.at);
         if (!stopped && !f.dead && f.place === 'map' && q && !f.did && f.at - f.t <= TAP_MS) tappedBmw(f.at);
         if (f.did && f.place === 'map') bmwAt = f.at;
+        if (!stopped && !f.dead && f.place === 'bmw' && f.pair && !f.did && f.at - f.t <= TAP_MS) tappedList(f);
+        if (f.did === 'scroll' && f.place === 'bmw') listed = { at: f.at, screen: f.screen };
         if (f.did && f.place === 'carplay' && /^(map|zoom)/.test(f.did)) movedAt = f.at;
         if (f.did && !f.zoom && f.place === 'carplay') usedAt = Math.max(usedAt, f.at);     // it touched the map
         if (f.did && f.place === 'carplay' && (f.zoom || f.at - mapAt <= MAP_MS)) mapAt = f.at;
@@ -132,6 +138,13 @@ function createTouch(o) {
         log('tap: two fingers'); log('press: centre of BMW');
         bmwAt = -Infinity;
         hand.play(tap, BMW_HERE);
+    }
+    /** the same in a list of BMW's: the knob is pressed, so the row in the frame is chosen. Once for each scrolling: the next screen is another one */
+    function tappedList(f) {
+        if (get('tap2') !== 'home' || !listed || listed.screen !== f.screen || f.at - listed.at > LIST_MS) { log('tap: two fingers, nothing to do'); return; }
+        log('tap: two fingers'); log('press: knob of BMW');
+        listed = null;
+        o.knob();
     }
     /** this stroke does nothing more, until every finger is up */
     const kill = (why) => { if (s && !s.dead) { if (s.sign) o.signs.cancel(); hand.lift(true); s.dead = true; s.why = ', stopped: ' + why; } };
@@ -183,6 +196,7 @@ function createTouch(o) {
 
     /** BMW's screens. Two fingers apart or together zoom (two fingers on the screen), else they scroll; one does with bmwLists 'one' */
     function bmw(p, x1, y1, x2, y2, two) {
+        if (two) s.pair = true;
         if (get('bmwMap') !== false && zoomBmw(p, x1, y1, x2, y2, two)) return;
         if (p === 'map') { if (get('bmwMap') !== false) drag(x1, y1, DIRS.map(), 'map moved'); return; }
         const dirs = DIRS.bmw();

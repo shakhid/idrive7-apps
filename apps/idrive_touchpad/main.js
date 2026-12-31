@@ -19,6 +19,7 @@ const { createTouch, CARPLAY } = require('./touch');
 const { createHand, MAPS, sender, listening } = require('./hand');
 const { createSigns } = require('./signs');
 const { createActions, IDS, SCREENS, name: actName } = require('./actions');
+const { createKnob } = require('./knob');
 const { createScreens } = require('./screens');
 const { createOverlay } = require('./overlay');
 const { statusLine, tr } = require('./view');
@@ -87,7 +88,13 @@ function background(bg) {
         overlay.end(actions.title(s.act, tr), true);
         actions.open(s.act).then((r) => { if (r === 'ok') opened(s.act); else overlay.end(r === 'phone' ? tr('No iPhone connected', 'iPhone не подключён') : tr('Did not open', 'Не открылось'), false); });
     };
+    const tail = (file, n) => {
+        const fd = fs.openSync(file, 'r');
+        try { const size = fs.fstatSync(fd).size, b = Buffer.alloc(Math.min(n, size)); fs.readSync(fd, b, 0, b.length, size - b.length); return b.toString('utf8'); } finally { fs.closeSync(fd); }
+    };
+    const presser = createKnob({ write: (f, t) => fs.writeFileSync(f, t), tail, setTimeout, now: Date.now, log: (l) => log.info(l) });
     const touch = createTouch({
+        knob: presser.press,
         signs: {
             hold: () => (settings.get('signs') !== false && signs.list().length ? Number(settings.get('signMs')) || 500 : 0),
             begin: () => overlay.begin(tr('Draw your sign', 'Рисуйте знак')), line: overlay.line, done: drawn, cancel: overlay.hide, more: signs.more,
