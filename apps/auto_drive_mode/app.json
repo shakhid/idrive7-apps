@@ -2,7 +2,7 @@
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode X",
   "description": "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Touchpad on the knob: off at first, switch it on in the tab Touchpad. Two fingers scroll BMW lists and CarPlay, a pinch zooms the map, a tap with two fingers selects, brings the map back or pauses the song. Your own signs open an app or press a button. Uninstall iDrive Touchpad first and restart iDrive after the update.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -118,7 +118,7 @@
         ["button", "BTN_RESET_KEYS", "Reset buttons"],
         "pad",
         "when", "padScroll", "bmwLists", "cpPages", "cpIcons", "lists", "pages", "speed", "glide",
-        "padMaps", "bmwMap", "map", "pan", "tap2", "signMap", "signs", "signMs",
+        "padMaps", "bmwMap", "map", "pan", "tap2", "signMap", "signs", "signMs", "signPlace",
         ["button", "BTN_LOG", "Log"]
       ],
       "repoLink": true,
@@ -819,6 +819,17 @@
       "type": "number",
       "default": 500,
       "steps": [200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950, 1000, 1050, 1100, 1150, 1200, 1250, 1300, 1350, 1400, 1450, 1500]
+    },
+    {
+      "key": "signPlace",
+      "label": "Place of the sign window",
+      "type": "choice",
+      "default": "right",
+      "options": [
+        ["left", "On the left"],
+        ["middle", "In the middle"],
+        ["right", "On the right"]
+      ]
     },
     {
       "key": "language",

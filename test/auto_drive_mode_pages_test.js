@@ -13,7 +13,7 @@ const KIT = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 
 const xspec = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
 const FILES = ['screen.js', 'draw.js', 'pages.js', 'pagemodes.js', 'pagebuttons.js', 'pagesettings.js', 'pagelog.js', 'pagepad.js', 'pageparts.js', 'pagescroll.js', 'pagemaps.js', 'pagesigns.js'];
 const OWN = FILES.slice(7);                               // the touchpad's: only in Auto Drive Mode X for now
-const PADS = ['pad', 'when', 'padScroll', 'bmwLists', 'cpPages', 'cpIcons', 'lists', 'pages', 'speed', 'glide', 'padMaps', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs'];
+const PADS = ['pad', 'when', 'padScroll', 'bmwLists', 'cpPages', 'cpIcons', 'lists', 'pages', 'speed', 'glide', 'padMaps', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'];
 const S = fs.mkdtempSync(path.join(os.tmpdir(), 'admx_pages_'));
 process.on('exit', () => fs.rmSync(S, { recursive: true, force: true }));
 fs.readdirSync(APP).filter((f) => /\.js$/.test(f)).forEach((f) => fs.copyFileSync(path.join(APP, f), path.join(S, f)));

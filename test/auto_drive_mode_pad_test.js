@@ -111,11 +111,18 @@ test('a sign for a button: what the app has for that button, else BMW\'s own; th
 test('a tap with two fingers in BMW\'s music pauses the song, the next one starts it again; elsewhere, or with the radio, nothing', async () => {
     const r = await boot({ pad: true, when: 'always' }), P = 'ExternalDeviceUsbFrontA', two = (b) => [P + ' ' + b + ' PRESS', P + ' ' + b + ' RELEASE'];
     r.h.ZBETouchFrontSide && r.front(20014); r.pad(null); r.calls.length = 0;
-    const tap = async () => { r.calls.length = 0; for (let i = 0; i < 5; i++) { r.pad([150, 230], [300, 230]); await wait(20); } r.pad(null); await wait(700); return r.calls.slice(); };
+    const tap = async (ms) => { r.calls.length = 0; for (let i = 0; i < 5; i++) { r.pad([150, 230], [300, 230]); await wait(20); } r.pad(null); await wait(ms || 1500); return r.calls.slice(); };
+    // what the player does with a button: { button: the state it brings }
+    let does = { PAUSE: 'PLAYER_STATE_PAUSE', PLAY: 'PLAYER_STATE_PLAY' }; const push = r.calls.push; r.calls.push = function (l) { const b = /(\S+) PRESS$/.exec(l); if (b && does[b[1]]) r.state[P] = does[b[1]]; return push.call(this, l); };
     r.state[P] = 'PLAYER_STATE_PLAY'; assert.deepStrictEqual(await tap(), two('PAUSE'));
-    r.state[P] = 'PLAYER_STATE_PAUSE'; assert.deepStrictEqual(await tap(), two('PLAY'));
-    assert.deepStrictEqual(await tap(), [], 'paused by somebody else: left alone');
-    r.state[P] = 'PLAYER_STATE_PLAY'; r.app = 'NAVIGATION'; assert.deepStrictEqual(await tap(), [], 'no music on the screen'); r.front(20032); assert.deepStrictEqual(await tap(), two('PAUSE'), 'the MEDIA menu');
+    assert.deepStrictEqual(await tap(), two('PLAY'));
+    r.state[P] = 'PLAYER_STATE_PAUSE'; assert.deepStrictEqual(await tap(), two('PLAY'), 'paused by somebody else: on again');
+    r.state[P] = 'PLAYER_STATE_STOP'; assert.deepStrictEqual(await tap(), [], 'the radio');
+    // the owner's USB player: PAUSE is taken and nothing happens; what works is asked first the next time
+    does = { STOP: 'PLAYER_STATE_STOP', PLAY: 'PLAYER_STATE_PLAY' }; r.state[P] = 'PLAYER_STATE_PLAY';
+    assert.deepStrictEqual(await tap(4500), [].concat(two('PAUSE'), two('PLAY'), two('STOP'))); assert.deepStrictEqual(await tap(), two('PLAY')); assert.deepStrictEqual(await tap(), two('STOP'));
+    does = {}; r.state[P] = 'PLAYER_STATE_PLAY'; await tap(4500); assert.ok(r.log.some((l) => /does not listen/.test(l))); does = { PAUSE: 'PLAYER_STATE_PAUSE' };
+    r.state[P] = 'PLAYER_STATE_PLAY'; r.app = 'NAVIGATION'; assert.deepStrictEqual(await tap(), [], 'no music on the screen'); r.front(20032); assert.deepStrictEqual((await tap(4500)).slice(-2), two('PAUSE'), 'the MEDIA menu');
     r.set('tap2', 'off'); assert.deepStrictEqual(await tap(), []); r.set('pad', false);
 });
 
@@ -151,7 +158,7 @@ test('the page: off, the tab is gone and its switch is in Settings; on, the thre
         cfg.pad = false; pages.setting('pad'); assert.strictEqual(state.tab, 'settings', 'MENU held 25 s with the page open'); state.tab = 'pad';
         cfg.pad = true; let all = [];
         ['scroll', 'maps', 'signs'].forEach((s) => { state.pad = s; k = draw(); assert.ok(k.indexOf('pad') >= 0 && ['pad:scroll', 'pad:maps', 'pad:signs'].every((x) => k.indexOf(x) >= 0), s); all = all.concat(k); });
-        ['bmwLists', 'cpPages', 'cpIcons', 'lists', 'pages', 'speed', 'glide', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs'].forEach((x) => assert.ok(all.some((q) => q === x || (q || '').indexOf(x) === 0), lang + ' ' + x));
+        ['bmwLists', 'cpPages', 'cpIcons', 'lists', 'pages', 'speed', 'glide', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'].forEach((x) => assert.ok(all.some((q) => q === x || (q || '').indexOf(x) === 0), lang + ' ' + x));
     }
     lang = 'en';
 });
