@@ -492,9 +492,9 @@ test('the pages: every setting is there once, both languages, inside the picture
 test('app.json, the Store, the words; closed pages are forgotten; nothing newer than the car\'s Node 8', () => {
     assert.deepStrictEqual([spec.id, spec.title, spec.autostart, spec.settings[1].default], ['idrive_touchpad', 'iDrive Touchpad', true, 'park']);
     const png = fs.readFileSync(path.join(APP, 'icon.png')); assert.deepStrictEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [140, 140]);
-    const comp = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components.find((c) => c.id === spec.id);
-    assert.strictEqual(comp.title, spec.title); assert.strictEqual(comp.description, spec.description); assert.ok(!/[•а-я]/i.test(spec.description) && spec.description.length < 1000);
-    assert.deepStrictEqual(comp.requires, { 'nav-buttongate': '0.2.6', 'idrive7-renderd': '2.1.7', 'mgu-inputgate': '1.0.0' });
+    // not in the Store since 2026-12-31: it moves into Auto Drive Mode X
+    const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8'));
+    assert.ok(!store.components.some((c) => c.id === spec.id) && store.removed.indexOf(spec.id) >= 0); assert.ok(!/[•а-я]/i.test(spec.description) && spec.description.length < 1000);
     assert.deepStrictEqual(spec.screens[1].settings.filter((x) => typeof x === 'string'), spec.settings.map((x) => x.key).filter((k) => k !== 'language'));
     const lang = spec.settings.find((s) => s.key === 'language'); assert.deepStrictEqual([lang.default, lang.options.map((q) => q[0])], ['car', ['car', 'ru', 'en']]);
     const shown = [spec.title, spec.description, 'Reset everything', 'Log'];
