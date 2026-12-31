@@ -215,6 +215,8 @@ README короткий (просьба владельца): одна фраза
 
 Сенсор на шайбе iDrive листает меню BMW и CarPlay, двигает и масштабирует карты. Отдельная программа по решению владельца (2026-12-31); перенос в Auto Drive Mode X и iDrive Buttons только по его слову. Всё найдено и проверено в машине программой NAV Probe 0.5.6–0.6.3 (выше).
 
+Это программа для проверки: в README её нет и быть не должно (владелец, 2026-12-31), в Store она только чтобы её можно было поставить.
+
 * Исходники — `apps/idrive_touchpad/`: `touch.js` (что делает палец), `hand.js` (касания экрана; из `apps/nav_probe/hand.js`, добавлены скорость `gain` и накат `coast`), `main.js` (связь с машиной, меню BMW), страницы `pages.js`, `pageparts.js`, `pagescroll.js`, `pagemaps.js`, `pagesigns.js`, `pagesettings.js`, `pagelog.js`. `screen.js` и `draw.js` — копии из Auto Drive Mode X, тест следит.
 * Режим касаний (`FrontCCU.ccsControlTouchCCU`) включён, пока программе можно работать: `enabled` и передача P со скоростью меньше 1 км/ч, или `when: always`. Если BMW его выключает, программа просит снова не больше 5 раз; продержался 10 с — счёт заново. Файл `data/idrive_touchpad-pad.on` лежит, пока режим включён: запуск после сбоя его выключает.
 * Экран впереди по `HMIContext.currentGraphicalContext`: 21238 — CarPlay, 20027 — карта BMW, остальное — меню BMW, 0 — ничего не делать.
