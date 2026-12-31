@@ -1,7 +1,7 @@
 {
   "id": "idrive_touchpad",
   "title": "iDrive Touchpad",
-  "description": "The touchpad on top of the iDrive knob turns pages and zooms. CarPlay pages: one or two fingers, the other way moves the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers: a moved map goes back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.",
+  "description": "The touchpad on top of the iDrive knob moves and zooms maps. One finger moves the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers: a moved map goes back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.",
   "version": "0.1.8",
   "autostart": true,
   "license": "MIT",
@@ -84,13 +84,11 @@
       "settings": [
         "enabled",
         "when",
-        "cpPages",
-        "pages",
-        "speed",
-        "glide",
         "bmwMap",
         "map",
         "pan",
+        "speed",
+        "glide",
         "tap2",
         "signMap",
         "signs",
@@ -381,76 +379,6 @@
       ]
     },
     {
-      "key": "cpPages",
-      "label": "CarPlay pages",
-      "type": "choice",
-      "default": "two",
-      "options": [
-        [
-          "two",
-          "Two fingers, one moves the map"
-        ],
-        [
-          "one",
-          "One finger, two move the map"
-        ],
-        [
-          "any",
-          "One or two, the map stays"
-        ],
-        [
-          "off",
-          "Off, two move the map"
-        ]
-      ]
-    },
-    {
-      "key": "pages",
-      "label": "Direction of the pages",
-      "type": "choice",
-      "default": "phone",
-      "options": [
-        [
-          "phone",
-          "As on a phone"
-        ],
-        [
-          "reverse",
-          "The other way round"
-        ]
-      ]
-    },
-    {
-      "key": "speed",
-      "label": "Scrolling speed, %",
-      "type": "number",
-      "default": 100,
-      "steps": [
-        50,
-        60,
-        70,
-        80,
-        90,
-        100,
-        110,
-        120,
-        130,
-        140,
-        150,
-        160,
-        170,
-        180,
-        190,
-        200
-      ]
-    },
-    {
-      "key": "glide",
-      "label": "Rolls on after the finger",
-      "type": "bool",
-      "default": true
-    },
-    {
       "key": "bmwMap",
       "label": "BMW map",
       "type": "bool",
@@ -488,9 +416,39 @@
         ],
         [
           "reverse",
-          "The other way round"
+          "As on a phone"
         ]
       ]
+    },
+    {
+      "key": "speed",
+      "label": "Speed of the map, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        50,
+        60,
+        70,
+        80,
+        90,
+        100,
+        110,
+        120,
+        130,
+        140,
+        150,
+        160,
+        170,
+        180,
+        190,
+        200
+      ]
+    },
+    {
+      "key": "glide",
+      "label": "Rolls on after the finger",
+      "type": "bool",
+      "default": true
     },
     {
       "key": "tap2",

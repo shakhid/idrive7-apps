@@ -11,7 +11,7 @@ const D = require('./draw');
 const { tr } = require('./view');
 
 const ARM_MS = 5000;
-const TABS = { scroll: () => tr('Scrolling', 'Листание'), maps: () => tr('Maps', 'Карты'), signs: () => tr('Signs', 'Знаки'), settings: () => tr('Settings', 'Настройки') };
+const TABS = { maps: () => tr('Maps', 'Карты'), signs: () => tr('Signs', 'Знаки'), settings: () => tr('Settings', 'Настройки') };
 const ALL = Object.keys(TABS);
 
 /* o: { ctx, state { tab, section } (kept from one opening to the next), later() (draw again), reset() (every setting back), logFile,
@@ -82,8 +82,7 @@ function createPages(o) {
             taps = [];
             cv.clear(th.bg);
             // (required here, by its name: loaded when the page is opened first)
-            if (tab === 'scroll') require('./pagescroll').draw(cv, p);
-            else if (tab === 'maps') require('./pagemaps').draw(cv, p);
+            if (tab === 'maps') require('./pagemaps').draw(cv, p);
             else if (tab === 'signs') signs.draw(cv, p);
             else require('./pagesettings').draw(cv, p);
             G.frame(cv, th, ALL.map((k) => TABS[k]()), ALL.indexOf(tab), settings.get('enabled') !== false ? [] : [{ text: tr('OFF', 'ВЫКЛЮЧЕНО'), color: D.C.dim }]);

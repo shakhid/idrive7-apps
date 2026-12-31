@@ -1,7 +1,7 @@
 'use strict';
 /*
- * pagepad.js - the tab "Touchpad": the touchpad on top of the iDrive knob (pad.js), as in the test app iDrive Touchpad: its pages "Scrolling", "Maps" and
- * "Signs" (the same files), chosen by three buttons over the drawn knobs, the switch of all of it at the top and beside it, at the title, the one of the page
+ * pagepad.js - the tab "Touchpad": the touchpad on top of the iDrive knob (pad.js), as in the test app iDrive Touchpad: its pages "Maps" and
+ * "Signs" (the same files), chosen by two buttons over the drawn knobs, the switch of all of it at the top and beside it, at the title, the one of the page
  * that is open. Off, the page has only its switch; the settings stay. All of it off, the tab goes, as that of the buttons (pages.js), and comes back in Settings.
  */
 const D = require('./draw');
@@ -11,7 +11,6 @@ const { tr } = require('./view');
 const C = D.C;
 // [id, name, the setting that switches it, what is said while it is off]
 const SECTIONS = [
-    ['scroll', () => tr('Scrolling', 'Листание'), 'padScroll', () => tr('Scrolling is off', 'Листание выключено')],
     ['maps', () => tr('Maps', 'Карты'), 'padMaps', () => tr('Maps are off', 'Карты выключены')],
     ['signs', () => tr('Signs', 'Знаки'), 'signs', () => tr('Signs are off', 'Знаки выключены')],
 ];
@@ -19,16 +18,16 @@ const SECTIONS = [
 /* o: { pad (pad.js), d (the kit's display), log, later(), state } */
 function createPadPage(o) {
     let signs = null;
-    const section = () => (SECTIONS.some((s) => s[0] === o.state.pad) ? o.state.pad : 'scroll');
+    const section = () => (SECTIONS.some((s) => s[0] === o.state.pad) ? o.state.pad : 'maps');
     const stop = () => { if (signs) signs.stop(); };
     const choose = (id) => { stop(); o.state.pad = id; o.later(); };
     function buttons(cv, p) {
         SECTIONS.forEach((s, i) => {
-            const x = P.LEFT.x + 12 + i * 181, y = P.Y + 10, on = s[0] === section(), key = 'pad:' + s[0];
-            cv.roundRect(x, y, 174, 44, 8, on ? C.sel : [255, 255, 255, 16]);
-            if (!on || p.focus(key)) cv.strokeRoundRect(x, y, 174, 44, 8, 1.5, p.focus(key) ? '#ffffff' : [255, 255, 255, 80]);
-            D.text(cv, s[1](), x + 87, y + 30, 23, p.get(s[2]) === false && !on ? C.dim : C.text, { a: 'center', bold: on, max: 160 });
-            cv.target(x, y, 174, 44, () => choose(s[0]), key, 8);
+            const x = P.LEFT.x + 12 + i * 272, y = P.Y + 10, on = s[0] === section(), key = 'pad:' + s[0];
+            cv.roundRect(x, y, 264, 44, 8, on ? C.sel : [255, 255, 255, 16]);
+            if (!on || p.focus(key)) cv.strokeRoundRect(x, y, 264, 44, 8, 1.5, p.focus(key) ? '#ffffff' : [255, 255, 255, 80]);
+            D.text(cv, s[1](), x + 132, y + 30, 23, p.get(s[2]) === false && !on ? C.dim : C.text, { a: 'center', bold: on, max: 250 });
+            cv.target(x, y, 264, 44, () => choose(s[0]), key, 8);
         });
     }
     /* the open page's own switch, right after its title */
@@ -61,8 +60,7 @@ function createPadPage(o) {
             const id = section(), s = SECTIONS.find((q) => q[0] === id);
             P.own.right = (c) => { part(c, p); toggle(c, p); };
             if (p.get(s[2]) === false) { rest(cv, s); return; }
-            if (id === 'scroll') require('./pagescroll').draw(cv, p);
-            else if (id === 'maps') require('./pagemaps').draw(cv, p);
+            if (id === 'maps') require('./pagemaps').draw(cv, p);
             else {
                 if (!signs) signs = require('./pagesigns').createSignsPage({ signs: core.signs, touch: core.touch, note: core.note, d: o.d, log: o.log, later: o.later });
                 signs.draw(cv, p);
