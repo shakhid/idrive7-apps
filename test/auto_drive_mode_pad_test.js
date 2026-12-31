@@ -1,7 +1,7 @@
 'use strict';
 /**
  * test/auto_drive_mode_pad_test.js - the touchpad on the knob in Auto Drive Mode X (pad.js, pagepad.js): off after an install nothing of it runs; the switch;
- * MENU held; signs that press a button; the song paused by a tap; the order of the connections at the start. What the finger does is tested in
+ * MENU held; signs that press a button; a tap leaves the song alone; the order of the connections at the start. What the finger does is tested in
  * idrive_touchpad_test.js: the files are the same.
  */
 const assert = require('assert');
@@ -108,22 +108,13 @@ test('a sign for a button: what the app has for that button, else BMW\'s own; th
     out = ''; assert.strictEqual(await k.key('com'), false); assert.deepStrictEqual(wrote, ['key nav', 'key map', 'key nav', 'key com']);
 });
 
-test('a tap with two fingers in BMW\'s music pauses the song, the next one starts it again; elsewhere, or with the radio, nothing', async () => {
-    const r = await boot({ pad: true, when: 'always' }), P = 'ExternalDeviceUsbFrontA', two = (b) => [P + ' ' + b + ' PRESS', P + ' ' + b + ' RELEASE'];
-    r.h.ZBETouchFrontSide && r.front(20014); r.pad(null); r.calls.length = 0;
-    const tap = async (ms) => { r.calls.length = 0; for (let i = 0; i < 5; i++) { r.pad([150, 230], [300, 230]); await wait(20); } r.pad(null); await wait(ms || 1500); return r.calls.slice(); };
-    // what the player does with a button: { button: the state it brings }
-    let does = { PAUSE: 'PLAYER_STATE_PAUSE', PLAY: 'PLAYER_STATE_PLAY' }; const push = r.calls.push; r.calls.push = function (l) { const b = /(\S+) PRESS$/.exec(l); if (b && does[b[1]]) r.state[P] = does[b[1]]; return push.call(this, l); };
-    r.state[P] = 'PLAYER_STATE_PLAY'; assert.deepStrictEqual(await tap(), two('PAUSE'));
-    assert.deepStrictEqual(await tap(), two('PLAY'));
-    r.state[P] = 'PLAYER_STATE_PAUSE'; assert.deepStrictEqual(await tap(), two('PLAY'), 'paused by somebody else: on again');
-    r.state[P] = 'PLAYER_STATE_STOP'; assert.deepStrictEqual(await tap(), [], 'the radio');
-    // the owner's USB player: PAUSE is taken and nothing happens; what works is asked first the next time
-    does = { STOP: 'PLAYER_STATE_STOP', PLAY: 'PLAYER_STATE_PLAY' }; r.state[P] = 'PLAYER_STATE_PLAY';
-    assert.deepStrictEqual(await tap(4500), [].concat(two('PAUSE'), two('PLAY'), two('STOP'))); assert.deepStrictEqual(await tap(), two('PLAY')); assert.deepStrictEqual(await tap(), two('STOP'));
-    does = {}; r.state[P] = 'PLAYER_STATE_PLAY'; await tap(4500); assert.ok(r.log.some((l) => /does not listen/.test(l))); does = { PAUSE: 'PLAYER_STATE_PAUSE' };
-    r.state[P] = 'PLAYER_STATE_PLAY'; r.app = 'NAVIGATION'; assert.deepStrictEqual(await tap(), [], 'no music on the screen'); r.front(20032); assert.deepStrictEqual((await tap(4500)).slice(-2), two('PAUSE'), 'the MEDIA menu');
-    r.set('tap2', 'off'); assert.deepStrictEqual(await tap(), []); r.set('pad', false);
+test('a tap with two fingers sends nothing to a player: the song that plays or is paused is left alone (0.6.1 stopped it)', async () => {
+    const r = await boot({ pad: true, when: 'always' }), P = 'ExternalDeviceUsbFrontA'; r.front(20014); r.pad(null);
+    for (const n of [20014, 20032]) for (const st of ['PLAY', 'PAUSE', 'STOP']) {
+        r.front(n); r.state[P] = 'PLAYER_STATE_' + st; r.calls.length = 0;
+        for (let i = 0; i < 5; i++) { r.pad([150, 230], [300, 230]); await wait(20); } r.pad(null); await wait(700); assert.deepStrictEqual(r.calls, [], n + ' ' + st);
+    }
+    r.set('pad', false);
 });
 
 test('the order at the start: the keys first, then speed, mode and state; the car\'s language after them', async () => {

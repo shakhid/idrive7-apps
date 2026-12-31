@@ -15,14 +15,11 @@ const path = require('path');
 const { createKeyReset } = require('./keyreset');
 const { tr } = require('./view');
 
-// a tap with two fingers pauses the song only on a screen of the music: BMW's MEDIA menu, one that belongs to such an application of the HMI (its names are
-// not known for sure, so they are in the log), or one where a tap has started a song before
-const MUSIC = /MEDIA|ENTERTAIN|AUDIO|MUSIC|TUNER/i, MEDIA_MENU = 20032, START_MS = 4000;
 const PAD = 'de.bmw.infotainment.ControllerElements', GEAR = 'de.bmw.infrastructure.VehicleInformation';
 
 /**
  * o: { settings, signals, log: { info, warn }, dataDir, name (of the files and of the renderer's connection), taken() - a sign opens something: whatever
- *      still brings CarPlay back after a press of NAV / MAP ends; press(key), track(name), music: buttons.js }
+ *      still brings CarPlay back after a press of NAV / MAP ends; press(key), track(name): buttons.js }
  */
 function createPad(o) {
     const { settings, signals, log } = o;
@@ -91,24 +88,7 @@ function createPad(o) {
             try { const size = fs.fstatSync(fd).size, b = Buffer.alloc(Math.min(n, size)); fs.readSync(fd, b, 0, b.length, size - b.length); return b.toString('utf8'); } finally { fs.closeSync(fd); }
         };
         const presser = createKnob({ write: (f, t) => fs.writeFileSync(f, t), tail, setTimeout, now: Date.now, log: (l) => log.info(l) });
-        const songs = {};
-        let choseAt = -Infinity, choseOn = 0;
-        const music = o.music && {
-            listed: () => o.music.listen(() => {
-                if (clock() - choseAt > START_MS) return;
-                choseAt = -Infinity; songs[choseOn] = true;
-                setTimeout(() => { if (front !== CARPLAY && front !== BMW_MAP) songs[front] = true; }, 1000);      // BMW may go on to the song's own screen
-            }),
-            chosen: (n) => { choseAt = clock(); choseOn = n; },
-            music: (n) => Promise.resolve().then(o.music.app).catch(() => null).then((a) => {
-                const app = String(a && typeof a === 'object' ? a.name || a.value || a.currentActiveApplication || '' : a || '').slice(0, 40);
-                const yes = n === MEDIA_MENU || songs[n] || MUSIC.test(app);
-                log.info('tap: ' + (yes ? 'the song' : 'nothing to do') + ', screen ' + n + ' ' + (app || '?'));
-                if (yes) o.music.toggle();
-                return !!yes;
-            }).catch((e) => { log.warn('tap: ' + (e && e.message || e)); return true; }),
-        };
-        const touch = createTouch(Object.assign({}, music, {
+        const touch = createTouch({
             knob: presser.press, turn: presser.turn,
             signs: {
                 hold: () => (settings.get('signs') !== false && signs.list().length ? Number(settings.get('signMs')) || 500 : 0),
@@ -121,7 +101,7 @@ function createPad(o) {
                 aliveControlTouchZBEFrontSide: alive = (alive + 1) % 15, controlTouchActiveFrontSide: on ? 'TOUCH_AKTIV' : 'TOUCH_NICHT_AKTIV', controlIcon: 15 }, 3000)
                 : Promise.reject(new Error('no connection to the knob'))),
             flag: (on) => { try { if (on) fs.writeFileSync(FLAG, '1'); else if (fs.existsSync(FLAG)) fs.unlinkSync(FLAG); } catch (e) { log.warn('pad file: ' + (e && e.message || e)); } },
-        }));
+        });
         const update = () => { if (ready) touch.update(); };
         const gear = (g) => { if (g === stage) return; stage = g; log.info('gear ' + g); update(); };
         const on = {
