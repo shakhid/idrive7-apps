@@ -41,7 +41,7 @@ function createPages(o) {
         numeric: (key) => item(key).type === 'number' || !!NUMERIC[key],
         /* a number as text, in the car's language (0.5 / 0,5) */
         number: (key) => String(settings.get(key)).replace('.', tr('.', ',')),
-        unit: (key) => (NUMERIC[key] ? tr('ms', 'мс') : key === 'delay' ? tr('s', 'с') : key === 'signMs' ? tr('ms', 'мс') : key === 'speed' ? '%' : tr('km/h', 'км/ч')),
+        unit: (key) => (NUMERIC[key] ? tr('ms', 'мс') : key === 'delay' || key === 'mapBackAfter' ? tr('s', 'с') : key === 'signMs' ? tr('ms', 'мс') : key === 'speed' ? '%' : tr('km/h', 'км/ч')),
         /* a setting's own name; the unit after a comma is beside the number */
         label: (key) => (p.numeric(key) ? t(item(key).label).replace(/, [^,]*$/, '') : t(item(key).label)),
         name: (key) => t(optionOf(key)[1]),

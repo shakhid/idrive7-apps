@@ -40,26 +40,28 @@ const own = { left: null, right: null };
 function left(cv, title, plain) { D.panel(cv, LEFT.x, Y, LEFT.w, H, own.left && !plain ? '' : title); if (own.left && !plain) own.left(cv); }
 function right(cv, title, plain) { D.panel(cv, RIGHT.x, Y, RIGHT.w, H, title); if (own.right && !plain) own.right(cv); }
 
-/* rows: [{ key, sub (a second, small line) }], dy apart from y0 on */
-function rows(cv, p, list, y0, dy) {
-    const x = RIGHT.x, w = RIGHT.w, fw = 330;
+/* rows: [{ key, sub (a second, small line), by (of a switch: a number of its own beside it) }], dy apart from y0 on, h: the fields' height */
+function rows(cv, p, list, y0, dy, h) {
+    const x = RIGHT.x, w = RIGHT.w, fw = 330, fh = h || 46, text = 31 - (46 - fh) / 2, tall = Math.min(50, dy - 1);
+    const stepper = (key, bx, y) => {
+        D.stepper(cv, bx, y, 200, fh, p.number(key), p.unit(key), p.on(key + '-1') ? -1 : p.on(key + '1') ? 1 : 0);
+        [-1, 1].forEach((d) => cv.target(d < 0 ? bx : bx + 148, y, 52, fh, () => p.step(key, d), key + d, 6));
+        p.tap(bx + 60, y, 80, fh, () => p.choose(key));      // the number itself opens the list (touch only)
+    };
     list.forEach((r, i) => {
-        const y = y0 + i * dy, s = p.item(r.key), max = s.type === 'bool' ? w - 118 : w - fw - 50;
-        if (i) cv.fillRect(x + 18, y - 6.5, w - 36, 1, C.line);
-        D.text(cv, p.label(r.key), x + 18, y + (r.sub ? 21 : 31), 23, C.text, { max });
+        const y = y0 + i * dy, s = p.item(r.key), by = r.by, max = s.type === 'bool' ? w - (by ? 348 : 118) : w - fw - 50;
+        if (i) cv.fillRect(x + 18, y - (h ? (dy - h + 1) / 2 : 6.5), w - 36, 1, C.line);
+        D.text(cv, p.label(r.key), x + 18, y + (r.sub ? 21 : text), 23, C.text, { max });
         if (r.sub) D.text(cv, r.sub, x + 18, y + 43, 18, C.dim, { max });
         if (s.type === 'bool') {
-            D.toggle(cv, x + w - 82, y + 6, !!p.get(r.key));
-            cv.target(x + 8, y - 2, w - 16, 50, () => p.flip(r.key), r.key, 6);
-        } else if (p.numeric(r.key)) {
-            const bx = x + w - 218;
-            D.stepper(cv, bx, y, 200, 46, p.number(r.key), p.unit(r.key), p.on(r.key + '-1') ? -1 : p.on(r.key + '1') ? 1 : 0);
-            [-1, 1].forEach((d) => cv.target(d < 0 ? bx : bx + 148, y, 52, 46, () => p.step(r.key, d), r.key + d, 6));
-            p.tap(bx + 60, y, 80, 46, () => p.choose(r.key));      // the number itself opens the list (touch only)
-        } else {
+            if (by) stepper(by, x + w - 318, y);
+            D.toggle(cv, x + w - 82, y + (fh - 34) / 2, !!p.get(r.key));
+            if (by) cv.target(x + w - 100, y - 2, 92, Math.min(tall, fh + 4), () => p.flip(r.key), r.key, 6); else cv.target(x + 8, y - 2, w - 16, Math.min(tall, fh + 4), () => p.flip(r.key), r.key, 6);
+        } else if (p.numeric(r.key)) stepper(r.key, x + w - 218, y);
+        else {
             const bx = x + w - fw - 18;
-            D.field(cv, { x: bx, y, w: fw, h: 46, value: p.name(r.key), on: p.on(r.key) });
-            cv.target(bx, y, fw, 46, () => p.choose(r.key), r.key, 6);
+            D.field(cv, { x: bx, y, w: fw, h: fh, value: p.name(r.key), on: p.on(r.key) });
+            cv.target(bx, y, fw, fh, () => p.choose(r.key), r.key, 6);
         }
     });
 }

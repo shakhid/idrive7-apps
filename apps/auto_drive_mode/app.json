@@ -2,7 +2,7 @@
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode X",
   "description": "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Touchpad on the knob: off at first, switch it on in the tab Touchpad. One finger or two (your choice) move the map, a pinch zooms it, a tap with two fingers brings it back. Your own signs open an app or press a button. Uninstall iDrive Touchpad first and restart iDrive after the update.",
-  "version": "0.6.4",
+  "version": "0.6.5",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -117,7 +117,7 @@
         "noPhoneWhen",
         ["button", "BTN_RESET_KEYS", "Reset buttons"],
         "pad",
-        "when", "padMaps", "bmwMap", "map", "panBy", "pan", "speed", "glide", "tap2", "signMap", "signs", "signMs", "signPlace",
+        "when", "padMaps", "bmwMap", "map", "panBy", "pan", "speed", "glide", "tap2", "mapBack", "mapBackAfter", "signMap", "signs", "signMs", "signPlace",
         ["button", "BTN_LOG", "Log"]
       ],
       "repoLink": true,
@@ -753,6 +753,19 @@
         ["home", "Map to the car"],
         ["off", "Nothing"]
       ]
+    },
+    {
+      "key": "mapBack",
+      "label": "Map goes back by itself",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "mapBackAfter",
+      "label": "Map goes back after, s",
+      "type": "number",
+      "default": 10,
+      "steps": [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     },
     {
       "key": "signMap",
