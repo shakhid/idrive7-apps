@@ -7,7 +7,7 @@
  * finger was lifted do not matter (an X was refused as "not like the ones before" when a line of it was drawn from its other end), the slant does.
  * How near is near enough was measured on drawings from the car's log and on 18 letters drawn unevenly (test/idrive_touchpad_test.js).
  */
-const POINTS = 32, WAY = 2, SLANT = 0.5, LENGTH = 0.1, NEAR = 0.2, LIKE = 0.28, KNOWN = 0.13, CLEAR = 1.15, MIN_PATH = 150, MIN_SIZE = 60, MAX = 15, DRAWS = 3;
+const POINTS = 32, WAY = 2, SLANT = 0.5, LENGTH = 0.1, OPEN = 0.25, OPEN_FREE = 0.2, NEAR = 0.2, LIKE = 0.28, KNOWN = 0.13, CLEAR = 1.15, MIN_PATH = 150, MIN_SIZE = 60, MAX = 15, DRAWS = 3;
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const pathOf = (pts) => pts.reduce((n, p, i) => n + (i && !p[2] ? dist(p, pts[i - 1]) : 0), 0);
@@ -62,11 +62,15 @@ function pairs(c) {
     }
     return -v[0] / n;
 }
+/** a shape of one line: how far its two ends are from each other, closed (an O) or open (a U). Two such shapes differ by it, but for OPEN_FREE: nobody closes
+ *  an O quite (the owner, 2027-01-01: O and U were near each other) */
+const ends = (a) => (a.some((p) => p[2]) ? null : dist(a[0], a[a.length - 1]));
+const openness = (a, b) => { const x = ends(a), y = ends(b); return x === null || y === null ? 0 : OPEN * Math.max(0, Math.abs(x - y) - OPEN_FREE); };
 /** how far apart two shapes are, 0 = the same: every place of one with a place of the other, the middle of their distance and of how much the slant of the
  *  line differs there (either way along it), and a little of how much longer one is than the other: by the places alone a V is near a W */
 const apart = (a, b) => {
     const x = ways(a), y = ways(b);
-    return pairs(a.map((p, i) => b.map((q, j) => dist(p, q) + SLANT * (1 - Math.abs(x[i][0] * y[j][0] + x[i][1] * y[j][1]))))) + LENGTH * Math.abs(Math.log(pathOf(a) / pathOf(b)));
+    return pairs(a.map((p, i) => b.map((q, j) => dist(p, q) + SLANT * (1 - Math.abs(x[i][0] * y[j][0] + x[i][1] * y[j][1]))))) + LENGTH * Math.abs(Math.log(pathOf(a) / pathOf(b))) + openness(a, b);
 };
 /** the distance of a shape to a sign: to the nearest of its drawings */
 const toSign = (a, sign) => Math.min.apply(null, sign.draws.map((d) => apart(a, d)));

@@ -254,6 +254,33 @@ test('BMW\'s map, a tap with two fingers: its own button is pressed, only once t
     await r.stroke([200, 230], [120, 230], [280, 230], [380, 230]); await r.advance(1000); r.presses(); assert.deepStrictEqual(await tap2(), B, 'after a zoom');
     r.cfg.tap2 = 'off'; await r.stroke([150, 230], [300, 230]); await r.advance(1000); r.presses(); assert.deepStrictEqual(await tap2(), []);
 });
+test('the map goes back by itself: off by default, 7 to 20 s after the last move or zoom, one finger or two; the knob, another screen, a sign or a tap ends the waiting', async () => {
+    const d = defaults(); assert.deepStrictEqual([d.mapBack, d.mapBackAfter], [false, 10]);
+    const spec0 = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'idrive_touchpad', 'app.json'), 'utf8')).settings.find((s) => s.key === 'mapBackAfter'); assert.deepStrictEqual(spec0.steps, Array.from({ length: 14 }, (x, i) => i + 7));
+    const W = MAPS.waze, G = MAPS.google, A = MAPS.apple, apart = [[200, 230], [140, 230], [260, 230], [320, 230]], side = [[150, 230], [300, 230], [200, 230], [350, 230]];
+    const back = { [BMW_MAP]: [at(BMW_HERE)], [CARPLAY]: [at(A.here)] };
+    for (const s of [BMW_MAP, CARPLAY]) for (const panBy of ['one', 'two']) for (const how of ['move', 'zoom']) for (const n of [7, 10, 20]) {
+        const r = await rig({ mapBack: true, mapBackAfter: n, panBy, map: 'apple', glide: false }, s).start(), what = [s, panBy, how, n].join();
+        await r.stroke(...(how === 'zoom' ? apart : panBy === 'two' ? side : RIGHT)); await r.advance(2500); assert.ok(r.sent.length, what); r.sent.length = 0;
+        await r.advance(n * 1000 - 2900 - 300); assert.deepStrictEqual(r.presses(), [], 'not yet ' + what);
+        await r.advance(700); assert.deepStrictEqual(r.presses(), back[s], what); await r.advance(60000); assert.deepStrictEqual(r.presses(), [], 'once ' + what);
+    }
+    // Waze and Google: the same way as the tap
+    let r = await rig({ mapBack: true, glide: false }, CARPLAY).start(); await r.stroke(...RIGHT); r.sent.length = 0; await r.advance(13000); assert.deepStrictEqual(r.presses(), [at(W.here), at(W.here)]);
+    await r.stroke(...apart); await r.advance(2500); r.sent.length = 0; await r.advance(12000); assert.deepStrictEqual(r.presses(), [at(W.pan), at(W.pan), at(W.done)]);
+    r = await rig({ mapBack: true, glide: false, map: 'google' }, CARPLAY).start(); await r.stroke(...RIGHT); r.sent.length = 0; await r.advance(14000); assert.deepStrictEqual(r.presses(), [at(G.pan), at(G.back), at(G.done)]);
+    // from the last move on; not under a finger; with the tap switched off too
+    r = await rig({ mapBack: true, tap2: 'off', glide: false }, BMW_MAP).start();
+    for (let i = 0; i < 4; i++) { await r.stroke(...RIGHT); r.sent.length = 0; await r.advance(8000); assert.deepStrictEqual(r.presses(), [], 'moved again'); }
+    for (let i = 0; i < 300; i++) { r.sample([230, 230]); await r.advance(20); } assert.deepStrictEqual(r.presses().filter((p) => p[0] === BMW_HERE.x && p[1] === BMW_HERE.y), [], 'a finger is there'); r.sample(null); r.sent.length = 0; await r.advance(1500); assert.deepStrictEqual(r.presses(), [at(BMW_HERE)]);
+    // what ends it
+    const ends = { knob: () => { r.t.onKnob({ frontRotaryEncoderOperation: 1 }); r.t.onKnob({ frontRotaryEncoderOperation: 2 }); }, screen: () => { const was = r.screen; r.screen = 20022; r.t.onScreen(); r.screen = was; r.t.onScreen(); },
+        sign: () => r.t.map(), setting: () => { r.cfg.mapBack = false; }, maps: () => { r.cfg.padMaps = false; }, off: async () => { r.parked = false; await r.t.update(); } };
+    for (const s of [BMW_MAP, CARPLAY]) for (const k of Object.keys(ends)) { r = await rig({ mapBack: true, glide: false }, s).start(); await r.stroke(...RIGHT); r.sent.length = 0; await r.advance(3000); await ends[k](); await r.advance(30000); assert.deepStrictEqual(r.presses(), [], s + ' ' + k); }
+    r = await rig({ mapBack: true, glide: false }, BMW_MAP).start(); await r.stroke(...RIGHT); r.sent.length = 0; r.sample([150, 230], [300, 230]); await r.advance(20); r.sample([150, 230], [300, 230]); await r.advance(20); r.sample(null); await r.advance(30000); assert.deepStrictEqual(r.presses(), [at(BMW_HERE)], 'a tap: not a second time');
+    r = await rig({ glide: false }, BMW_MAP).start(); await r.stroke(...RIGHT); r.sent.length = 0; await r.advance(60000); assert.deepStrictEqual(r.presses(), [], 'off');
+    for (const bad of [0, 6, 21, 'x', null]) { r = await rig({ mapBack: true, mapBackAfter: bad, glide: false }, BMW_MAP).start(); await r.stroke(...RIGHT); r.sent.length = 0; await r.advance(9000); assert.deepStrictEqual(r.presses(), []); await r.advance(1500); assert.deepStrictEqual(r.presses(), [at(BMW_HERE)], 'a broken number: 10 s'); }
+});
 test('CarPlay, a tap with two fingers: the moved map goes back to the car, an open mode is closed first; no other tap presses anything', async () => {
     const r = await rig({}, CARPLAY).start(), W = MAPS.waze, A = MAPS.apple;
     const tap2 = async (ms) => { for (let i = 0; i < (ms || 120); i += 20) { r.sample([150 + i / 20 % 3, 230], [300, 230]); await r.advance(20); } r.sample(null); await r.advance(12000); return r.presses(); };
@@ -398,6 +425,20 @@ test('an X is an X from whichever end and in whichever order its lines are drawn
     }
     const b = book(), v = (l) => b.s.check(pen(l, 0), []).ok, x = v(X[0]); b.s.add([x, x, x], 'waze');
     assert.deepStrictEqual(b.s.check(pen(X[0], 5), []), { no: 'known', n: 0 }); assert.strictEqual(b.s.check(pen([[[0, 0], [1, 0]]], 0), [x]).no, 'other', 'a line is quite another sign');
+});
+
+test('an O and a U side by side: closed or open tells them apart, also an O that is not quite closed', () => {
+    let seed = 5; const rnd = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 - 0.5; };
+    const arc = (a, b, ry, cy) => Array.from({ length: 17 }, (x, i) => { const t = (a + (b - a) * i / 16) * Math.PI / 180; return [.4 + .4 * Math.cos(t), cy + ry * Math.sin(t)]; });
+    const pen = (k) => { const c = k === 'O' ? arc(90, 450 - 25 * (rnd() + .5), .5, .5) : [[0, 1]].concat(arc(180, 360, .35, .35), [[.8, 1]]), w = 240 * (1 + rnd() / 4), h = 280 * (1 + rnd() / 4), l = [];
+        c.map((q) => [90 + q[0] * w + rnd() * 24, 60 + q[1] * h + rnd() * 24]).forEach((q, i, z) => { const a = z[i - 1]; if (a) for (let t = 1; t <= 6; t++) l.push([a[0] + (q[0] - a[0]) * t / 6, a[1] + (q[1] - a[1]) * t / 6]); }); return l; };
+    let refused = 0, wrong = 0, good = 0;
+    for (let n = 0; n < 20; n++) {
+        const b = book(), three = (k) => { const d = []; for (let i = 0; i < 20 && d.length < 3; i++) { const c = b.s.check(pen(k), d); if (c.no === 'known') return null; if (c.ok) d.push(c.ok); } return d; };
+        b.s.add(three('O'), 'waze'); const u = three('U'); if (!u) { refused++; continue; } b.s.add(u, 'apple');
+        for (let i = 0; i < 5; i++) ['O', 'U'].forEach((k, j) => { const m = b.s.match(pen(k)); if (m && m.act === ['waze', 'apple'][j]) good++; else if (m) wrong++; });
+    }
+    assert.strictEqual(wrong, 0); assert.ok(refused <= 2, 'U refused ' + refused + ' times of 20'); assert.ok(good >= 0.97 * 10 * (20 - refused), good + ' known');
 });
 
 test('Maps switched off (Auto Drive Mode X): nothing is touched, the settings below stay', async () => {

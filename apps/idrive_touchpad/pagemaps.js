@@ -4,7 +4,7 @@ const D = require('./draw');
 const P = require('./pageparts');
 const { tr } = require('./view');
 
-const KEYS = ['bmwMap', 'map', 'panBy', 'pan', 'speed', 'glide', 'tap2', 'signMap'];
+const KEYS = ['bmwMap', 'map', 'panBy', 'pan', 'speed', 'glide', 'tap2', 'mapBack', 'signMap'];
 
 function draw(cv, p) {
     const two = p.get('panBy') === 'two', L = P.LEFT, a = L.x + 148, b = L.x + L.w - 148, cy = 262;
@@ -21,7 +21,7 @@ function draw(cv, p) {
     D.text(cv, two ? tr('Two fingers can also move the menus of CarPlay', 'Двумя пальцами можно двигать и меню CarPlay')
         : tr('One finger can also move the menus of CarPlay', 'Одним пальцем можно двигать и меню CarPlay'), L.x + L.w / 2, 490, 21, D.C.text, { a: 'center', max: L.w - 36 });
     P.right(cv, tr('Maps', 'Карты'));
-    P.rows(cv, p, KEYS.map((key) => ({ key })), 101, 51);
+    P.rows(cv, p, KEYS.map((key) => (key === 'mapBack' ? { key, by: 'mapBackAfter' } : { key })), 97, 46, 40);
 }
 
 module.exports = { draw, KEYS };
