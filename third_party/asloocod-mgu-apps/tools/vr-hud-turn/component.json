@@ -1,7 +1,7 @@
 {
   "id": "vr-hud-turn",
   "kind": "tool",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "title": "HUD Signals, service",
   "description": "Needed for HUD Signals: draws on the head-up display and only reads the car.",
   "mguHmi": [
@@ -91,6 +91,16 @@
     {
       "path": "hud.js",
       "from": "hud.js",
+      "mode": "0644"
+    },
+    {
+      "path": "lane.js",
+      "from": "lane.js",
+      "mode": "0644"
+    },
+    {
+      "path": "lanewatch.js",
+      "from": "lanewatch.js",
       "mode": "0644"
     },
     {

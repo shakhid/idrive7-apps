@@ -154,6 +154,8 @@ const cabinOf = (v) => {
     const raw = v !== null && typeof v === 'object' ? v.temperatureInside : v;
     return typeof raw === 'number' && raw >= 0 && raw < 251 ? Math.round(raw + 60) / 10 : null;
 };
+/* the cabin as it is shown: by half a degree (the owner, 2027-01-01), and the next half only when it is clearly nearer, so that it does not go to and fro between two; was: the last one shown */
+const halfOf = (c, was) => (c === null || c === undefined ? null : typeof was === 'number' && Math.abs(c - was) < 0.35 - 1e-6 ? was : Math.round(c * 2) / 2 + 0);
 const percentOf = (key) => (v) => {
     const raw = v !== null && typeof v === 'object' ? v[key] : v;
     return typeof raw === 'number' && raw >= 0 && raw <= 100 ? Math.round(raw) : null;
@@ -164,7 +166,7 @@ const engineOf = (key) => (v) => {
 };
 /* the values that only the extra items show: asked for when one of them is chosen */
 const EXTRA = {
-    cabin: { iface: 'de.bmw.infotainment.climate.Climate2', field: 'statusTemperatureInside', of: cabinOf },
+    cabin: { iface: 'de.bmw.infotainment.climate.Climate2', field: 'statusTemperatureInside', of: cabinOf, shown: halfOf },
     oil: { iface: 'de.bmw.infotainment.vehicle.CDS', field: 'statusEngineTemperature', of: engineOf('temperatureEngineOilDrive') },
     coolant: { iface: 'de.bmw.infotainment.vehicle.CDS', field: 'statusEngineTemperature', of: engineOf('temperatureEngineDrive') },
     soc: { iface: 'de.bmw.infotainment.drivingexcitement.Efficiencytainment2', field: 'statusChargeOfBatteryHybrid', of: percentOf('displayChargingConditionHighVoltageStorage') },
@@ -205,4 +207,4 @@ const sportOf = (raw) => {
     return /SPORT|BOOST/i.test(raw) ? true : /HYBRID|ELECTRIC|BATTERY|ADAPTIV|ECO|COMFORT|TRAFFIC/i.test(raw) ? false : null;
 };
 
-module.exports = { sportOf, rpmOf, gearOf, stageOf, selectionOf, gearText, programOf, engineTypeOf, averageOf, EXTRA, TEMP_MS, createRange, tempOf, autoHoldOf, clockOf, createClock };
+module.exports = { halfOf, sportOf, rpmOf, gearOf, stageOf, selectionOf, gearText, programOf, engineTypeOf, averageOf, EXTRA, TEMP_MS, createRange, tempOf, autoHoldOf, clockOf, createClock };

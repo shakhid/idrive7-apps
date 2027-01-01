@@ -30,6 +30,9 @@ const lookOf = (app) => (LOOKS.indexOf(app.tacho_look) >= 0 ? app.tacho_look : '
 const digitsOf = (app) => (lookOf(app) === 'ramp' ? share(app.tacho_digits, 140) : 1);
 /* the battery's power: 'always', 'electric' (only while the engine is off) or 'off' */
 const powerOf = (app) => (app.tacho_power === 'electric' || app.tacho_power === 'off' ? app.tacho_power : 'always');
+/* the numbers of the ramp higher or lower, in tachodraw.js's px; the gear's size */
+const upOf = (app) => (lookOf(app) === 'ramp' ? num(app.tacho_digits_up, 0) / share(app.tacho_scale, 85) : 0);
+const gearOf = (app) => share(app.tacho_gear_scale, 100);
 const letterOf = (app) => share(app.tacho_mode_scale, 100);
 /* the height of the shift lights */
 const tallOf = (app) => share(app.tacho_light_tall, 100);
@@ -49,8 +52,8 @@ function fillOf(app, look) {
 }
 function place(app) {
     const k = share(app.tacho_scale, 85), look = lookOf(app), f = fillOf(app, look), more = Math.max(0, drawing.bodyMore(look, bodyOf(app)));
-    // room for a higher scale, by whole px too
-    const low = look === 'ramp' ? drawing.rampDown(powerOf(app) !== 'off', digitsOf(app), 1) : 0, add = look === 'ramp' || look === 'wings' ? Math.ceil(more * k) : 0;
+    // room for a higher scale, lower numbers and a larger gear, by whole px too
+    const low = look === 'ramp' ? drawing.rampDown(powerOf(app) !== 'off', digitsOf(app), 1) : 0, add = (look === 'ramp' || look === 'wings' ? Math.ceil(more * k) : 0) + (look === 'ramp' ? Math.ceil(drawing.rampDeeper(upOf(app), app.tacho_gear !== false ? gearOf(app) : 1) * k) : 0);
     const w = Math.min(W, Math.ceil((f[2] - f[0]) * k) + 2 * CLEAR), h = Math.min(H, Math.ceil((f[3] + low - f[1]) * k) + add + 2 * CLEAR);
     const left = W / 2 + num(app.tacho_shift, -110) + (f[0] - MID[0]) * k - CLEAR, top = H / 2 - num(app.tacho_up, 80) + (f[1] - MID[1]) * k - CLEAR;
     const x = Math.round(clamp(left, 0, W - w)), y = Math.round(clamp(top, 0, H - h));
@@ -80,7 +83,7 @@ function frame(app, s) {
     const g = app.tacho_gear !== false ? s.gear : null, room = powerOf(app) !== 'off' && s.power !== undefined;
     return { look: lookOf(app), rpm: s.rpm, now: s.now === undefined ? s.rpm : s.now, gear: g, mode: g && app.tacho_mode !== false && ['P', 'R', 'N'].indexOf(s.gear) < 0 ? s.mode : null, redline: l.redline, max: l.max, shift: l.shift, cold: l.cold,
         blink: !!s.blink, peak: app.tacho_peak !== false ? s.peak : 0, lights, lightLook: app.tacho_light_look === 'race' ? 'race' : 'm', cue: { from: c.from, at: c.at, flash: flash && up, limiter: flash && !!c.limiter, full: up && !flash },
-        digits: digitsOf(app), letter: letterOf(app), tall: tallOf(app), body: bodyOf(app), room, alone: !!s.alone, power: room && !(s.runs && powerOf(app) === 'electric') ? { v: s.power, lo: POWER.lo, hi: POWER.hi } : null };
+        digits: digitsOf(app), up: upOf(app), gearSize: gearOf(app), letter: letterOf(app), tall: tallOf(app), body: bodyOf(app), room, alone: !!s.alone, power: room && !(s.runs && powerOf(app) === 'electric') ? { v: s.power, lo: POWER.lo, hi: POWER.hi } : null };
 }
 
 /* an example that shows all there is (the battery's power too, where it is chosen for driving on electricity only), for the app's picture and for "Show on HUD": shortly before the shift point; the temperatures cold where the normal ones are not shown */

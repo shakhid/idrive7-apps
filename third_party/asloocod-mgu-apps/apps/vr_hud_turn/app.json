@@ -2,7 +2,7 @@
   "id": "vr_hud_turn",
   "title": "HUD Signals",
   "description": "Turn signal arrows on the head-up display, with time, range and fuel between them. Also shows revs, the blind spot, frost and Auto Hold.",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "repoLink": "github.com/shakhid/idrive7-apps • version {version}",
   "vendor": "custom",
   "loggingId": "VRHT",
@@ -604,6 +604,42 @@
       "default": "tank",
       "options": [
         [
+          "marks",
+          "As in the cluster"
+        ],
+        [
+          "marks_bare",
+          "In the cluster, no numbers"
+        ],
+        [
+          "ticks",
+          "With ticks"
+        ],
+        [
+          "ticks_bare",
+          "With ticks, no numbers"
+        ],
+        [
+          "tank",
+          "No marks"
+        ],
+        [
+          "bare",
+          "No marks, no numbers"
+        ],
+        [
+          "needle",
+          "Needle and glow"
+        ],
+        [
+          "dot",
+          "Slider"
+        ],
+        [
+          "scale",
+          "Scale"
+        ],
+        [
           "frame",
           "Frame"
         ],
@@ -614,18 +650,6 @@
         [
           "pointer",
           "Line with a pointer"
-        ],
-        [
-          "scale",
-          "Scale"
-        ],
-        [
-          "bare",
-          "In the cluster, no numbers"
-        ],
-        [
-          "tank",
-          "As in the cluster"
         ]
       ],
       "when": {
@@ -1898,6 +1922,261 @@
       }
     },
     {
+      "key": "lane",
+      "label": "Show the lane sign",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "lane_when",
+      "label": "When to show it",
+      "type": "choice",
+      "default": "cluster",
+      "options": [
+        [
+          "cluster",
+          "Same as the cluster"
+        ],
+        [
+          "flash",
+          "Only while it flashes"
+        ]
+      ],
+      "when": {
+        "lane": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "lane_up",
+      "label": "Higher / lower, px",
+      "type": "number",
+      "default": -105,
+      "steps": [
+        230,
+        220,
+        210,
+        200,
+        190,
+        180,
+        170,
+        160,
+        150,
+        140,
+        130,
+        120,
+        110,
+        100,
+        90,
+        80,
+        70,
+        60,
+        50,
+        40,
+        30,
+        20,
+        10,
+        0,
+        -10,
+        -20,
+        -30,
+        -40,
+        -50,
+        -60,
+        -70,
+        -80,
+        -90,
+        -100,
+        -110,
+        -120,
+        -130,
+        -140,
+        -150,
+        -160,
+        -170,
+        -180,
+        -190,
+        -200,
+        -210,
+        -220,
+        -230
+      ],
+      "when": {
+        "lane": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "lane_shift",
+      "label": "Left / right, px",
+      "type": "number",
+      "default": -310,
+      "steps": [
+        380,
+        370,
+        360,
+        350,
+        340,
+        330,
+        320,
+        310,
+        300,
+        290,
+        280,
+        270,
+        260,
+        250,
+        240,
+        230,
+        220,
+        210,
+        200,
+        190,
+        180,
+        170,
+        160,
+        150,
+        140,
+        130,
+        120,
+        110,
+        100,
+        90,
+        80,
+        70,
+        60,
+        50,
+        40,
+        30,
+        20,
+        10,
+        0,
+        -10,
+        -20,
+        -30,
+        -40,
+        -50,
+        -60,
+        -70,
+        -80,
+        -90,
+        -100,
+        -110,
+        -120,
+        -130,
+        -140,
+        -150,
+        -160,
+        -170,
+        -180,
+        -190,
+        -200,
+        -210,
+        -220,
+        -230,
+        -240,
+        -250,
+        -260,
+        -270,
+        -280,
+        -290,
+        -300,
+        -310,
+        -320,
+        -330,
+        -340,
+        -350,
+        -360,
+        -370,
+        -380
+      ],
+      "when": {
+        "lane": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "lane_scale",
+      "label": "Size, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        200,
+        195,
+        190,
+        185,
+        180,
+        175,
+        170,
+        165,
+        160,
+        155,
+        150,
+        145,
+        140,
+        135,
+        130,
+        125,
+        120,
+        115,
+        110,
+        105,
+        100,
+        95,
+        90,
+        85,
+        80,
+        75,
+        70,
+        65,
+        60,
+        55,
+        50,
+        45,
+        40
+      ],
+      "when": {
+        "lane": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "lane_brightness",
+      "label": "Brightness, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        100,
+        90,
+        80,
+        70,
+        60,
+        50,
+        40,
+        30
+      ],
+      "when": {
+        "lane": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "lane_clear",
+      "label": "Clear the map behind",
+      "type": "bool",
+      "default": false,
+      "when": {
+        "lane": [
+          true
+        ]
+      }
+    },
+    {
       "key": "tacho",
       "label": "Show the tachometer",
       "type": "bool",
@@ -2226,6 +2505,43 @@
         "75": "75",
         "70": "70"
       },
+      "when": {
+        "tacho": [
+          true
+        ],
+        "tacho_look": [
+          "ramp"
+        ]
+      }
+    },
+    {
+      "key": "tacho_digits_up",
+      "label": "Numbers of the scale, px",
+      "type": "number",
+      "default": 0,
+      "steps": [
+        10,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1,
+        0,
+        -1,
+        -2,
+        -3,
+        -4,
+        -5,
+        -6,
+        -7,
+        -8,
+        -9,
+        -10
+      ],
       "when": {
         "tacho": [
           true
@@ -2817,6 +3133,31 @@
       "default": true,
       "when": {
         "tacho": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "tacho_gear_scale",
+      "label": "Size of the gear, %",
+      "type": "number",
+      "default": 100,
+      "steps": [
+        120,
+        115,
+        110,
+        105,
+        100,
+        95,
+        90,
+        85,
+        80
+      ],
+      "when": {
+        "tacho": [
+          true
+        ],
+        "tacho_gear": [
           true
         ]
       }

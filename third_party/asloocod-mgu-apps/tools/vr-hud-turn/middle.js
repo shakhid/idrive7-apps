@@ -137,7 +137,7 @@ function putGauge(px, g, x0, y0, rgb) {
                 const q = g.at(x + (i % S + 0.5) / S - x0, y + (Math.floor(i / S) + 0.5) / S - y0);
                 if (!q) continue;
                 n++;
-                for (let j = 0; j < 3; j++) c[j] += rgb[q][j];
+                if (typeof q === 'string') for (let j = 0; j < 3; j++) c[j] += rgb[q][j]; else for (let j = 0; j < 3; j++) c[j] += rgb[q[0]][j] * q[1];
             }
             if (n) put(px, x, y, c.map((v) => v / n), n / S / S);
         }

@@ -12,7 +12,7 @@
  *
  *   draw(cv, f, layer)   one picture of W x H; layer 'bg': what does not follow the revs, 'fg': the rest over it, neither: both.
  *     f = { look, rpm (where the scale stands, or null), now (the revs themselves: for the lights and the peak mark, never late), gear (text or null), mode (a letter or null), redline, max, shift, cold, blink, peak (rpm, 0: none), lights, lightLook 'm' | 'race',
- *           cue: { from, at, flash, limiter, full (at the shift point, not flashing) }, digits (the size of the ramp's numbers, 1: as in Redline), letter (the mode's),
+ *           cue: { from, at, flash, limiter, full (at the shift point, not flashing) }, digits (the size of the ramp's numbers, 1: as in Redline), up (how much higher they stand), gearSize (the gear's, 1: as in Redline: on the ramp its top stays, on the arc and the wings its foot, on the dial its middle), letter (the mode's),
  *           tall (the height of the lights, on the wings their size, 1: as in Redline),
  *           body (the height of the scale itself, on the dial the ring's width, 1: as in Redline),
  *           power: { v, lo, hi } kW or null: no meter, room: keep the ramp's room for it, alone: the meter and nothing else }
@@ -103,7 +103,7 @@ function drawArc(cv, f, layer) {
     if (fg && peaked(f)) { const a = R(f.peak), p = aPt(a, A.b1 + A.rim), q = aPt(a, b0); cv.line(p[0], p[1], q[0], q[1], 2.4, COL.text); }
     meter(cv, f, layer);
     if (!fg) return;
-    if (f.gear) cv.text(f.gear, A.cx, 124, 62, cue.limiter && f.blink ? AC.red : AC.rim, 'center', 'gear');
+    if (f.gear) cv.text(f.gear, A.cx, 124, 62 * f.gearSize, cue.limiter && f.blink ? AC.red : AC.rim, 'center', 'gear');
     letter(cv, f, AC.rim);
 }
 
@@ -411,6 +411,9 @@ function rBars(m) {
 }
 /* the top edge of the lights m times as high, in a look where they may stand over all else; null: they never do */
 const lightsTop = (look, m) => (look === 'ramp' ? barTop(m) : look === 'arc' ? A.cy - A.l0 - (A.l1 - A.l0) * m : null);
+/* how far what hangs lowest on the ramp, its 0 or the gear, goes down under its usual foot: with the numbers' size and place (up) and the gear's size, which keeps its top */
+const GEAR = 27;
+const rampDeeper = (up, gear) => Math.max(0, Math.max(0, -up) - 4, GEAR * (gear - 1) - 2);
 /* how far the gear and what stands under the rail go down with the power meter and larger numbers */
 const rampDown = (room, digits, body) => (room ? 5 : 0) + bodyMore('ramp', body) + Math.max(0, 10 * (digits - 1));
 function drawRamp(cv, f, layer) {
@@ -421,7 +424,7 @@ function drawRamp(cv, f, layer) {
         const lab = max <= 9000 ? 2000 : 3000;
         for (let r = 0; r <= max; r += lab) {
             const p = rAtS(rS(r, max));
-            if (r / 1000 < 10) sqText(cv, String(r / 1000), p[0], r === 0 ? p[1] + 8 + dn + Math.max(0, bodyMore('ramp', f.body)) : RP.ky + RP.rt + RP.ft + 4 + dn, 10 * f.digits, RC.text);
+            if (r / 1000 < 10) sqText(cv, String(r / 1000), p[0], r === 0 ? p[1] + 8 + dn - f.up + Math.max(0, bodyMore('ramp', f.body)) : RP.ky + RP.rt + RP.ft + 4 + dn - f.up, 10 * f.digits, RC.text);
         }
     }
     if (fg && turning(f)) {
@@ -457,7 +460,7 @@ function drawRamp(cv, f, layer) {
     meter(cv, f, layer);
     if (!fg) return;
     const foot = RP.y0 + 18 + rampDown(f.room, f.digits, f.body);
-    if (f.gear) sqText(cv, f.gear, 113, foot - 27, 27, cue.limiter && f.blink ? RC.red : RC.text);
+    if (f.gear) sqText(cv, f.gear, 113, foot - GEAR, GEAR * f.gearSize, cue.limiter && f.blink ? RC.red : RC.text);
     letter(cv, f, RC.text, foot);
 }
 
@@ -477,7 +480,7 @@ function drawDial(cv, f, layer) {
     if (fg && peaked(f)) cv.arc(D.cx, D.cy, r0 - 3, f.power ? D.r1 : D.r1 + 3, ang(f.peak) - 0.8, ang(f.peak) + 0.8, COL.text);
     meter(cv, f, layer);
     if (!fg) return;
-    if (f.gear) cv.text(f.gear, D.cx, D.cy + 20, 56, cue.limiter && f.blink ? DC.red : DC.text, 'center', 'gear');
+    if (f.gear) cv.text(f.gear, D.cx, D.cy + 20 * f.gearSize, 56 * f.gearSize, cue.limiter && f.blink ? DC.red : DC.text, 'center', 'gear');
     letter(cv, f, DC.text);
 }
 
@@ -535,7 +538,7 @@ function drawWings(cv, f, layer) {
     drawBar(cv, f, layer);
     meter(cv, f, layer);
     if (layer === 'bg') return;
-    if (f.gear) cv.text(f.gear, W / 2, 70, 72, cue.limiter && f.blink ? COL.high : COL.text, 'center', 'gearwings');
+    if (f.gear) cv.text(f.gear, W / 2, 70, 72 * f.gearSize, cue.limiter && f.blink ? COL.high : COL.text, 'center', 'gearwings');
     letter(cv, f, COL.text);
 }
 
@@ -574,4 +577,4 @@ function scaled(r, k, ox, oy, dim) {
     return o;
 }
 
-module.exports = { W, H, LOOKS: Object.keys(LOOKS), draw, scaled, rampDown, bodyMore, letterAt, lightsTop };
+module.exports = { W, H, LOOKS: Object.keys(LOOKS), draw, scaled, rampDown, rampDeeper, bodyMore, letterAt, lightsTop };

@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel", "Blind spot", "Tachometer" (pagetacho.js) and "Extra". All the settings of a
+ * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel", "Blind spot", "Lane", "Tachometer" (pagetacho.js) and "Extra". All the settings of a
  * page are on it at once; one that does nothing now (a gauge's length with the fuel level off) is pale.
  */
 const D = require('./draw');
@@ -129,12 +129,26 @@ function middle(cv, p) {
     column(cv, p, C2, 284, 56, ['range_icon', 'frost', 'hold', 'fuel_room']);
 }
 
+const LOOK_PAGES = [['marks', 'ticks', 'tank', 'marks_bare', 'ticks_bare', 'bare'], ['needle', 'dot', 'scale', 'frame', 'blocks', 'pointer']];
+/* < name 1 / 2 >: one field, a press turns the page */
+function pager(cv, p, key, x, y, w, name, page, pages, run) {
+    const on = p.on(key), c = (more) => (more || on ? '#ffffff' : C.dim);
+    cv.roundRect(x, y, w, 42, 6, on ? C.sel : C.box);
+    cv.strokeRoundRect(x, y, w, 42, 6, on ? 2.5 : 1, on ? '#ffffff' : [255, 255, 255, 48]);
+    D.chevron(cv, x + 24, y + 21, -1, c(page > 0), 8);
+    D.chevron(cv, x + w - 24, y + 21, 1, c(page < pages - 1), 8);
+    D.text(cv, name + ' ' + (page + 1) + ' / ' + pages, x + w / 2, y + 29, 23, '#ffffff', { a: 'center' });
+    cv.target(x, y, w, 42, run, key, 6);
+}
 function fuel(cv, p) {
     picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Fuel level', 'Уровень топлива'));
     corner(cv, p, 'fuel', tr('Show it', 'Показывать'));
     const app = p.app();
-    pale(cv, p, 'fuel_look', (on) => p.values('fuel_look').forEach((v, i) => tile(cv, p, 'fuel_look', v[0], C1 + (i % 3) * 292, 104 + (i > 2 ? 134 : 0), 280, 124, t(v[1]), on,
+    // two pages of looks, under each with numbers the same without them; at first the one with the chosen look
+    const at = LOOK_PAGES.findIndex((l) => l.indexOf(p.get('fuel_look')) >= 0), page = LOOK_PAGES[p.state.looks] ? p.state.looks : Math.max(0, at), all = p.values('fuel_look');
+    pager(cv, p, 'looks', C1 + 292, 54, 280, tr('Looks', 'Виды'), page, LOOK_PAGES.length, () => p.look((page + 1) % LOOK_PAGES.length));
+    pale(cv, p, 'fuel_look', (on) => LOOK_PAGES[page].map((id) => all.find((v) => v[0] === id)).forEach((v, i) => tile(cv, p, 'fuel_look', v[0], C1 + (i % 3) * 292, 104 + (i > 2 ? 134 : 0), 280, 124, t(v[1]), on,
         (b) => hud.gauge(cv, { x: b.x + 32, y: b.y + 7, w: b.w - 64, h: b.h - 14 }, app, v[0]))));
     ['fuel_long', 'fuel_thick', 'fuel_brightness', 'tank'].forEach((key, i) => pale(cv, p, key, (on) => {
         const x = C1 + i * 219;
@@ -159,6 +173,23 @@ function blind(cv, p) {
     const free = p.get('blind_place') === 'free';
     column(cv, p, C1, 230, 56, ['blind_place'].concat(free ? ['blind_high', 'blind_side'] : ['blind_up', 'blind_shift'], 'blind_alert', p.get('blind_alert') === 'flash' ? 'blind_flash' : []));
     column(cv, p, C2, 230, 56, [free ? 'blind_apart' : 'blind_wide', 'blind_scale', 'blind_brightness', 'blind_clear']);
+}
+
+/* the cluster's green lane sign: when it is there, in two windows, and where. BMW's speed limit in the picture only shows the place under it */
+function lane(cv, p) {
+    picture(cv, p, { limit: true });
+    D.panel(cv, PX, 44, PW, 468, tr('Lane keeping', 'Удержание в полосе'));
+    corner(cv, p, 'lane', tr('Show it', 'Показывать'));
+    const bg = '#05070a', words = (b, x, s) => D.text(cv, s, x, b.y + b.h - 4, 16, C.dim, { a: 'center' });
+    const flashing = (b, x, dx, y, s) => [0, 1, 2].forEach((n) => hud.laneSign(cv, x + (n - 1) * dx, y, s, n === 1 ? 0.25 : 1, bg));
+    pale(cv, p, 'lane_when', (on) => p.values('lane_when').forEach((v, i) => tile(cv, p, 'lane_when', v[0], C1 + i * 438, 104, 426, 148, t(v[1]), on, (b) => {
+        const y = b.y + b.h / 2 - 7;
+        if (i) { flashing(b, b.x + b.w / 2, 88, y, 66); words(b, b.x + b.w / 2, tr('flashes', 'мигает')); return; }
+        hud.laneSign(cv, b.x + 92, y, 66, 1, bg); words(b, b.x + 92, tr('lit', 'горит'));
+        flashing(b, b.x + 278, 76, y, 60); words(b, b.x + 278, tr('and flashes', 'и мигает'));
+    })));
+    column(cv, p, C1, 270, 60, ['lane_up', 'lane_shift', 'lane_scale']);
+    column(cv, p, C2, 270, 60, ['lane_brightness', 'lane_clear']);
 }
 
 /* four places, how the group looks and where it is; what stands there is in the picture */
@@ -188,4 +219,4 @@ function extra(cv, p) {
 
 const tacho = require('./pagetacho')({ picture, corner, pale, tile, column, PX, PW, C1, C2 });
 
-module.exports = { extra, arrows, middle, fuel, blind, tacho };
+module.exports = { extra, arrows, middle, fuel, blind, lane, tacho };

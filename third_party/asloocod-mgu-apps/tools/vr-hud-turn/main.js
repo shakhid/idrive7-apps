@@ -19,6 +19,7 @@
  *   charge, each subscribed to only once it is chosen
  *   the rev scale with the oil and coolant temperatures (tachorun.js): a picture of its own up to 30 times a second (tacho_fps) while the engine runs; what it
  *   needs of the car is subscribed to only once it is switched on
+ *   the car's lane departure warning and its steering assistant -> the cluster's green lane sign (lanewatch.js, lane.js), subscribed to only once it is switched on
  *   the car's lane change warning -> a mark beside the arrows while a car is in the blind spot (blindspot.js), with or
  *   without a turn signal
  *   the app's "rec start / stop" -> every event into record.log (recorder.js); "share" -> a page on the car's hotspot
@@ -43,6 +44,8 @@ const { createTacho } = require('./tachorun');
 const { createSomeip } = require('./someip');
 const { createDiagRead } = require('./diagread');
 const { createBlindSpot } = require('./blindspot');
+const lane = require('./lane');
+const { createLaneWatch } = require('./lanewatch');
 const oapgen = require('./oapgen');
 const { createEventLog } = require('./eventlog');
 const appsettings = require('./appsettings');
@@ -50,7 +53,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.5.6';
+const VERSION = '0.5.7';
 /* one flash of a blind spot mark, lit + dark, by blind_flash: 2.5, 3 or 4 a second (the car does not tell how fast the lamps in the mirrors are) */
 const MARK_FLASH_MS = { '2.5': 400, '3': 334, '4': 250 };
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
@@ -106,7 +109,7 @@ async function run(deps) {
     const range = cardata.createRange();
     let average = null;
     const own = { cabin: null, oil: null, coolant: null, soc: null, aux: null }, watched = {};      // cardata.js EXTRA
-    let lastExtra = '';
+    let lastExtra = '', laneNext = null;       // laneNext: when the lane sign flashes on
     let outside = null, hold = null, midTimer = null, kombi = null, clockRead = 0, lastMiddle = '';
     let flashFrom = null;           // when the marks began to flash
     const showing = (t) => t < showUntil && blinker.direction() === 'none';
@@ -147,6 +150,17 @@ async function run(deps) {
             if (lastExtra || view) log('extra: ' + text);
             lastExtra = text;
         }
+    }
+
+    /* the lane sign: as the cluster has it, lit while "show" or the test picture is on. In the dark half of a flash the map stays away too */
+    function placeLane(t) {
+        laneNext = null;
+        if (app.lane !== true) { hud.setLane(null, true); return; }
+        const s = showing(t) || cfg.test_pattern ? { on: true, dark: false, next: null } : laneWatch.state(app.lane_when, t), clear = app.lane_clear === true;
+        laneNext = s.next;
+        if (!s.on || (s.dark && !clear)) { hud.setLane(null); return; }
+        const p = lane.place(app), k = app.lane_brightness / 100, pad = clear ? 4 : 0;
+        hud.setLane({ cx: p.cx, cy: p.cy, w: p.size + 2 * pad, h: p.size + 2 * pad, key: [p.size, k, clear, s.dark && clear].join(' '), draw: (w, h, at) => extradraw.drawLane(p.size, k, s.dark, clear ? pad : null, w, h, at) });
     }
 
     /* the next minute or the end of the temperature, whichever is first; not at all with the middle off */
@@ -202,6 +216,7 @@ async function run(deps) {
         hud.setGhostColor(config.ghostLook(app));
         placeMiddle(t, p);
         placeExtras(t);
+        placeLane(t);
         armMiddle(t);
         return placeMarks(t, p);
     }
@@ -230,6 +245,7 @@ async function run(deps) {
             const half = MARK_FLASH_MS[app.blind_flash] / 2, turn = t + half - (t - flashFrom) % half;
             if (next === null || turn < next) next = turn;
         }
+        if (laneNext !== null && (next === null || laneNext < next)) next = laneNext;
         if (show && isFinite(showUntil) && (next === null || next > showUntil)) next = showUntil;
         if (next !== null) timer = deps.setTimeout(() => { timer = null; update(); }, Math.max(0, next - t));
     }
@@ -310,6 +326,7 @@ async function run(deps) {
     }
     const blind = createBlindSpot({ read: deps.readDid, speed: () => speedKmh, enabled: () => app.blind === true,
         onChange: () => update(), now, setTimeout: deps.setTimeout, log, once, trace });
+    const laneWatch = createLaneWatch({ watch: (iface, handlers, onAvail) => watchOptional(iface, handlers, onAvail), now, setTimeout: deps.setTimeout, clearTimeout: deps.clearTimeout, log, trace, onChange: () => update() });
     function onClock(v) {
         const known = clock.text() !== null;
         if (!clock.set(v)) { once('car clock: no time in', v); return; }
@@ -410,12 +427,13 @@ async function run(deps) {
     /* what only the extra items, or the rev scale, show: subscribed to when it is chosen first, kept until the service ends (the binding has no unsubscribing); not looked at while it is not shown */
     function watchExtras() {
         tach.start();
+        if (app.lane === true) laneWatch.start();
         extras.on(app).concat(tacho.temps(app), tacho.on(app) ? 'oil' : []).filter((id) => cardata.EXTRA[id] && !watched[id]).forEach((id) => {
             const q = cardata.EXTRA[id];
             let told = false;
             if (watched[id]) return;            // named twice
             watched[id] = true;
-            const take = (v) => { if (v !== own[id]) { own[id] = v; if (extras.on(app).indexOf(id) >= 0) update(); else tach.update(); } };
+            const take = (raw) => { const v = q.shown ? q.shown(raw, own[id]) : raw; if (v !== own[id]) { own[id] = v; if (extras.on(app).indexOf(id) >= 0) update(); else tach.update(); } };
             watchOptional(q.iface, { [q.field]: (v) => {
                 const n = q.of(v);
                 if (n === null) once('extra ' + id + ': no value in', v);

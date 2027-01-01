@@ -10,6 +10,7 @@
  * The extra items (extradraw.js) are one more image layer, as large as they need and made only once something is chosen
  * (setExtra), under the arrows and the middle. The rev scale and the temperatures beside it (tachorun.js) are two more, under these, made only while
  * the scale is switched on (setTacho, setTemps); of the scale only the boxes that changed are sent.
+ * The lane sign (lane.js) is a small one over all, made once it is switched on and shown first (setLane).
  * The black round the arrows and the marks (no map of another app there) is in the arrows' layer, that round the rows in their
  * picture, which lies over the arrows' layer and leaves the arrows' own room free.
  * Only changes are sent. The client reconnects by itself and makes the layer again with its last settings.
@@ -67,7 +68,7 @@ function createHud(client, fragmentShader, log, opts) {
     }
 
     /* a small picture as large as what is in it, its middle anywhere: a layer of its own, made when there is something to show */
-    function createGroup(z, what) {
+    function createGroup(z, what, fps) {
         let own = null, refused = false;        // own: { ref, w, h, key, at, visible }
         return (m, off) => {
             if (!m) {
@@ -80,7 +81,7 @@ function createHud(client, fragmentShader, log, opts) {
             if (!own) {
                 // some room to grow (a value one digit longer)
                 const w = Math.min(W, Math.ceil((m.w + 24) / 16) * 16), h = Math.min(H, Math.ceil(m.h / 8) * 8);
-                const made = client.image({ target: 'hud', klass: 'overlay', z, visible: 0, x: 0, y: 0, w, h, iw: w, ih: h, fps: 5 });
+                const made = client.image({ target: 'hud', klass: 'overlay', z, visible: 0, x: 0, y: 0, w, h, iw: w, ih: h, fps: fps || 5 });
                 if (!made) { if (!refused) { refused = true; log('hud: cluster-render client refused the picture ' + what); } return; }
                 own = { ref: made, w, h, key: null, at: '0,0', visible: 0 };
             }
@@ -181,6 +182,8 @@ function createHud(client, fragmentShader, log, opts) {
         /* the extra items: cx, cy (their middle), w, h (a picture that holds them), key, draw(w, h, at) -> RGBA; null: hidden; off: the
          * layer is not needed any more */
         setExtra: createGroup(-1, 'of the extra items'),
+        /* the lane sign (lane.js), the same way; it flashes three times a second */
+        setLane: createGroup(2, 'of the lane sign', 30),
         /* the temperatures beside the rev scale, the same way */
         setTemps: createGroup(-2, 'of the temperatures'),
         /* the rev scale: { x, y, w, h, key, take() -> { rects (null: all), px } or null: nothing new }; a new key: a picture that begins with all of it */
