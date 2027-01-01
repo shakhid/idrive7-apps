@@ -33,7 +33,7 @@ const { wireMenu } = require(path.join(S, 'menu'));
 const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
 const PAGE_FILES = eval(/const PAGE_FILES = (\[[^\]]*\])/.exec(main)[1]).map((f) => path.join(S, f + '.js'));
 
-const TABS = ['arrows', 'middle', 'fuel', 'blind', 'tacho', 'extra', 'settings'];
+const TABS = ['arrows', 'middle', 'fuel', 'blind', 'lane', 'tacho', 'extra', 'settings'];
 function make(over, replies) {
     const r = { cfg: {}, warns: [], frames: 0, modes: [], ls: [], opened: [], sent: [], clicks: {}, gcs: 0 };
     spec.settings.forEach((s) => { r.cfg[s.key] = s.default; });
@@ -93,9 +93,9 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         const { SECTIONS } = require(path.join(S, 'pagesettings'));
         assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').sort(), spec.settings.filter((s) => !s.hidden && s.key !== 'lang').map((s) => s.key).sort());
         const on = new Set();
-        [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'bare' }, { blind_place: 'free' }, { extra_marks: 'words' }, { tacho: true }].forEach((c) => {
+        [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'bare' }, { blind_place: 'free' }, { extra_marks: 'words' }, { lane: true }, { tacho: true }].forEach((c) => {
             const r = make(c); r.screen.show();
-            ['arrows', 'middle', 'fuel', 'blind', 'extra'].forEach((tab) => r.go(tab).forEach((k) => on.add(k)));
+            ['arrows', 'middle', 'fuel', 'blind', 'lane', 'extra'].forEach((tab) => r.go(tab).forEach((k) => on.add(k)));
             [0, 1, 2, 3].forEach((i) => { r.go('tacho'); r.press('part:' + i); r.go('tacho').forEach((k) => on.add(k)); });
             r.screen.hide();
         });
@@ -120,7 +120,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         const r = make({ bottom: 'petrol', fuel: true, up: 100, shift: 170 }); r.screen.show(); r.go('arrows');
         const hud = require(path.join(S, 'hudview')), draw = hud.draw, seen = [];
         hud.draw = (cv, b, app, o) => { seen.push(JSON.stringify([b, app, o])); return draw(cv, b, app, o); };
-        TABS.filter((t) => t !== 'tacho').forEach((t) => r.go(t));        // there the close-up is of the scale
+        TABS.filter((t) => t !== 'tacho' && t !== 'lane').forEach((t) => r.go(t));        // there the close-up is of the scale, and BMW's speed limit is in it
         hud.draw = draw;
         assert.ok(seen.length >= 5); seen.forEach((x) => assert.strictEqual(x, seen[0]));
         assert.deepStrictEqual(r.warns, []); r.screen.hide();
@@ -192,19 +192,20 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
 
     const PLACES = spec.settings.filter((s) => / px$/.test(s.label) && s.key !== 'fuel_room');
     await test('a place: 1 px a press on every tab, both ways; the list behind it has the tens and the value there is', () => {
-        const r = make({ tacho: true, extra_1: 'temp', temps_shift: -105 }), seen = new Set(); r.screen.show();
+        const r = make({ tacho: true, lane: true, extra_1: 'temp', temps_shift: -105 }), seen = new Set(); r.screen.show();
         const look = (tab, part) => {
             r.screen.state.tacho = part; r.go(tab);
             PLACES.filter((s) => r.keys.indexOf(s.key + '1') >= 0).forEach((s) => {
                 seen.add(s.key);
                 const set = (v) => { r.cfg[s.key] = v; r.go(tab); }, own = s.steps.filter((v) => !(s.key === 'gap' && v < 0)), lo = Math.min.apply(null, own), hi = Math.max.apply(null, own);
+                if (hi - lo < 30) { set(0); r.press(s.key + '1'); assert.strictEqual(r.cfg[s.key], 1); r.press(s.key + '-1'); r.press(s.key + '-1'); assert.strictEqual(r.cfg[s.key], -1); set(hi); r.press(s.key + '1'); assert.strictEqual(r.cfg[s.key], hi); set(lo); r.press(s.key + '-1'); assert.strictEqual(r.cfg[s.key], lo); return; }       // the scale's numbers: every px is in the list
                 set(lo + 25); r.press(s.key + '1'); assert.strictEqual(r.cfg[s.key], lo + 26, s.key); r.press(s.key + '-1'); r.press(s.key + '-1'); assert.strictEqual(r.cfg[s.key], lo + 24, s.key);
                 set(hi); r.press(s.key + '1'); assert.strictEqual(r.cfg[s.key], hi); set(lo); r.press(s.key + '-1'); assert.strictEqual(r.cfg[s.key], lo);
                 set(lo + 25); r.press(s.key); assert.strictEqual(r.sheet.focus, own.length - (s.key === 'gap' ? 2 : 3), s.key + ' ' + r.sheet.focus);
                 r.sheet.move(1); r.sheet.press(); r.sheet.onClose(); assert.strictEqual(r.cfg[s.key], lo + 20, s.key);
             });
         };
-        look('arrows'); look('blind'); r.cfg.blind_place = 'free'; look('blind'); [0, 1, 2, 3].forEach((i) => look('tacho', i)); look('extra');
+        look('arrows'); look('blind'); r.cfg.blind_place = 'free'; look('blind'); look('lane'); [0, 1, 2, 3].forEach((i) => look('tacho', i)); look('extra');
         assert.deepStrictEqual(PLACES.map((s) => s.key).filter((k) => !seen.has(k)), []);
         const n = (key, v) => { r.cfg[key] = v; return r.screen.pages().helpers.number(key).value; };
         assert.deepStrictEqual([n('up', 7), n('up', -7), n('up', 0), n('gap', 77), n('gap', -1), n('blind_apart', 481)], ['+7', '–7', '0', '77', 'Auto', '481']);

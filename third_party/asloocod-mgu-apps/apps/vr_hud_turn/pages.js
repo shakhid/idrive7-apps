@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pages.js - what is on the drawn screen: the tabs "Arrows", "Between the arrows", "Fuel", "Blind spot", "Tachometer", "Extra" and "Settings" (the log is a section of it) in the look of
+ * pages.js - what is on the drawn screen: the tabs "Arrows", "Between the arrows", "Fuel", "Blind spot", "Lane", "Tachometer", "Extra" and "Settings" (the log is a section of it) in the look of
  * BMW M. Every value is a setting of app.json: the same one on every page and in the car's own menu (the MENU screen).
  * screen.js loads this when the screen opens and throws it away when it is closed: nothing here may outlive that.
  */
@@ -15,7 +15,7 @@ const tacho = require('./tacho');
 const { tr } = require('./request');
 
 const TABS = [['arrows', () => tr('Arrows', 'Стрелки')], ['middle', () => tr('Between the arrows', 'Между стрелками')], ['fuel', () => tr('Fuel', 'Топливо')],
-    ['blind', () => tr('Blind spot', 'Слепая зона')], ['tacho', () => tr('Tachometer', 'Тахометр')], ['extra', () => tr('Extra', 'Дополнительно')], ['settings', () => tr('Settings', 'Настройки')]];
+    ['blind', () => tr('Blind spot', 'Слепая зона')], ['lane', () => tr('Lane', 'Полоса')], ['tacho', () => tr('Tachometer', 'Тахометр')], ['extra', () => tr('Extra', 'Дополнительно')], ['settings', () => tr('Settings', 'Настройки')]];
 /* the numbers whose 0 is "Auto" */
 const AUTO = ['scale', 'tacho_max', 'tacho_red', 'tacho_shift_at'];
 /* the places, in px: 1 px a press between the ends of app.json's steps, whose tens are the list behind the number */
@@ -102,6 +102,8 @@ function createPages(o) {
             if (by) { const row = pageSettings.firstRow(p, id); if (row) d.focusKey = 'tgt:' + row; }
             o.later();
         },
+        /* the page of fuel looks */
+        look(i) { state.looks = i; o.later(); },
         /* a section of the page "Tachometer" */
         part(i) { state.tacho = i; o.later(); },
         /* a place that only touch reaches */
@@ -114,6 +116,7 @@ function createPages(o) {
             const th = ctx.theme(), i = TABS.findIndex((k) => k[0] === state.tab);
             taps = [];
             cv.clear(th.bg);
+            if (state.tab !== 'fuel') state.looks = null;          // the page of looks opens where the chosen one is
             if (state.tab === 'settings') pageSettings.draw(cv, p); else tabsOf[state.tab](cv, p);
             G.frame(cv, th, TABS.map((k) => k[1]()), i, []);
         },

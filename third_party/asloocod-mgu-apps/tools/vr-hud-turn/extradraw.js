@@ -8,6 +8,7 @@ const { palette, paint } = require('./middle');
 const { CAP, ICONS: SIGNS, tankPump, flakeR, ringR, clamp01 } = require('./layout');
 const { CABIN, ICONS, paleOf, iconPaleOf } = require('./extras');
 const fuel = require('./fuel');
+const lane = require('./lane');
 
 function putRing(px, cx, cy, r0, r1, rgb) {
     for (let y = Math.floor(cy - r1 - 1); y <= cy + r1 + 1; y++) {
@@ -106,4 +107,13 @@ function drawTemps(view, w, h, at, ground) {
     return px;
 }
 
-module.exports = { draw, drawTemps };
+/* the lane sign (lane.js), size px large, k: its brightness; dark: the dark half of a flash, only what is behind it; pad: black that far round it, null: none */
+function drawLane(size, k, dark, pad, w, h, at) {
+    const px = Buffer.alloc(w * h * 4), x0 = Math.round(w / 2 + at.dx - size / 2), y0 = Math.round(h / 2 + at.dy - size / 2), rgb = lane.GREEN.map((v) => v * k);
+    px.w = w; px.h = h;
+    if (!dark) { const a = lane.cover(size); for (let i = 0; i < a.length; i++) if (a[i]) paint.put(px, x0 + i % size, y0 + Math.floor(i / size), rgb, a[i] / 255); }
+    if (pad !== null) clear(px, { x0: x0 - pad, y0: y0 - pad, x1: x0 + size + pad, y1: y0 + size + pad }, 6);
+    return px;
+}
+
+module.exports = { draw, drawTemps, drawLane };

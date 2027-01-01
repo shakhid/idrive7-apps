@@ -12,6 +12,7 @@
  */
 const layout = require('./layout');
 const fuel = require('./fuel');
+const lane = require('./lane');
 const config = require('./config');
 const extras = require('./extras');
 const tacho = require('./tacho');
@@ -133,23 +134,54 @@ const LOOKS = {
         [0, 0.5, 1].forEach((m) => rect(cv, t, x0 + m * len - 0.9, 1.8, 1.8, bar + 1.2, m ? col.text : col.red));
         [0.25, 0.75].forEach((m) => rect(cv, t, x0 + m * len - 0.9, 1.8, 1.8, 3.7, col.text));
     },
-    tank(cv, t, g, thick, L, col) {
+    tank(cv, t, g, thick, L, col, marks) {
         const pts = [[2.5 * thick, 8], [10 + 2 * thick, 1], [g.w - 10 - 2 * thick, 1], [g.w - 2.5 * thick, 8]], down = 2.7 + 2.5 * thick;
         /* the line's part from its start to q (0-1) of it */
-        const part = (q, dy, w, c) => {
+        const part = (q, dy, w, c, q0) => {
             const seg = [0, 1, 2].map((i) => Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
-            let left = q * (seg[0] + seg[1] + seg[2]);
+            let left = q * (seg[0] + seg[1] + seg[2]), skip = (q0 || 0) * (seg[0] + seg[1] + seg[2]);
             for (let i = 0; i < 3 && left > 0; i++) {
-                const m = Math.min(1, left / seg[i]), a = pts[i], b = pts[i + 1];
-                line(cv, t, [a[0], a[1] + dy, a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m + dy], w, c);
+                const m = Math.min(1, left / seg[i]), n = Math.max(0, skip / seg[i]), a = pts[i], b = pts[i + 1];
+                skip -= seg[i];
+                if (n < m) line(cv, t, [a[0] + (b[0] - a[0]) * n, a[1] + (b[1] - a[1]) * n + dy, a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m + dy], w, c);
                 left -= seg[i];
             }
         };
-        part(1, 0, 1.9, col.text); part(fuel.LOW, 0, 1.9, col.red);
         if (L > 0) part(L, down, 5 * thick, L <= fuel.LOW ? col.red : col.text);
+        if (!marks) { part(1, 0, 1.9, col.text); part(fuel.LOW, 0, 1.9, col.red); return; }
+        // the marks of the cluster's gauge (fuel.js markAt): dark round them, so that they show over the bar
+        const M = fuel.MARK, m = fuel.marksOf(g.w, thick), tooth = marks === 'tooth', c = m.x(0.5);
+        (tooth ? [0.25, 0.75] : [0.25, 0.5, 0.75]).forEach((q) => {
+            const x = m.x(q), low = q === 0.5 ? m.long : m.tick;
+            if (L > q - 0.03) rect(cv, t, x - M.cut, 1.95, 2 * M.cut, low, DARK);
+            rect(cv, t, x - M.half, 1, 2 * M.half, low, col.text);
+        });
+        if (!tooth) { part(1, 0, 1.9, col.text); part(fuel.LOW, 0, 1.9, col.red); return; }
+        const gap = M.gap / m.all, half = M.tooth / m.all;
+        if (L > 0.5 - 2 * half) quad(cv, t, [[c - M.tooth - 1.6, 1.95], [c + M.tooth + 1.6, 1.95], [c + 0.2, m.tip + 2.2], [c - 0.2, m.tip + 2.2]], DARK);
+        part(fuel.LOW - gap, 0, 1.9, col.red); part(0.5 - half, 0, 1.9, col.text, fuel.LOW + gap); part(1, 0, 1.9, col.text, 0.5 + half);
+        line(cv, t, [c - M.tooth, 1, c, m.tip, c + M.tooth, 1], 1.9, col.text);
+    },
+    needle(cv, t, g, thick, L, col) {
+        const N = fuel.NEEDLE, len = g.w - 2 * N.x0, c = L <= fuel.LOW ? col.red : col.text, f = N.x0 + len * L, deep = g.h - 0.5 - N.low;
+        for (let i = 0; i < N.steps; i++) {
+            const k = fuel.glowAt((i + 0.5) / N.steps);
+            if (L > 0) rect(cv, t, N.x0, N.low + i * deep / N.steps, len * L, deep / N.steps, c.map((v, n) => Math.round(v * k + SKY[n] * 0.5 * (1 - k))));
+        }
+        rect(cv, t, N.x0 + len * fuel.LOW + 1.5, 0, len * (1 - fuel.LOW) - 1.5, 1.9, col.text); rect(cv, t, N.x0, 0, len * fuel.LOW, 1.9, col.red);
+        [0.25, 0.5, 0.75].forEach((m) => { if (Math.abs(m - L) * len > 3) rect(cv, t, N.x0 + m * len - 0.8, 1.9, 1.6, m === 0.5 ? 5 : 3, col.text); });
+        rect(cv, t, f - N.cut, 1.9, 2 * N.cut, g.h - 1.9, DARK); rect(cv, t, f - N.half, 0, 2 * N.half, g.h, c);
+    },
+    dot(cv, t, g, thick, L, col) {
+        const r = g.h / 2, len = g.w - 2 * r, c = L <= fuel.LOW ? col.red : col.text, lw = 1.8 + 0.7 * thick, f = r + len * L, ring = (x, s, q) => cv.circle(t.x + x * t.k, t.y + r * t.k, s * t.k, q);
+        rect(cv, t, r, r - lw / 2, len, lw, col.dim); rect(cv, t, r, r - lw / 2, len * L, lw, c); rect(cv, t, r, r - lw / 2, len * fuel.LOW, lw, col.red);
+        [0, 0.25, 0.5, 0.75, 1].forEach((m) => ring(r + m * len, Math.min(r, m === 0.5 ? 2.6 : 1.9), m === 0 ? col.red : m <= L ? c : col.dim));
+        ring(f, r + 0.8, DARK); ring(f, r * 0.86, c); ring(f, r * 0.42, DARK);
     },
 };
 LOOKS.bare = LOOKS.tank;
+LOOKS.marks = LOOKS.marks_bare = (cv, t, g, thick, L, col) => LOOKS.tank(cv, t, g, thick, L, col, 'tooth');
+LOOKS.ticks = LOOKS.ticks_bare = (cv, t, g, thick, L, col) => LOOKS.tank(cv, t, g, thick, L, col, 'ticks');
 function drawGauge(cv, t, app, g, L, col) {
     LOOKS[app.fuel_look](cv, t, g, app.fuel_thick / 100, L, col);
     (g.labels || []).forEach((l) => put(cv, t, l[0], l[1], l[2], g.label, col.text, 'center'));
@@ -259,7 +291,7 @@ function drawTacho(cv, t, m) {
 /* a scale alone, for its tile */
 const TILE = { ramp: [22, 2, 376, 94], arc: [28, 2, 372, 127], dial: [124, -4, 276, 116], wings: [0, 8, 400, 133] };
 function scale(cv, b, app, look) {
-    const f = Object.assign({}, revs(Object.assign({}, app, { tacho_look: look, tacho_digits: 140, tacho_mode_scale: 100, tacho_light_tall: 100, tacho_body: 100, tacho_lights: true })), { power: null, peak: 0 }), q = TILE[look], k = Math.min((b.w - 12) / (q[2] - q[0]), (b.h - 6) / (q[3] - q[1]));
+    const f = Object.assign({}, revs(Object.assign({}, app, { tacho_look: look, tacho_digits: 140, tacho_mode_scale: 100, tacho_light_tall: 100, tacho_body: 100, tacho_digits_up: 0, tacho_gear_scale: 100, tacho_lights: true })), { power: null, peak: 0 }), q = TILE[look], k = Math.min((b.w - 12) / (q[2] - q[0]), (b.h - 6) / (q[3] - q[1]));
     drawing.draw(drawing.scaled(surface(cv), k, b.x + b.w / 2 - (q[0] + q[2]) / 2 * k, b.y + b.h / 2 - (q[1] + q[3]) / 2 * k), f);
 }
 /* the close-up of the scale, over the picture's half that it is not in: with its temperatures, or, where that is no larger, one of them */
@@ -273,9 +305,19 @@ function closeUpTacho(cv, b, t, m, what) {
     cv.noclip();
 }
 
+const laneBox = (app) => { const q = lane.place(app), h = q.size / 2; return { x0: q.cx - h, y0: q.cy - h, x1: q.cx + h, y1: q.cy + h }; };
 /* a box for a close-up */
 function frameOf(cv, x, y, w, h) {
     return { x, y, w, h, open() { cv.roundRect(x, y, w, h, 8, '#0b0f15'); cv.strokeRoundRect(x, y, w, h, 8, 1.2, [255, 255, 255, 70]); cv.clip(x + 2, y + 2, w - 4, h - 4); } };
+}
+
+/* the lane sign (lane.js) in a square s large, its middle at x, y; k: its brightness; bg: what is behind it */
+function laneSign(cv, x, y, s, k, bg) {
+    const c = mix(lane.GREEN, k), P = (q) => q.map((p) => [x + (p[0] - 0.5) * s, y + (p[1] - 0.5) * s]);
+    lane.BARS.forEach((b) => cv.fillRect(x + (b[0] - 0.5) * s, y + (b[1] - 0.5) * s, (b[2] - b[0]) * s, (b[3] - b[1]) * s, c));
+    lane.strips(lane.FREE).forEach((q) => cv.quad(P(q), bg));
+    lane.strips(0).forEach((q) => cv.quad(P(q), c));
+    lane.CUTS.forEach((q) => cv.quad(P(q), bg));
 }
 
 /* the glass: a dark sky and a road */
@@ -339,10 +381,20 @@ function draw(cv, b, app, o) {
     if (revScale) drawTacho(cv, t, revScale);
     const more = o.near ? null : extras.viewOf(app, Object.assign(dataOf(app), { hold: true }, cold));
     if (more) group(cv, at(t, more.cx, more.cy), app, more, DARK, lit);
+    if (o.limit) {
+        // about where BMW's speed limit stands, to place the lane sign by; the service draws nothing of it
+        const q = at(t, 90, 412);
+        cv.circle(q.x, q.y, 20 * q.k, '#5a2226'); cv.circle(q.x, q.y, 15 * q.k, '#8c9096');
+        put(cv, q, '90', 0, 6.5, 18, [0.06, 0.07, 0.09], 'center', 'bold');
+    }
+    if (app.lane === true && !o.near) {
+        const q = lane.place(app);
+        laneSign(cv, t.x + q.cx * t.k, t.y + q.cy * t.k, q.size * t.k, app.lane_brightness / 100, DARK);
+    }
     pair(t);
     cv.noclip();
     if (o.tacho && revScale) { closeUpTacho(cv, b, t, revScale, o.tacho); return; }
-    const q = o.near ? null : closeUpBox(b, s, e, t, o.marks && app.blind, more, [revScale && revScale.all]), u = q && near(q, 12);
+    const q = o.near ? null : closeUpBox(b, s, e, t, o.marks && app.blind, more, [revScale && revScale.all, app.lane === true && laneBox(app)]), u = q && near(q, 12);
     if (!q || u.k < t.k * 1.25) return;
     cv.roundRect(q.x, q.y, q.w, q.h, 8, '#0b0f15');
     cv.strokeRoundRect(q.x, q.y, q.w, q.h, 8, 1.2, [255, 255, 255, 70]);
@@ -361,4 +413,4 @@ const css = (rgb) => rgb.map((v) => Math.round(v * 255));
 /* a colour of the settings by its name, 0-255 */
 const colorOf = (name, app) => css(name === 'arrows' ? config.baseColor(config.DEFAULTS, app) : name === 'gray' ? [0.6, 0.63, 0.66] : TEXT[name] || config.colorNamed(name) || TEXT.white);
 
-module.exports = { scene, draw, gauge, scale, arrow, mark, colorOf, AMBER: css(AMBER), LOOKS, drawGauge };
+module.exports = { laneSign, scene, draw, gauge, scale, arrow, mark, colorOf, AMBER: css(AMBER), LOOKS, drawGauge };

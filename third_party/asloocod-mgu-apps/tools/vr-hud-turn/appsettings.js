@@ -71,6 +71,13 @@ const KEYS = {
     blind_alert: [(v) => v === 'flash' || v === 'red', 'flash'],     // signalling towards a car: it flashes, as BMW's mirror lamps do, or is red
     blind_flash: [(v) => ['2.5', '3', '4'].indexOf(v) >= 0, '3'],     // how many times a second it flashes
     blind_clear: [isBool, false],       // the same round the marks
+    lane: [isBool, false],              // the cluster's green lane sign (lane.js, lanewatch.js); off: nothing of it is asked of the car
+    lane_when: [(v) => v === 'cluster' || v === 'flash', 'cluster'],     // as in the cluster, or only while it flashes
+    lane_up: [isInt(-230, 230), -105],  // px, its middle from the HUD's centre: over BMW's speed limit
+    lane_shift: [isInt(-380, 380), -310],
+    lane_scale: [isInt(40, 200), 100],  // %
+    lane_brightness: [isInt(10, 100), 100],
+    lane_clear: [isBool, false],        // black behind it: no map there
     extra_on: [isBool, true],           // off: the choice is kept, nothing is shown or asked of the car
     extra_1: [(v) => ITEMS.indexOf(v) >= 0, 'off'],     // the group of up to three items at a place of its own (extras.js)
     extra_2: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
@@ -95,6 +102,8 @@ const KEYS = {
     tacho_shift: [isInt(-380, 380), -110],
     tacho_scale: [isInt(40, 200), 85],  // %
     tacho_digits: [isInt(70, 200), 140],        // %, the numbers of the look 'ramp'
+    tacho_digits_up: [isInt(-10, 10), 0],       // px, those numbers higher (+) or lower
+    tacho_gear_scale: [isInt(80, 120), 100],    // %, the gear
     tacho_brightness: [isInt(10, 100), 100],
     tacho_clear: [isBool, true],        // black behind it and the temperatures: no map there
     tacho_move: [(v) => v === 'smooth' || v === 'quick', 'smooth'],       // the scale follows the revs softly, as the needle of the instrument cluster, or at once
@@ -205,7 +214,7 @@ function read(appDir, fs) {
     });
     // settings older than `gap`: the distance `wide` gave
     if (out.wide !== 0 && s.gap === undefined) out.gap = 0;
-    if (!appDir) Object.assign(out, OLD_MIDDLE.off, { blind: false, tacho: false });
+    if (!appDir) Object.assign(out, OLD_MIDDLE.off, { blind: false, tacho: false, lane: false });
     return out;
 }
 
