@@ -1283,7 +1283,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     const onDisk = () => JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
     const moved = { navCarplay: 'carplay', mapCarplay: 'carplay' };             // the checkboxes of 0.4.0 as choices
     assert.deepStrictEqual(onDisk(), Object.assign({}, mine, moved, { keys: true, _keysV: 1 }), 'every value as it was');
-    { const p = Object.keys(r.vis).filter((k) => r.vis[k] === false); assert.strictEqual(p.length, 12, 'the touchpad is off'); p.forEach((k) => { delete r.vis[k]; }); }
+    { const p = Object.keys(r.vis).filter((k) => r.vis[k] === false); assert.strictEqual(p.length, 13, 'the touchpad is off'); p.forEach((k) => { delete r.vis[k]; }); }
     assert.strictEqual(Object.keys(r.vis).length, 21, 'the rows of the buttons and the reset');
     assert.ok(Object.keys(r.vis).every((k) => r.vis[k] === true));
     await holdMenu(r);
@@ -1298,7 +1298,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     r = await boot(dir);
     assert.deepStrictEqual(onDisk(), Object.assign({}, mine, moved, { keys: false, _keysV: 1 }));
     r.settings.set('keys', true);
-    { const p = Object.keys(r.vis).filter((k) => r.vis[k] !== true); assert.strictEqual(p.length, 12, 'shown at once, all but the touchpad\'s'); assert.strictEqual(r.vis.BTN_RESET_KEYS, true); }
+    { const p = Object.keys(r.vis).filter((k) => r.vis[k] !== true); assert.strictEqual(p.length, 13, 'shown at once, all but the touchpad\'s'); assert.strictEqual(r.vis.BTN_RESET_KEYS, true); }
     r.calls.length = 0;
     await holdMenu(r);
     assert.deepStrictEqual(r.calls, ['requestGraphicalContext'], 'on again: the old choice works at once, without a restart');
@@ -1313,7 +1313,7 @@ testAsync('0.3.5 -> 0.3.6: the saved settings stay, the buttons switch comes on 
     for (const v of [Object.assign({ _reset_knobHold: 1 }, defaults, { up: 40 }), null]) {
         const n = await boot(saved(v));
         assert.strictEqual(n.settings.get('keys'), false);
-        assert.ok(Object.keys(n.vis).length === 33 && Object.keys(n.vis).every((k) => n.vis[k] === false));
+        assert.ok(Object.keys(n.vis).length === 34 && Object.keys(n.vis).every((k) => n.vis[k] === false));
     }
 });
 

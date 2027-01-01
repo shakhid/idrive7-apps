@@ -150,7 +150,7 @@ test('the page: off, the tab is gone and its switch is in Settings; on, the thre
         cfg.pad = false; pages.setting('pad'); assert.strictEqual(state.tab, 'settings', 'MENU held 15 s with the page open'); state.tab = 'pad';
         cfg.pad = true; let all = [];
         ['maps', 'signs'].forEach((s) => { state.pad = s; k = draw(); assert.ok(k.indexOf('pad') >= 0 && ['pad:maps', 'pad:signs'].every((x) => k.indexOf(x) >= 0), s); all = all.concat(k); });
-        ['speed', 'glide', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'].forEach((x) => assert.ok(all.some((q) => q === x || (q || '').indexOf(x) === 0), lang + ' ' + x));
+        ['speed', 'glide', 'bmwMap', 'map', 'panBy', 'pan', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'].forEach((x) => assert.ok(all.some((q) => q === x || (q || '').indexOf(x) === 0), lang + ' ' + x));
     }
     lang = 'en';
 });

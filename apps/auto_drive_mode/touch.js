@@ -1,6 +1,7 @@
 'use strict';
 /*
- * touch.js - what a finger on the touchpad on top of the iDrive knob does, on maps alone: one moves the map, two apart or together zoom it, a tap
+ * touch.js - what a finger on the touchpad on top of the iDrive knob does, on maps alone: one moves the map (setting panBy: two side by side, and one
+ * does nothing, against touches by chance), two apart or together zoom it, a tap
  * with two brings it back to the car. Lists and CarPlay's pages are not scrolled any more (the owner,
  * 2026-12-31). No car or kit code here; main.js connects it, hand.js touches the screen.
  *
@@ -32,17 +33,20 @@ const ZOOM_STEP = 60, ZOOM_MAX = 5, PRESS_MS = 350;
 // the map's mode with + and -: MODE_MS to open or close, closed again DONE_MS after the last press (2.5 s closed it between two pinches)
 const MODE_MS = 1000, DONE_MS = 4000;
 // Waze's top bar, Done with it. Outside the mode it hides itself some seconds after the last touch (more than 4: the owner's video of 2026-12-31,
-// 21:47), and a touch of the bare map switches it over, there or gone. INSIDE the mode it does not hide by itself: in that video Done stood there 12 s
-// with nothing touched, twice, and + and the arrows leave it there. Up to 0.6.2 we took it for hidden after 6 s and "brought it back", which hid it:
-// so 4-5 taps, and 7 s of waiting. Now the bar is left alone and a tap presses Done at once.
+// 21:47), and a touch of the bare map switches it over, there or gone. INSIDE the mode it may stay (that video: Done stood there 12 s, twice) or hide
+// too (his video of 2027-01-01, on a route: gone about 5 s after it came, and neither + nor Centre kept it). So nobody knows, and a tap does what ends
+// well either way: the place of the arrows twice, then Done (wazeBack). In the mode "Centre" stands at that place. Bar hidden: shown, centred, Done.
+// Bar there: centred twice, Done. Bar there without Centre: hidden, shown, Done. Only hidden and without Centre needs a second tap. BAR_MS apart:
+// quick, so that the bar does not hide in between (0.6.3 pressed Done just as it went).
 // To open the mode: the bar shown for sure (SHOWN_MS after our own Done) = one press on the arrows; hidden (some seconds without a touch) = two,
 // the first only brings it back. In between, after a drag, or after a finger on the screen, which we do not see, two as well: the mode is open then
-// too, but the bar may be gone. Then the first Done only brings it back, and a second tap within DOUBT_MS goes the sure way: the arrows twice (whatever the
-// bar does, the mode is open after it and never is Done's place the microphone), Done. The same when the mode was left open and CarPlay went away or the
+// too, but the bar may be gone. A second tap within DOUBT_MS goes the same way again (whatever the
+// bar does, the mode is open after the arrows twice, and never is Done's place the microphone). The same when the mode was left open and CarPlay went away or the
 // knob was used (stays), or nothing was pressed for LONG_MS: the person may have closed it by hand.
 // Waze's mode is not closed by itself (the owner, 0.6.1: "leave it as it is in the original"): only a tap with two fingers presses Done. Taps while
-// this goes on, or within REPEAT_MS after Done, are the same wish: a second tap opened the mode again (his log, 0.6.0)
-const REPEAT_MS = 3000, SHOWN_MS = 3500, DOUBT_MS = 30000, LONG_MS = 60000;
+// this goes on, or within REPEAT_MS after Done, are the same wish: a second tap opened the mode again (his log, 0.6.0).
+// 2 s, not 3: a tap that is needed after all must be through before the bar hides again
+const REPEAT_MS = 2000, SHOWN_MS = 3500, DOUBT_MS = 30000, LONG_MS = 60000, BAR_MS = 500;
 // two fingers down and up again within TAP_MS (CarPlay: TAP_CP_MS), moved less than PAIR = a tap; apart by less than one press of the zoom it is one too. It presses only a map that this app moved or zoomed in the last
 // MOVED_MS, or whose mode it left open: elsewhere in CarPlay the same places are other buttons and rows of lists
 const TAP_MS = 500, TAP_CP_MS = 800, MOVED_MS = 300000;
@@ -58,9 +62,10 @@ function createTouch(o) {
     let lost = false, waits = 0, round = 0, waiting = false;       // lost: the car says that touch mode is not there, or refused it
     let s = null, knob = null, ticking = false;
     let presses = [], nextAt = 0, usedAt = -Infinity, opened = null, again = 0;     // again: presses of the arrows still to go
-    // home: what a tap still has to do ('mode' = close the mode that may be open, or go through it to its own Reset, 'done' = close it, 'here' = back to the car's place, 'here2' = once more)
+    // home: what a tap still has to do ('mode' = close the mode that may be open, or go through it to its own Reset, 'centre' and 'close' = the next two steps of that in Waze, 'done' = close it, 'here' = back to the car's place, 'here2' = once more)
     let home = '', movedAt = -Infinity, unsure = false, stays = false, bmwAt = -Infinity;     // bmwAt: BMW's own map was moved or zoomed
     let barAt = -Infinity, shownAt = -Infinity, doneAt = -Infinity;     // Waze's bar: our last touch that may have moved it, when it was there for sure, and the last Done of a tap
+    let slow = false;                                  // the way back in Waze: its mode may be closed
     let pen = null;                                    // a drawing between two of its lines: { pts, rec, at }
     let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
 
@@ -110,6 +115,8 @@ function createTouch(o) {
     const maps = () => get('padMaps') !== false, bmwMap = () => maps() && get('bmwMap') !== false;
     // [sideways, up and down] for hand.js: 1 = the drag goes with the finger, as on a phone; -1 = against it, so the view goes with it
     const pan = () => (get('pan') === 'reverse' ? [1, 1] : [-1, -1]);
+    // how many fingers move the map
+    const byTwo = () => get('panBy') === 'two';
 
     /* ---------- strokes ---------- */
     const holdMs = () => (o.signs ? o.signs.hold() : 0);
@@ -213,9 +220,27 @@ function createTouch(o) {
         if (s.rec) s.rec(s.pts, false); else o.signs.line(s.pts);
     }
 
+    /** panBy two: the middle between the two fingers drags, from where they came down; one of them up = the drag is over, until both are */
+    function dragTwo(x1, y1, x2, y2, two) {
+        const q = s.two;
+        if (q.over) return;
+        if (!two) { q.over = true; hand.lift(); return; }
+        if (!q.from) { q.from = true; drag(q.mx, q.my, pan(), 'map moved'); }
+        drag((x1 + x2) / 2, (y1 + y2) / 2, pan(), 'map moved');
+    }
+
     /** BMW's screens: only the map. Two fingers apart or together zoom it (two fingers on the screen), else it moves */
     function bmw(p, x1, y1, x2, y2, two) {
-        if (p !== 'map' || !bmwMap() || zoomBmw(x1, y1, x2, y2, two)) return;
+        if (p !== 'map' || !bmwMap()) return;
+        const q = s.two;
+        if (q && q.act === 'move') { dragTwo(x1, y1, x2, y2, two); return; }
+        if (zoomBmw(x1, y1, x2, y2, two)) return;
+        if (byTwo()) {
+            if (!two || !q) return;
+            const moved = Math.hypot((x1 + x2) / 2 - q.mx, (y1 + y2) / 2 - q.my);
+            if (moved >= PAIR && moved > Math.abs(Math.hypot(x2 - x1, y2 - y1) - q.d)) { q.act = 'move'; dragTwo(x1, y1, x2, y2, two); }
+            return;
+        }
         drag(x1, y1, pan(), 'map moved');
     }
     /** true = they zoom, and nothing is dragged until both are up. Also when a drag has begun (the second finger came late) */
@@ -231,10 +256,10 @@ function createTouch(o) {
     }
 
     /** CarPlay: one finger moves the map (or whatever is there: a list and a map cannot be told apart). Two are first watched for a moment: apart or
-     *  together = zoom; both one way = nothing */
+     *  together = zoom; both one way = nothing, or with panBy two they move it */
     function carplay(x1, y1, x2, y2, two, now) {
         const free = !presses.length && now >= nextAt;                       // no press of the map's buttons is on its way
-        if (!two) { if (!s.two && free && maps()) drag(x1, y1, pan(), 'map moved'); return; }
+        if (!two) { if (s.two && s.two.from) dragTwo(x1, y1, x2, y2, two); else if (!s.two && free && maps() && !byTwo()) drag(x1, y1, pan(), 'map moved'); return; }
         const d = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
         // (a press on its way is not cut short: half a press on the arrows would leave their mode closed)
         if (!s.two) { if (free) hand.lift(true); s.two = { d, mx, my, act: null, alone: !s.did && now - s.t <= TAP_MS }; s.did = ''; return; }
@@ -242,7 +267,7 @@ function createTouch(o) {
         if (!q.act) {
             if (far >= PAIR && far >= PAIR_MORE * moved) { q.act = 'zoom'; s.did = 'zoom'; s.zoom = { from: Math.round(q.d), last: 0, done: 0 }; } else if (moved >= PAIR && moved > far) q.act = 'move'; else return;
         }
-        if (q.act === 'zoom') zoomCarplay(d);
+        if (q.act === 'zoom') zoomCarplay(d); else if (byTwo() && maps() && (q.from || free)) dragTwo(x1, y1, x2, y2, two);
     }
     function zoomCarplay(d) {
         if (!maps()) return;
@@ -266,7 +291,8 @@ function createTouch(o) {
         const map = opened || MAPS[get('map')] || MAPS.waze;
         const done = () => { hit(map.done, MODE_MS, 'Done'); if (map.bar) { stays = false; shownAt = now; } opened = null; unsure = false; };
         const quiet = () => !s && now - usedAt >= DONE_MS;
-        if ((presses.length || home === 'mode') && map.pan && !opened) {
+        const waze = home && !!map.bar;
+        if ((presses.length || home === 'mode') && map.pan && !opened && !waze) {
             const there = !unsure && !stays && home !== 'mode' && barAt <= shownAt && now - shownAt <= SHOWN_MS;
             opened = map; again = map.bar && !there ? 1 : 0;
             hit(map.pan, MODE_MS, 'arrows');
@@ -274,7 +300,10 @@ function createTouch(o) {
         }
         if (again) { again--; hit(map.pan, MODE_MS, 'arrows'); return; }
         if (home === 'mode' && map.back) { hit(map.back, MODE_MS, 'Reset'); home = 'done'; return; }
-        if (home === 'mode' && map.bar) { done(); home = ''; doneAt = movedAt = now; return; }      // (Done brings the map to the car by itself)
+        // Waze (wazeBack, above). Not surely open: the second press may open the mode, so it gets its time before Done
+        if (waze && home === 'mode') { home = 'centre'; slow = !opened; opened = map; hit(map.pan, BAR_MS, 'Centre'); return; }
+        if (home === 'centre') { home = 'close'; hit(map.pan, slow ? MODE_MS : BAR_MS, 'Centre'); return; }
+        if (home === 'close') { done(); home = ''; doneAt = movedAt = now; return; }
         if (home === 'mode' || home === 'done') { done(); home = map.here ? 'here' : ''; if (!home) movedAt = -Infinity; return; }
         if (home) {                                        // (Waze's buttons may hide like its bar: twice there; the second meets only the map)
             const more = home === 'here' && !!map.bar;
