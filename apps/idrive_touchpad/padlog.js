@@ -26,7 +26,7 @@ const RU = [
     [/^button: (\w+) not pressed, (.*)$/, (m, a, b) => 'Кнопка ' + a.toUpperCase() + ' НЕ нажата: ' + (/^no service/.test(b) ? 'нет iDrive Buttons Service' : { 'no answer': 'сервис не ответил', 'a button is held': 'другая кнопка нажата', 'too few messages': 'мало сообщений от кнопок', 'the HMI is busy': 'iDrive занят' }[b] || b)],
     [/^knob: no answer.*$/, 'Шайба НЕ сработала: перезапустите iDrive после обновления'],
     [/^map in CarPlay: (.*)$/, 'Карта в CarPlay: $1'],
-    [/^press: (\S+) of (.*)$/, (m, a, b) => 'Нажатие в ' + b + ': ' + ({ arrows: 'стрелки', bar: 'показать верхний ряд', knob: 'шайба', Done: 'Готово', centre: 'к машине', Reset: 'Сбросить' }[a] || a)],
+    [/^press: (\S+) of (.*)$/, (m, a, b) => 'Нажатие в ' + b + ': ' + ({ arrows: 'стрелки', bar: 'показать верхний ряд', knob: 'шайба', Done: 'Готово', centre: 'к машине', Centre: 'Центрировать', Reset: 'Сбросить' }[a] || a)],
     [/^sign: recording, touchpad (on|off)$/, (m, a) => 'Запись знака, сенсор ' + (a === 'on' ? 'включён' : 'ВЫКЛЮЧЕН')],
     [/^sign: drawing (\d) taken$/, 'Рисунок $1 принят'],
     [/^sign: drawing not taken: (\w+)$/, (m, a) => 'Рисунок не принят: ' + ({ small: 'мелкий', other: 'не похож на предыдущие', known: 'похож на другой знак' }[a] || a)],

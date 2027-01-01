@@ -53,7 +53,7 @@ async function boot(over, o) {
 }
 
 test('the files of the touchpad are those of iDrive Touchpad', () => {
-    ['touch.js', 'hand.js', 'signs.js', 'actions.js', 'knob.js', 'overlay.js', 'padlog.js', 'pageparts.js', 'pagescroll.js', 'pagemaps.js', 'pagesigns.js'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(OLD, f), 'utf8'), f));
+    ['touch.js', 'hand.js', 'signs.js', 'actions.js', 'knob.js', 'overlay.js', 'padlog.js', 'pageparts.js', 'pagemaps.js', 'pagesigns.js'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(OLD, f), 'utf8'), f));
     ['pad.js'].forEach((f) => { const s = fs.readFileSync(path.join(APP, f), 'utf8'); [/\?\.[a-z([]/i, /\?\?/, /catch \{/, /\{ ?\.\.\.(?!args)/, /\.flat(Map)?\(/, /fromEntries|matchAll|replaceAll|\.at\(/].forEach((re) => assert.ok(!re.test(s), f + ' ' + re)); });
 });
 
@@ -146,11 +146,11 @@ test('the page: off, the tab is gone and its switch is in Settings; on, the thre
         const press = (key) => { const cv = new Recorder(1600, 520, {}); pages.draw(cv); cv.targets.find((x) => x.key === key).run(); pages.setting(key); };
         press('pad'); assert.deepStrictEqual([cfg.pad, pages.tabs().join()], [true, 'modes,pad,settings']); assert.strictEqual(state.tab, 'settings', 'nothing jumps');
         state.tab = 'pad'; state.section = 'mode'; d.focusKey = 'tgt:pad'; press('pad'); assert.deepStrictEqual([cfg.pad, state.tab, state.section, d.focusKey], [false, 'settings', 'pad', 'tgt:pad']); d.focusKey = null;
-        cfg.pad = true; state.tab = 'pad'; ['padScroll', 'padMaps', 'signs'].forEach((x, n) => { state.pad = ['scroll', 'maps', 'signs'][n]; press(x); assert.strictEqual(cfg[x], false); assert.strictEqual(state.tab, 'pad', 'one part off: the tab stays'); cfg[x] = true; });
+        cfg.pad = true; state.tab = 'pad'; ['padMaps', 'signs'].forEach((x, n) => { state.pad = ['maps', 'signs'][n]; press(x); assert.strictEqual(cfg[x], false); assert.strictEqual(state.tab, 'pad', 'one part off: the tab stays'); cfg[x] = true; });
         cfg.pad = false; pages.setting('pad'); assert.strictEqual(state.tab, 'settings', 'MENU held 15 s with the page open'); state.tab = 'pad';
         cfg.pad = true; let all = [];
-        ['scroll', 'maps', 'signs'].forEach((s) => { state.pad = s; k = draw(); assert.ok(k.indexOf('pad') >= 0 && ['pad:scroll', 'pad:maps', 'pad:signs'].every((x) => k.indexOf(x) >= 0), s); all = all.concat(k); });
-        ['cpPages', 'cpIcons', 'pages', 'speed', 'glide', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'].forEach((x) => assert.ok(all.some((q) => q === x || (q || '').indexOf(x) === 0), lang + ' ' + x));
+        ['maps', 'signs'].forEach((s) => { state.pad = s; k = draw(); assert.ok(k.indexOf('pad') >= 0 && ['pad:maps', 'pad:signs'].every((x) => k.indexOf(x) >= 0), s); all = all.concat(k); });
+        ['speed', 'glide', 'bmwMap', 'map', 'panBy', 'pan', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'].forEach((x) => assert.ok(all.some((q) => q === x || (q || '').indexOf(x) === 0), lang + ' ' + x));
     }
     lang = 'en';
 });

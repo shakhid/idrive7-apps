@@ -113,9 +113,14 @@ function createSignsPage(o) {
             cv.target(x + 18, 332, aw, 50, begin, 'sign:add', 25);
         }
         if (more) {
-            const s = (from + 1) + '-' + Math.min(all.length, from + SHOWN) + tr(' of ', ' из ') + all.length + tr(', more', ', ещё');
-            D.pill(cv, x + 656, 332, w - 674, 50, s, p.focus('sign:more'));
-            cv.target(x + 656, 332, w - 674, 50, () => { calm(); from = from + SHOWN < all.length ? from + SHOWN : 0; later(); }, 'sign:more', 25);
+            // one page back and one on, round and round
+            const n = all.length, last = Math.floor((n - 1) / SHOWN) * SHOWN, page = Math.floor(from / SHOWN) * SHOWN, r = x + w - 18;
+            const turn = (to) => () => { calm(); from = to; later(); };
+            D.pill(cv, r - 302, 332, 76, 50, '<', p.focus('sign:back'));
+            cv.target(r - 302, 332, 76, 50, turn(from > page ? page : page ? page - SHOWN : last), 'sign:back', 25);
+            D.text(cv, (from + 1) + '-' + Math.min(n, from + SHOWN) + tr(' of ', ' из ') + n, r - 151, 364, 21, C.text, { a: 'center', max: 140 });
+            D.pill(cv, r - 76, 332, 76, 50, '>', p.focus('sign:more'));
+            cv.target(r - 76, 332, 76, 50, turn(from + SHOWN < n ? from + SHOWN : 0), 'sign:more', 25);
         }
         cv.fillRect(x + 18, 391.5, w - 36, 1, C.line);
         P.rows(cv, p, (P.own.right ? [{ key: 'signMs' }, { key: 'signPlace' }] : [{ key: 'signs' }, { key: 'signMs' }]), 398, 56);      // (in X the switch is at the top)

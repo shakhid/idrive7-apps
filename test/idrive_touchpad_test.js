@@ -27,7 +27,6 @@ const tests = [], test = (name, fn) => tests.push([name, fn]);
 const flush = () => new Promise((res) => setImmediate(res));
 const defaults = () => { const c = {}; spec.settings.forEach((s) => { c[s.key] = s.default; }); return c; };
 // most tests turn the pages with one finger
-const ONE = { cpPages: 'one' };
 
 /** a PDU back to its fingers */
 function fingers(b) {
@@ -36,14 +35,13 @@ function fingers(b) {
     return Array.from({ length: d[17] }, (x, i) => ({ x: d.readUInt16BE(18 + 6 * i), y: d.readUInt16BE(20 + 6 * i), ev: d[23 + 6 * i] >> 4, id: d[23 + 6 * i] & 15 }));
 }
 function rig(cfg, screen) {
-    const r = { cfg: Object.assign(defaults(), ONE, cfg), screen: screen || 20022, parked: true, sent: [], modes: [], logs: [], flags: [], mode: 3 };
+    const r = { cfg: Object.assign(defaults(), cfg), screen: screen || 20022, parked: true, sent: [], modes: [], logs: [], flags: [], mode: 3 };
     let t = 1000;
     const timers = [], setT = (fn, ms) => { timers.push({ fn, at: t + ms }); };
     r.hand = createHand({ now: () => t, setTimeout: setT, send: (b) => r.sent.push(fingers(b)), log() {}, middle: () => 960, gain: () => r.cfg.speed / 100, coast: () => r.cfg.glide });
     r.sign = [];
     const sg = (n) => (v) => { r.sign.push(v ? [n, v.length] : [n]); };
-    r.knobs = 0; r.turns = [];
-    r.t = createTouch({ knob: () => { r.knobs++; }, turn: (by) => { r.turns.push(by); }, signs: { hold: () => r.hold || 0, begin: sg('begin'), more: () => !!r.more, line() {}, done: (p) => r.sign.push(['done', p]), cancel: sg('cancel') },
+    r.t = createTouch({ signs: { hold: () => r.hold || 0, begin: sg('begin'), more: () => !!r.more, line() {}, done: (p) => r.sign.push(['done', p]), cancel: sg('cancel') },
         now: () => t, setTimeout: setT, hand: r.hand, log: (l) => r.logs.push(l), get: (k) => r.cfg[k], screen: () => r.screen, parked: () => r.parked, standing: () => !!r.standing,
         setMode: (on) => { r.modes.push(on); return r.fail ? Promise.reject(new Error('no')) : Promise.resolve(); }, flag: (on) => r.flags.push(on) });
     r.advance = async (ms) => {
@@ -79,25 +77,22 @@ function rig(cfg, screen) {
 const RIGHT = [[100, 230], [350, 230]], UP = [[230, 100], [230, 350]];
 const at = (p) => [p.x, p.y];
 
-test('each direction as chosen: CarPlay\'s pages as on a phone, or the other way round, up and down nothing; BMW\'s map both ways; BMW\'s other screens nothing at all', async () => {
+test('the maps go both ways as chosen, CarPlay\'s and BMW\'s; BMW\'s other screens nothing at all', async () => {
     const r = await rig().start(), two = [[150, 100], [150, 350], [300, 100], [300, 350]], apart = [[200, 230], [100, 230], [260, 230], [360, 230]];
     for (const s of [20022, 20032, 550]) { r.screen = s; for (const q of [RIGHT, UP, two, apart]) { await r.stroke(...q); assert.strictEqual(r.sent.length, 0, s + ' ' + q); } }
-    r.sample([150, 230], [300, 230]); await r.advance(120); r.sample(null); await r.advance(500); assert.strictEqual(r.knobs, 0, 'a tap in a list presses nothing');
+    r.sample([150, 230], [300, 230]); await r.advance(120); r.sample(null); await r.advance(500); assert.strictEqual(r.sent.length, 0, 'a tap in a list presses nothing');
     r.screen = CARPLAY;
-    await r.stroke(...RIGHT); assert.ok(r.went()[0] > 200, 'CarPlay pages as on a phone');
-    r.cfg.pages = 'reverse'; await r.stroke(...RIGHT); assert.ok(r.went()[0] < -200);
-    for (const n of ['one', 'any']) { r.cfg.cpPages = n; await r.stroke(...UP); assert.strictEqual(r.went(), null, 'up and down, ' + n); }
-    r.cfg.cpPages = 'one'; await r.stroke([100, 200], [350, 260]); const w = r.went(); assert.ok(w[0] < -200 && w[1] === 0, 'a slanting page goes straight: ' + w);
+    await r.stroke(...RIGHT); assert.ok(r.went()[0] < -200, 'CarPlay: one finger moves the map'); await r.stroke(...UP); assert.ok(r.went()[1] > 200);
     r.screen = BMW_MAP;
     await r.stroke(...RIGHT); assert.ok(r.went()[0] < -200); await r.stroke(...UP); assert.ok(r.went()[1] > 200, 'the map goes with the finger both ways');
     r.cfg.pan = 'reverse'; await r.stroke(...UP); assert.ok(r.went()[1] < -200);
 });
 
 test('the switches of BMW, CarPlay and BMW\'s map; a tap, a rest and an unknown screen touch nothing', async () => {
-    const r = await rig({ cpPages: 'off', bmwMap: false }).start();
+    const r = await rig({ padMaps: false }).start();
     for (const s of [20022, CARPLAY, BMW_MAP]) { r.screen = s; await r.stroke(...RIGHT); assert.strictEqual(r.went(), null, String(s)); }
     r.screen = BMW_MAP; await r.stroke([200, 230], [100, 230], [260, 230], [360, 230]); assert.strictEqual(r.sent.length, 0, 'no zoom either');
-    Object.assign(r.cfg, defaults(), ONE);
+    Object.assign(r.cfg, defaults(), { padMaps: true });
     await r.stroke([200, 200], [210, 205]); assert.strictEqual(r.went(), null);
     r.screen = 0; await r.stroke(...RIGHT); assert.strictEqual(r.went(), null);
     r.screen = CARPLAY; await r.stroke(...RIGHT); assert.ok(r.went());
@@ -119,20 +114,40 @@ test('BMW\'s map: two fingers apart or together are two on the screen, also when
     assert.strictEqual(await late(BMW_MAP), true); assert.strictEqual(await late(20022), false);
 });
 
-test('CarPlay, two fingers together: the map moves (or it scrolls), and nothing is pressed', async () => {
+test('CarPlay, two fingers together: nothing moves and nothing is pressed (no pages, the owner 2026-12-31), also after a zoom or a sign that opened a map', async () => {
     const r = await rig({}, CARPLAY).start(), two = () => r.stroke([100, 200], [300, 200], [160, 260], [360, 260]);
-    await two(); let w = r.went(); assert.ok(w[0] < -150, 'the view goes with the fingers: ' + w);
-    r.cfg.pan = 'reverse'; await two(); assert.ok(r.went()[0] > 150);
-    r.cfg.pan = 'finger'; r.cfg.cpPages = 'any'; await two(); assert.ok(r.went()[0] > 150, 'like one finger'); await r.stroke(...RIGHT); assert.ok(r.went()[0] > 200);
-    r.cfg.cpPages = 'off'; await two(); assert.ok(r.went()[0] < -150, 'the map moves with the lists off'); await r.stroke(...RIGHT); assert.strictEqual(r.went(), null);
-    r.cfg.cpPages = 'two'; await two(); assert.ok(r.went()[0] > 150, 'two turn the pages'); await r.stroke(...RIGHT); assert.ok(r.went()[0] < -200, 'one moves the map');
+    await two(); await r.advance(9000); assert.strictEqual(r.sent.length, 0);
+    r.t.map(); await two(); assert.strictEqual(r.sent.length, 0);
+    await r.stroke([200, 230], [100, 230], [260, 230], [360, 230]); await r.advance(12000); assert.ok(r.logs.some((l) => /^press: \+/.test(l))); r.sent.length = 0;
+    await two(); await r.advance(9000); assert.strictEqual(r.sent.length, 0, 'after a zoom');
+    await r.stroke(...RIGHT); assert.ok(r.went()[0] < -200, 'one finger moves the map');
 });
 
-test('as the app comes: every map moves with one finger, CarPlay\'s pages turn with two; the second finger may leave first', async () => {
+test('as the app comes: every map moves with one finger, two together do nothing in CarPlay; the second finger may leave first', async () => {
     const r = await rig(defaults(), CARPLAY).start(), two = (a, b) => r.stroke(a, b, a.map((v, k) => v + (k ? 0 : 70)), b.map((v, k) => v + (k ? 0 : 70)));
-    await two(...RIGHT); assert.ok(r.went()[0] > 200, 'a page, two'); await two(...UP); assert.strictEqual(r.went(), null, 'a list, two: nothing');
-    await two([100, 200], [350, 260]); assert.ok(r.went(), 'the next stroke works');
+    for (const q of [RIGHT, UP, [[100, 200], [350, 260]]]) { await two(...q); assert.strictEqual(r.went(), null); }
     for (const s of [CARPLAY, BMW_MAP]) { r.screen = s; await r.stroke(...RIGHT); assert.ok(r.went()[0] < -200, 'a map, one finger'); await r.stroke(...UP); assert.ok(r.went()[1] > 200); }
+});
+
+test('panBy two: one finger does nothing, two side by side move the map and CarPlay, apart or together still zoom, a tap is a tap; a sign is drawn with one', async () => {
+    const r = await rig({ panBy: 'two' }, CARPLAY).start(), two = (a, b, k) => r.stroke(a, b, [a[0] + 70, a[1]], [b[0] + 70, b[1]], k);
+    for (const s of [CARPLAY, BMW_MAP]) {
+        r.screen = s; r.cfg.pan = 'finger';
+        for (const q of [RIGHT, UP]) { await r.stroke(...q); await r.advance(3000); assert.strictEqual(r.sent.length, 0, s + ': one finger'); }
+        await two([80, 230], [330, 230]); let w = r.went(); assert.ok(w[0] < -200 && Math.abs(w[1]) < 20, s + ' ' + w);
+        await two([180, 100], [180, 350]); w = r.went(); assert.ok(w[1] > 200 && Math.abs(w[0]) < 20, s + ' ' + w);
+        r.cfg.pan = 'reverse'; await two([80, 230], [330, 230]); assert.ok(r.went()[0] > 200, 'as on a phone');
+        // one of the two leaves first and the other goes on: nothing jumps, no second drag; the next stroke works
+        await two([80, 230], [330, 230], true); await r.stroke([330, 230], [100, 100]); assert.strictEqual([].concat(...r.sent).filter((q) => q.ev === 1).length, 1); assert.ok(r.went()[0] > 200);
+        await two([80, 230], [330, 230]); assert.ok(r.went());
+    }
+    assert.ok(!r.logs.some((l) => /zoom/.test(l)), 'moved together is no zoom');
+    await r.stroke([200, 230], [100, 230], [260, 230], [360, 230]); assert.ok(r.sent.some((f) => f.length === 2), 'BMW\'s map zooms'); r.sent.length = 0;
+    r.screen = CARPLAY; await r.stroke([200, 230], [140, 230], [260, 230], [320, 230]); await r.advance(4000); assert.ok(r.presses().some((q) => q[1] === MAPS.waze.plus.y), 'CarPlay zooms');
+    for (let i = 0; i < 6; i++) { r.sample([150, 230], [300, 230]); await r.advance(20); } r.sample(null); await r.advance(4000); assert.deepStrictEqual(r.presses().pop(), at(MAPS.waze.done), 'a tap brings it back');
+    r.cfg.padMaps = false; await two([80, 230], [330, 230]); assert.strictEqual(r.sent.length, 0); r.cfg.padMaps = true;
+    r.screen = 20022; await two([80, 230], [330, 230]); assert.strictEqual(r.sent.length, 0, 'BMW\'s lists stay');
+    r.screen = CARPLAY; r.hold = 300; for (let i = 0; i < 20; i++) { r.sample([150, 230]); await r.advance(20); } await r.stroke([150, 230], [300, 230]); await r.advance(1500); assert.deepStrictEqual(r.sign.map((x) => x[0]), ['begin', 'done']); assert.strictEqual(r.sent.length, 0);
 });
 
 test('CarPlay, two fingers apart or together: presses of the chosen map\'s + and -; its mode is opened before and closed after', async () => {
@@ -153,23 +168,25 @@ test('CarPlay, two fingers apart or together: presses of the chosen map\'s + and
     r.screen = CARPLAY; await r.advance(12000); assert.strictEqual(r.sent.length, 0);
 });
 
-test('Waze: its top bar hides itself outside the arrows mode and stays inside it; one tap presses Done at once, the microphone is never pressed', async () => {
+test('Waze: its top bar hides itself outside the arrows mode and stays inside it or hides there too; one tap centres and presses Done, the microphone is never pressed', async () => {
     const W = MAPS.waze, is = (q, p) => q[0] === p.x && q[1] === p.y;
     // drag: does a dragged map bring the bar back; shown: it is there at first though we touched nothing (a finger on the screen)
-    for (const HIDES of [4200, 5000, 5900]) for (const drag of [false, true]) for (const shown of [false, true]) for (const then of ['soon', 'tap', 'wait', 'long', 'away', 'knob', 'moved', 'again', 'first', 'many', 'hand']) {
-        const r = await rig({ cpPages: 'two' }, CARPLAY).start(), name = [HIDES, drag, shown, then].join(' ');
-        let mode = false, bar = shown, ms = 0, at0 = 0, zooms = 0, down = null, doneAt = 0;
+    let raced = 0, runs = 0;                          // the bar went in the half second before Done: a second tap, and seldom
+    for (const HIDES of [4200, 5000, 5900]) for (const drag of [false, true]) for (const shown of [false, true]) for (const then of ['soon', 'tap', 'wait', 'long', 'away', 'knob', 'moved', 'again', 'first', 'many', 'hand']) for (const inside of ['stays', 'hides', 'hides, centre']) {
+        const r = await rig({}, CARPLAY).start(), name = [HIDES, drag, shown, then, inside].join(' '), hides = inside !== 'stays', centre = /centre/.test(inside);
+        let mode = false, bar = shown, ms = 0, at0 = 0, cameAt = 0, centred = 0, hidAt = -1, zooms = 0, down = null, doneAt = 0;
         const touched = (q, moved) => {
             at0 = ms;
             if (moved) { if (drag) bar = true; return; }
             if (is(q, W.plus)) { assert.ok(mode, name + ': the search'); zooms++; return; }
-            if (!bar) { bar = true; return; }
-            if (is(q, W.done)) { assert.ok(mode, name + ': the microphone'); mode = false; doneAt = ms; } else if (is(q, W.pan) && !mode) mode = true; else bar = false;
+            if (!bar) { bar = true; cameAt = ms; return; }
+            if (is(q, W.done)) { assert.ok(mode, name + ': the microphone'); mode = false; doneAt = ms; } else if (is(q, W.pan) && !mode) { mode = true; cameAt = ms; } else if (is(q, W.pan) && centre) centred++; else bar = false;
         };
         const go = async (n) => {                       // Waze lives on while the time goes by
             for (let i = 0; i < n; i += 20) {
                 await r.advance(20); ms += 20;
                 if (bar && !mode && ms - at0 >= HIDES) bar = false;
+                if (bar && mode && hides && ms - cameAt >= HIDES + 400) { bar = false; hidAt = ms; }      // his video of 2027-01-01: no press keeps it; 5.0 s there, 4.6 to 6.3 here
                 r.sent.splice(0).forEach((f) => f.forEach((q) => { const p = [q.x, q.y]; if (q.ev === 1) down = { p, far: false }; else if (down && Math.hypot(p[0] - down.p[0], p[1] - down.p[1]) > 20) down.far = true; if (q.ev === 3 && down) { touched(down.p, down.far); down = null; } }));
             }
         };
@@ -178,23 +195,24 @@ test('Waze: its top bar hides itself outside the arrows mode and stays inside it
         const tap2 = async () => { for (let i = 0; i < 6; i++) { r.sample([150, 230], [300, 230]); await go(20); } r.sample(null); };
         // back with one tap within so many ms; when the bar was not known, the second tap does it
         const back = async (within, second) => {
-            const t0 = ms; await tap2(); await go(5600);
-            if (second && mode) { await tap2(); await go(5600); } else assert.ok(!mode && doneAt - t0 <= within, name + ': ' + (doneAt - t0) + ' ms');
+            const t0 = ms; await tap2(); await go(hides ? 3700 : 5600);      // that second tap has to be through while the bar of the first is there
+            if ((second || hidAt > t0) && mode) { raced += !second; await tap2(); await go(5600); } else assert.ok(!mode && doneAt - t0 <= within, name + ': ' + (doneAt - t0) + ' ms');
             assert.ok(!mode, name + ': still open');
         };
         if (then === 'first') { await move(); await go(1500); }            // the map was dragged a moment ago: is the bar there?
         await apart(); await go(3200); assert.ok(mode && zooms === 2, name + ': zoomed');
-        const lost = shown || then === 'first' && drag;
-        if (then === 'soon') await back(500, lost);
-        else if (then === 'tap') { await go(2000); await back(500, lost); }
-        else if (then === 'moved') { for (let i = 0; i < 3; i++) await move(); await back(500, lost && !drag); }       // 0.6.2 waited 6 s after this
-        else if (then === 'first') await back(500, lost);
+        const lost = centre ? false : hides || shown || then === 'first' && drag, second = lost;       // hidden and no Centre: only then a second tap
+        if (then === 'soon') await back(1300, lost);
+        else if (then === 'tap') { await go(2000); await back(1300, lost); }
+        else if (then === 'moved') { for (let i = 0; i < 3; i++) await move(); await back(1300, lost); }       // 0.6.2 waited 6 s after this
+        else if (then === 'first') await back(1300, lost);
         else if (then === 'many') {                     // the owner's log, 0.6.0: the second tap a second after Done opened the mode again
-            await tap2(); await go(900); await tap2(); await go(700); await tap2(); await go(900); await tap2(); await go(3500);
-            if (lost && mode) { await tap2(); await go(3500); } assert.ok(!mode, name + ': opened again');
+            const t0 = ms;
+            await tap2(); await go(900); await tap2(); await go(700); await tap2(); await go(900); await tap2(); await go(hides && !centre ? 2000 : 3500);
+            if ((lost || hidAt > t0) && mode) { raced += !lost; await tap2(); await go(3500); } assert.ok(!mode, name + ': opened again');
         } else if (then === 'again') {                  // in and out, many times, no pause
-            await back(500, lost); await go(9000);
-            for (let i = 0; i < 4; i++) { zooms = 0; await apart(); await go(2600); assert.ok(mode && zooms === 2, name + ' ' + i + ', zoomed ' + zooms); await go(i * 1000); const t0 = ms; await tap2(); await go(700); assert.ok(!mode && doneAt - t0 <= 500, name + ' ' + i); }
+            await back(1300, lost); await go(9000);
+            for (let i = 0; i < 4; i++) { zooms = 0; await apart(); await go(2600); assert.ok(mode && zooms === 2, name + ' ' + i + ', zoomed ' + zooms); await go(i * 1000); const t0 = ms; await tap2(); await go(1400); if ((second || hidAt > t0) && mode) { raced += !second; await go(2000); await tap2(); await go(3500); } assert.ok(!mode && (second || hidAt > t0 || doneAt - t0 <= 1300), name + ' ' + i); }
         } else if (then === 'hand') {                   // closed by the person's own finger, over a minute ago; then the map is moved and tapped: no microphone
             mode = false; bar = true; at0 = ms; await go(70000); await tap2(); await go(3500);
         } else {
@@ -204,51 +222,27 @@ test('Waze: its top bar hides itself outside the arrows mode and stays inside it
             if (then === 'knob') { r.t.onKnob({ frontRotaryEncoderOperation: 1 }); r.t.onKnob({ frontRotaryEncoderOperation: 2 }); await go(1000); }
             if (then === 'away' || then === 'knob') { zooms = 0; await apart(); await go(4000); assert.ok(mode && zooms === 2, name + ' ' + zooms); }
             // a tap long after the last press goes the sure way: the arrows twice, then Done
-            await back(then === 'long' ? 2600 : 500, lost);
+            await back(then === 'long' ? 2600 : 1300, lost);
         }
         await go(14000); assert.ok(!mode, name + ': still open');
-        await tap2(); await go(16000); assert.ok(!mode, name + ': a tap too many');
+        if (centre && then !== 'hand') assert.ok(centred > 0, name + ': Centre not pressed');
+        await tap2(); await go(16000); assert.ok(!mode, name + ': a tap too many'); runs++;
     }
+    assert.ok(raced < runs / 20, raced + ' of ' + runs); if (process.env.SHOW) console.log('raced', raced, 'of', runs);
 });
-test('CarPlay\'s icons: two fingers slowly sideways turn the knob step by step, quickly they turn the page; then a tap with two fingers presses the knob, once', async () => {
+test('CarPlay: the frame over the icons is gone (the owner, X 0.6.4): a tap with two fingers with no map moved does nothing', async () => {
     const r = await rig(defaults(), CARPLAY).start();
-    // ms: how long the way takes
-    const go = async (dx, dy, ms) => { const n = Math.round(ms / 20); for (let i = 0; i <= n; i++) { const x = dx < 0 ? 380 : 60, y = dy < 0 ? 380 : 90; r.sample([x + dx * i / n, y + dy * i / n], [x + 70 + dx * i / n, y + dy * i / n]); await r.advance(20); } r.sample(null); await r.advance(700); };
-    const tap2 = async () => { const was = r.knobs; for (let i = 0; i < 6; i++) { r.sample([150, 230], [300, 230]); await r.advance(20); } r.sample(null); await r.advance(1500); const k = r.knobs - was, p = r.presses().length; return [k, p]; };
-    const turns = () => r.turns.splice(0);
-    assert.deepStrictEqual(await tap2(), [0, 0], 'nothing before');
-    await go(240, 10, 1600); assert.deepStrictEqual(turns(), [1, 1, 1, 1]); assert.strictEqual(r.went(), null, 'nothing is touched'); assert.ok(/^finger: icons, carplay 21238, /.test(r.logs.pop()));
-    await go(-120, 0, 1000); assert.deepStrictEqual(turns(), [-1, -1]);
-    assert.deepStrictEqual(await tap2(), [1, 0]); assert.strictEqual(r.logs.filter((l) => l === 'press: knob of CarPlay').length, 1); assert.deepStrictEqual(await tap2(), [0, 0], 'once');
-    await go(250, 0, 300); assert.deepStrictEqual(turns(), []); assert.ok(r.went()[0] > 200, 'a page'); assert.deepStrictEqual(await tap2(), [0, 0]);
-    await go(0, 240, 1600); assert.deepStrictEqual(turns(), []); assert.strictEqual(r.went(), null, 'up and down: nothing');
-    await go(200, 0, 1200); turns(); await go(250, 0, 300); r.went(); assert.deepStrictEqual(await tap2(), [0, 0], 'the page turned: the frame is gone');
-    // the finger goes at once a long way after a slow start: no more than three steps wait
-    for (let i = 0; i <= 10; i++) { r.sample([60 + 6 * i, 230], [130 + 6 * i, 230]); await r.advance(20); } r.sample([380, 230], [450, 230]); r.sample(null); await r.advance(2000); assert.ok(turns().length <= 4);
-    // a turn by hand leaves the frame, a press or a tilt opens something
-    const knob = (n, p) => r.t.onKnob({ frontRotaryEncoderOperation: n, frontRotaryEncoderPushButton: p || 0, frontRotaryEncoderDeflection: 0 });
-    knob(1); await go(200, 0, 1200); knob(2); assert.deepStrictEqual(await tap2(), [1, 0]); await go(200, 0, 1200); knob(2, 1); knob(2); assert.deepStrictEqual(await tap2(), [0, 0]); turns();
-    await go(200, 0, 1200); turns(); r.t.map(true); assert.deepStrictEqual(await tap2(), [0, 0], 'a sign opened a map');
-    await go(200, 0, 1600); assert.deepStrictEqual(turns(), []); assert.ok(r.went(), 'surely a map: it is moved'); r.t.map(false); r.t.onScreen();
-    await go(200, 0, 1200); await r.advance(61000); turns(); assert.strictEqual((await tap2())[0], 0, 'long ago');
-    await go(200, 0, 1200); turns(); r.screen = 20022; r.t.onScreen(); assert.deepStrictEqual(await tap2(), [0, 0], 'CarPlay left'); r.screen = CARPLAY;
-    for (const v of ['map', 'off']) { r.cfg.tap2 = v; await go(200, 0, 1200); assert.strictEqual((await tap2())[0], 0, v); } r.cfg.tap2 = 'home'; turns();
-    // one finger moves the map as ever; with one finger set for the pages it walks too; switched off: as before
-    await r.stroke([100, 230], [300, 230]); assert.ok(r.went()); assert.deepStrictEqual(turns(), []);
-    r.t.onScreen(); r.cfg.cpIcons = false; await go(240, 0, 1600); assert.deepStrictEqual(turns(), []); assert.ok(r.went()[0] > 200);
-    r.cfg.cpIcons = true; r.cfg.cpPages = 'one'; for (let i = 0; i <= 80; i++) { r.sample([60 + 3 * i, 230]); await r.advance(20); } r.sample(null); await r.advance(700); assert.deepStrictEqual(turns(), [1, 1, 1, 1]);
+    for (let i = 0; i < 6; i++) { r.sample([150, 230], [300, 230]); await r.advance(20); } r.sample(null); await r.advance(3000); assert.strictEqual(r.sent.length, 0); assert.ok(/nothing to do$/.test(r.logs.pop()));
 });
-test('the press asked of the service, and what became of it', () => {
-    const { createKnob, PRESS, TURN } = require(path.join(S, 'knob')), said = [], wrote = [];
+test('a button asked of the service, and what became of it', async () => {
+    const { createKnob, KEY } = require(path.join(S, 'knob')), said = [], wrote = [];
     let later = null, log = '', fail = null;
     const k = createKnob({ write: (f, t) => { if (fail) throw fail; wrote.push([f, t]); }, tail: () => { if (log === null) throw new Error('none'); return log; }, setTimeout: (fn) => { later = fn; }, now: () => 1798700000000, log: (l) => said.push(l) });
-    k.press(); assert.deepStrictEqual(wrote, [[PRESS, '1798700000000']]);
-    log = '1798699990000 knob: not pressed, it is in use\n1798700000060 knob: pressed for the app\n1798700000900 nav hidden\n'; later(); assert.strictEqual(said.pop(), 'knob: pressed for the app');
-    k.press(); log = '1798699990000 knob: pressed for the app\n'; later(); assert.ok(/restarted/.test(said.pop()), 'an older line');
-    k.press(); log = null; later(); assert.ok(/restarted/.test(said.pop()));
-    log = '1798700000060 knob: turned for the app\n'; wrote.length = 0; later = null; k.turn(1); later(); later = null; k.turn(-1); assert.strictEqual(later, null, 'read once for a row');
-    assert.deepStrictEqual(wrote, [[TURN, '1'], [TURN, '-1']]); assert.strictEqual(said.pop(), 'knob: turned for the app');
-    fail = Object.assign(new Error('x'), { code: 'ENOENT' }); later = null; k.press(); assert.strictEqual(said.pop(), 'knob: not pressed, no service (ENOENT)'); assert.strictEqual(later, null);
+    let p = k.key('media'); assert.deepStrictEqual(wrote, [[KEY, 'media']]);
+    log = '1798699990000 button: media not pressed, the HMI is busy\n1798700000060 button: media pressed for the app\n1798700000900 nav hidden\n'; later(); assert.strictEqual(await p, true); assert.strictEqual(said.pop(), 'button: media pressed for the app');
+    p = k.key('nav'); later(); assert.strictEqual(await p, false, 'another button'); p = k.key('media'); log = '1798699990000 button: media pressed for the app\n'; later(); assert.strictEqual(await p, false, 'an older line'); assert.ok(/no answer/.test(said.pop()));
+    p = k.key('media'); log = null; later(); assert.strictEqual(await p, false);
+    fail = Object.assign(new Error('x'), { code: 'ENOENT' }); assert.strictEqual(await k.key('media'), false); assert.strictEqual(said.pop(), 'button: media not pressed, no service (ENOENT)');
 });
 test('BMW\'s map, a tap with two fingers: its own button is pressed, only once the map was moved or zoomed', async () => {
     const r = await rig({}, 20027).start();
@@ -261,13 +255,13 @@ test('BMW\'s map, a tap with two fingers: its own button is pressed, only once t
     r.cfg.tap2 = 'off'; await r.stroke([150, 230], [300, 230]); await r.advance(1000); r.presses(); assert.deepStrictEqual(await tap2(), []);
 });
 test('CarPlay, a tap with two fingers: the moved map goes back to the car, an open mode is closed first; no other tap presses anything', async () => {
-    const r = await rig({ cpPages: 'two' }, CARPLAY).start(), W = MAPS.waze, A = MAPS.apple;
+    const r = await rig({}, CARPLAY).start(), W = MAPS.waze, A = MAPS.apple;
     const tap2 = async (ms) => { for (let i = 0; i < (ms || 120); i += 20) { r.sample([150 + i / 20 % 3, 230], [300, 230]); await r.advance(20); } r.sample(null); await r.advance(12000); return r.presses(); };
     const move = async () => { await r.stroke(...RIGHT); assert.ok(r.went()); }, knob = (n) => r.t.onKnob({ frontRotaryEncoderOperation: n });
     assert.deepStrictEqual(await tap2(), [], 'nothing was moved: it may be a list');
     await move(); assert.deepStrictEqual(await tap2(), [at(W.here), at(W.here)]); assert.deepStrictEqual(await tap2(), [], 'it is back already');
     const apart = () => r.stroke([200, 230], [140, 230], [260, 230], [320, 230]);
-    await apart(); await r.advance(2500); r.presses(); assert.deepStrictEqual(await tap2(), [at(W.done)], 'Done is there all the time');
+    await apart(); await r.advance(2500); r.presses(); assert.deepStrictEqual(await tap2(), [at(W.pan), at(W.pan), at(W.done)], 'whatever the bar does');
     knob(1); await apart(); await r.advance(2500); r.presses(); knob(2); await r.advance(12000); assert.deepStrictEqual(r.presses(), []);
     assert.deepStrictEqual(await tap2(), [at(W.pan), at(W.pan), at(W.done)], 'open or not: closed after this');
     await r.advance(20000); await move(); await r.stroke([150, 230], [165, 230], [300, 230], [330, 230]); await r.advance(4000); assert.deepStrictEqual(r.presses(), [at(W.here), at(W.here)], 'a tap that shakes');
@@ -277,11 +271,6 @@ test('CarPlay, a tap with two fingers: the moved map goes back to the car, an op
     r.cfg.map = 'apple'; assert.deepStrictEqual(await tap2(), [at(A.here)]);
     r.cfg.map = 'google'; const G = MAPS.google; await move(); assert.deepStrictEqual(await tap2(), [at(G.pan), at(G.back), at(G.done)], 'through the mode'); assert.deepStrictEqual(await tap2(), []);
     await apart(); await r.advance(2500); r.presses(); assert.deepStrictEqual(await tap2(), [at(G.back), at(G.done)]);
-    // two fingers together: a list's way, the map's way once it is surely a map, till the knob is used or a minute goes by
-    r.cfg.map = 'waze'; r.t.map(false); const both = async () => { await r.stroke([100, 230], [300, 230], [160, 230], [360, 230]); return Math.sign(r.went()[0]); };
-    await move(); assert.strictEqual(await both(), 1, 'one finger proves no map'); await apart(); await r.advance(12000); r.presses(); assert.strictEqual(await both(), -1); await r.advance(50000); assert.strictEqual(await both(), -1);
-    await r.advance(50000); assert.strictEqual(await both(), -1, 'every stroke counts'); await r.advance(61000); assert.strictEqual(await both(), 1);
-    r.t.map(true); assert.strictEqual(await both(), -1, 'a sign opened it'); knob(5); assert.strictEqual(await both(), 1, 'the knob may have opened a list'); r.cfg.map = 'google';
     await move(); await r.advance(301000); assert.deepStrictEqual(await tap2(), [], 'long ago');
 });
 
@@ -375,7 +364,7 @@ test('signs: the owner\'s M from the car is known, other lines and swipes are no
     const c = b.s.check(DRAWN[7], []); assert.ok(c.ok); assert.strictEqual(b.s.check(DRAWN[8], [c.ok]).no, 'other');
     b.s.setAct(0, 'apps'); b.s.setAct(0, 'nonsense'); assert.strictEqual(book(b.kept).s.list()[0].act, 'apps', 'kept');
     assert.strictEqual(b.s.add([c.ok], 'waze'), false, 'three drawings are needed'); b.s.remove(0); assert.deepStrictEqual(b.kept, []);
-    for (let i = 0; i < 12; i++) b.s.add([c.ok, c.ok, c.ok], 'waze'); assert.strictEqual(b.s.list().length, MAX); assert.ok(b.s.full());
+    for (let i = 0; i < 20; i++) b.s.add([c.ok, c.ok, c.ok], 'waze'); assert.strictEqual(b.s.list().length, MAX); assert.ok(b.s.full());
     [null, 5, {}, [null], [{ act: 'waze', draws: [[1]] }], [{ act: 'x', draws: [c.ok] }]].forEach((x) => assert.deepStrictEqual(book(x).s.list(), [], 'a broken file'));
 });
 
@@ -411,17 +400,13 @@ test('an X is an X from whichever end and in whichever order its lines are drawn
     assert.deepStrictEqual(b.s.check(pen(X[0], 5), []), { no: 'known', n: 0 }); assert.strictEqual(b.s.check(pen([[[0, 0], [1, 0]]], 0), [x]).no, 'other', 'a line is quite another sign');
 });
 
-test('Scrolling and Maps switched off one by one (Auto Drive Mode X): only that rests, the settings below stay', async () => {
-    const apart = [[200, 230], [100, 230], [260, 230], [360, 230]], side = { cpPages: 'two' }, page = [[60, 230], [310, 230], [130, 230], [380, 230]];
-    let r = await rig(Object.assign({ padScroll: false }, side)).start();
-    r.screen = CARPLAY; await r.stroke(...page); assert.strictEqual(r.went(), null, 'no CarPlay page'); await r.stroke(...UP); assert.ok(r.went()[1], 'one finger still moves the map');
-    await r.stroke(...apart); await r.advance(9000); assert.ok(r.logs.some((l) => /^press: \+/.test(l)), 'and two zoom it'); r.sent.length = 0;
-    r.screen = BMW_MAP; await r.stroke(...UP); assert.ok(r.went()); assert.deepStrictEqual(r.turns, []);
-    r = await rig(Object.assign({ padMaps: false }, side)).start();
-    r.screen = CARPLAY; await r.stroke(...page); assert.ok(r.went(), 'CarPlay pages'); await r.stroke(...UP); assert.strictEqual(r.went(), null, 'the map stays');
-    r.t.map(true); await r.stroke(...page); assert.ok(r.went(), 'two fingers turn the page, also after a sign opened a map');
-    await r.stroke(...apart); await r.advance(9000); assert.ok(!r.logs.some((l) => /^press/.test(l)), 'no zoom');
-    r.screen = BMW_MAP; r.sent.length = 0; await r.stroke(...UP); await r.stroke(...apart); assert.strictEqual(r.sent.length, 0); assert.strictEqual(r.cfg.bmwMap, true);
+test('Maps switched off (Auto Drive Mode X): nothing is touched, the settings below stay', async () => {
+    const r = await rig({ padMaps: false }).start();
+    for (const s of [CARPLAY, BMW_MAP]) {
+        r.screen = s; await r.stroke(...UP); await r.stroke([60, 230], [310, 230], [130, 230], [380, 230]); await r.stroke([200, 230], [100, 230], [260, 230], [360, 230]); await r.advance(9000);
+        assert.strictEqual(r.sent.length, 0, String(s)); assert.ok(!r.logs.some((l) => /^press/.test(l)), 'no zoom');
+    }
+    assert.strictEqual(r.cfg.bmwMap, true);
 });
 
 test('a finger that rests first draws and scrolls nothing; without a rest, or without signs, it scrolls the same as ever', async () => {
@@ -553,8 +538,8 @@ test('the pages: every setting is there once, both languages, inside the picture
         pg.tabs().forEach((tab) => { pg.go(tab); keys = keys.concat(draw()); });
         pg.helpers.open('about', 'x'); keys = keys.concat(draw());
         assert.deepStrictEqual(Array.from(new Set(keys.filter((k) => !/^(sec:|sign:|reset$)/.test(k)).map((k) => k.replace(/-?1$/, '')))).sort(), spec.settings.map((s) => s.key).sort());
-        pg.go('scroll'); press('speed1'); assert.strictEqual(cfg.speed, 110); press('speed-1'); assert.strictEqual(cfg.speed, 100);
-        press('pages'); assert.ok(sheet); sheet.move(1); sheet.press(); sheet.onClose(); assert.strictEqual(cfg.pages, 'reverse');
+        pg.go('maps'); press('speed1'); assert.strictEqual(cfg.speed, 110); press('speed-1'); assert.strictEqual(cfg.speed, 100);
+        press('pan'); assert.ok(sheet); sheet.move(1); sheet.press(); sheet.onClose(); assert.strictEqual(cfg.pan, 'reverse');
         // a sign: added from three drawings, changed, deleted; the page left while recording
         const three = (l) => l.forEach((i) => { rec.fn(DRAWN[i].slice(0, 5), false); draw(); rec.fn(DRAWN[i], true); draw(); });
         pg.go('signs'); press('sign:add'); assert.ok(rec.fn); rec.on = false; draw(); rec.on = true; rec.fn([[1, 1]], true); rec.fn([], true); draw(); three([0]);
@@ -562,8 +547,10 @@ test('the pages: every setting is there once, both languages, inside the picture
         assert.strictEqual(b.s.list()[0].draws.length, 3); press('sign:add'); three([2]); press('rec:again'); assert.strictEqual(rec.fn, null, 'nothing drawn yet: cancelled');
         press('sign:0'); sheet.move(1); sheet.press(); sheet.onClose(); assert.strictEqual(b.s.list()[0].act, 'google');
         press('sign:add'); three([7]); press('rec:again'); assert.ok(rec.fn, 'drawn again'); press('rec:act'); sheet.move(2); sheet.press(); sheet.onClose(); pg.go('maps'); assert.strictEqual(rec.fn, null); pg.go('signs');
-        const c = b.s.check(DRAWN[7], []).ok; for (let i = 0; i < 9; i++) b.s.add([c, c, c], IDS[i]);
-        draw(); press('sign:more'); press('sign:more'); press('sign:del8'); assert.strictEqual(b.s.list().length, 9); press('sign:del8'); assert.strictEqual(b.s.list().length, 8);
+        const c = b.s.check(DRAWN[7], []).ok; for (let i = 0; i < MAX; i++) b.s.add([c, c, c], IDS[i]);
+        assert.strictEqual(b.s.list().length, 15); const on = (i) => draw().indexOf('sign:' + i) >= 0;
+        for (let i = 0; i < 15; i += 3) { assert.ok(on(i) && on(i + 2), 'page of ' + i); press('sign:more'); } assert.ok(on(0), 'round'); press('sign:back'); assert.ok(on(12)); press('sign:back'); assert.ok(on(9)); press('sign:more');
+        press('sign:del14'); assert.strictEqual(b.s.list().length, 15); press('sign:del14'); assert.strictEqual(b.s.list().length, 14); assert.ok(on(11) && on(13)); press('sign:back'); assert.ok(on(9)); press('sign:back'); press('sign:back'); press('sign:back'); assert.ok(on(0)); 
         press('signs'); assert.strictEqual(cfg.signs, false); press('signMs1'); assert.strictEqual(cfg.signMs, 550);
         pg.go('settings'); pg.helpers.open('work', 'x'); press('reset'); assert.strictEqual(resets, 0); press('reset'); assert.strictEqual(resets, 1);
         pg.helpers.open('log', 'x'); draw(); press('log:qr'); draw(); pg.close();

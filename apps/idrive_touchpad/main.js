@@ -1,7 +1,7 @@
 'use strict';
 /*
- * idrive_touchpad - "iDrive Touchpad": the touchpad on top of the iDrive knob scrolls BMW's menus and lists, CarPlay's lists and
- * pages, and moves and zooms the maps (BMW's own, Waze, Google Maps, Apple Maps).
+ * idrive_touchpad - "iDrive Touchpad": the touchpad on top of the iDrive knob moves and zooms the maps
+ * (BMW's own, Waze, Google Maps, Apple Maps).
  *
  * Works in the background, started with the car (app.json autostart). What a finger does is in touch.js, the touches on the screen
  * in hand.js; this file connects them to the car and draws the menu. Found and tried with NAV Probe (docs/MAINTAINING.md).
@@ -41,7 +41,7 @@ const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
 
 /* what pages.js loads; forgotten when the screen is closed */
-const PAGE_FILES = ['pages', 'pageparts', 'pagescroll', 'pagemaps', 'pagesigns', 'pagesettings', 'pagelog', 'draw'].map((f) => path.join(__dirname, f + '.js'));
+const PAGE_FILES = ['pages', 'pageparts', 'pagemaps', 'pagesigns', 'pagesettings', 'pagelog', 'draw'].map((f) => path.join(__dirname, f + '.js'));
 /* the memory of a closed screen given back at once: Node by itself would keep it for hours. One run of a few ms. (The flag stays
  * on: switched off again, the next collection stops the program on Node 8) */
 function collect() {
@@ -80,7 +80,7 @@ function background(bg) {
     // a sign opened something: a map of CarPlay is now also the one whose buttons are pressed
     const opened = (act) => {
         if (settings.get('signMap') !== false && MAPS[act] && settings.get('map') !== act) { settings.set('map', act); log.info('map in CarPlay: ' + MAPS[act].name); }
-        touch.map(!!MAPS[act] || act === 'cpmaps');
+        touch.map();
     };
     const drawn = (pts) => {
         const s = signs.match(pts);
@@ -94,7 +94,6 @@ function background(bg) {
     };
     const presser = createKnob({ write: (f, t) => fs.writeFileSync(f, t), tail, setTimeout, now: Date.now, log: (l) => log.info(l) });
     const touch = createTouch({
-        knob: presser.press, turn: presser.turn,
         signs: {
             hold: () => (settings.get('signs') !== false && signs.list().length ? Number(settings.get('signMs')) || 500 : 0),
             begin: () => overlay.begin(tr('Draw your sign', 'Рисуйте знак')), line: overlay.line, done: drawn, cancel: overlay.hide, more: signs.more,

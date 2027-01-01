@@ -7,7 +7,7 @@
  * finger was lifted do not matter (an X was refused as "not like the ones before" when a line of it was drawn from its other end), the slant does.
  * How near is near enough was measured on drawings from the car's log and on 18 letters drawn unevenly (test/idrive_touchpad_test.js).
  */
-const POINTS = 32, WAY = 2, SLANT = 0.5, LENGTH = 0.1, NEAR = 0.2, LIKE = 0.28, KNOWN = 0.13, CLEAR = 1.15, MIN_PATH = 150, MIN_SIZE = 60, MAX = 9, DRAWS = 3;
+const POINTS = 32, WAY = 2, SLANT = 0.5, LENGTH = 0.1, NEAR = 0.2, LIKE = 0.28, KNOWN = 0.13, CLEAR = 1.15, MIN_PATH = 150, MIN_SIZE = 60, MAX = 15, DRAWS = 3;
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const pathOf = (pts) => pts.reduce((n, p, i) => n + (i && !p[2] ? dist(p, pts[i - 1]) : 0), 0);

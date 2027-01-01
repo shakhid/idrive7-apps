@@ -11,9 +11,9 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..'), APP = path.join(ROOT, 'apps', 'auto_drive_mode');
 const KIT = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'runtime');
 const xspec = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
-const FILES = ['screen.js', 'draw.js', 'pages.js', 'pagemodes.js', 'pagebuttons.js', 'pagesettings.js', 'pagelog.js', 'pagepad.js', 'pageparts.js', 'pagescroll.js', 'pagemaps.js', 'pagesigns.js'];
+const FILES = ['screen.js', 'draw.js', 'pages.js', 'pagemodes.js', 'pagebuttons.js', 'pagesettings.js', 'pagelog.js', 'pagepad.js', 'pageparts.js', 'pagemaps.js', 'pagesigns.js'];
 const OWN = FILES.slice(7);                               // the touchpad's: only in Auto Drive Mode X for now
-const PADS = ['pad', 'when', 'padScroll', 'cpPages', 'cpIcons', 'pages', 'speed', 'glide', 'padMaps', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'];
+const PADS = ['pad', 'when', 'padMaps', 'bmwMap', 'map', 'panBy', 'pan', 'speed', 'glide', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'];
 const S = fs.mkdtempSync(path.join(os.tmpdir(), 'admx_pages_'));
 process.on('exit', () => fs.rmSync(S, { recursive: true, force: true }));
 fs.readdirSync(APP).filter((f) => /\.js$/.test(f)).forEach((f) => fs.copyFileSync(path.join(APP, f), path.join(S, f)));
@@ -29,7 +29,7 @@ let lang = 'en';
 require(path.join(S, 'kit', 'i18n')).getLanguage = () => lang;                // before the pages take it
 const { Recorder } = require(path.join(S, 'kit', 'record')), themes = require(path.join(S, 'kit', 'themes'));
 const { createScreen, forget, CLOSE_MS } = require(path.join(S, 'screen'));
-const PAGE_FILES = ['pages', 'pagemodes', 'pagebuttons', 'pagesettings', 'pagelog', 'draw', 'pagepad', 'pageparts', 'pagescroll', 'pagemaps', 'pagesigns'].map((f) => path.join(S, f + '.js'));
+const PAGE_FILES = ['pages', 'pagemodes', 'pagebuttons', 'pagesettings', 'pagelog', 'draw', 'pagepad', 'pageparts', 'pagemaps', 'pagesigns'].map((f) => path.join(S, f + '.js'));
 const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
 const inside = () => PAGE_FILES.filter((f) => require.cache[f]).length;
 

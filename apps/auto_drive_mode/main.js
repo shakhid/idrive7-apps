@@ -66,10 +66,10 @@ const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
     'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
 // the settings of the touchpad on the knob: in the menu only while "pad" is on
-const PAD_ROWS = ['when', 'padScroll', 'cpPages', 'cpIcons', 'pages', 'speed', 'glide', 'padMaps', 'bmwMap', 'map', 'pan', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'];
+const PAD_ROWS = ['when', 'padMaps', 'bmwMap', 'map', 'panBy', 'pan', 'speed', 'glide', 'tap2', 'signMap', 'signs', 'signMs', 'signPlace'];
 
 /* what pages.js loads; forgotten when the screen is closed */
-const PAGE_FILES = ['pages', 'pagemodes', 'pagebuttons', 'pagesettings', 'pagelog', 'draw', 'pagepad', 'pageparts', 'pagescroll', 'pagemaps', 'pagesigns'].map((f) => path.join(__dirname, f + '.js'));
+const PAGE_FILES = ['pages', 'pagemodes', 'pagebuttons', 'pagesettings', 'pagelog', 'draw', 'pagepad', 'pageparts', 'pagemaps', 'pagesigns'].map((f) => path.join(__dirname, f + '.js'));
 /* the memory of a closed screen given back at once: Node by itself would keep it for hours. One run of a few ms. (The flag stays
  * on: switched off again, the next collection stops the program on Node 8) */
 function collect() {

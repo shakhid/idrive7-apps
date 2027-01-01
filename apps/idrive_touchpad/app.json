@@ -1,7 +1,7 @@
 {
   "id": "idrive_touchpad",
   "title": "iDrive Touchpad",
-  "description": "The touchpad on top of the iDrive knob turns pages and zooms. CarPlay pages: one or two fingers, the other way moves the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers: it opens the CarPlay icon in the frame, a moved map goes back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.",
+  "description": "The touchpad on top of the iDrive knob moves and zooms maps. One finger or two (your choice) move the map. Two fingers apart or together: zoom in the BMW map, Waze, Google Maps and Apple Maps. A tap with two fingers: a moved map goes back to the car. Every direction can be turned round. Works only when parked (P) at first. Map in CarPlay: choose the maps app you use, the app cannot see which one is open. In CarPlay zoom only with that map on the screen: the app presses its + and - buttons. Signs: draw your own sign on the knob and choose what it opens: Waze, Google Maps, Apple Maps, CarPlay or a BMW screen. Hold the finger still (0.5 s, can be changed), then draw it, in one line or several; without the hold the finger scrolls. A sign is added in the app, tab Signs, by drawing it three times.",
   "version": "0.1.8",
   "autostart": true,
   "license": "MIT",
@@ -84,14 +84,12 @@
       "settings": [
         "enabled",
         "when",
-        "cpPages",
-        "cpIcons",
-        "pages",
-        "speed",
-        "glide",
         "bmwMap",
         "map",
+        "panBy",
         "pan",
+        "speed",
+        "glide",
         "tap2",
         "signMap",
         "signs",
@@ -382,54 +380,60 @@
       ]
     },
     {
-      "key": "cpPages",
-      "label": "CarPlay pages",
-      "type": "choice",
-      "default": "two",
-      "options": [
-        [
-          "two",
-          "Two fingers, one moves the map"
-        ],
-        [
-          "one",
-          "One finger, two move the map"
-        ],
-        [
-          "any",
-          "One or two, the map stays"
-        ],
-        [
-          "off",
-          "Off, two move the map"
-        ]
-      ]
-    },
-    {
-      "key": "cpIcons",
-      "label": "Frame over the CarPlay icons",
+      "key": "bmwMap",
+      "label": "BMW map",
       "type": "bool",
       "default": true
     },
     {
-      "key": "pages",
-      "label": "Direction of the pages",
+      "key": "map",
+      "label": "Map in CarPlay",
       "type": "choice",
-      "default": "phone",
+      "default": "waze",
       "options": [
         [
-          "phone",
-          "As on a phone"
+          "waze",
+          "Waze"
+        ],
+        [
+          "google",
+          "Google Maps"
+        ],
+        [
+          "apple",
+          "Apple Maps"
+        ]
+      ]
+    },
+    {
+      "key": "panBy",
+      "label": "Move map and menus",
+      "type": "choice",
+      "default": "one",
+      "options": [
+        ["one", "One finger"],
+        ["two", "Two fingers"]
+      ]
+    },
+    {
+      "key": "pan",
+      "label": "Moving the map",
+      "type": "choice",
+      "default": "finger",
+      "options": [
+        [
+          "finger",
+          "With the finger"
         ],
         [
           "reverse",
-          "The other way round"
+          "As on a phone"
         ]
       ]
     },
     {
       "key": "speed",
-      "label": "Scrolling speed, %",
+      "label": "Speed of the map, %",
       "type": "number",
       "default": 100,
       "steps": [
@@ -458,48 +462,6 @@
       "default": true
     },
     {
-      "key": "bmwMap",
-      "label": "BMW map",
-      "type": "bool",
-      "default": true
-    },
-    {
-      "key": "map",
-      "label": "Map in CarPlay",
-      "type": "choice",
-      "default": "waze",
-      "options": [
-        [
-          "waze",
-          "Waze"
-        ],
-        [
-          "google",
-          "Google Maps"
-        ],
-        [
-          "apple",
-          "Apple Maps"
-        ]
-      ]
-    },
-    {
-      "key": "pan",
-      "label": "Moving the map",
-      "type": "choice",
-      "default": "finger",
-      "options": [
-        [
-          "finger",
-          "With the finger"
-        ],
-        [
-          "reverse",
-          "The other way round"
-        ]
-      ]
-    },
-    {
       "key": "tap2",
       "label": "Tap with two fingers",
       "type": "choice",
@@ -507,11 +469,7 @@
       "options": [
         [
           "home",
-          "Select, map to the car"
-        ],
-        [
-          "map",
-          "Only map to the car"
+          "Map to the car"
         ],
         [
           "off",

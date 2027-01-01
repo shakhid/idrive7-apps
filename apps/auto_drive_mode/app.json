@@ -1,8 +1,8 @@
 {
   "id": "auto_drive_mode",
   "title": "Auto Drive Mode X",
-  "description": "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Touchpad on the knob: off at first, switch it on in the tab Touchpad. Two fingers turn the CarPlay pages or, slowly, move the frame over the icons, a pinch zooms the map, a tap with two fingers opens the icon or brings the map back. Your own signs open an app or press a button. Uninstall iDrive Touchpad first and restart iDrive after the update.",
-  "version": "0.6.3",
+  "description": "Want 2 in 1? Install X: Auto Drive Mode and iDrive Buttons in one app. If not, install the two separately. X beside a separate app: they get in each other's way. Tick the checkbox to assign the buttons. Fast-forward / rewind on hold: let go for another track, keep holding to wind the song (not always in CarPlay). No iPhone: what a button opens instead of CarPlay; with Hold only, the press itself stays BMW's own. Touchpad on the knob: off at first, switch it on in the tab Touchpad. One finger or two (your choice) move the map, a pinch zooms it, a tap with two fingers brings it back. Your own signs open an app or press a button. Uninstall iDrive Touchpad first and restart iDrive after the update.",
+  "version": "0.6.4",
   "autostart": true,
   "license": "MIT",
   "vendor": "custom",
@@ -117,8 +117,7 @@
         "noPhoneWhen",
         ["button", "BTN_RESET_KEYS", "Reset buttons"],
         "pad",
-        "when", "padScroll", "cpPages", "cpIcons", "pages", "speed", "glide",
-        "padMaps", "bmwMap", "map", "pan", "tap2", "signMap", "signs", "signMs", "signPlace",
+        "when", "padMaps", "bmwMap", "map", "panBy", "pan", "speed", "glide", "tap2", "signMap", "signs", "signMs", "signPlace",
         ["button", "BTN_LOG", "Log"]
       ],
       "repoLink": true,
@@ -690,53 +689,6 @@
       ]
     },
     {
-      "key": "padScroll",
-      "label": "Scrolling on",
-      "type": "bool",
-      "default": true
-    },
-    {
-      "key": "cpPages",
-      "label": "CarPlay pages",
-      "type": "choice",
-      "default": "two",
-      "options": [
-        ["two", "Two fingers, one moves the map"],
-        ["one", "One finger, two move the map"],
-        ["any", "One or two, the map stays"],
-        ["off", "Off, two move the map"]
-      ]
-    },
-    {
-      "key": "cpIcons",
-      "label": "Frame over the CarPlay icons",
-      "type": "bool",
-      "default": true
-    },
-    {
-      "key": "pages",
-      "label": "Direction of the pages",
-      "type": "choice",
-      "default": "phone",
-      "options": [
-        ["phone", "As on a phone"],
-        ["reverse", "The other way round"]
-      ]
-    },
-    {
-      "key": "speed",
-      "label": "Scrolling speed, %",
-      "type": "number",
-      "default": 100,
-      "steps": [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200]
-    },
-    {
-      "key": "glide",
-      "label": "Rolls on after the finger",
-      "type": "bool",
-      "default": true
-    },
-    {
       "key": "padMaps",
       "label": "Maps on",
       "type": "bool",
@@ -760,14 +712,37 @@
       ]
     },
     {
+      "key": "panBy",
+      "label": "Move map and menus",
+      "type": "choice",
+      "default": "one",
+      "options": [
+        ["one", "One finger"],
+        ["two", "Two fingers"]
+      ]
+    },
+    {
       "key": "pan",
       "label": "Moving the map",
       "type": "choice",
       "default": "finger",
       "options": [
         ["finger", "With the finger"],
-        ["reverse", "The other way round"]
+        ["reverse", "As on a phone"]
       ]
+    },
+    {
+      "key": "speed",
+      "label": "Speed of the map, %",
+      "type": "number",
+      "default": 100,
+      "steps": [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200]
+    },
+    {
+      "key": "glide",
+      "label": "Rolls on after the finger",
+      "type": "bool",
+      "default": true
     },
     {
       "key": "tap2",
@@ -775,8 +750,7 @@
       "type": "choice",
       "default": "home",
       "options": [
-        ["home", "Select, map to the car"],
-        ["map", "Only map to the car"],
+        ["home", "Map to the car"],
         ["off", "Nothing"]
       ]
     },
