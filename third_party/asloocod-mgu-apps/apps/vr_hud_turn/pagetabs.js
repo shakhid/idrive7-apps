@@ -200,11 +200,11 @@ function lane(cv, p) {
     column(cv, p, C2, 270, 60, ['lane_brightness', 'lane_clear']);
 }
 
-/* the open doors, bonnet and boot, and the belts: what they look like, and where. What the car does not tell yet is said so */
+/* the open doors, bonnet and boot, and the belts: what they look like, and where. */
 function doors(cv, p) {
     picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Doors and belts', 'Двери и ремни'));
-    D.text(cv, tr('Bonnet, boot, belts: the car\'s signal is still looked for', 'Капот, багажник, ремни: сигнал машины ещё ищем'), PX + PW - 18, 84, 20, C.dim, { a: 'right', max: 600 });
+    D.text(cv, tr('Belts: red is not fastened, all fastened: no sign', 'Ремни: красный не пристёгнут, все пристёгнуты: пусто'), PX + PW - 18, 84, 20, C.dim, { a: 'right', max: 600 });
     [['doors', C1, tr('Doors, bonnet, boot', 'Двери, капот, багажник')], ['belts', C2, tr('Belts', 'Ремни')]].forEach((g) => {
         const x = g[1];
         D.text(cv, g[2], x, 126, 25, C.text, { bold: true, max: CW - 80 });
