@@ -73,11 +73,24 @@ const KEYS = {
     blind_clear: [isBool, false],       // the same round the marks
     lane: [isBool, false],              // the cluster's green lane sign (lane.js, lanewatch.js); off: nothing of it is asked of the car
     lane_when: [(v) => v === 'cluster' || v === 'flash', 'cluster'],     // as in the cluster, or only while it flashes
-    lane_up: [isInt(-230, 230), -105],  // px, its middle from the HUD's centre: over BMW's speed limit
-    lane_shift: [isInt(-380, 380), -310],
-    lane_scale: [isInt(40, 200), 100],  // %
+    lane_up: [isInt(-230, 230), -56],   // px, its middle from the HUD's centre: inside what the glass shows (up to 0.5.7 it was not)
+    lane_shift: [isInt(-380, 380), -150],
+    lane_scale: [isInt(40, 200), 80],  // %
     lane_brightness: [isInt(10, 100), 100],
     lane_clear: [isBool, false],        // black behind it: no map there
+    doors: [isBool, false],                         // the open doors, bonnet and boot (doors.js, doorwatch.js)
+    doors_look: [(v) => v === 'car' || v === 'line' || v === 'metal', 'car'],     // doors.js, the outline of doors2.js, the metal one of doors3.js
+    doors_up: [isInt(-230, 230), -78],
+    doors_shift: [isInt(-380, 380), 120],
+    doors_scale: [isInt(40, 200), 100],
+    doors_brightness: [isInt(10, 100), 100],
+    doors_clear: [isBool, false],
+    belts: [isBool, false],                         // who is not belted: no signal known yet, so only the example
+    belts_up: [isInt(-230, 230), -78],
+    belts_shift: [isInt(-380, 380), 215],
+    belts_scale: [isInt(40, 200), 100],
+    belts_brightness: [isInt(10, 100), 100],
+    belts_clear: [isBool, false],
     extra_on: [isBool, true],           // off: the choice is kept, nothing is shown or asked of the car
     extra_1: [(v) => ITEMS.indexOf(v) >= 0, 'off'],     // the group of up to three items at a place of its own (extras.js)
     extra_2: [(v) => ITEMS.indexOf(v) >= 0, 'off'],
@@ -214,7 +227,7 @@ function read(appDir, fs) {
     });
     // settings older than `gap`: the distance `wide` gave
     if (out.wide !== 0 && s.gap === undefined) out.gap = 0;
-    if (!appDir) Object.assign(out, OLD_MIDDLE.off, { blind: false, tacho: false, lane: false });
+    if (!appDir) Object.assign(out, OLD_MIDDLE.off, { blind: false, tacho: false, lane: false, doors: false, belts: false });
     return out;
 }
 

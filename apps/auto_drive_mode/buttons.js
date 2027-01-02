@@ -35,6 +35,7 @@ const HOLDS = { menu: 'menu', com: 'com', media: 'media', up: 'knobUp', down: 'k
 const PRESS = { nav: 'navCarplay', map: 'mapCarplay', com: 'comPress', media: 'mediaPress' };
 const HOLD_OF = { nav: 'navHold', map: 'mapHold', com: 'com', media: 'media' };
 const MAPS = ['nav', 'map'];
+const MAP_APPS = ['waze', 'google', 'apple'];
 const SOURCES = 'de.bmw.infotainment.entertainment.mediasource.MediaSource', PLAYER = 'de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer';
 const TILT_WORD = { up: 'tn', right: 'te', down: 'ts', left: 'tw' };
 const ARM_MS = 5000;                               // "Reset buttons": how long the second press is waited for
@@ -58,7 +59,7 @@ function writeGate(file, text) {
 
 /**
  * o: { settings, signals, spec, log: { info, warn }, dataDir, screensName (the file for the screens' numbers), on() -> are the
- *      keys the app's, rows: the settings "Reset buttons" puts back, isUp(watched) -> is that service there }
+ *      keys the app's, map(app) (optional): Waze, Google Maps or Apple Maps was opened, rows: the settings "Reset buttons" puts back, isUp(watched) -> is that service there }
  */
 function createButtons(o) {
     const { settings, signals, log, on, isUp } = o;
@@ -79,7 +80,16 @@ function createButtons(o) {
         if (!cp || !cp.proxy || typeof signals.call !== 'function') return Promise.reject(new Error('no CarPlay connection'));
         if (noPhone.phone() === false) { log.info('CarPlay not asked: no iPhone'); return Promise.resolve({}); }
         carplayAt = Date.now();
-        return signals.call(cp.proxy, 'requestProjectedScreen', { url: url || '' }, 4000);
+        const ask = (u) => signals.call(cp.proxy, 'requestProjectedScreen', { url: u || '' }, 4000);
+        const map = MAP_APPS.find((a) => CARPLAY[a] === url);
+        if (!map) return ask(url);
+        // one app of maps: refused (not on the iPhone), the iPhone's own choice of maps as with a sign (actions.js)
+        return ask(url).then((r) => {
+            const e = r && r.RequestProjectedScreenError;
+            if (e && e !== 'NO_ERROR') { log.info('CarPlay: ' + url + ' refused ' + e + ', maps: asked'); return ask(CARPLAY.cpmaps); }
+            if (o.map) o.map(map);
+            return r;
+        });
     };
     // what a short press of NAV / MAP / COM / MEDIA does: 'bmw', 'carplay' or a screen of the car (holds.js SCREENS: Apps, Mobile devices, COM...)
     const pressOf = (key) => { const v = PRESS[key] ? settings.get(PRESS[key]) : undefined; return isCarplay(v) || isTrack(v) || (typeof v === 'string' && Object.prototype.hasOwnProperty.call(SCREENS, v)) ? v : v === true ? 'carplay' : 'bmw'; };

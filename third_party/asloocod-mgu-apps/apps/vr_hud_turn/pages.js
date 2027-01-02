@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pages.js - what is on the drawn screen: the tabs "Arrows", "Between the arrows", "Fuel", "Blind spot", "Lane", "Tachometer", "Extra" and "Settings" (the log is a section of it) in the look of
+ * pages.js - what is on the drawn screen: the tabs "Arrows" (the arrows, the rows between them, the fuel), "Tachometer", "Warnings" (blind spot, lane, doors and belts), "Extra" and "Settings" (the log is a section of it) in the look of
  * BMW M. Every value is a setting of app.json: the same one on every page and in the car's own menu (the MENU screen).
  * screen.js loads this when the screen opens and throws it away when it is closed: nothing here may outlive that.
  */
@@ -14,8 +14,16 @@ const pageSettings = require('./pagesettings');
 const tacho = require('./tacho');
 const { tr } = require('./request');
 
-const TABS = [['arrows', () => tr('Arrows', 'Стрелки')], ['middle', () => tr('Between the arrows', 'Между стрелками')], ['fuel', () => tr('Fuel', 'Топливо')],
-    ['blind', () => tr('Blind spot', 'Слепая зона')], ['lane', () => tr('Lane', 'Полоса')], ['tacho', () => tr('Tachometer', 'Тахометр')], ['extra', () => tr('Extra', 'Дополнительно')], ['settings', () => tr('Settings', 'Настройки')]];
+/* the tabs and the pages in each; a tab opens the page it was left at. The buttons for its pages are over the picture of the HUD (pagetabs.js) */
+const GROUPS = [
+    { name: () => tr('Arrows', 'Стрелки'), pages: [['arrows', () => tr('Arrows', 'Стрелки')], ['middle', () => tr('Rows', 'Строки')], ['fuel', () => tr('Fuel', 'Топливо')]] },
+    { name: () => tr('Tachometer', 'Тахометр'), pages: [['tacho']] },
+    { name: () => tr('Warnings', 'Предупреждения'), pages: [['blind', () => tr('Blind spot', 'Слепая зона')], ['lane', () => tr('Lane', 'Полоса')], ['doors', () => tr('Doors, belts', 'Двери, ремни')]] },
+    { name: () => tr('Extra', 'Дополнительно'), pages: [['extra']] },
+    { name: () => tr('Settings', 'Настройки'), pages: [['settings']] },
+];
+const PAGES = [].concat.apply([], GROUPS.map((g) => g.pages.map((q) => q[0])));
+const groupOf = (id) => GROUPS.findIndex((g) => g.pages.some((q) => q[0] === id));
 /* the numbers whose 0 is "Auto" */
 const AUTO = ['scale', 'tacho_max', 'tacho_red', 'tacho_shift_at'];
 /* the places, in px: 1 px a press between the ends of app.json's steps, whose tens are the list behind the number */
@@ -33,7 +41,8 @@ const SHORT = {
 /* o: { ctx, menu (menu.js), state { tab, section, tacho (the section of "Tachometer") } (kept from one opening to the next), later() (draw again) } */
 function createPages(o) {
     const ctx = o.ctx, settings = ctx.settings, d = ctx.display, menu = o.menu, state = o.state;
-    if (!TABS.some((k) => k[0] === state.tab)) state.tab = TABS[0][0];
+    if (PAGES.indexOf(state.tab) < 0) state.tab = PAGES[0];
+    if (!state.last) state.last = {};
     let taps = [];
 
     const item = (key) => (ctx.spec.settings || []).find((s) => s.key === key);
@@ -102,6 +111,9 @@ function createPages(o) {
             if (by) { const row = pageSettings.firstRow(p, id); if (row) d.focusKey = 'tgt:' + row; }
             o.later();
         },
+        /* the pages of this tab, and one of them opened */
+        siblings: () => GROUPS[groupOf(state.tab)].pages,
+        page(id) { state.tab = id; o.later(); },
         /* the page of fuel looks */
         look(i) { state.looks = i; o.later(); },
         /* a section of the page "Tachometer" */
@@ -111,14 +123,17 @@ function createPages(o) {
     };
 
     return {
-        helpers: p, tabs: TABS.map((k) => k[0]),
+        helpers: p,
+        /* for each tab the page it opens */
+        get tabs() { return GROUPS.map((g, i) => (g.pages.some((q) => q[0] === state.last[i]) ? state.last[i] : g.pages[0][0])); },
         draw(cv) {
-            const th = ctx.theme(), i = TABS.findIndex((k) => k[0] === state.tab);
+            const th = ctx.theme(), i = groupOf(state.tab);
+            state.last[i] = state.tab;
             taps = [];
             cv.clear(th.bg);
             if (state.tab !== 'fuel') state.looks = null;          // the page of looks opens where the chosen one is
             if (state.tab === 'settings') pageSettings.draw(cv, p); else tabsOf[state.tab](cv, p);
-            G.frame(cv, th, TABS.map((k) => k[1]()), i, []);
+            G.frame(cv, th, GROUPS.map((g) => g.name()), i, []);
         },
         /* the – or + with this name (a target's key) held down: run(n), n = 0, 1, 2.. -> did the value change; null for any other target */
         hold(name) {
@@ -136,4 +151,4 @@ function createPages(o) {
     };
 }
 
-module.exports = { createPages, TABS };
+module.exports = { createPages, GROUPS, PAGES };

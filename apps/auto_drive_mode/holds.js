@@ -1,7 +1,7 @@
 'use strict';
 /*
  * holds.js - a key or the knob of the controller held does what its setting says: 'apps' (the car's Apps screen),
- * 'carplay' (or 'cpmaps', 'cpmusic', 'cpnow', 'cpphone': an app of CarPlay), a screen of BMW's ('sport', 'tyres', 'trip', 'mobile', 'com'), 'next' / 'prev' (a track on or back, tracks.js), or 'none' (default). Without car or kit code (tests run it on a fake clock).
+ * 'carplay' (or 'cpmaps', 'waze', 'google', 'apple', 'cpmusic', 'cpnow', 'cpphone': an app of CarPlay), a screen of BMW's ('sport', 'tyres', 'trip', 'mobile', 'com'), 'next' / 'prev' (a track on or back, tracks.js), or 'none' (default). Without car or kit code (tests run it on a fake clock).
  *
  * Keys (FrontCCU.statusPushButtonsState, found with NAV Probe on the owner's BMW G30): MENU = 1, COM = 4, MEDIA = 5, NAV = 6, MAP = 7.
  * The car opens its own screen on the press itself and does nothing more for a hold, so the action comes on top of that
@@ -33,7 +33,8 @@ const SCREENS = {
 const APPS = SCREENS.apps;
 // CarPlay, and an app of it: CarPlayManager.requestProjectedScreen's url (found with NAV Probe 0.5.3 on 2026-12-25: "" as it
 // was left, maps: Maps, music: Music, nowplaying: Now Playing, mobilephone: Calls)
-const CARPLAY = { carplay: '', cpmaps: 'maps:', cpmusic: 'music:', cpnow: 'nowplaying:', cpphone: 'mobilephone:' };
+// waze:// , comgooglemaps:// and map:// bring that very app (actions.js: seen in the owner's car with his signs)
+const CARPLAY = { carplay: '', cpmaps: 'maps:', waze: 'waze://', google: 'comgooglemaps://', apple: 'map://', cpmusic: 'music:', cpnow: 'nowplaying:', cpphone: 'mobilephone:' };
 // a track on or back: MediaPlayer.sendButtonEvent's button (tracks.js). No screen: nothing to look at or ask again
 const TRACKS = { next: 'ITEM_NEXT', prev: 'ITEM_PREV' };
 const isTrack = (a) => Object.prototype.hasOwnProperty.call(TRACKS, a);

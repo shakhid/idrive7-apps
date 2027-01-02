@@ -384,7 +384,7 @@ test('main.js: "Reset buttons" and MENU held 25 s put every key back to the car\
     await r.start();
     const texts = {}, clicks = {}, lines = [];
     let open = false, vis = null, focused = true;
-    await r.app.start({ settings: r.settings, background: r.bg, spec, loop() {}, ui: { text: async (n, t) => { texts[n] = t; if (n === 'STATUS') lines.push(t); }, onClick: (n, fn) => { clicks[n] = fn; }, isVisible: () => open, hasFocus: () => focused, onVisible: (fn) => { vis = fn; }, onFocus() {} } });
+    await r.app.start({ settings: r.settings, background: r.bg, spec, loop() {}, ui: { visible: async () => {}, text: async (n, t) => { texts[n] = t; if (n === 'STATUS') lines.push(t); }, onClick: (n, fn) => { clicks[n] = fn; }, isVisible: () => open, hasFocus: () => focused, onVisible: (fn) => { vis = fn; }, onFocus() {} } });
     assert.strictEqual(lines.length, 1, 'once at the start');
     r.cfg.navHold = 'apps'; r.settings.set('navHold', 'apps');
     assert.strictEqual(lines.length, 1, 'the menu is closed: nothing goes to the HMI');
@@ -455,7 +455,7 @@ test('"Log": the app\'s log at most 128 KB as in Auto Drive Mode, the service\'s
 test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'s; the service is required; the words and the font', () => {
     assert.strictEqual(spec.id, 'idrive_buttons');
     assert.strictEqual(spec.title, 'iDrive Buttons');
-    assert.strictEqual(spec.version, '0.3.0');
+    assert.strictEqual(spec.version, '0.4.0');
     const png = fs.readFileSync(path.join(APP, 'icon.png'));
     assert.strictEqual(png.readUInt32BE(16), 140, 'icon 140 px');
     assert.strictEqual(png.readUInt32BE(20), 140);
@@ -466,17 +466,19 @@ test('app.json: id, version, autostart; the rows and files are Auto Drive Mode\'
         assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(ADM, f), 'utf8'), f + ' = apps/auto_drive_mode/' + f));
     const adm = JSON.parse(fs.readFileSync(path.join(ADM, 'app.json'), 'utf8'));
     const rows = fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const KEY_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g);
-    assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled'].concat(rows, 'language'));
+    const pads = ['pad'].concat(fs.readFileSync(path.join(ADM, 'main.js'), 'utf8').match(/const PAD_ROWS = \[([\s\S]*?)\]/)[1].match(/\w+/g));
+    assert.ok(pads.length === 16 && ['low', 'high', 'atStart'].every((k) => !spec.settings.some((s) => s.key === k)), 'the touchpad, no driving modes (the owner, 2027-01-02)');
+    assert.deepStrictEqual(spec.settings.map((s) => s.key), ['enabled'].concat(rows, pads, 'language'));
     assert.deepStrictEqual(spec.screens[1].settings.filter((x) => typeof x === 'string'), spec.settings.map((x) => x.key).filter((k) => k !== 'language'), 'every setting is in the menu but the language: that menu is in the car\'s');
-    assert.deepStrictEqual(spec.screens[1].settings.slice(-2), [['button', 'BTN_RESET_KEYS', 'Reset buttons'], ['button', 'BTN_LOG', 'Log']]);
+    assert.deepStrictEqual(spec.screens[1].settings.filter((x) => typeof x !== 'string'), [['button', 'BTN_RESET_KEYS', 'Reset buttons'], ['button', 'BTN_LOG', 'Log']]);
     spec.settings.slice(1).forEach((x) => { const y = Object.assign({}, adm.settings.find((z) => z.key === x.key)); delete y.reset;
         if (x.key === 'navCarplay' || x.key === 'mapCarplay') { assert.strictEqual(x.default, 'carplay', x.key + ': a fresh install, as before'); y.default = 'carplay'; }
         assert.deepStrictEqual(x, y, 'as in Auto Drive Mode: ' + x.key); });
-    Object.keys(spec.signals).forEach((i) => { const a = Object.assign({}, adm.signals[i]); if (/FrontCCU/.test(i)) { delete a.ccsControlTouchCCU; a._optional = spec.signals[i]._optional; } assert.deepStrictEqual(spec.signals[i], a, i); });
+    Object.keys(spec.signals).forEach((i) => { const a = Object.assign({}, adm.signals[i]); if (/Vehicle2/.test(i)) a._optional = spec.signals[i]._optional; assert.deepStrictEqual(spec.signals[i], a, i); });
     const comps = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
     const comp = comps.find((c) => c.id === 'idrive_buttons');
     assert(comp && comp.title === 'iDrive Buttons' && comp.description === spec.description, 'short, English only');
-    assert.deepStrictEqual(comp.requires, { 'nav-buttongate': '0.2.5', 'idrive7-renderd': '2.1.7', 'mgu-inputgate': '1.0.0' });
+    assert.deepStrictEqual(comp.requires, { 'nav-buttongate': '0.2.7', 'idrive7-renderd': '2.1.7', 'mgu-inputgate': '1.0.0' });
     assert.ok(comps.find((c) => c.id === 'auto_drive_mode').requires['nav-buttongate'], 'kept while either app is installed');
     const words = JSON.parse(execFileSync('python3', ['-c', 'import sys, json; sys.path.insert(0, "ru"); import app_words as a; print(json.dumps(a.APP_WORDS["idrive_buttons"]))'], { cwd: ROOT, encoding: 'utf8' }));
     const shown = [spec.title, spec.description, 'Reset buttons', 'Log'];

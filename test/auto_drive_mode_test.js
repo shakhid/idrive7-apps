@@ -429,7 +429,7 @@ test('the car is asked for a mode and nothing else, in the car\'s own request', 
     assert.ok(!/signals\.set\(/.test(buttons) && !/signals\.call\(/.test(main), 'the keys write no signal; their calls are in buttons.js');
     // two calls: CarPlay's screen on a NAV / MAP press (navCarplay, mapCarplay), an HMI screen by its number (Apps on MENU held; CarPlay's, trace.js), nothing else
     assert.deepStrictEqual(buttons.match(/signals\.call\([^)]*\)/g), ["signals.call(hmi.proxy, 'requestGraphicalContext', { initiator: 'SPEECH', context }, 3000)",
-        "signals.call(cp.proxy, 'requestProjectedScreen', { url: url || '' }, 4000)", 'signals.call(p, m, a, 3000)'], 'the third: a track on or back (tracks.js)');
+        "signals.call(cp.proxy, 'requestProjectedScreen', { url: u || '' }, 4000)", 'signals.call(p, m, a, 3000)'], 'the third: a track on or back (tracks.js)');
     assert.deepStrictEqual(fs.readFileSync(path.join(APP, 'tracks.js'), 'utf8').match(/p\.call\([^)]*\)/g), ["p.call('sendButtonEvent', { button, action: 'PRESS' })", "p.call('sendButtonEvent', { button, action: 'RELEASE' })"]);
 });
 
@@ -463,7 +463,7 @@ test('speeds: 1 km/h steps up to 40 (down also 0), then 5; saved values stay val
 
 test('app.json: version, signals (one setter), settings and their defaults', () => {
     assert.strictEqual(spec.id, 'auto_drive_mode');
-    assert.strictEqual(spec.version, '0.6.5');
+    assert.strictEqual(spec.version, '0.6.7');
     assert.strictEqual(spec.title, 'Auto Drive Mode X', 'the id stays, so the installed app updates');
     assert.strictEqual(spec.repoLink, 'github.com/shakhid/idrive7-apps • version {version}');   // ru/build_auto.py ставит версию (по-русски «версия»)
     assert.strictEqual(spec.autostart, true);
@@ -550,7 +550,7 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     // carplay.js (request(key), longMs) and holds.js (Mobile devices) are ahead of iDrive Buttons, which waits for the owner (2026-12-25)
     [['trace.js', 'trace.js'], ['screens.js', 'screens.js']].forEach(([a, n]) => assert.strictEqual(fs.readFileSync(path.join(APP, a), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'idrive_buttons', n), 'utf8'), a + ' = apps/idrive_buttons/' + n));
     const by = {}; spec.settings.forEach((s) => { by[s.key] = s; });
-    ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'choice'); assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev'], k); });
+    ['navCarplay', 'mapCarplay'].forEach((k) => { assert.strictEqual(by[k].type, 'choice'); assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'waze', 'google', 'apple', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev'], k); });
     assert.strictEqual(by.noPhone.default, 'none'); assert.deepStrictEqual(by.noPhone.options.map((o) => o[0]), ['none', 'com', 'mobile']);
     assert.strictEqual(by.noPhoneWhen.default, 'both'); assert.deepStrictEqual(by.noPhoneWhen.options.map((o) => o[0]), ['both', 'hold']);
     assert.strictEqual(by.voiceKey.default, 'bmw', 'the voice key: as in the original'); assert.deepStrictEqual(by.voiceKey.options, [['bmw', 'Standard'], ['siri', 'Press: Siri, hold: BMW']]);
@@ -559,14 +559,14 @@ testAsync('NAV / MAP open CarPlay, each by its own setting: iDrive Buttons\' con
     ['navCarplay', 'mapCarplay'].forEach((k) => assert.deepStrictEqual(by[k].options[0], ['bmw', 'BMW map (default)'], k));
     ['navHold', 'mapHold'].forEach((k) => assert.deepStrictEqual(by[k].options[0], ['bmw', 'BMW map'], k));
     assert.strictEqual(by.comPress.default, 'bmw'); assert.strictEqual(by.comPress.label, 'Pressing COM');
-    assert.deepStrictEqual(by.comPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'next', 'prev'], 'COM: its own menu is "bmw"');
+    assert.deepStrictEqual(by.comPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'waze', 'google', 'apple', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'next', 'prev'], 'COM: its own menu is "bmw"');
     assert.deepStrictEqual(by.comPress.options[0], ['bmw', 'COM menu (default)']);
     assert.strictEqual(by.mediaPress.default, 'bmw'); assert.strictEqual(by.mediaPress.label, 'Pressing MEDIA');
-    assert.deepStrictEqual(by.mediaPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev']);
+    assert.deepStrictEqual(by.mediaPress.options.map((o) => o[0]), ['bmw', 'carplay', 'cpmaps', 'waze', 'google', 'apple', 'cpmusic', 'cpnow', 'cpphone', 'apps', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev']);
     assert.deepStrictEqual(by.mediaPress.options[0], ['bmw', 'MEDIA menu (default)']);
-    ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev'], k); });
+    ['navHold', 'mapHold'].forEach((k) => { assert.strictEqual(by[k].default, 'bmw'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['bmw', 'apps', 'carplay', 'cpmaps', 'waze', 'google', 'apple', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev'], k); });
     assert.strictEqual(by.carplaySecond.default, false);
-    ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay', 'cpmaps', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev'], k); });
+    ['menu', 'com', 'media', 'knobUp', 'knobDown', 'knobLeft', 'knobRight'].forEach((k) => { assert.strictEqual(by[k].default, 'none'); assert.deepStrictEqual(by[k].options.map((o) => o[0]), ['none', 'apps', 'carplay', 'cpmaps', 'waze', 'google', 'apple', 'cpmusic', 'cpnow', 'cpphone', 'sport', 'tyres', 'trip', 'mobile', 'com', 'next', 'prev'], k); });
     assert.deepStrictEqual(by.knobHold.options.map((o) => Number(o[0])), [300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500]);
     assert.strictEqual(by.knobHold.default, '700');
     assert.deepStrictEqual(by.knobHold.options.filter((o) => o[0] !== o[1]), [['700', '700 (recommended)']]);
@@ -984,6 +984,15 @@ testAsync('Mobile devices (20214) on a short press and without an iPhone; the ga
     assert.strictEqual(r.gate(), null);
     await r.key(4, 100); await wait(300);
     assert.deepStrictEqual(r.calls, []);
+    r.cfg.keys = false;
+    // 0.6.7: one app of maps, on a press, a hold and the joystick; refused: the iPhone's own maps
+    r = await boot({ navCarplay: 'waze', navHold: 'google', menu: 'apple', knobUp: 'waze' }); r.h.entryButtonSetup(15); await wait(250);
+    await r.key(6, 100); await wait(300);
+    assert.ok(r.calls.length && r.calls.every((c) => c === 'carplay waze://'), 'NAV: Waze, the repeats too: ' + r.calls);
+    await wait(2600); r.calls.length = 0; await r.key(6, 700); await wait(300);
+    assert.ok(r.calls.indexOf('carplay comgooglemaps://') >= 0 && r.calls.indexOf('carplay waze://') < 0, 'NAV held: Google Maps: ' + r.calls);
+    await wait(2600); r.calls.length = 0; await r.key(1, 500); await wait(300);
+    assert.ok(r.calls.indexOf('carplay map://') >= 0, 'MENU held: Apple Maps: ' + r.calls);
     r.cfg.keys = false;
     // 0.4.3: an app of CarPlay (NAV Probe 0.5.3 found the urls): on a press and on a hold, hidden like CarPlay
     r = await boot({ navCarplay: 'cpmaps', mapCarplay: 'cpnow', menu: 'cpphone', mapHold: 'cpmusic' }); r.h.entryButtonSetup(15); await wait(250);

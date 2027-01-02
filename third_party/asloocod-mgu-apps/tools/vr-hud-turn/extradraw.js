@@ -9,6 +9,7 @@ const { CAP, ICONS: SIGNS, tankPump, flakeR, ringR, clamp01 } = require('./layou
 const { CABIN, ICONS, paleOf, iconPaleOf } = require('./extras');
 const fuel = require('./fuel');
 const lane = require('./lane');
+const doors = require('./doors');
 
 function putRing(px, cx, cy, r0, r1, rgb) {
     for (let y = Math.floor(cy - r1 - 1); y <= cy + r1 + 1; y++) {
@@ -116,4 +117,13 @@ function drawLane(size, k, dark, pad, w, h, at) {
     return px;
 }
 
-module.exports = { draw, drawTemps, drawLane };
+/* a picture of doors.js: list in its box, p: where it stands (place()), k: the brightness; pad as above */
+function drawDoors(list, box, p, k, pad, w, h, at) {
+    const px = Buffer.alloc(w * h * 4), a = doors.cover(list, box, p.k, p.w, p.h), x0 = Math.round(w / 2 + at.dx - p.w / 2), y0 = Math.round(h / 2 + at.dy - p.h / 2);
+    px.w = w; px.h = h;
+    for (let i = 0; i < p.w * p.h; i++) if (a[i * 4 + 3]) paint.put(px, x0 + i % p.w, y0 + Math.floor(i / p.w), [a[i * 4], a[i * 4 + 1], a[i * 4 + 2]].map((v) => v / 255 * k), a[i * 4 + 3] / 255);
+    if (pad !== null) clear(px, { x0: x0 - pad, y0: y0 - pad, x1: x0 + p.w + pad, y1: y0 + p.h + pad }, 6);
+    return px;
+}
+
+module.exports = { draw, drawTemps, drawLane, drawDoors };

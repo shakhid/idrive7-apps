@@ -38,7 +38,7 @@ async function rig(app, readDid) {
     const sets = [];
     let visible = 0;
     const pic = { visible: 0, x: 0, y: 0, sent: 0, px: null }, more = { made: 0, dropped: 0, pic: null };        // more: the extra items' picture
-    const layers = { '-3': { made: 0, dropped: 0, pic: null }, '-2': { made: 0, dropped: 0, pic: null }, '-4': { made: 0, dropped: 0, pic: null }, '2': { made: 0, dropped: 0, pic: null } }, of = (ref) => Object.keys(layers).map((z) => layers[z]).find((q) => q.pic && q.pic.ref === ref);       // the rev scale, its temperatures; 2: the lane sign
+    const layers = { '-3': { made: 0, dropped: 0, pic: null }, '-2': { made: 0, dropped: 0, pic: null }, '-4': { made: 0, dropped: 0, pic: null }, '2': { made: 0, dropped: 0, pic: null }, '3': { made: 0, dropped: 0, pic: null }, '4': { made: 0, dropped: 0, pic: null } }, of = (ref) => Object.keys(layers).map((z) => layers[z]).find((q) => q.pic && q.pic.ref === ref);       // the rev scale, its temperatures; 2: the lane sign, 3: the doors, 4: the belts
     let refreshed = 0;
     const client = {
         effect: (o) => { visible = o.visible; return 1; },
@@ -263,12 +263,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.5.7');
+        assert.strictEqual(comp.version, '0.5.8');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.4.6');
+        assert.strictEqual(app.version, '0.4.7');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -370,7 +370,7 @@ const OFF = 'BLINKEN_AUS';
         assert.deepStrictEqual(menus.map((s) => [s.name, s.title, s.credits !== false]), [['MENU', 'HUD Signals', true], ['ARROWS', 'Arrows', false], ['BLIND', 'Blind spot', false], ['MIDDLE', 'Between the arrows', false], ['FUEL', 'Fuel', false], ['LOG', 'Log', false]]);
         const names = list.filter((x) => Array.isArray(x)).map((x) => x[1]);
         assert.strictEqual(new Set(names).size, names.length, 'no name twice: the kit finds a row by its name');
-        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^own_|^extra_|^lane|^tacho|^temps_|clear$|^blind_(alert|flash)$|^fuel_(room|brightness)$/.test(k)).sort(), 'the tachometer, the lane sign, the extra items and the map switches are on the drawn screen only: 1024 strings are the most an app may bring');
+        assert.deepStrictEqual(list.filter((x) => typeof x === 'string').sort(), app.settings.map((s) => s.key).filter((k) => k !== 'language' && !/^own_|^extra_|^lane|^doors|^belts|^tacho|^temps_|clear$|^blind_(alert|flash)$|^fuel_(room|brightness)$/.test(k)).sort(), 'the tachometer, the lane sign, the extra items and the map switches are on the drawn screen only: 1024 strings are the most an app may bring');
         assert.ok(!/as now|As before/.test(JSON.stringify(app)));
         const { wireMenu } = require(path.join(APP, 'menu.js'));
         let now = 0, timers = [], replies = {}, sent = [], change = null;
@@ -894,7 +894,7 @@ const OFF = 'BLINKEN_AUS';
         const has = (k) => k !== 'displayRangeElectricVehicle';
         const generator = { generate: (db, m) => { const i = Object.keys(m.proxies)[0], a = Object.keys(m.proxies[i].attributes || {}); if (!a.every(has)) throw new Error('unknown attribute'); return { [i]: { fields: a } }; } };
         const n = oapgen.generate('c', 'd', { generator, readFileSync: () => '{}', existsSync: () => true, writeFileSync: (f, t) => { out[f] = JSON.parse(t); }, log: (l) => log.push(l) });
-        assert.strictEqual(n, 15);
+        assert.strictEqual(n, 16);
         assert.deepStrictEqual(out[path.join('d', 'de_bmw_infotainment_KombiIF.json')].fields, ['statusShowTimeDate', 'statusRangeTankStatus', 'statusBordcomputerAverage']);
         assert.strictEqual(log.length, 1);
     });
@@ -1216,7 +1216,7 @@ const OFF = 'BLINKEN_AUS';
     await test('убирать карту сзади: по умолчанию выключено; у стрелок, у меток и в «Дополнительно» отдельно; за стрелкой не мигает', async () => {
         assert.deepStrictEqual(['clear', 'blind_clear', 'extra_clear'].map((k) => appsettings.read('/x', { readFileSync: () => '{}' })[k]), [false, false, true]);
         const set = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8')).settings.filter((s) => /clear$/.test(s.key));
-        assert.deepStrictEqual(set.map((s) => [s.key, s.type, s.default]).sort(), [['blind_clear', 'bool', false], ['clear', 'bool', false], ['extra_clear', 'bool', true], ['lane_clear', 'bool', false], ['tacho_clear', 'bool', true]]);
+        assert.deepStrictEqual(set.map((s) => [s.key, s.type, s.default]).sort(), [['belts_clear', 'bool', false], ['blind_clear', 'bool', false], ['clear', 'bool', false], ['doors_clear', 'bool', false], ['extra_clear', 'bool', true], ['lane_clear', 'bool', false], ['tacho_clear', 'bool', true]]);
         const u = (r) => [r.uniforms.u_cl, r.uniforms.u_cr, r.uniforms.u_cm];
         const r = await rig({ blind: true, ghost: 'gray' });
         r.light(LEFT); assert.deepStrictEqual(u(r), [0, 0, 0]);
@@ -1358,7 +1358,7 @@ const OFF = 'BLINKEN_AUS';
         const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8')), names = comp.files.map((f) => f.path);
         fs.readdirSync(TOOL).filter((f) => /\.(js|json)$/.test(f) && f !== 'component.json').forEach((f) => assert.ok(names.includes(f), f + ' is not installed'));
         [1, 2, 3].forEach((n) => assert.deepStrictEqual(app.settings.find((s) => s.key === 'extra_' + n).options.map((o) => o[0]), extras.ITEMS));
-        ['layout.js', 'extras.js', 'fuel.js', 'lane.js', 'config.js', 'tacho.js', 'tachodraw.js', 'gearfont.json'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(TOOL, f), 'utf8'), f + ' is the same file in the program (its picture of the HUD)'));
+        ['layout.js', 'extras.js', 'fuel.js', 'lane.js', 'doors.js', 'doors2.js', 'doors3.js', 'config.js', 'tacho.js', 'tachodraw.js', 'gearfont.json'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(TOOL, f), 'utf8'), f + ' is the same file in the program (its picture of the HUD)'));
         assert.ok(!fs.existsSync(path.join(APP, '..', '..', 'kit', 'localization', 'credit.ru.json')), 'no line of a translator: the Russian text is our own (ru/app_words.py)');
         const store = JSON.parse(fs.readFileSync(path.join(ROOT, 'release', 'extra_components.json'), 'utf8')).components;
         assert.strictEqual(store.find((c) => c.id === 'vr_hud_turn').requires['vr-hud-turn'], comp.version);
@@ -1378,7 +1378,7 @@ const OFF = 'BLINKEN_AUS';
         const r = await set({ lane: true }); assert.ok(r.handlers[lw.WARN] && r.handlers[lw.HOLD] && !on(r), 'nothing heard: no sign');
         holds(r, 5); assert.ok(on(r)); r.advance(60000); assert.ok(on(r), 'lit while it holds');
         const p = r.layers[2].pic, q = lane.place(read({}));
-        assert.deepStrictEqual([p.x + p.iw / 2, p.y + p.ih / 2], [q.cx, q.cy]); assert.deepStrictEqual([q.cx, q.cy, q.size], [400 - 310, 240 + 105, 80], 'over the speed limit');
+        assert.deepStrictEqual([p.x + p.iw / 2, p.y + p.ih / 2], [q.cx, q.cy]); assert.deepStrictEqual([q.cx, q.cy, q.size], [250, 296, 64], 'inside what the glass shows');
         let n = 0; for (let i = 0; i < p.px.length; i += 4) if (p.px[i + 3] > 200) { n++; assert.ok(p.px[i + 1] > 180 && p.px[i] < 90 && p.px[i + 2] < 90, Array.from(p.px.slice(i, i + 4)).join()); } assert.ok(n > 300, 'green');
         const flash = (x) => { const a = []; for (let i = 0; i < 6; i++) { x.advance(i ? 167 : 20); a.push(on(x)); } return a; }, F = [true, false, true, false, true, false];
         warn(r, 2); assert.deepStrictEqual(flash(r), F); warn(r, 0); assert.ok(on(r), 'still holds'); holds(r, 0); assert.ok(!on(r));
@@ -1394,6 +1394,43 @@ const OFF = 'BLINKEN_AUS';
         for (const o of [{ lane_up: 230, lane_shift: 380, lane_scale: 200 }, { lane_up: -230, lane_shift: -380, lane_scale: 200, lane_clear: true }, { lane_scale: 40, lane_brightness: 10 }]) { const z = await set(Object.assign({ lane: true }, o)); holds(z, 5); const s = z.layers[2].pic; assert.ok(s.visible && s.x >= 0 && s.y >= 0 && s.x + s.iw <= 800 && s.y + s.ih <= 480, JSON.stringify([o, s.x, s.y, s.iw, s.ih])); }
         const t = await set({ lane: true }); await t.svc.handle('show'); assert.ok(on(t), '«Показать на HUD»');
         const list = require(path.join(TOOL, 'oapgen.js')).MANIFEST.proxies; assert.ok([lw.WARN, lw.HOLD].every((i) => list[i].broadcasts[0] === lw.FIELDS[i]));
+    });
+
+    await test('двери: 64 сочетания в трёх видах, каждое своё и не обрезано; по умолчанию выключено; открыто — видно, закрыто — сразу нет', async () => {
+        const doors = require(path.join(TOOL, 'doors.js')), dw = require(path.join(TOOL, 'doorwatch.js')), pics = new Set(), set = (o) => rig(read(o));
+        let shut = 0; for (const look of [doors, require(path.join(TOOL, 'doors2.js')), require(path.join(TOOL, 'doors3.js'))]) for (let n = 0; n < 64; n++) {
+            const open = doors.OPEN.filter((x, i) => n >> i & 1), w = 72, h = 96, a = doors.cover(look.car(open), doors.CAR, 96 / 251, w, h); pics.add(Buffer.from(a).toString('base64'));
+            let edge = 0, red = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (a[i + 3] && (x < 1 || y < 1 || x >= w - 1 || y >= h - 1)) edge++; if (a[i] > 205 && a[i + 1] < 80 && a[i + 3] > 200) red++; }
+            assert.strictEqual(edge, 0, 'not cut ' + open); if (!n) shut = red; else assert.ok(red > shut + 15, 'red ' + open);
+            assert.ok(new Set(look.car(open).map((e) => e.c)).size < 255, 'one byte a colour in cover()');
+            [].concat.apply([], look.car(open).map((e) => e.q)).forEach((p) => assert.ok(p[0] > doors.CAR.x0 && p[0] < doors.CAR.x1 && p[1] > doors.CAR.y0 && p[1] < doors.CAR.y1, open + ' ' + p));
+        }
+        assert.strictEqual(pics.size, 192);
+        // left is left: the driver's door (left-hand drive), red only in the left half
+        const a = doors.cover(doors.car(['FL']), doors.CAR, 1, 184, 251); for (let i = 0; i < a.length; i += 4) if (a[i] > 240 && a[i + 1] < 80) assert.ok(i / 4 % 184 < 60);
+        const none = await set({}); assert.ok(!none.handlers[dw.DOORS] && none.layers[3].made === 0 && none.layers[4].made === 0 && !none.log.some((l) => /^search/.test(l)), 'off: nothing is asked');
+        const r = await set({ doors: true }), on = () => !!(r.layers[3].pic && r.layers[3].pic.visible), say = (v) => r.handlers[dw.DOORS][dw.FIELD](v), sent = () => r.layers[3].pic.sent; assert.ok(!on());
+        say({ statusDoorSwitchDRD: 0, statusDoorSwitchPSD: 0 }); assert.ok(!on()); say({ statusDoorSwitchDRD: 1, statusDoorSwitchPSD: 0 }); assert.ok(on()); r.advance(3600000); assert.ok(on(), 'as long as it is open');
+        let n = sent(); say({ statusDoorSwitchDRD: 1, statusDoorSwitchPSD: 0, x: 3 }); assert.strictEqual(sent(), n, 'the same: nothing drawn'); say({ statusDoorSwitchDRD: 'TUER_OFFEN', statusDoorSwitchDRDR: 'TUER_OFFEN' }); assert.strictEqual(sent(), n + 1);
+        assert.ok(r.log.indexOf('doors open: FL RL') > 0); say({ statusDoorSwitchDRD: 0 }); assert.ok(!on()); say({ statusDoorSwitchDRD: 1 }); r.avail[dw.DOORS](false); assert.ok(!on(), 'the car took it back'); assert.strictEqual(r.layers[4].made, 0);
+        const O = dw.openOf; assert.deepStrictEqual([O({ statusDoorSwitchPSDR: 1 }), O({ statusSwitchTrunk: 1, statusSwitchFrontLid: 'OPEN' }), O({ statusLockTrunk: 1, statusButtonTailgate: 1, statusSwitchLockTrunk: 1 }), O({ statusDoorSwitchDRD: 'NICHT_OFFEN' }), O({ statusDoorSwitchDRD: { name: 'X_OFFEN', value: 1 } }), O(null)], [['RR'], ['hood', 'boot'], [], [], ['FL'], null]);
+        // the other look: another picture in the same place
+        say({ statusDoorSwitchDRD: 1 }); const p0 = r.layers[3].pic, was = Buffer.from(p0.px), xy = [p0.x, p0.y, p0.iw, p0.ih]; await r.reload({ doors_look: 'line' }); assert.ok(!r.layers[3].pic.px.equals(was)); assert.deepStrictEqual([r.layers[3].pic.x, r.layers[3].pic.y, r.layers[3].pic.iw, r.layers[3].pic.ih], xy);
+        // the map behind it, the places and sizes
+        for (const o of [{ doors_up: 230, doors_shift: -380, doors_scale: 200 }, { doors_up: -230, doors_shift: 380, doors_scale: 40, doors_clear: true }]) { const z = await set(Object.assign({ doors: true }, o)); z.handlers[dw.DOORS][dw.FIELD]({ statusDoorSwitchDRD: 1 }); const p = z.layers[3].pic; assert.ok(p.visible && p.x >= 0 && p.y >= 0 && p.x + p.iw <= 800 && p.y + p.ih <= 480); }
+    });
+
+    await test('ремни: сигнала ещё нет, на HUD только пример; «Показать на HUD» показывает двери и ремни; поиск по каталогу машины пишет в лог', async () => {
+        const doors = require(path.join(TOOL, 'doors.js')), dw = require(path.join(TOOL, 'doorwatch.js')), set = (o) => rig(read(o));
+        const r = await set({ doors: true, belts: true }), on = (z) => !!(r.layers[z].pic && r.layers[z].pic.visible); assert.ok(!on(3) && !on(4)); await r.svc.handle('show'); assert.ok(on(3) && on(4)); await r.svc.handle('toggle'); assert.ok(!on(3) && !on(4), 'the example goes');
+        await r.svc.handle('show'); r.handlers['de.bmw.infotainment.vehicle.Vehicle2'].statusCarSpeed2({ speedVehicleCentreOfGravity: 20 * 64 }); assert.ok(!on(3) && !on(4), 'driving: no example'); await r.reload({ doors: false, belts: false }); assert.ok(!r.layers[3].pic && !r.layers[4].pic);
+        const pics = new Set([[1, 0], [0, 1], [1, 1], [0, 0]].map((q) => Buffer.from(doors.cover(doors.belts(q[0], q[1]), doors.PAIR, 62 / 137, 101, 62)).toString('base64'))); assert.strictEqual(pics.size, 4);
+        const db = { interfaces: { 'de.bmw.x.Airbag': { fields: { statusBeltBuckle: { notifier: {} }, statusBag: { notifier: {} }, beltGetterOnly: {} }, events: {} }, 'de.bmw.body.DoorsWindowsRoofMirrors': { fields: { statusTrunk: { notifier: {} }, other: {} } }, 'de.bmw.y.Radio': { fields: { station: {} } }, 'de.bmw.z.SeatBelt': { events: { warn: {} } } } };
+        const f = dw.find(db); assert.deepStrictEqual(f.ask, [{ iface: 'de.bmw.x.Airbag', fields: ['statusBeltBuckle'], events: [] }, { iface: 'de.bmw.z.SeatBelt', fields: [], events: ['warn'] }]); assert.deepStrictEqual(f.lines, ['de.bmw.body.DoorsWindowsRoofMirrors: statusTrunk other', 'de.bmw.x.Airbag: statusBeltBuckle beltGetterOnly', 'de.bmw.z.SeatBelt: warn']);
+        assert.deepStrictEqual(dw.find({}), { lines: [], more: 0, ask: [] });
+        const log = [], asked = [], h = {}, s = dw.createSearch({ catalog: () => db, prepare: (d, i, p) => { if (/SeatBelt/.test(i)) throw new Error('bad\nrest'); asked.push([i, p]); }, watch: (i, x) => Object.assign(h, x), log: (l) => log.push(l), trace: () => log.push('trace') }); s.start(); s.start();
+        assert.deepStrictEqual(asked, [['de.bmw.x.Airbag', { attributes: { statusBeltBuckle: 's' }, broadcasts: [], instances: '1' }]]); h.statusBeltBuckle({ a: 1 }); h.statusBeltBuckle({ a: 1 }); h.statusBeltBuckle({ a: 2 });
+        assert.deepStrictEqual(log.slice(-4), ['search: 3 interfaces, listening to de.bmw.x.Airbag de.bmw.z.SeatBelt', 'search: de.bmw.z.SeatBelt left out: bad', 'belt? Airbag.statusBeltBuckle raw {"a":1}', 'belt? Airbag.statusBeltBuckle raw {"a":2}']); assert.ok(log.length < 9);
     });
 
     await test('температура в салоне по половине градуса, на границе не прыгает', async () => {

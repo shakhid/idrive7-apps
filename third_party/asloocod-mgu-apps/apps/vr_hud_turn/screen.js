@@ -19,7 +19,7 @@ const CLOSE_MS = 3000, READY_MS = 700, SOFT_MS = 1500, TICK_MS = 1000, W = 1600,
 function createScreen(o) {
     const ctx = o.ctx, ui = ctx.ui, d = ctx.display, log = ctx.log, SCREEN = 'MAIN', GFX = 'MAIN_GFX';
     const safe = (name, fn) => function () { try { return fn.apply(null, arguments); } catch (e) { log.warn('screen ' + name + ': ' + (e && e.stack || e)); return undefined; } };
-    const state = { tab: null, section: null };
+    const state = { tab: null, section: null, last: {} };
     let pages = null, broken = false, visible = false, due = null, painted = 0, closing = null, ticking = null, dirty = true;
     const gpuOn = () => typeof d.active === 'function' && d.active(SCREEN);
 

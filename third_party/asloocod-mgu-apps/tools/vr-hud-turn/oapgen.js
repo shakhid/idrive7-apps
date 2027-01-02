@@ -16,7 +16,7 @@ const APPMGMT = '/usr/lib/oap-mainapp/src/AppManagement/AppManagement.js';
  * driving mode, Vehicle2 for the speed (as vr-start-sound); KombiIF, EnvironmentalInformation and
  * VehicleStabilizationManagement for the middle between the arrows (cardata.js); LateralCollisionAvoidance and
  * InternalTasu, the head unit's diagnostic transport, for the blind spot (blindspot.js, diagread.js); Climate2, Efficiencytainment2 and CDS
- * for the extra items (cardata.js EXTRA); the two AssistedDrivingView... for the lane sign (lanewatch.js); CDS, VehicleInformation, MDrive and Vehicle2 for the rev scale (tachorun.js) */
+ * for the extra items (cardata.js EXTRA); the two AssistedDrivingView... for the lane sign (lanewatch.js); DoorsWindowsRoofMirrors for the open doors (doorwatch.js); CDS, VehicleInformation, MDrive and Vehicle2 for the rev scale (tachorun.js) */
 const MANIFEST = {
     proxies: {
         'de.bmw.body.Light': { attributes: { StatusFunctionsIndicators: 's', StatusFunctionsIndicators2: 's' }, instances: '1' },
@@ -34,6 +34,7 @@ const MANIFEST = {
             broadcasts: ['requestWarningSteeringWheelExteriorMirror'], instances: '1' },
         'de.bmw.dass.driverassistanceapplications.AssistedDrivingViewLateralCollisionAvoidance': { broadcasts: ['assistedDrivingViewLcaInput'], instances: '1' },
         'de.bmw.dass.pad.communication.AssistedDrivingViewLateralFunctionInput': { broadcasts: ['lateralFunctionInputAssistedDrivingView'], instances: '1' },
+        'de.bmw.body.DoorsWindowsRoofMirrors': { attributes: { CentralLockingSystemAndPanelStatus: 's' }, instances: '1' },
         'com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu': { methods: ['sendTasuRequest'], broadcasts: ['sendTasuResponse'],
             instances: 'SystemFunctionsInternalTasuInst1' },
     },
@@ -67,6 +68,12 @@ function generateOne(db, iface, deps) {
     }
 }
 
+/* the config of one more interface, found in the catalog later (doorwatch.js createSearch) */
+function prepare(db, outDir, iface, proxy, deps) {
+    const ifs = deps.generator.generate(db, { proxies: { [iface]: proxy } });
+    Object.keys(ifs).forEach((id) => deps.writeFileSync(path.join(outDir, id.replace(/\./g, '_') + '.json'), JSON.stringify(ifs[id])));
+}
+
 /* writes outDir/<interface>.json for every proxy of MANIFEST, one at a time: an interface this unit's catalog lacks
  * (deps.log says which) leaves the others working; only Light, the reason for the tool, is a must. Returns how many. */
 function generate(catalogPath, outDir, deps) {
@@ -90,4 +97,4 @@ function generate(catalogPath, outDir, deps) {
     return n;
 }
 
-module.exports = { APPMGMT, MANIFEST, loadGenerator, generate };
+module.exports = { APPMGMT, MANIFEST, loadGenerator, generate, prepare };

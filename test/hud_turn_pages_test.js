@@ -33,7 +33,7 @@ const { wireMenu } = require(path.join(S, 'menu'));
 const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
 const PAGE_FILES = eval(/const PAGE_FILES = (\[[^\]]*\])/.exec(main)[1]).map((f) => path.join(S, f + '.js'));
 
-const TABS = ['arrows', 'middle', 'fuel', 'blind', 'lane', 'tacho', 'extra', 'settings'];
+const TABS = ['arrows', 'middle', 'fuel', 'tacho', 'blind', 'lane', 'doors', 'extra', 'settings'];
 function make(over, replies) {
     const r = { cfg: {}, warns: [], frames: 0, modes: [], ls: [], opened: [], sent: [], clicks: {}, gcs: 0 };
     spec.settings.forEach((s) => { r.cfg[s.key] = s.default; });
@@ -73,7 +73,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
             lang = l;
             for (const c of choices) {
                 const r = make(c); r.screen.show();
-                TABS.forEach((tab) => (tab === 'settings' ? ['arrows', 'rows', 'text', 'fuel', 'blind', 'tacho', 'tacho_engine', 'temps', 'extra', 'extra_look', 'log', 'about'] : tab === 'tacho' ? [0, 1, 2, 3] : [null]).forEach((section) => {
+                TABS.forEach((tab) => (tab === 'settings' ? ['arrows', 'rows', 'text', 'fuel', 'blind', 'lane', 'doors', 'tacho', 'tacho_show', 'tacho_engine', 'temps', 'extra', 'extra_look', 'log', 'about'] : tab === 'tacho' ? [0, 1, 2, 3] : [null]).forEach((section) => {
                     r.screen.state.section = section; r.screen.state.tacho = section; r.go(tab);
                     const what = l + ' ' + tab + ' ' + section + ' ' + JSON.stringify(c);
                     assert.strictEqual(new Set(r.keys).size, r.keys.length, 'one key, one field ' + what);
@@ -89,13 +89,18 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         lang = 'en';
     });
 
+    await test('the third look of the doors: in the list of "Settings" only, not on the page; the picture follows it', () => {
+        const r = make({ doors: true }); r.screen.show(); const on = r.go('doors'); assert.deepStrictEqual(on.filter((k) => /^doors_look/.test(k)), ['doors_look:car', 'doors_look:metal']);
+        r.screen.state.section = 'doors'; r.go('settings'); r.press('doors_look'); assert.ok(r.sheet); r.sheet.move(1); r.sheet.move(1); r.sheet.press(); r.sheet.onClose(); assert.strictEqual(r.cfg.doors_look, 'line'); assert.deepStrictEqual(r.warns, []); r.screen.hide();
+    });
+
     await test('every setting is in the list of "Settings" once, and on the page of its own', () => {
         const { SECTIONS } = require(path.join(S, 'pagesettings'));
         assert.deepStrictEqual([].concat(...SECTIONS.map((s) => s.keys)).filter((k) => k[0] !== '*').sort(), spec.settings.filter((s) => !s.hidden && s.key !== 'lang').map((s) => s.key).sort());
         const on = new Set();
-        [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'bare' }, { blind_place: 'free' }, { extra_marks: 'words' }, { lane: true }, { tacho: true }].forEach((c) => {
+        [{ fuel: true, bottom: 'petrol' }, { fuel: true, fuel_look: 'bare' }, { blind_place: 'free' }, { extra_marks: 'words' }, { lane: true }, { doors: true, belts: true }, { tacho: true }].forEach((c) => {
             const r = make(c); r.screen.show();
-            ['arrows', 'middle', 'fuel', 'blind', 'lane', 'extra'].forEach((tab) => r.go(tab).forEach((k) => on.add(k)));
+            ['arrows', 'middle', 'fuel', 'blind', 'lane', 'doors', 'extra'].forEach((tab) => r.go(tab).forEach((k) => on.add(k)));
             [0, 1, 2, 3].forEach((i) => { r.go('tacho'); r.press('part:' + i); r.go('tacho').forEach((k) => on.add(k)); });
             r.screen.hide();
         });
@@ -120,7 +125,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         const r = make({ bottom: 'petrol', fuel: true, up: 100, shift: 170 }); r.screen.show(); r.go('arrows');
         const hud = require(path.join(S, 'hudview')), draw = hud.draw, seen = [];
         hud.draw = (cv, b, app, o) => { seen.push(JSON.stringify([b, app, o])); return draw(cv, b, app, o); };
-        TABS.filter((t) => t !== 'tacho' && t !== 'lane').forEach((t) => r.go(t));        // there the close-up is of the scale, and BMW's speed limit is in it
+        TABS.filter((t) => t !== 'tacho').forEach((t) => r.go(t));        // there the close-up is of the scale
         hud.draw = draw;
         assert.ok(seen.length >= 5); seen.forEach((x) => assert.strictEqual(x, seen[0]));
         assert.deepStrictEqual(r.warns, []); r.screen.hide();
@@ -192,7 +197,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
 
     const PLACES = spec.settings.filter((s) => / px$/.test(s.label) && s.key !== 'fuel_room');
     await test('a place: 1 px a press on every tab, both ways; the list behind it has the tens and the value there is', () => {
-        const r = make({ tacho: true, lane: true, extra_1: 'temp', temps_shift: -105 }), seen = new Set(); r.screen.show();
+        const r = make({ tacho: true, lane: true, doors: true, belts: true, extra_1: 'temp', temps_shift: -105 }), seen = new Set(); r.screen.show();
         const look = (tab, part) => {
             r.screen.state.tacho = part; r.go(tab);
             PLACES.filter((s) => r.keys.indexOf(s.key + '1') >= 0).forEach((s) => {
@@ -205,7 +210,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
                 r.sheet.move(1); r.sheet.press(); r.sheet.onClose(); assert.strictEqual(r.cfg[s.key], lo + 20, s.key);
             });
         };
-        look('arrows'); look('blind'); r.cfg.blind_place = 'free'; look('blind'); look('lane'); [0, 1, 2, 3].forEach((i) => look('tacho', i)); look('extra');
+        look('arrows'); look('blind'); r.cfg.blind_place = 'free'; look('blind'); look('lane'); look('doors'); [0, 1, 2, 3].forEach((i) => look('tacho', i)); look('extra');
         assert.deepStrictEqual(PLACES.map((s) => s.key).filter((k) => !seen.has(k)), []);
         const n = (key, v) => { r.cfg[key] = v; return r.screen.pages().helpers.number(key).value; };
         assert.deepStrictEqual([n('up', 7), n('up', -7), n('up', 0), n('gap', 77), n('gap', -1), n('blind_apart', 481)], ['+7', '–7', '0', '77', 'Auto', '481']);
@@ -280,7 +285,7 @@ const close = async (r) => { r.screen.hide(); await wait(CLOSE_MS + 100); };
         assert.ok(main.indexOf("process.env.MGU_RENDERER = 'software'") < main.indexOf("require('./kit/mgu')"));
         assert.ok(/load: \(\) => require\('\.\/pages'\)/.test(main)); assert.strictEqual(main.match(/require\('\.\/pages'\)/g).length, 1);
         assert.ok(!/noexpose/.test(main), 'switched off again, the next collection stops the program (checked on Node 8)');
-        const used = new Set(); const look = (f) => { if (used.has(f)) return; used.add(f); (fs.readFileSync(path.join(APP, f + '.js'), 'utf8').match(/require\('\.\/([a-z]+)'\)/g) || []).forEach((q) => look(/\.\/([a-z]+)/.exec(q)[1])); };
+        const used = new Set(); const look = (f) => { if (used.has(f)) return; used.add(f); (fs.readFileSync(path.join(APP, f + '.js'), 'utf8').match(/require\('\.\/([a-z0-9]+)'\)/g) || []).forEach((q) => look(/\.\/([a-z0-9]+)/.exec(q)[1])); };
         look('pages'); used.delete('request');
         assert.deepStrictEqual(Array.from(used).sort(), PAGE_FILES.map((f) => path.basename(f, '.js')).sort(), 'every page file is forgotten when the screen closes');
         fs.readdirSync(APP).filter((f) => /\.js$/.test(f)).forEach((f) => {

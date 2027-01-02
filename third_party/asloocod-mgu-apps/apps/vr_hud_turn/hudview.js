@@ -13,6 +13,10 @@
 const layout = require('./layout');
 const fuel = require('./fuel');
 const lane = require('./lane');
+const doors = require('./doors');
+const doors2 = require('./doors2');
+const doors3 = require('./doors3');
+const { tr } = require('./request');
 const config = require('./config');
 const extras = require('./extras');
 const tacho = require('./tacho');
@@ -320,6 +324,27 @@ function laneSign(cv, x, y, s, k, bg) {
     lane.CUTS.forEach((q) => cv.quad(P(q), bg));
 }
 
+/* a picture of doors.js, h high, its middle at x, y; black in it is bg */
+function parts(cv, list, box, x, y, h, k, bg) {
+    const s = h / (box.y1 - box.y0), mx = (box.x0 + box.x1) / 2, my = (box.y0 + box.y1) / 2;
+    list.forEach((e) => cv.quad(e.q.map((p) => [x + (p[0] - mx) * s, y + (p[1] - my) * s]), e.c[0] + e.c[1] + e.c[2] ? mix(e.c, k) : bg));
+}
+const carSign = (cv, x, y, h, open, k, bg, look) => parts(cv, (look === 'line' ? doors2 : look === 'metal' ? doors3 : doors).car(open), doors.CAR, x, y, h, k, bg);
+const beltSign = (cv, x, y, h, who, k, bg) => parts(cv, doors.belts(who[0], who[1]), doors.PAIR, x, y, h, k, bg);
+
+/* What the glass shows of the 800 x 480 the service draws on: measured on a photo of the owner's G30 (2027-01-01), a few px either way; up to 0.4.6 the lane
+ * sign stood outside it and was not to be seen. Around it the picture is pale, and what reaches out of it is named. BMW's own speed limit stands where it does in that car */
+const SEEN = { x0: 120, y0: 60, x1: 680, y1: 380 };
+function seen(cv, b, t, boxes) {
+    const x0 = t.x + SEEN.x0 * t.k, x1 = t.x + SEEN.x1 * t.k, y0 = t.y + SEEN.y0 * t.k, y1 = t.y + SEEN.y1 * t.k, dim = [9, 12, 18, 150], line = '#7fb4e6';
+    cv.fillRect(b.x, b.y, b.w, y0 - b.y, dim); cv.fillRect(b.x, y1, b.w, b.y + b.h - y1, dim); cv.fillRect(b.x, y0, x0 - b.x, y1 - y0, dim); cv.fillRect(x1, y0, b.x + b.w - x1, y1 - y0, dim);
+    for (let x = x0; x < x1; x += 12) [y0, y1].forEach((y) => cv.fillRect(x, y - 0.7, Math.min(7, x1 - x), 1.4, line));
+    for (let y = y0; y < y1; y += 12) [x0, x1].forEach((x) => cv.fillRect(x - 0.7, y, 1.4, Math.min(7, y1 - y), line));
+    const out = boxes.filter((q) => q[1] && (q[1].x0 < SEEN.x0 - 6 || q[1].x1 > SEEN.x1 + 6 || q[1].y0 < SEEN.y0 - 6 || q[1].y1 > SEEN.y1 + 6)).map((q) => q[0]);
+    const s = out.length ? tr('Not all seen on the HUD: ', 'Не всё видно на HUD: ') + out.join(', ') : tr('seen on the HUD', 'видно на HUD');
+    cv.text(s, b.x + b.w / 2, y1 + 24, 17, out.length ? '#ff8a5c' : line, { align: 'center', font: 'label', literal: true });
+}
+
 /* the glass: a dark sky and a road */
 function glass(cv, b) {
     const x = (v) => b.x + v * b.w / 616, y = (v) => b.y + v * b.h / 338;
@@ -381,20 +406,28 @@ function draw(cv, b, app, o) {
     if (revScale) drawTacho(cv, t, revScale);
     const more = o.near ? null : extras.viewOf(app, Object.assign(dataOf(app), { hold: true }, cold));
     if (more) group(cv, at(t, more.cx, more.cy), app, more, DARK, lit);
-    if (o.limit) {
-        // about where BMW's speed limit stands, to place the lane sign by; the service draws nothing of it
-        const q = at(t, 90, 412);
-        cv.circle(q.x, q.y, 20 * q.k, '#5a2226'); cv.circle(q.x, q.y, 15 * q.k, '#8c9096');
-        put(cv, q, '90', 0, 6.5, 18, [0.06, 0.07, 0.09], 'center', 'bold');
+    if (!o.near) {
+        // the service draws nothing of it
+        const q = at(t, 179, 352);
+        cv.circle(q.x, q.y, 27 * q.k, '#5a2226'); cv.circle(q.x, q.y, 20.5 * q.k, '#8c9096');
+        put(cv, q, '90', 0, 8, 23, [0.06, 0.07, 0.09], 'center', 'bold');
     }
     if (app.lane === true && !o.near) {
         const q = lane.place(app);
         laneSign(cv, t.x + q.cx * t.k, t.y + q.cy * t.k, q.size * t.k, app.lane_brightness / 100, DARK);
     }
+    const signs = o.near ? [] : ['doors', 'belts'].filter((id) => app[id] === true).map((id) => { const q = doors.place(app, id); return { id, q, box: { x0: q.cx - q.w / 2, y0: q.cy - q.h / 2, x1: q.cx + q.w / 2, y1: q.cy + q.h / 2 } }; });
+    signs.forEach((g) => (g.id === 'doors' ? carSign : beltSign)(cv, t.x + g.q.cx * t.k, t.y + g.q.cy * t.k, g.q.h * t.k, g.id === 'doors' ? ['FL', 'boot'] : [true, false], app[g.id + '_brightness'] / 100, DARK, app.doors_look));
     pair(t);
+    if (!o.near) {
+        const m = s.marks, d = (x) => ({ x0: x - m.w / 2, x1: x + m.w / 2, y0: m.y - m.h / 2, y1: m.y + m.h / 2 }), two = o.marks && app.blind && { x0: d(m.xl).x0, x1: d(m.xr).x1, y0: d(m.xl).y0, y1: d(m.xl).y1 };
+        const sign = (id) => { const g = signs.find((q) => q.id === id); return g && g.box; };
+        seen(cv, b, t, [[tr('arrows', 'стрелки'), { x0: p.cx - e.half, x1: p.cx + e.half, y0: p.y + e.y0, y1: p.y + e.y1 }], [tr('marks', 'метки'), two], [tr('tachometer', 'тахометр'), revScale && revScale.all], [tr('lane', 'полоса'), app.lane === true && laneBox(app)],
+            [tr('doors', 'двери'), sign('doors')], [tr('belts', 'ремни'), sign('belts')], [tr('extra', 'дополнительно'), more && { x0: more.cx + more.box.x0, x1: more.cx + more.box.x1, y0: more.cy + more.box.y0, y1: more.cy + more.box.y1 }]]);
+    }
     cv.noclip();
     if (o.tacho && revScale) { closeUpTacho(cv, b, t, revScale, o.tacho); return; }
-    const q = o.near ? null : closeUpBox(b, s, e, t, o.marks && app.blind, more, [revScale && revScale.all, app.lane === true && laneBox(app)]), u = q && near(q, 12);
+    const q = o.near ? null : closeUpBox(b, s, e, t, o.marks && app.blind, more, [revScale && revScale.all, app.lane === true && laneBox(app)].concat(signs.map((g) => g.box))), u = q && near(q, 12);
     if (!q || u.k < t.k * 1.25) return;
     cv.roundRect(q.x, q.y, q.w, q.h, 8, '#0b0f15');
     cv.strokeRoundRect(q.x, q.y, q.w, q.h, 8, 1.2, [255, 255, 255, 70]);
@@ -413,4 +446,4 @@ const css = (rgb) => rgb.map((v) => Math.round(v * 255));
 /* a colour of the settings by its name, 0-255 */
 const colorOf = (name, app) => css(name === 'arrows' ? config.baseColor(config.DEFAULTS, app) : name === 'gray' ? [0.6, 0.63, 0.66] : TEXT[name] || config.colorNamed(name) || TEXT.white);
 
-module.exports = { laneSign, scene, draw, gauge, scale, arrow, mark, colorOf, AMBER: css(AMBER), LOOKS, drawGauge };
+module.exports = { laneSign, carSign, beltSign, SEEN, scene, draw, gauge, scale, arrow, mark, colorOf, AMBER: css(AMBER), LOOKS, drawGauge };

@@ -28,8 +28,8 @@ function strips(grow) {
 }
 
 function place(app) {
-    const size = Math.round(SIZE * clamp(num(app.lane_scale, 100), 40, 200) / 100), room = size / 2 + EDGE;
-    return { size, cx: Math.round(clamp(W / 2 + num(app.lane_shift, -310), room, W - room)), cy: Math.round(clamp(H / 2 - num(app.lane_up, -105), room, H - room)) };
+    const size = Math.round(SIZE * clamp(num(app.lane_scale, 80), 40, 200) / 100), room = size / 2 + EDGE;
+    return { size, cx: Math.round(clamp(W / 2 + num(app.lane_shift, -150), room, W - room)), cy: Math.round(clamp(H / 2 - num(app.lane_up, -56), room, H - room)) };
 }
 
 /* 4 x 4 samples a pixel; the last picture is kept */
