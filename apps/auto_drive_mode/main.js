@@ -128,7 +128,7 @@ function background(bg) {
     // the keys and the knob (buttons.js, the same file as in iDrive Buttons)
     const buttons = createButtons({
         settings, signals, spec: bg.spec, log, dataDir: bg.dataDir, screensName: 'auto_drive_mode-screens.json',
-        on: keysOn, rows: KEY_ROWS, isUp,
+        on: keysOn, rows: KEY_ROWS, isUp, map: (app) => pad.opened(app),
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
     // the first value of each signal, with its time since the app started: what a late start waits for

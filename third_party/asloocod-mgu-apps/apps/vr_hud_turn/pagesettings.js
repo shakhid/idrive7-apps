@@ -17,6 +17,8 @@ const SECTIONS = [
     { id: 'blind', name: () => tr('Blind spot', 'Слепая зона'), keys: ['blind', 'blind_look', 'blind_place', 'blind_scale', 'blind_up', 'blind_shift', 'blind_wide', 'blind_high', 'blind_side', 'blind_apart', 'blind_brightness', 'blind_alert', 'blind_flash', 'blind_clear'],
         sub: (p) => (p.get('blind') ? p.name('blind_look').toLowerCase() : tr('off', 'выключена')) },
     { id: 'lane', name: () => tr('Lane', 'Полоса'), keys: ['lane', 'lane_when', 'lane_up', 'lane_shift', 'lane_scale', 'lane_brightness', 'lane_clear'], sub: (p) => (p.get('lane') ? p.name('lane_when').toLowerCase() : tr('off', 'выключена')) },
+    { id: 'doors', name: () => tr('Doors and belts', 'Двери и ремни'), keys: ['doors', 'doors_look', 'doors_up', 'doors_shift', 'doors_scale', 'doors_brightness', 'doors_clear', 'belts', 'belts_up', 'belts_shift', 'belts_scale', 'belts_brightness', 'belts_clear'],
+        sub: (p) => (p.get('doors') || p.get('belts') ? tr('on', 'включены') : tr('off', 'выключены')) },
     { id: 'tacho', name: () => tr('Tachometer', 'Тахометр'), keys: ['tacho', 'tacho_look', 'tacho_up', 'tacho_shift', 'tacho_scale', 'tacho_digits', 'tacho_digits_up', 'tacho_brightness', 'tacho_move', 'tacho_fps', 'tacho_clear'],
         sub: (p) => (p.get('tacho') ? p.name('tacho_look') : tr('off', 'выключен')) },
     { id: 'tacho_show', name: () => tr('Tachometer: what', 'Тахометр: что'), keys: ['tacho_gear', 'tacho_gear_scale', 'tacho_mode', 'tacho_mode_scale', 'tacho_peak', 'tacho_power', 'tacho_when', 'tacho_stop'], sub: () => tr('what to show', 'что показывать') },
@@ -50,7 +52,7 @@ function log(cv, p, x, w) {
 function draw(cv, p) {
     const cur = SECTIONS.find((s) => s.id === p.state.section) || SECTIONS[0];
     D.box(cv, 24, 44, 392, 468);
-    const dy = Math.min(77, 462 / SECTIONS.length);                       // fourteen sections: closer, a name each
+    const dy = Math.min(77, 462 / SECTIONS.length);                       // fifteen sections: closer, a name each
     SECTIONS.forEach((s, i) => {
         const y = 48 + i * dy, on = s === cur;
         if (on) { cv.fillRect(24, y, 392, dy - 3, [239, 43, 45, 56]); cv.fillRect(24, y, 5, dy - 3, '#ef2b2d'); }

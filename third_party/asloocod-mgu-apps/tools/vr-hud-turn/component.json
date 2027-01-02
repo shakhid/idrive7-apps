@@ -1,7 +1,7 @@
 {
   "id": "vr-hud-turn",
   "kind": "tool",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "title": "HUD Signals, service",
   "description": "Needed for HUD Signals: draws on the head-up display and only reads the car.",
   "mguHmi": [
@@ -51,6 +51,26 @@
     {
       "path": "diagread.js",
       "from": "diagread.js",
+      "mode": "0644"
+    },
+    {
+      "path": "doors.js",
+      "from": "doors.js",
+      "mode": "0644"
+    },
+    {
+      "path": "doors2.js",
+      "from": "doors2.js",
+      "mode": "0644"
+    },
+    {
+      "path": "doors3.js",
+      "from": "doors3.js",
+      "mode": "0644"
+    },
+    {
+      "path": "doorwatch.js",
+      "from": "doorwatch.js",
       "mode": "0644"
     },
     {

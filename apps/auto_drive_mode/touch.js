@@ -36,8 +36,10 @@ const MODE_MS = 1000, DONE_MS = 4000;
 // 21:47), and a touch of the bare map switches it over, there or gone. INSIDE the mode it may stay (that video: Done stood there 12 s, twice) or hide
 // too (his video of 2027-01-01, on a route: gone about 5 s after it came, and neither + nor Centre kept it). So nobody knows, and a tap does what ends
 // well either way: the place of the arrows twice, then Done (wazeBack). In the mode "Centre" stands at that place. Bar hidden: shown, centred, Done.
-// Bar there: centred twice, Done. Bar there without Centre: hidden, shown, Done. Only hidden and without Centre needs a second tap. BAR_MS apart:
-// quick, so that the bar does not hide in between (0.6.3 pressed Done just as it went).
+// Bar there: centred twice, Done. Bar there without Centre: hidden, shown, Done. Only hidden and without Centre needs a second tap.
+// A button of a bar that has just come takes no touch for about half a second: it goes to the map, and the bar is gone again (his video of 2027-01-01, 22:58, on
+// a route: shown, hidden 0.46 s later by our second press, twice of three times). So BAR_MS before the second press (0.6.5: 0.5 s), and FLY_MS before Done, for the
+// map flies to the car for about a second and no Done was taken meanwhile. All of it well within the 5 s that the bar stays.
 // To open the mode: the bar shown for sure (SHOWN_MS after our own Done) = one press on the arrows; hidden (some seconds without a touch) = two,
 // the first only brings it back. In between, after a drag, or after a finger on the screen, which we do not see, two as well: the mode is open then
 // too, but the bar may be gone. A second tap within DOUBT_MS goes the same way again (whatever the
@@ -45,8 +47,8 @@ const MODE_MS = 1000, DONE_MS = 4000;
 // knob was used (stays), or nothing was pressed for LONG_MS: the person may have closed it by hand.
 // Waze's mode is not closed by itself (the owner, 0.6.1: "leave it as it is in the original"): only a tap with two fingers presses Done. Taps while
 // this goes on, or within REPEAT_MS after Done, are the same wish: a second tap opened the mode again (his log, 0.6.0).
-// 2 s, not 3: a tap that is needed after all must be through before the bar hides again
-const REPEAT_MS = 2000, SHOWN_MS = 3500, DOUBT_MS = 30000, LONG_MS = 60000, BAR_MS = 500;
+// 1.2 s (0.6.5: 2): Done now comes 2 s after the tap, and a tap that is needed after all must be through before the bar hides again
+const REPEAT_MS = 1200, SHOWN_MS = 3500, DOUBT_MS = 30000, LONG_MS = 60000, BAR_MS = 900, FLY_MS = 1200;
 // two fingers down and up again within TAP_MS (CarPlay: TAP_CP_MS), moved less than PAIR = a tap; apart by less than one press of the zoom it is one too. It presses only a map that this app moved or zoomed in the last
 // MOVED_MS, or whose mode it left open: elsewhere in CarPlay the same places are other buttons and rows of lists
 const TAP_MS = 500, TAP_CP_MS = 800, MOVED_MS = 300000;
@@ -68,7 +70,6 @@ function createTouch(o) {
     // home: what a tap still has to do ('mode' = close the mode that may be open, or go through it to its own Reset, 'centre' and 'close' = the next two steps of that in Waze, 'done' = close it, 'here' = back to the car's place, 'here2' = once more)
     let home = '', movedAt = -Infinity, unsure = false, stays = false, bmwAt = -Infinity;     // bmwAt: BMW's own map was moved or zoomed
     let barAt = -Infinity, shownAt = -Infinity, doneAt = -Infinity;     // Waze's bar: our last touch that may have moved it, when it was there for sure, and the last Done of a tap
-    let slow = false;                                  // the way back in Waze: its mode may be closed
     let pen = null;                                    // a drawing between two of its lines: { pts, rec, at }
     let backs = 0, backTo = null;                      // the map that goes back by itself: which one waits for it
     let rec = null;                                    // a new sign is being drawn on the app's page: fn(pts, finished)
@@ -331,8 +332,8 @@ function createTouch(o) {
         if (again) { again--; hit(map.pan, MODE_MS, 'arrows'); return; }
         if (home === 'mode' && map.back) { hit(map.back, MODE_MS, 'Reset'); home = 'done'; return; }
         // Waze (wazeBack, above). Not surely open: the second press may open the mode, so it gets its time before Done
-        if (waze && home === 'mode') { home = 'centre'; slow = !opened; opened = map; hit(map.pan, BAR_MS, 'Centre'); return; }
-        if (home === 'centre') { home = 'close'; hit(map.pan, slow ? MODE_MS : BAR_MS, 'Centre'); return; }
+        if (waze && home === 'mode') { home = 'centre'; opened = map; hit(map.pan, BAR_MS, 'Centre'); return; }
+        if (home === 'centre') { home = 'close'; hit(map.pan, FLY_MS, 'Centre'); return; }
         if (home === 'close') { done(); home = ''; doneAt = movedAt = now; return; }
         if (home === 'mode' || home === 'done') { done(); home = map.here ? 'here' : ''; if (!home) movedAt = -Infinity; return; }
         if (home) {                                        // (Waze's buttons may hide like its bar: twice there; the second meets only the map)

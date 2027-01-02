@@ -6,6 +6,7 @@
  * Works in the background, started with the car (app.json autostart). What the keys do is in buttons.js, the same file as in
  * Auto Drive Mode ("iDrive button assignment"); this file connects it to the car and draws the menu. Found with NAV Probe
  * (docs/MAINTAINING.md). On a fresh install a short press of NAV or MAP opens CarPlay; "Enabled" off: the keys are the car's.
+ * The touchpad on top of the knob (0.4.0, setting "pad", off by default): pad.js and its files, the same as in Auto Drive Mode X; its tab pagepad.js.
  * Since 0.2.3 as Auto Drive Mode 0.4.5, with iDrive Buttons Service installed along (release/extra_components.json "requires").
  */
 const os = require('os');
@@ -16,6 +17,7 @@ const vm = require('vm');
 process.env.MGU_RENDERER = 'software';
 const mgu = require('./kit/mgu');
 const { createButtons, wireReset } = require('./buttons');
+const { createPad } = require('./pad');
 const { statusLines, tr } = require('./view');
 const applog = require('./applog');
 const svclog = require('./svclog');
@@ -28,9 +30,13 @@ const CCU = 'de.bmw.infotainment.controlelements.FrontCCU';
 const CP = 'de.bmw.infotainment.a4a.carplay.CarPlayManager';
 const HMI = 'de.bmw.infotainment.hmi.hmicontrol.HMIControl';
 const HMC = 'de.bmw.infotainment.hmi.hmicontext.HMIContext';
+const V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
 // the settings "Reset buttons" puts back to the car's own (all but "Enabled")
 const KEY_ROWS = ['navCarplay', 'mapCarplay', 'comPress', 'mediaPress', 'carplaySecond', 'navHold', 'mapHold', 'menu', 'com', 'media', 'menuHold',
     'knobUp', 'knobDown', 'knobLeft', 'knobRight', 'knobHold', 'windHold', 'voiceKey', 'noPhone', 'noPhoneWhen'];
+
+// the settings of the touchpad on the knob: in the menu only while "pad" is on
+const PAD_ROWS = ['when', 'padMaps', 'bmwMap', 'map', 'panBy', 'pan', 'speed', 'glide', 'tap2', 'mapBack', 'mapBackAfter', 'signMap', 'signs', 'signMs', 'signPlace'];
 
 /* what 0.2.2 and older saved, under today's names (the kit keeps saved values as they are) */
 function upgrade(settings) {
@@ -49,7 +55,7 @@ function upgrade(settings) {
 }
 
 /* what pages.js loads; forgotten when the screen is closed */
-const PAGE_FILES = ['pages', 'pagebuttons', 'pagesettings', 'pagelog', 'draw'].map((f) => path.join(__dirname, f + '.js'));
+const PAGE_FILES = ['pages', 'pagebuttons', 'pagesettings', 'pagelog', 'draw', 'pagepad', 'pageparts', 'pagemaps', 'pagesigns'].map((f) => path.join(__dirname, f + '.js'));
 /* the memory of a closed screen given back at once: Node by itself would keep it for hours. One run of a few ms. (The flag stays
  * on: switched off again, the next collection stops the program on Node 8) */
 function collect() {
@@ -68,29 +74,40 @@ function background(bg) {
     upgrade(settings);
     const buttons = createButtons({
         settings, signals, spec: bg.spec, log, dataDir: bg.dataDir, screensName: 'idrive_buttons-screens.json',
-        on, rows: KEY_ROWS, isUp,
+        on, rows: KEY_ROWS, isUp, map: (app) => pad.opened(app),
     });
     const safe = (name, fn) => (v) => { try { fn(v); } catch (e) { log.warn(name + ': ' + (e && e.message || e)); } };
     const failed = (name, s) => { if (s && s.error) log.warn(name + ': ' + s.error); return s; };
-    settings.onChange(safe('settings', () => buttons.watchScreens()));
+    // the touchpad on the knob: nothing of it runs while it is off
+    const pad = createPad({ settings, signals, log, dataDir: bg.dataDir, name: 'idrive_buttons', taken: () => { buttons.keys.taken(); buttons.trace.taken(); }, press: (k) => buttons.press(k), track: (a) => buttons.track(a) });
+    // the speed is for the touchpad alone: not asked for before it is switched on
+    let ready = false, speeds = null;
+    const speed = () => {
+        if (!speeds && ready && settings.get('pad') === true) speeds = signals.watch(V2, '1', { statusCarSpeed2: safe('speed', pad.onSpeed) }, log).then((s) => failed('speed', s));
+        return speeds;
+    };
+    settings.onChange(safe('settings', () => { buttons.watchScreens(); speed(); pad.changed(); }));
     log.info('idrive buttons ' + bg.spec.version + ' started');
     // one at a time: the binding takes its set-ups in turn (signals.js)
     Promise.resolve()
-        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', buttons.onButtons), statusRotaryEncoderState: safe('knob', buttons.onKnob) }, log))
-        .then((s) => failed('keys', s))
+        .then(() => signals.watch(CCU, '1', { statusPushButtonsState: safe('keys', (v) => { pad.onButtons(v); buttons.onButtons(v); }), statusRotaryEncoderState: safe('knob', (v) => { pad.onKnob(v); buttons.onKnob(v); }) }, log))
+        .then((s) => pad.use({ ccu: failed('keys', s) }))
         .then(() => signals.watch(HMI, 'HMI_CID', {}, log))
-        .then((s) => buttons.use({ hmi: failed('HMI', s) }))
-        .then(() => signals.watch(HMC, 'HMI_CID', { currentGraphicalContext: buttons.onFront }, log))
+        .then((s) => { const hmi = failed('HMI', s); buttons.use({ hmi }); pad.use({ hmi }); })
+        .then(() => signals.watch(HMC, 'HMI_CID', { currentGraphicalContext: (v) => { buttons.onFront(v); pad.onFront(v); } }, log))
         // the gate for iDrive Buttons Service from here on: a screen of the car on a press does not wait for CarPlay
         .then((s) => { buttons.use({ hmc: s }); buttons.watchScreens(); buttons.startGate(); })
         // CarPlay last: nothing else waits for it (it may answer late, or not at all without a phone), as in Auto Drive Mode
-        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', buttons.onSetup), projectedSpeechActive: safe('Siri', buttons.onSpeech) }, log))
+        .then(() => signals.watch(CP, 'CarPlayManagerInst1', { entryButtonSetup: safe('iPhone signal', (v) => { buttons.onSetup(v); pad.onSetup(v); }), projectedSpeechActive: safe('Siri', buttons.onSpeech) }, log))
         .then((s) => {
-            buttons.use({ cp: failed('CarPlay', s) });
+            const cp = failed('CarPlay', s);
+            buttons.use({ cp }); pad.use({ cp });
             return s && s.proxy && !s.error && typeof signals.on === 'function' ? signals.on(s.proxy, 'onScreenChange', safe('screen', buttons.onScreen), log) : null;
         })
+        .then(() => { ready = true; return speed(); })
+        .then(() => pad.start())
         .catch((e) => log.warn('start: ' + (e && e.message || e)));
-    return { buttons, on, keys: buttons.keys, trace: buttons.trace };
+    return { buttons, on, pad, keys: buttons.keys, trace: buttons.trace };
 }
 
 mgu.run({
@@ -101,11 +118,11 @@ mgu.run({
         const serviceQr = () => { const l = svclog.lines(SERVICE_QR); return l.length ? ['== service log (UTC)'].concat(l) : []; };
         // the drawn pages: loaded while the screen is open
         const screen = createScreen({ ctx, load: () => require('./pages'), failed: () => ui.open('MENU'), gc: collect,
-            pages: { reset: () => { if (bgx) bgx.buttons.resetKeys('menu'); }, logFile,
+            pages: { reset: () => { if (bgx) bgx.buttons.resetKeys('menu'); }, logFile, pad: bgx && bgx.pad,
                 service: { rows: () => svclog.lines(applog.ROWS), qr: serviceQr } },
             unload: () => { forget(PAGE_FILES, require.cache); require('./kit/gauges').drop(); } });
         ui.onVisible((name, on) => {
-            if (name === 'MAIN') { if (on) screen.show(); else screen.hide(); }
+            if (name === 'MAIN') { if (bgx) bgx.pad.shown(on); if (on) screen.show(); else screen.hide(); }
             // the car's own menu lies over the drawn screen: the kit takes the picture away for its screen "SETTINGS" (display.js)
             if (name === 'MENU' && typeof ui._setVisible === 'function') ui._setVisible('SETTINGS', on);
         });
@@ -119,7 +136,8 @@ mgu.run({
         show(true);
         ui.onVisible((name, on) => { if (name === 'MENU' && on) show(); });
         if (typeof ui.onFocus === 'function') ui.onFocus((name, on) => { if (name === 'MENU' && on) show(); });
-        ctx.settings.onChange(() => show());
+        const showPad = () => Promise.all(PAD_ROWS.map((k) => ui.visible('SET_' + k.toUpperCase(), ctx.settings.get('pad') === true)));
+        ctx.settings.onChange((key) => { show(); if (key === 'pad') showPad(); });
         wireReset(ui, () => { if (bgx) bgx.buttons.resetKeys('menu'); });
         // the "Log" screen: read when it opens and on its buttons; the service's log there too (svclog.js)
         const fill = (lines) => Promise.all(Array.from({ length: applog.ROWS }, (x, i) => Promise.all([ui.text('LOG_' + i, lines[i] || ''), ui.visible('LOG_' + i, i < lines.length)])));
@@ -150,6 +168,7 @@ mgu.run({
         ui.onClick('BTN_QR_NEXT', () => { codes.turn(1); return showCode(); });
         ui.onClick('BTN_QR_PREV', () => { codes.turn(-1); return showCode(); });
         ui.onClick('BTN_QR_SIZE', () => { codes.nextSize(); return showCode(); });
+        await showPad();
         if (ui.isVisible('MAIN')) screen.show();
     },
 });

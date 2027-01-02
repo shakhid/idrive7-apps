@@ -205,12 +205,13 @@ const spec = xspec;
         });
     });
     await test('the plain Auto Drive Mode and iDrive Buttons have the same page files and the tabs of their own settings; the switch of iDrive Buttons is "enabled"', () => {
-        [['auto_drive_mode_basic', ['modes', 'settings'], ['mode', 'log', 'about'], 'pagebuttons.js'], ['idrive_buttons', ['buttons', 'settings'], ['keys', 'hold', 'knob', 'phone', 'log', 'about'], 'pagemodes.js']].forEach((a) => {
+        [['auto_drive_mode_basic', ['modes', 'settings'], ['mode', 'log', 'about'], 'pagebuttons.js'], ['idrive_buttons', ['buttons', 'settings'], ['keys', 'hold', 'knob', 'phone', 'pad', 'log', 'about'], 'pagemodes.js']].forEach((a) => {
             const dir = path.join(ROOT, 'apps', a[0]), own = JSON.parse(fs.readFileSync(path.join(dir, 'app.json'), 'utf8')), m = fs.readFileSync(path.join(dir, 'main.js'), 'utf8');
-            OWN.forEach((f) => assert.ok(!fs.existsSync(path.join(dir, f)), f));
-            FILES.filter((f) => f !== a[3] && OWN.indexOf(f) < 0).forEach((f) => assert.strictEqual(fs.readFileSync(path.join(dir, f), 'utf8'), fs.readFileSync(path.join(APP, f), 'utf8'), a[0] + '/' + f));
+            const none = a[0] === 'idrive_buttons' ? [] : OWN;          // the touchpad: X, and since 0.4.0 iDrive Buttons
+            none.forEach((f) => assert.ok(!fs.existsSync(path.join(dir, f)), f));
+            FILES.filter((f) => f !== a[3] && none.indexOf(f) < 0).forEach((f) => assert.strictEqual(fs.readFileSync(path.join(dir, f), 'utf8'), fs.readFileSync(path.join(APP, f), 'utf8'), a[0] + '/' + f));
             assert.ok(!fs.existsSync(path.join(dir, a[3])));
-            assert.deepStrictEqual(m.match(/const PAGE_FILES = \[(.*?)\]/)[1].replace(/['\s]/g, '').split(',').sort(), FILES.filter((f) => f !== a[3] && f !== 'screen.js' && OWN.indexOf(f) < 0).map((f) => f.slice(0, -3)).sort());
+            assert.deepStrictEqual(m.match(/const PAGE_FILES = \[(.*?)\]/)[1].replace(/['\s]/g, '').split(',').sort(), FILES.filter((f) => f !== a[3] && f !== 'screen.js' && none.indexOf(f) < 0).map((f) => f.slice(0, -3)).sort());
             assert.ok(m.indexOf("process.env.MGU_RENDERER = 'software'") < m.indexOf("require('./kit/mgu')")); assert.ok(!/'MAIN'\) \{ written|isVisible\('MAIN'\) \|\|/.test(m));
             assert.deepStrictEqual(own.screens.map((s) => s.name), ['MAIN', 'MENU', 'LOG', 'QR']);
             ['en', 'ru'].forEach((l) => {
@@ -219,7 +220,7 @@ const spec = xspec;
                 const r = make({}, own, service); r.draw(a[1][0]);
                 const { sections } = require(path.join(S, 'pagesettings'));
                 assert.deepStrictEqual(r.pages.tabs(), a[1]); assert.deepStrictEqual(sections(r.pages.helpers).map((s) => s.id), a[2]);
-                assert.deepStrictEqual([].concat(...sections(r.pages.helpers).map((s) => s.keys)).filter((k) => k[0] !== '*').sort(), own.settings.map((s) => s.key).sort());
+                assert.deepStrictEqual([].concat(...sections(r.pages.helpers).map((s) => s.keys)).filter((k) => k[0] !== '*').sort(), own.settings.map((s) => s.key).filter((k) => ['padMaps', 'bmwMap', 'map', 'panBy', 'pan', 'speed', 'glide', 'tap2', 'mapBack', 'mapBackAfter', 'signMap', 'signs', 'signMs', 'signPlace'].indexOf(k) < 0).sort(), 'the rest is on the page Touchpad');
                 a[1].concat('log').forEach((tab) => { r.draw(tab); r.targets.forEach((q) => assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= 1600 && q.y + q.h <= 520, tab + ' ' + q.key)); });
                 if (service) {
                     r.press('log:service'); r.draw(); assert.deepStrictEqual([r.pages.log.state().svc, r.pages.log.state().rows], [true, 3]); r.press('log:qr'); r.draw(); assert.ok(r.pages.log.state().qr);

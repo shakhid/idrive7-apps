@@ -10,7 +10,7 @@
  * The extra items (extradraw.js) are one more image layer, as large as they need and made only once something is chosen
  * (setExtra), under the arrows and the middle. The rev scale and the temperatures beside it (tachorun.js) are two more, under these, made only while
  * the scale is switched on (setTacho, setTemps); of the scale only the boxes that changed are sent.
- * The lane sign (lane.js) is a small one over all, made once it is switched on and shown first (setLane).
+ * The lane sign (lane.js) is a small one over all, made once it is switched on and shown first (setLane); so are the open doors and the belts (doors.js: setDoors, setBelts).
  * The black round the arrows and the marks (no map of another app there) is in the arrows' layer, that round the rows in their
  * picture, which lies over the arrows' layer and leaves the arrows' own room free.
  * Only changes are sent. The client reconnects by itself and makes the layer again with its last settings.
@@ -184,6 +184,9 @@ function createHud(client, fragmentShader, log, opts) {
         setExtra: createGroup(-1, 'of the extra items'),
         /* the lane sign (lane.js), the same way; it flashes three times a second */
         setLane: createGroup(2, 'of the lane sign', 30),
+        /* the open doors and the belts (doors.js), the same way */
+        setDoors: createGroup(3, 'of the doors'),
+        setBelts: createGroup(4, 'of the belts'),
         /* the temperatures beside the rev scale, the same way */
         setTemps: createGroup(-2, 'of the temperatures'),
         /* the rev scale: { x, y, w, h, key, take() -> { rects (null: all), px } or null: nothing new }; a new key: a picture that begins with all of it */

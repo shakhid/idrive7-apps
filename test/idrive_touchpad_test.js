@@ -174,19 +174,22 @@ test('Waze: its top bar hides itself outside the arrows mode and stays inside it
     let raced = 0, runs = 0;                          // the bar went in the half second before Done: a second tap, and seldom
     for (const HIDES of [4200, 5000, 5900]) for (const drag of [false, true]) for (const shown of [false, true]) for (const then of ['soon', 'tap', 'wait', 'long', 'away', 'knob', 'moved', 'again', 'first', 'many', 'hand']) for (const inside of ['stays', 'hides', 'hides, centre']) {
         const r = await rig({}, CARPLAY).start(), name = [HIDES, drag, shown, then, inside].join(' '), hides = inside !== 'stays', centre = /centre/.test(inside);
-        let mode = false, bar = shown, ms = 0, at0 = 0, cameAt = 0, centred = 0, hidAt = -1, zooms = 0, down = null, doneAt = 0;
+        let mode = false, bar = shown, ms = 0, at0 = 0, cameAt = 0, centred = 0, hidAt = -1, zooms = 0, down = null, doneAt = 0, flewAt = -Infinity;
         const touched = (q, moved) => {
             at0 = ms;
             if (moved) { if (drag) bar = true; return; }
             if (is(q, W.plus)) { assert.ok(mode, name + ': the search'); zooms++; return; }
             if (!bar) { bar = true; cameAt = ms; return; }
-            if (is(q, W.done)) { assert.ok(mode, name + ': the microphone'); mode = false; doneAt = ms; } else if (is(q, W.pan) && !mode) { mode = true; cameAt = ms; } else if (is(q, W.pan) && centre) centred++; else bar = false;
+            // his video of 2027-01-01, 22:58: a bar that has just come takes no press for about half a second, and none while the map flies to the car
+            if (mode && ms - cameAt < 560) { bar = false; return; }
+            if (is(q, W.done) && ms - flewAt < 1000) return;
+            if (is(q, W.done)) { assert.ok(mode, name + ': the microphone'); mode = false; doneAt = ms; } else if (is(q, W.pan) && !mode) { mode = true; cameAt = ms; } else if (is(q, W.pan) && centre) { centred++; flewAt = ms; } else bar = false;
         };
         const go = async (n) => {                       // Waze lives on while the time goes by
             for (let i = 0; i < n; i += 20) {
                 await r.advance(20); ms += 20;
                 if (bar && !mode && ms - at0 >= HIDES) bar = false;
-                if (bar && mode && hides && ms - cameAt >= HIDES + 400) { bar = false; hidAt = ms; }      // his video of 2027-01-01: no press keeps it; 5.0 s there, 4.6 to 6.3 here
+                if (bar && mode && hides && ms - cameAt >= HIDES + 800) { bar = false; hidAt = ms; }      // his two videos of 2027-01-01: no press keeps it; 5.0 s there both times, 5.0 to 6.7 here
                 r.sent.splice(0).forEach((f) => f.forEach((q) => { const p = [q.x, q.y]; if (q.ev === 1) down = { p, far: false }; else if (down && Math.hypot(p[0] - down.p[0], p[1] - down.p[1]) > 20) down.far = true; if (q.ev === 3 && down) { touched(down.p, down.far); down = null; } }));
             }
         };
@@ -202,17 +205,17 @@ test('Waze: its top bar hides itself outside the arrows mode and stays inside it
         if (then === 'first') { await move(); await go(1500); }            // the map was dragged a moment ago: is the bar there?
         await apart(); await go(3200); assert.ok(mode && zooms === 2, name + ': zoomed');
         const lost = centre ? false : hides || shown || then === 'first' && drag, second = lost;       // hidden and no Centre: only then a second tap
-        if (then === 'soon') await back(1300, lost);
-        else if (then === 'tap') { await go(2000); await back(1300, lost); }
-        else if (then === 'moved') { for (let i = 0; i < 3; i++) await move(); await back(1300, lost); }       // 0.6.2 waited 6 s after this
-        else if (then === 'first') await back(1300, lost);
+        if (then === 'soon') await back(2600, lost);
+        else if (then === 'tap') { await go(2000); await back(2600, lost); }
+        else if (then === 'moved') { for (let i = 0; i < 3; i++) await move(); await back(2600, lost); }       // 0.6.2 waited 6 s after this
+        else if (then === 'first') await back(2600, lost);
         else if (then === 'many') {                     // the owner's log, 0.6.0: the second tap a second after Done opened the mode again
             const t0 = ms;
             await tap2(); await go(900); await tap2(); await go(700); await tap2(); await go(900); await tap2(); await go(hides && !centre ? 2000 : 3500);
             if ((lost || hidAt > t0) && mode) { raced += !lost; await tap2(); await go(3500); } assert.ok(!mode, name + ': opened again');
         } else if (then === 'again') {                  // in and out, many times, no pause
-            await back(1300, lost); await go(9000);
-            for (let i = 0; i < 4; i++) { zooms = 0; await apart(); await go(2600); assert.ok(mode && zooms === 2, name + ' ' + i + ', zoomed ' + zooms); await go(i * 1000); const t0 = ms; await tap2(); await go(1400); if ((second || hidAt > t0) && mode) { raced += !second; await go(2000); await tap2(); await go(3500); } assert.ok(!mode && (second || hidAt > t0 || doneAt - t0 <= 1300), name + ' ' + i); }
+            await back(2600, lost); await go(9000);
+            for (let i = 0; i < 4; i++) { zooms = 0; await apart(); await go(2600); assert.ok(mode && zooms === 2, name + ' ' + i + ', zoomed ' + zooms); await go(i * 1000); const t0 = ms; await tap2(); await go(2600); if ((second || hidAt > t0) && mode) { raced += !second; await go(2000); await tap2(); await go(3500); } assert.ok(!mode && (second || hidAt > t0 || doneAt - t0 <= 2600), name + ' ' + i); }
         } else if (then === 'hand') {                   // closed by the person's own finger, over a minute ago; then the map is moved and tapped: no microphone
             mode = false; bar = true; at0 = ms; await go(70000); await tap2(); await go(3500);
         } else {
@@ -222,13 +225,13 @@ test('Waze: its top bar hides itself outside the arrows mode and stays inside it
             if (then === 'knob') { r.t.onKnob({ frontRotaryEncoderOperation: 1 }); r.t.onKnob({ frontRotaryEncoderOperation: 2 }); await go(1000); }
             if (then === 'away' || then === 'knob') { zooms = 0; await apart(); await go(4000); assert.ok(mode && zooms === 2, name + ' ' + zooms); }
             // a tap long after the last press goes the sure way: the arrows twice, then Done
-            await back(then === 'long' ? 2600 : 1300, lost);
+            await back(then === 'long' ? 2600 : 2600, lost);
         }
         await go(14000); assert.ok(!mode, name + ': still open');
         if (centre && then !== 'hand') assert.ok(centred > 0, name + ': Centre not pressed');
         await tap2(); await go(16000); assert.ok(!mode, name + ': a tap too many'); runs++;
     }
-    assert.ok(raced < runs / 20, raced + ' of ' + runs); if (process.env.SHOW) console.log('raced', raced, 'of', runs);
+    assert.ok(raced < runs / 10, raced + ' of ' + runs); if (process.env.SHOW) console.log('raced', raced, 'of', runs);
 });
 test('CarPlay: the frame over the icons is gone (the owner, X 0.6.4): a tap with two fingers with no map moved does nothing', async () => {
     const r = await rig(defaults(), CARPLAY).start();

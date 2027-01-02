@@ -2,14 +2,14 @@
 /**
  * test/auto_drive_mode_pad_test.js - the touchpad on the knob in Auto Drive Mode X (pad.js, pagepad.js): off after an install nothing of it runs; the switch;
  * MENU held; signs that press a button; a tap leaves the song alone; the order of the connections at the start. What the finger does is tested in
- * idrive_touchpad_test.js: the files are the same.
+ * idrive_touchpad_test.js: the files are the same. Run again at the end for iDrive Buttons (0.4.0), which has the same touchpad.
  */
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '..'), APP = path.join(ROOT, 'apps', 'auto_drive_mode'), OLD = path.join(ROOT, 'apps', 'idrive_touchpad');
+const ROOT = path.resolve(__dirname, '..'), ID = process.env.PAD_APP || 'auto_drive_mode', X = ID === 'auto_drive_mode', APP = path.join(ROOT, 'apps', ID), OLD = path.join(ROOT, 'apps', 'idrive_touchpad');
 const KIT = path.join(ROOT, 'third_party', 'cauliflowermossgrape-idrive7-apps', 'kit', 'runtime');
 const spec = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
 const S = fs.mkdtempSync(path.join(os.tmpdir(), 'admx_pad_'));
@@ -29,9 +29,9 @@ let n = 0;
 async function boot(over, o) {
     const cfg = {}, dir = path.join(S, 'data' + (n++)), r = { cfg, dir, h: {}, watched: [], calls: [], log: [], state: {}, app: 'MEDIA' };
     fs.mkdirSync(dir);
-    (o && o.signs ? [['auto_drive_mode-pad-signs.json', o.signs]] : []).concat(o && o.flag ? [['auto_drive_mode-pad.on', 1]] : []).forEach((f) => fs.writeFileSync(path.join(dir, f[0]), JSON.stringify(f[1])));
+    (o && o.signs ? [[ID + '-pad-signs.json', o.signs]] : []).concat(o && o.flag ? [[ID + '-pad.on', 1]] : []).forEach((f) => fs.writeFileSync(path.join(dir, f[0]), JSON.stringify(f[1])));
     spec.settings.forEach((s) => { cfg[s.key] = s.default; });
-    Object.assign(cfg, over);
+    Object.assign(cfg, X ? {} : { navCarplay: 'bmw', mapCarplay: 'bmw' }, over);
     const ls = [], say = (l) => r.log.push(l), log = { info: say, warn: say, error: say, mark: say };
     const proxy = (i, inst) => ({ iface: i, inst, isAvailable: () => true, getValue: async (f) => (f === 'currentGraphicalContext' ? { visibleContext: 20022 } : f === 'currentActiveApplication' ? r.app : f === 'playerState' ? r.state[inst] || 'PLAYER_STATE_STOP' : null) });
     const signals = {
@@ -53,6 +53,7 @@ async function boot(over, o) {
 }
 
 test('the files of the touchpad are those of iDrive Touchpad', () => {
+    if (!X) ['pad.js', 'pagepad.js'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(ROOT, 'apps', 'auto_drive_mode', f), 'utf8'), f));
     ['touch.js', 'hand.js', 'signs.js', 'actions.js', 'knob.js', 'overlay.js', 'padlog.js', 'pageparts.js', 'pagemaps.js', 'pagesigns.js'].forEach((f) => assert.strictEqual(fs.readFileSync(path.join(APP, f), 'utf8'), fs.readFileSync(path.join(OLD, f), 'utf8'), f));
     ['pad.js'].forEach((f) => { const s = fs.readFileSync(path.join(APP, f), 'utf8'); [/\?\.[a-z([]/i, /\?\?/, /catch \{/, /\{ ?\.\.\.(?!args)/, /\.flat(Map)?\(/, /fromEntries|matchAll|replaceAll|\.at\(/].forEach((re) => assert.ok(!re.test(s), f + ' ' + re)); });
 });
@@ -61,7 +62,7 @@ test('off after an install: no module of it loaded, nothing connected, nothing a
     const r = await boot({});
     assert.ok(r.watched.indexOf('ControllerElements') < 0 && r.watched.indexOf('VehicleInformation') < 0);
     ['touch', 'hand', 'signs', 'actions', 'knob', 'overlay', 'pagepad', 'pageparts'].forEach((f) => assert.ok(!require.cache[fs.realpathSync(path.join(S, f + '.js'))], f));
-    r.front(21238); r.h.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 }); r.h.entryButtonSetup(15);
+    r.front(21238); if (X) r.h.statusCarSpeed2({ speedVehicleCentreOfGravity: 0 }); else assert.ok(!r.h.statusCarSpeed2, 'the speed is not asked for'); r.h.entryButtonSetup(15);
     assert.strictEqual(r.bg.pad.parts(), null); assert.deepStrictEqual(r.calls, []);
     assert.ok(!fs.existsSync(path.join(r.dir, 'gate')));
 });
@@ -69,10 +70,10 @@ test('off after an install: no module of it loaded, nothing connected, nothing a
 test('switched on in P: two connections, touch mode on; off again: BMW has the pad, once more on; the last values are known', async () => {
     const r = await boot({}); r.front(21238);
     r.set('pad', true); await wait(60);
-    assert.deepStrictEqual(r.watched.slice(-2), ['ControllerElements', 'VehicleInformation']); assert.deepStrictEqual(r.touch(), [], 'the gear is not known yet');
+    assert.deepStrictEqual(r.watched.slice(X ? -2 : -3), (X ? [] : ['Vehicle2']).concat('ControllerElements', 'VehicleInformation')); assert.deepStrictEqual(r.touch(), [], 'the gear is not known yet');
     r.h.statusGearboxDrive({ statusActualStageDrive: 1 }); await wait(20); assert.deepStrictEqual(r.touch(), ['TOUCH_AKTIV']);
-    assert.ok(fs.existsSync(path.join(r.dir, 'auto_drive_mode-pad.on')));
-    r.set('pad', false); await wait(20); assert.deepStrictEqual(r.touch(), ['TOUCH_AKTIV', 'TOUCH_NICHT_AKTIV']); assert.ok(!fs.existsSync(path.join(r.dir, 'auto_drive_mode-pad.on')));
+    assert.ok(fs.existsSync(path.join(r.dir, ID + '-pad.on')));
+    r.set('pad', false); await wait(20); assert.deepStrictEqual(r.touch(), ['TOUCH_AKTIV', 'TOUCH_NICHT_AKTIV']); assert.ok(!fs.existsSync(path.join(r.dir, ID + '-pad.on')));
     const k = r.watched.length; r.set('pad', true); await wait(30); assert.strictEqual(r.touch().length, 3); assert.strictEqual(r.watched.length, k, 'connected once');
     r.h.statusGearboxDrive({ statusActualStageDrive: 4 }); await wait(20); assert.strictEqual(r.touch().pop(), 'TOUCH_NICHT_AKTIV', 'D: off'); r.set('when', 'always'); await wait(20); assert.strictEqual(r.touch().pop(), 'TOUCH_AKTIV'); r.set('pad', false);
     const b = await boot({}, { flag: true }); await wait(60); assert.deepStrictEqual(b.touch(), ['TOUCH_NICHT_AKTIV'], 'left on by a start that ended badly');
@@ -87,7 +88,7 @@ test('MENU held 15 s switches the touchpad off, also with the buttons of the app
     const b = (x) => pad.onButtons({ frontOperationButton1: x });
     b('KEINE_BETAETIGUNG'); b('TASTE_KURZ_GEDRUECKT'); await wait(20); b('KEINE_BETAETIGUNG'); await wait(80); assert.strictEqual(cfg.pad, true, 'let go before');
     b('TASTE_KURZ_GEDRUECKT'); b('TASTE_LANG_GEDRUECKT'); await wait(90); assert.deepStrictEqual(cfg, { pad: false, signMs: 300, when: 'always' }); assert.deepStrictEqual(sent, ['TOUCH_AKTIV', 'TOUCH_NICHT_AKTIV']);
-    const m = fs.readFileSync(path.join(APP, 'main.js'), 'utf8'); assert.ok(/first\('buttons', \(v\) => \{ pad\.onButtons\(v\); if \(keysOn\(\)\)/.test(m) && !/menuMs/.test(m), 'the time of pad.js in the app, and not behind the switch of the buttons');
+    const m = fs.readFileSync(path.join(APP, 'main.js'), 'utf8'); assert.ok((X ? /first\('buttons', \(v\) => \{ pad\.onButtons\(v\); if \(keysOn\(\)\)/ : /safe\('keys', \(v\) => \{ pad\.onButtons\(v\); buttons\.onButtons\(v\); \}\)/).test(m) && !/menuMs/.test(m), 'the time of pad.js in the app, and not behind the switch of the buttons');
     assert.ok(/MENU_MS = 15000/.test(fs.readFileSync(path.join(APP, 'pad.js'), 'utf8')), 'the owner\'s 15 s: before the buttons are reset at 25 s');
 });
 
@@ -101,7 +102,7 @@ test('a sign for a button: what the app has for that button, else BMW\'s own; th
     const B = r.bg.buttons || null; assert.ok(B, 'the background gives its buttons');
     assert.strictEqual((await B.press('nav')).did, 'cpmaps'); assert.strictEqual((await B.press('com')).did, 'sport'); assert.strictEqual((await B.press('media')).did, 'next');
     assert.deepStrictEqual(r.calls, ['requestProjectedScreen maps:', 'requestGraphicalContext 21093', 'CarPlayMedia ITEM_NEXT PRESS', 'CarPlayMedia ITEM_NEXT RELEASE']);
-    assert.strictEqual((await B.press('map')).did, 'bmw'); assert.strictEqual((await B.press('menu')).did, 'bmw'); r.set('keys', false); assert.strictEqual((await B.press('nav')).did, 'bmw', 'the buttons switched off'); assert.strictEqual(r.calls.length, 4);
+    assert.strictEqual((await B.press('map')).did, 'bmw'); assert.strictEqual((await B.press('menu')).did, 'bmw'); r.set(X ? 'keys' : 'enabled', false); assert.strictEqual((await B.press('nav')).did, 'bmw', 'the buttons switched off'); assert.strictEqual(r.calls.length, 4);
     // no service here: the press is not written, BMW's screen comes by its number
     const { createKnob } = require(path.join(S, 'knob')); let out = '', wrote = [];
     const k = createKnob({ write: (f, t) => wrote.push(f.split('/').pop() + ' ' + t), tail: () => out, setTimeout: (f) => f(), now: () => 1798700000000, log() {} });
@@ -118,7 +119,7 @@ test('a tap with two fingers sends nothing to a player: the song that plays or i
     r.set('pad', false);
 });
 
-test('the order at the start: the keys first, then speed, mode and state; the car\'s language after them', async () => {
+if (X) test('the order at the start: the keys first, then speed, mode and state; the car\'s language after them', async () => {
     const r = await boot({}, { slow: 30 }); let lng = false; r.ctx.languageAfter.then(() => { lng = r.watched.length; });
     await wait(400); assert.deepStrictEqual(r.watched.slice(0, 4), ['FrontCCU', 'Vehicle2', 'FES', 'VehicleCondition']); assert.ok(lng >= 4 && lng <= 5, String(lng));
     assert.ok(/then\(\(\) => ctx\.languageAfter\)/.test(fs.readFileSync(path.join(ROOT, 'ru', 'auto_language', 'auto-language.js'), 'utf8')));
@@ -131,8 +132,18 @@ test('the gate: a timer only while a button can want something', () => {
     words = ['nav']; step(); assert.strictEqual(wrote, 1); rest = true; step(); assert.strictEqual(timers.length, 1, 'words are still there'); words = []; step(); assert.strictEqual(timers.length, 0);
 });
 
+test('0.6.7: a button opens one of the maps: the touchpad then presses that one, as after a sign; the choice stays with signMap off; refused: the iPhone\'s own maps', async () => {
+    const press = async (r) => { const v = (x) => { const o = {}; for (let i = 1; i < 8; i++) o['frontOperationButton' + i] = i === 6 ? x : 'KEINE_BETAETIGUNG'; return o; }; r.h.entryButtonSetup(15); r.h.statusPushButtonsState(v('TASTE_KURZ_GEDRUECKT')); await wait(80); r.h.statusPushButtonsState(v('KEINE_BETAETIGUNG')); await wait(150); };
+    const asked = (r) => r.calls.filter((c) => /^requestProjectedScreen/.test(c)).map((c) => c.split(' ')[1]);
+    let r = await boot({ pad: true, keys: true, navCarplay: 'google' }); await press(r); assert.strictEqual(asked(r)[0], 'comgooglemaps://'); assert.strictEqual(r.cfg.map, 'google');
+    r = await boot({ pad: true, keys: true, navCarplay: 'google', signMap: false }); await press(r); assert.strictEqual(r.cfg.map, 'waze');
+    r = await boot({ pad: false, keys: true, navCarplay: 'google' }); await press(r); assert.strictEqual(asked(r)[0], 'comgooglemaps://'); assert.strictEqual(r.cfg.map, 'waze', 'the touchpad is off: its settings are left alone');
+    r = await boot({ pad: true, keys: true, navCarplay: 'google' }); const call = r.ctx.signals.call; r.ctx.signals.call = async (p, m, a) => { await call(p, m, a); return a.url === 'comgooglemaps://' ? { RequestProjectedScreenError: 'INVALID_URL' } : {}; };
+    await press(r); assert.deepStrictEqual(asked(r).slice(0, 2), ['comgooglemaps://', 'maps:']); assert.strictEqual(r.cfg.map, 'waze', 'not that one');
+});
+
 test('the page: off, the tab is gone and its switch is in Settings; on, the three sections, every setting once, in both languages and inside the picture', () => {
-    const { Recorder } = require(path.join(S, 'kit', 'record')), { createPages } = require(path.join(S, 'pages')), themes = require(path.join(S, 'kit', 'themes'));
+    const FIRST = X ? 'modes' : 'buttons', { Recorder } = require(path.join(S, 'kit', 'record')), { createPages } = require(path.join(S, 'pages')), themes = require(path.join(S, 'kit', 'themes'));
     const cfg = {}; spec.settings.forEach((s) => { cfg[s.key] = s.default; });
     const parts = { signs: { list: () => [{ act: 'waze', draws: [[[0, 0], [0.3, 0.3]]] }, { act: 'bmap', draws: [[[0, 0], [0.3, 0.3]]] }], full: () => false, check() {}, add() {}, remove() {}, setAct() {} }, touch: { on: () => true, record() {} }, note() {} };
     const d = { focusKey: null, sheet: null, own: () => true, openSheet: () => true }, state = { tab: 'pad' };
@@ -141,10 +152,10 @@ test('the page: off, the tab is gone and its switch is in Settings; on, the thre
     const draw = () => { const cv = new Recorder(1600, 520, {}); pages.draw(cv); const t = cv.targets || []; return t.map ? t.map((x) => x.key) : []; };
     for (lang of ['en', 'ru']) {
         // off: no tab, as with the buttons; switched on in Settings the tab is there, switched off on its own page Settings are open at the switch
-        cfg.pad = false; state.tab = 'settings'; state.section = 'mode'; assert.deepStrictEqual(pages.tabs(), ['modes', 'settings']); state.tab = 'pad'; let k = draw(); assert.strictEqual(state.tab, 'settings');
+        cfg.pad = false; state.tab = 'settings'; state.section = 'mode'; assert.deepStrictEqual(pages.tabs(), [FIRST, 'settings']); state.tab = 'pad'; let k = draw(); assert.strictEqual(state.tab, 'settings');
         state.section = 'pad'; k = draw(); assert.ok(k.indexOf('pad') >= 0 && k.indexOf('when') >= 0 && !k.some((x) => /^pad:/.test(x)));
         const press = (key) => { const cv = new Recorder(1600, 520, {}); pages.draw(cv); cv.targets.find((x) => x.key === key).run(); pages.setting(key); };
-        press('pad'); assert.deepStrictEqual([cfg.pad, pages.tabs().join()], [true, 'modes,pad,settings']); assert.strictEqual(state.tab, 'settings', 'nothing jumps');
+        press('pad'); assert.deepStrictEqual([cfg.pad, pages.tabs().join()], [true, FIRST + ',pad,settings']); assert.strictEqual(state.tab, 'settings', 'nothing jumps');
         state.tab = 'pad'; state.section = 'mode'; d.focusKey = 'tgt:pad'; press('pad'); assert.deepStrictEqual([cfg.pad, state.tab, state.section, d.focusKey], [false, 'settings', 'pad', 'tgt:pad']); d.focusKey = null;
         cfg.pad = true; state.tab = 'pad'; ['padMaps', 'signs'].forEach((x, n) => { state.pad = ['maps', 'signs'][n]; press(x); assert.strictEqual(cfg[x], false); assert.strictEqual(state.tab, 'pad', 'one part off: the tab stays'); cfg[x] = true; });
         cfg.pad = false; pages.setting('pad'); assert.strictEqual(state.tab, 'settings', 'MENU held 15 s with the page open'); state.tab = 'pad';
@@ -157,6 +168,7 @@ test('the page: off, the tab is gone and its switch is in Settings; on, the thre
 
 (async () => {
     for (const t of tests) { try { await t[1](); passed++; console.log('ok   ' + t[0]); } catch (e) { failed++; console.error('FAIL ' + t[0] + '\n' + (e && e.stack || e)); } }
-    console.log('auto drive mode x, touchpad: ' + passed + '/' + tests.length);
+    console.log((X ? 'auto drive mode x' : 'idrive buttons') + ', touchpad: ' + passed + '/' + tests.length);
+    if (X) failed += require('child_process').spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { PAD_APP: 'idrive_buttons' }), stdio: 'inherit' }).status ? 1 : 0;
     process.exit(failed ? 1 : 0);
 })();

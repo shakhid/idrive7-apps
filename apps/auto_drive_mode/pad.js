@@ -70,7 +70,7 @@ function createPad(o) {
             client: () => new (require('./kit/renderd').RenderClient)(o.name + '_sign', log), recorder: (w, h) => new (require('./kit/record').Recorder)(w, h),
             setTimeout, clearTimeout, log: (l) => log.warn(l), place: () => settings.get('signPlace'), closed: () => { if (!shown) require('./kit/gauges').drop(); },
         });
-        // a sign opened something: a map of CarPlay is then also the one whose buttons are pressed, unless the person chooses it
+        // a sign, or a button (buttons.js), opened something: a map of CarPlay is then also the one whose buttons are pressed, unless the person chooses it
         const opened = (act) => {
             if (settings.get('signMap') !== false && MAPS[act] && settings.get('map') !== act) { settings.set('map', act); log.info('map in CarPlay: ' + MAPS[act].name); }
             touch.map();
@@ -138,7 +138,7 @@ function createPad(o) {
                 update(); screens.watch();
             })
             .catch((e) => log.warn('pad: ' + (e && e.message || e)));
-        return { on, update, overlay, screens, parts: { signs, touch, note: (l) => log.info('sign: ' + l) } };
+        return { on, update, overlay, screens, opened, parts: { signs, touch, note: (l) => log.info('sign: ' + l) } };
     }
     const need = () => { if (!core && started) { try { core = build(); } catch (e) { log.warn('pad: ' + (e && e.message || e)); } } return core; };
     const tell = (k, v) => { last[k] = v; if (core) core.on[k](v); };
@@ -147,6 +147,8 @@ function createPad(o) {
     return {
         /** FrontCCU.statusPushButtonsState */
         onButtons: safe('buttons', (v) => { if (isOn()) menu.onButtons(v); }),
+        /** a button opened one of CarPlay's maps: as if a sign had */
+        opened: safe('map', (act) => { if (core && isOn()) core.opened(act); }),
         /** the services, as the app's subscriptions give them: ccu, hmi, cp */
         use(what) { links = Object.assign({}, links, what); },
         /** everything else is connected */

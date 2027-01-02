@@ -1,6 +1,6 @@
 'use strict';
 /*
- * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Between the arrows", "Fuel", "Blind spot", "Lane", "Tachometer" (pagetacho.js) and "Extra". All the settings of a
+ * pagetabs.js - the pages with the picture of the HUD on the left: "Arrows", "Rows", "Fuel", "Blind spot", "Lane", "Doors, belts", "Tachometer" (pagetacho.js) and "Extra"; over the picture the buttons for the pages of the same tab. All the settings of a
  * page are on it at once; one that does nothing now (a gauge's length with the fuel level off) is pale.
  */
 const D = require('./draw');
@@ -13,7 +13,15 @@ const C = D.C, PX = 676, PW = 900, CW = 410, FW = 200, C1 = PX + 18, C2 = PX + P
 
 /* the same on every tab: the whole HUD with everything in its place, a turn to the left, a car in both blind spots */
 function picture(cv, p, o) {
-    D.panel(cv, 24, 44, 640, 468, tr('On the HUD', 'Вид на HUD'));
+    const list = p.siblings();
+    D.panel(cv, 24, 44, 640, 468, list.length > 1 ? '' : tr('On the HUD', 'Вид на HUD'));
+    if (list.length > 1) list.forEach((q, i) => {
+        const x = 36 + i * 207, on = q[0] === p.state.tab, k = 'page:' + q[0];
+        cv.roundRect(x, 52, 202, 42, 6, on ? '#c9252b' : p.on(k) ? C.sel : '#171b22');
+        cv.strokeRoundRect(x, 52, 202, 42, 6, p.on(k) ? 2.5 : 1.2, p.on(k) ? '#ffffff' : on ? '#c9252b' : [255, 255, 255, 90]);
+        D.text(cv, q[1](), x + 101, 81, 23, '#ffffff', { a: 'center', max: 186 });
+        cv.target(x, 52, 202, 42, () => p.page(q[0]), k, 6);
+    });
     hud.draw(cv, { x: 36, y: 100, w: 616, h: 338 }, p.app(), Object.assign({ left: true, right: false, marks: true }, o));
     D.pill(cv, 36, 448, 616, 54, p.menu.showText(), p.menu.isShown() || p.on('show'));
     cv.target(36, 448, 616, 54, () => p.menu.toggle(), 'show', 27);
@@ -177,7 +185,7 @@ function blind(cv, p) {
 
 /* the cluster's green lane sign: when it is there, in two windows, and where. BMW's speed limit in the picture only shows the place under it */
 function lane(cv, p) {
-    picture(cv, p, { limit: true });
+    picture(cv, p);
     D.panel(cv, PX, 44, PW, 468, tr('Lane keeping', 'Удержание в полосе'));
     corner(cv, p, 'lane', tr('Show it', 'Показывать'));
     const bg = '#05070a', words = (b, x, s) => D.text(cv, s, x, b.y + b.h - 4, 16, C.dim, { a: 'center' });
@@ -190,6 +198,33 @@ function lane(cv, p) {
     })));
     column(cv, p, C1, 270, 60, ['lane_up', 'lane_shift', 'lane_scale']);
     column(cv, p, C2, 270, 60, ['lane_brightness', 'lane_clear']);
+}
+
+/* the open doors, bonnet and boot, and the belts: what they look like, and where. What the car does not tell yet is said so */
+function doors(cv, p) {
+    picture(cv, p);
+    D.panel(cv, PX, 44, PW, 468, tr('Doors and belts', 'Двери и ремни'));
+    D.text(cv, tr('Bonnet, boot, belts: the car\'s signal is still looked for', 'Капот, багажник, ремни: сигнал машины ещё ищем'), PX + PW - 18, 84, 20, C.dim, { a: 'right', max: 600 });
+    [['doors', C1, tr('Doors, bonnet, boot', 'Двери, капот, багажник')], ['belts', C2, tr('Belts', 'Ремни')]].forEach((g) => {
+        const x = g[1];
+        D.text(cv, g[2], x, 126, 25, C.text, { bold: true, max: CW - 80 });
+        D.toggle(cv, x + CW - 64, 100, !!p.get(g[0]));
+        cv.target(x - 8, 96, CW + 16, 42, () => p.flip(g[0]), g[0], 6);
+        column(cv, p, x, 268, 49, ['up', 'shift', 'scale', 'brightness', 'clear'].map((k) => g[0] + '_' + k));
+    });
+    // two looks of the car: a door, the bonnet and the boot in each. The third is chosen in "Settings" only (the owner, 2027-01-02)
+    pale(cv, p, 'doors_look', (on) => p.values('doors_look').filter((v) => v[0] !== 'line').forEach((v, i) => tile(cv, p, 'doors_look', v[0], C1 + i * 208, 142, 202, 118, t(v[1]), on, (b) => {
+        [['FL'], ['hood'], ['boot']].forEach((q, n) => hud.carSign(cv, b.x + b.w / 2 + (n - 1) * 58 + (n ? 4 : 0), b.y + b.h / 2, 66, q, 1, '#05070a', v[0]));
+    })));
+    pale(cv, p, 'belts_up', () => {
+        cv.roundRect(C2, 142, CW, 118, 6, '#05070a');
+        cv.strokeRoundRect(C2, 142, CW, 118, 6, 1.2, C.edge);
+        [[[true, false], tr('driver', 'водитель')], [[false, true], tr('passenger', 'пассажир')], [[true, true], tr('both', 'оба')]].forEach((q, i) => {
+            const mid = C2 + CW / 2 + (i - 1) * 134;
+            hud.beltSign(cv, mid, 192, 76, q[0], 1, '#05070a');
+            D.text(cv, q[1], mid, 254, 16, C.dim, { a: 'center' });
+        });
+    });
 }
 
 /* four places, how the group looks and where it is; what stands there is in the picture */
@@ -219,4 +254,4 @@ function extra(cv, p) {
 
 const tacho = require('./pagetacho')({ picture, corner, pale, tile, column, PX, PW, C1, C2 });
 
-module.exports = { extra, arrows, middle, fuel, blind, lane, tacho };
+module.exports = { extra, arrows, middle, fuel, blind, lane, doors, tacho };

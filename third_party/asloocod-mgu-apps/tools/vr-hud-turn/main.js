@@ -20,6 +20,7 @@
  *   the rev scale with the oil and coolant temperatures (tachorun.js): a picture of its own up to 30 times a second (tacho_fps) while the engine runs; what it
  *   needs of the car is subscribed to only once it is switched on
  *   the car's lane departure warning and its steering assistant -> the cluster's green lane sign (lanewatch.js, lane.js), subscribed to only once it is switched on
+ *   the car's doors -> a car from above with what is open in red, until it is closed (doorwatch.js, doors.js); the belts: looked for in the car's catalog, so far only "show" draws them
  *   the car's lane change warning -> a mark beside the arrows while a car is in the blind spot (blindspot.js), with or
  *   without a turn signal
  *   the app's "rec start / stop" -> every event into record.log (recorder.js); "share" -> a page on the car's hotspot
@@ -46,6 +47,9 @@ const { createDiagRead } = require('./diagread');
 const { createBlindSpot } = require('./blindspot');
 const lane = require('./lane');
 const { createLaneWatch } = require('./lanewatch');
+const doors = require('./doors');
+const CARS = { car: doors, line: require('./doors2'), metal: require('./doors3') };      // the looks of the open doors
+const { createDoorWatch, createSearch } = require('./doorwatch');
 const oapgen = require('./oapgen');
 const { createEventLog } = require('./eventlog');
 const appsettings = require('./appsettings');
@@ -53,7 +57,7 @@ const control = require('./control');
 const { createRecorder } = require('./recorder');
 const { createShare } = require('./share');
 
-const VERSION = '0.5.7';
+const VERSION = '0.5.8';
 /* one flash of a blind spot mark, lit + dark, by blind_flash: 2.5, 3 or 4 a second (the car does not tell how fast the lamps in the mirrors are) */
 const MARK_FLASH_MS = { '2.5': 400, '3': 334, '4': 250 };
 /* the recording of the app's "Start log recording": it stops by itself at half a megabyte or after 15 minutes */
@@ -163,6 +167,19 @@ async function run(deps) {
         hud.setLane({ cx: p.cx, cy: p.cy, w: p.size + 2 * pad, h: p.size + 2 * pad, key: [p.size, k, clear, s.dark && clear].join(' '), draw: (w, h, at) => extradraw.drawLane(p.size, k, s.dark, clear ? pad : null, w, h, at) });
     }
 
+    /* the open doors, as long as one is open; the belts so far as the example of "show" only. Of both the example while "show" or the test picture is on */
+    function placeDoors(t) {
+        const ex = showing(t) || cfg.test_pattern, draw1 = (what, set, on, name, list, box) => {
+            if (app[what] !== true) { set(null, true); return; }
+            if (!on) { set(null); return; }
+            const p = doors.place(app, what), k = app[what + '_brightness'] / 100, pad = app[what + '_clear'] === true ? 4 : null, more = 2 * (pad || 0);
+            set({ cx: p.cx, cy: p.cy, w: p.w + more, h: p.h + more, key: [name, p.w, p.h, k, pad].join(' '), draw: (w, h, at) => extradraw.drawDoors(list(), box, p, k, pad, w, h, at) });
+        };
+        const open = ex ? ['FL', 'boot'] : doorWatch.open();
+        draw1('doors', hud.setDoors, open.length > 0, app.doors_look + ' ' + open.join(), () => (CARS[app.doors_look] || doors).car(open), doors.CAR);
+        draw1('belts', hud.setBelts, ex, 'example', () => doors.belts(true, false), doors.PAIR);
+    }
+
     /* the next minute or the end of the temperature, whichever is first; not at all with the middle off */
     function armMiddle(t) {
         if (midTimer !== null) deps.clearTimeout(midTimer);
@@ -217,6 +234,7 @@ async function run(deps) {
         placeMiddle(t, p);
         placeExtras(t);
         placeLane(t);
+        placeDoors(t);
         armMiddle(t);
         return placeMarks(t, p);
     }
@@ -327,6 +345,8 @@ async function run(deps) {
     const blind = createBlindSpot({ read: deps.readDid, speed: () => speedKmh, enabled: () => app.blind === true,
         onChange: () => update(), now, setTimeout: deps.setTimeout, log, once, trace });
     const laneWatch = createLaneWatch({ watch: (iface, handlers, onAvail) => watchOptional(iface, handlers, onAvail), now, setTimeout: deps.setTimeout, clearTimeout: deps.clearTimeout, log, trace, onChange: () => update() });
+    const doorWatch = createDoorWatch({ watch: (iface, handlers, onAvail) => watchOptional(iface, handlers, onAvail), log, trace, onChange: () => update() });
+    const search = createSearch({ catalog: () => { if (!deps.catalog) throw new Error('none'); return deps.catalog(); }, prepare: deps.prepare, watch: (iface, handlers, onAvail) => watchOptional(iface, handlers, onAvail), log, trace });
     function onClock(v) {
         const known = clock.text() !== null;
         if (!clock.set(v)) { once('car clock: no time in', v); return; }
@@ -428,6 +448,8 @@ async function run(deps) {
     function watchExtras() {
         tach.start();
         if (app.lane === true) laneWatch.start();
+        if (app.doors === true) doorWatch.start();
+        if (app.doors === true || app.belts === true) search.start();
         extras.on(app).concat(tacho.temps(app), tacho.on(app) ? 'oil' : []).filter((id) => cardata.EXTRA[id] && !watched[id]).forEach((id) => {
             const q = cardata.EXTRA[id];
             let told = false;
@@ -546,7 +568,12 @@ function main() {
             process.on('SIGTERM', () => { client.close(); process.exit(0); });
             const someip = createSomeip(binding, PATHS.someipDir, fs.readFileSync, log);
             const findApp = () => appsettings.findApp(appsettings.OAP_ROOT, appsettings.APP_ID, fs);
+            let generator = null;
             return run({
+                catalog: () => JSON.parse(fs.readFileSync(PATHS.catalog, 'utf8')), prepare: (db, iface, proxy) => {
+                    generator = generator || oapgen.loadGenerator(process.env.OAP_APPMGMT || oapgen.APPMGMT, fs.readFileSync);
+                    oapgen.prepare(db, PATHS.someipDir, iface, proxy, { writeFileSync: fs.writeFileSync, generator });
+                },
                 cfg: loaded.config, client, someip, readDid: createDiagRead(someip, { setTimeout, clearTimeout }).read,
                 now: monotonicMs, setTimeout, clearTimeout, log,
                 appSettings: () => { const a = findApp(); return appsettings.read(a ? a.dir : null, fs); },
