@@ -77,7 +77,7 @@ async function rig(app, readDid) {
         cfg: config.merge(config.DEFAULTS, {}), client, someip, now: () => now, wall: () => now, log: (l) => log.push(l),
         setTimeout: (fn, ms) => { const t = { at: now + ms, fn }; timers.push(t); return t; },
         clearTimeout: (t) => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
-        appSettings: () => app, readDid,
+        appSettings: () => app, readDid, catalog: () => ({}), prepare() {},
     };
     const svc = await main.run(deps);
     const advance = (ms) => {
@@ -263,12 +263,12 @@ const OFF = 'BLINKEN_AUS';
         assert.ok(/port: 8471/.test(src));
                 const comp = JSON.parse(fs.readFileSync(path.join(TOOL, 'component.json'), 'utf8'));
         assert.strictEqual(comp.id, 'vr-hud-turn');
-        assert.strictEqual(comp.version, '0.5.8');
+        assert.strictEqual(comp.version, '0.5.9');
         assert.strictEqual(comp.units[0].name, 'vr-hud-turn.service');
         assert.ok(fs.existsSync(path.join(TOOL, 'vr-hud-turn.service')));
         const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
         assert.strictEqual(app.id, 'vr_hud_turn');
-        assert.strictEqual(app.version, '0.4.7');
+        assert.strictEqual(app.version, '0.4.8');
         assert.deepStrictEqual([app.title, comp.title], ['HUD Signals', 'HUD Signals, service']);
         [app.description, comp.description].forEach((t) => assert.ok(t.length < 140 && !/Русский|[А-Яа-я]/.test(t), 'the owner (2026-12-28): short, in English only'));
         assert.strictEqual(app.repoLink, 'github.com/shakhid/idrive7-apps • version {version}', 'внизу меню репозиторий и версия');
@@ -1408,29 +1408,39 @@ const OFF = 'BLINKEN_AUS';
         assert.strictEqual(pics.size, 192);
         // left is left: the driver's door (left-hand drive), red only in the left half
         const a = doors.cover(doors.car(['FL']), doors.CAR, 1, 184, 251); for (let i = 0; i < a.length; i += 4) if (a[i] > 240 && a[i + 1] < 80) assert.ok(i / 4 % 184 < 60);
-        const none = await set({}); assert.ok(!none.handlers[dw.DOORS] && none.layers[3].made === 0 && none.layers[4].made === 0 && !none.log.some((l) => /^search/.test(l)), 'off: nothing is asked');
+        const none = await set({}); assert.ok(!none.handlers[dw.DOORS] && none.layers[3].made === 0 && none.layers[4].made === 0 && !none.handlers[dw.BELTS], 'off: nothing is asked');
         const r = await set({ doors: true }), on = () => !!(r.layers[3].pic && r.layers[3].pic.visible), say = (v) => r.handlers[dw.DOORS][dw.FIELD](v), sent = () => r.layers[3].pic.sent; assert.ok(!on());
         say({ statusDoorSwitchDRD: 0, statusDoorSwitchPSD: 0 }); assert.ok(!on()); say({ statusDoorSwitchDRD: 1, statusDoorSwitchPSD: 0 }); assert.ok(on()); r.advance(3600000); assert.ok(on(), 'as long as it is open');
         let n = sent(); say({ statusDoorSwitchDRD: 1, statusDoorSwitchPSD: 0, x: 3 }); assert.strictEqual(sent(), n, 'the same: nothing drawn'); say({ statusDoorSwitchDRD: 'TUER_OFFEN', statusDoorSwitchDRDR: 'TUER_OFFEN' }); assert.strictEqual(sent(), n + 1);
         assert.ok(r.log.indexOf('doors open: FL RL') > 0); say({ statusDoorSwitchDRD: 0 }); assert.ok(!on()); say({ statusDoorSwitchDRD: 1 }); r.avail[dw.DOORS](false); assert.ok(!on(), 'the car took it back'); assert.strictEqual(r.layers[4].made, 0);
-        const O = dw.openOf; assert.deepStrictEqual([O({ statusDoorSwitchPSDR: 1 }), O({ statusSwitchTrunk: 1, statusSwitchFrontLid: 'OPEN' }), O({ statusLockTrunk: 1, statusButtonTailgate: 1, statusSwitchLockTrunk: 1 }), O({ statusDoorSwitchDRD: 'NICHT_OFFEN' }), O({ statusDoorSwitchDRD: { name: 'X_OFFEN', value: 1 } }), O(null)], [['RR'], ['hood', 'boot'], [], [], ['FL'], null]);
+        const O = dw.openOf; assert.deepStrictEqual([O({ statusDoorSwitchPSDR: 1, statusContactBootLid: 'HK_IST_GESCHLOSSEN', statusContactBonnet: 'MOTORHAUBE_GESCHLOSSEN', statusCentralLockingSystemBootlid: 'X_OFFEN' }), O({ statusContactBootLid: 'HK_IST_OFFEN', statusContactBonnet: 'MOTORHAUBE_GEOEFFNET' }), O({ statusSwitchTrunk: 1, statusSwitchFrontLid: 'OPEN' }), O({ statusLockTrunk: 1, statusButtonTailgate: 1, statusSwitchLockTrunk: 1 }), O({ statusDoorSwitchDRD: 'NICHT_OFFEN' }), O({ statusDoorSwitchDRD: { name: 'X_OFFEN', value: 1 } }), O(null)], [['RR'], ['hood', 'boot'], ['hood', 'boot'], [], [], ['FL'], null]);
         // the other look: another picture in the same place
         say({ statusDoorSwitchDRD: 1 }); const p0 = r.layers[3].pic, was = Buffer.from(p0.px), xy = [p0.x, p0.y, p0.iw, p0.ih]; await r.reload({ doors_look: 'line' }); assert.ok(!r.layers[3].pic.px.equals(was)); assert.deepStrictEqual([r.layers[3].pic.x, r.layers[3].pic.y, r.layers[3].pic.iw, r.layers[3].pic.ih], xy);
         // the map behind it, the places and sizes
         for (const o of [{ doors_up: 230, doors_shift: -380, doors_scale: 200 }, { doors_up: -230, doors_shift: 380, doors_scale: 40, doors_clear: true }]) { const z = await set(Object.assign({ doors: true }, o)); z.handlers[dw.DOORS][dw.FIELD]({ statusDoorSwitchDRD: 1 }); const p = z.layers[3].pic; assert.ok(p.visible && p.x >= 0 && p.y >= 0 && p.x + p.iw <= 800 && p.y + p.ih <= 480); }
     });
 
-    await test('ремни: сигнала ещё нет, на HUD только пример; «Показать на HUD» показывает двери и ремни; поиск по каталогу машины пишет в лог', async () => {
-        const doors = require(path.join(TOOL, 'doors.js')), dw = require(path.join(TOOL, 'doorwatch.js')), set = (o) => rig(read(o));
+    await test('ремни: красный, кто сидит без ремня, на стоянке и в движении; пустое сиденье никогда; пример «Показать на HUD»; выключены: ничего не запрошено', async () => {
+        const doors = require(path.join(TOOL, 'doors.js')), dw = require(path.join(TOOL, 'doorwatch.js')), set = (o) => rig(read(o)), SPEED = 'de.bmw.infotainment.vehicle.Vehicle2';
         const r = await set({ doors: true, belts: true }), on = (z) => !!(r.layers[z].pic && r.layers[z].pic.visible); assert.ok(!on(3) && !on(4)); await r.svc.handle('show'); assert.ok(on(3) && on(4)); await r.svc.handle('toggle'); assert.ok(!on(3) && !on(4), 'the example goes');
-        await r.svc.handle('show'); r.handlers['de.bmw.infotainment.vehicle.Vehicle2'].statusCarSpeed2({ speedVehicleCentreOfGravity: 20 * 64 }); assert.ok(!on(3) && !on(4), 'driving: no example'); await r.reload({ doors: false, belts: false }); assert.ok(!r.layers[3].pic && !r.layers[4].pic);
+        await r.svc.handle('show'); r.handlers[SPEED].statusCarSpeed2({ speedVehicleCentreOfGravity: 20 * 64 }); assert.ok(!on(3) && !on(4), 'driving: no example');
         const pics = new Set([[1, 0], [0, 1], [1, 1], [0, 0]].map((q) => Buffer.from(doors.cover(doors.belts(q[0], q[1]), doors.PAIR, 62 / 137, 101, 62)).toString('base64'))); assert.strictEqual(pics.size, 4);
-        const db = { interfaces: { 'de.bmw.x.Airbag': { fields: { statusBeltBuckle: { notifier: {} }, statusBag: { notifier: {} }, beltGetterOnly: {} }, events: {} }, 'de.bmw.body.DoorsWindowsRoofMirrors': { fields: { statusTrunk: { notifier: {} }, other: {} } }, 'de.bmw.y.Radio': { fields: { station: {} } }, 'de.bmw.z.SeatBelt': { events: { warn: {} } } } };
-        const f = dw.find(db); assert.deepStrictEqual(f.ask, [{ iface: 'de.bmw.x.Airbag', fields: ['statusBeltBuckle'], events: [] }, { iface: 'de.bmw.z.SeatBelt', fields: [], events: ['warn'] }]); assert.deepStrictEqual(f.lines, ['de.bmw.body.DoorsWindowsRoofMirrors: statusTrunk other', 'de.bmw.x.Airbag: statusBeltBuckle beltGetterOnly', 'de.bmw.z.SeatBelt: warn']);
-        assert.deepStrictEqual(dw.find({}), { lines: [], more: 0, ask: [] });
-        const log = [], asked = [], h = {}, s = dw.createSearch({ catalog: () => db, prepare: (d, i, p) => { if (/SeatBelt/.test(i)) throw new Error('bad\nrest'); asked.push([i, p]); }, watch: (i, x) => Object.assign(h, x), log: (l) => log.push(l), trace: () => log.push('trace') }); s.start(); s.start();
-        assert.deepStrictEqual(asked, [['de.bmw.x.Airbag', { attributes: { statusBeltBuckle: 's' }, broadcasts: [], instances: '1' }]]); h.statusBeltBuckle({ a: 1 }); h.statusBeltBuckle({ a: 1 }); h.statusBeltBuckle({ a: 2 });
-        assert.deepStrictEqual(log.slice(-4), ['search: 3 interfaces, listening to de.bmw.x.Airbag de.bmw.z.SeatBelt', 'search: de.bmw.z.SeatBelt left out: bad', 'belt? Airbag.statusBeltBuckle raw {"a":1}', 'belt? Airbag.statusBeltBuckle raw {"a":2}']); assert.ok(log.length < 9);
+        // the car's words, from the owner's log
+        const B = 'SCHALTER_GURTSCHLOSS_', msg = (dr, ps, seat, n) => ({ aliveCounter: n || 0, statusSeatOccupyingDR: 'ERKENNUNGSSYSTEM_NICHT_VORHANDEN', statusBeltBuckleSwitchDR: B + (dr ? '' : 'NICHT_') + 'GESTECKT', statusBeltBuckleSwitchPS: B + (ps ? '' : 'NICHT_') + 'GESTECKT', statusSeatOccupyingPS: seat, statusBeltBuckleSwitchRLH: B + 'NICHT_GESTECKT' });
+        const EMPTY = 'SITZ_NICHT_BELEGT', TAKEN = 'SITZ_BELEGT', of = (...a) => dw.beltsOf(msg(...a));
+        assert.deepStrictEqual([of(0, 0, EMPTY), of(0, 1, TAKEN), of(0, 0, TAKEN), of(1, 0, TAKEN), of(1, 0, EMPTY), of(1, 1, TAKEN), of(1, 0, 'ERKENNUNGSSYSTEM_NICHT_VORHANDEN'), of(1, 0, 'SITZ_UNBELEGT'), dw.beltsOf(null), dw.beltsOf({})], [[true, false], [true, false], [true, true], [false, true], null, null, null, null, null, null]);
+        // on the HUD while driving: at once, drawn only when it changes, gone with the belt
+        assert.ok(r.handlers[dw.BELTS], 'asked for'); const say = (...a) => r.handlers[dw.BELTS][dw.BELT_FIELD](msg(...a)), pic = () => r.layers[4].pic;
+        say(0, 0, EMPTY); assert.ok(on(4)); const n = pic().sent, one = Buffer.from(pic().px); for (let i = 0; i < 40; i++) { r.advance(200); say(0, 0, EMPTY, i); } assert.strictEqual(pic().sent, n); assert.ok(on(4), 'as long as it is so');
+        say(0, 0, TAKEN); assert.ok(!pic().px.equals(one)); say(1, 1, TAKEN); assert.ok(!on(4)); say(1, 0, TAKEN); assert.ok(on(4)); say(1, 0, EMPTY); assert.ok(!on(4));
+        r.handlers[SPEED].statusCarSpeed2({ speedVehicleCentreOfGravity: 0 }); say(0, 0, EMPTY); assert.ok(on(4), 'parked'); r.advance(7000); assert.ok(!on(4), 'the car is silent'); say(0, 0, EMPTY); assert.ok(on(4)); r.avail[dw.BELTS](false); assert.ok(!on(4));
+        assert.ok(r.log.filter((l) => /^belts raw/.test(l)).length <= 9 && r.log.indexOf('belts off: driver passenger') > 0, 'a line a change, none for the counter');
+        await r.reload({ doors: false, belts: false }); assert.ok(!r.layers[3].pic && !r.layers[4].pic);
+        // its config: as the catalog has it, a value or an event; not there: said once
+        for (const q of [[{ fields: { [dw.BELT_FIELD]: {} } }, { attributes: { [dw.BELT_FIELD]: 's' }, broadcasts: [], instances: '1' }], [{ events: { [dw.BELT_FIELD]: {} } }, { attributes: {}, broadcasts: [dw.BELT_FIELD], instances: '1' }]]) {
+            const asked = [], w = dw.createBeltWatch({ catalog: () => ({ interfaces: { [dw.BELTS]: q[0] } }), prepare: (d, i, p) => asked.push([i, p]), watch: (i) => asked.push(i), log() {} }); w.start(); w.start(); assert.deepStrictEqual(asked, [[dw.BELTS, q[1]], dw.BELTS]);
+        }
+        const log = []; dw.createBeltWatch({ catalog: () => ({}), prepare: () => { throw new Error('none\nrest'); }, watch: () => log.push('asked'), log: (l) => log.push(l) }).start(); assert.deepStrictEqual(log, ['belts: not in this car: none']);
     });
 
     await test('температура в салоне по половине градуса, на границе не прыгает', async () => {

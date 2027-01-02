@@ -1,12 +1,12 @@
 'use strict';
 /*
- * doorwatch.js - which doors are open, and the search for what the car says of the bonnet, the boot and the belts.
- *   de.bmw.body.DoorsWindowsRoofMirrors CentralLockingSystemAndPanelStatus: statusDoorSwitchDRD / PSD / DRDR / PSDR, open = 1 or ..._OFFEN. The names and the
- *     values are those of ambient_config (snorkmitzumi's idrive-apps, MIT), read only.
- * NOT SEEN ON THE OWNER'S CAR YET (2027-01-01): the first raw values and every change go to the log. A bonnet or a boot is taken from the same message when it
- * has a switch whose name says so; a name with "lock" or "button" in it is none. Until then they never show as open.
- * For the belts no signal is known: createSearch looks through the names in the unit's own catalog once, writes them to the log, and listens to the few that
- * are about belts. Nothing of it is shown on the HUD: it is there to find the signal.
+ * doorwatch.js - which doors are open, and who in front has no belt on.
+ *   de.bmw.body.DoorsWindowsRoofMirrors CentralLockingSystemAndPanelStatus: statusDoorSwitchDRD / PSD / DRDR / PSDR, statusContactBonnet, statusContactBootLid;
+ *     open = 1 or ..._OFFEN. Read only. Seen on the owner's G30 (2027-01-02): FAT_IST_OFFEN, BEIFAHRERTUER_IST_OFFEN; the rear doors, the bonnet
+ *     (MOTORHAUBE_GESCHLOSSEN) and the boot (HK_IST_GESCHLOSSEN) only shut so far.
+ *   de.bmw.dass.BeltContactSeatOccupancy StatusBeltContactSeatOccupying, five times a second: statusBeltBuckleSwitchDR (driver) / PS (passenger)
+ *     SCHALTER_GURTSCHLOSS_GESTECKT or ..._NICHT_GESTECKT, statusSeatOccupyingPS SITZ_NICHT_BELEGT. Found in the owner's log of 2027-01-02, the driver's buckle
+ *     seen both ways. A passenger counts only when the car says the seat is taken; the driver always. What the car says of it otherwise is no warning.
  */
 const DOORS = 'de.bmw.body.DoorsWindowsRoofMirrors', FIELD = 'CentralLockingSystemAndPanelStatus';
 const SWITCHES = { statusDoorSwitchDRD: 'FL', statusDoorSwitchPSD: 'FR', statusDoorSwitchDRDR: 'RL', statusDoorSwitchPSDR: 'RR' };
@@ -15,7 +15,7 @@ const HOOD = /hood|bonnet|front_?lid|front_?klappe|motorhaube|switchFKL|switchFL
 const RAW_FIRST = 3, RAW_MOST = 60;
 
 const plain = (v) => (v !== null && typeof v === 'object' ? (v.name !== undefined ? v.name : v.value) : v);
-const isOpen = (v) => { const x = plain(v); return x === 1 || x === true || (typeof x === 'string' && /(^|_)(OFFEN|OPEN|OPENED)$/.test(x) && !/(NICHT|NOT)_(OFFEN|OPEN|OPENED)$/.test(x)); };
+const isOpen = (v) => { const x = plain(v); return x === 1 || x === true || (typeof x === 'string' && /(^|_)(OFFEN|GEOEFFNET|OPEN|OPENED)$/.test(x) && !/(NICHT|NOT)_(OFFEN|GEOEFFNET|OPEN|OPENED)$/.test(x)); };
 /* a message -> what of doors.js OPEN is open, in its order; null: no message */
 function openOf(v) {
     if (v === null || typeof v !== 'object') return null;
@@ -54,43 +54,42 @@ function createDoorWatch(d) {
     };
 }
 
-const BELT = /belt|buckle|gurt/i, NAMES = /belt|buckle|gurt|occupan|hood|bonnet|front_?lid|front_?klappe|motorhaube|trunk|tail_?gate|rear_?lid|heck_?klappe|check_?control|DoorsWindows/i;
-const SHOWN = 90, ASKED = 5;
-/* the catalog ({ interfaces: { name: { fields, events } } }) -> { lines: what its names say of belts, lids and messages, ask: [{ iface, fields, events }] the belts' own } */
-function find(db) {
-    const lines = [], ask = [], all = (db && db.interfaces) || {};
-    Object.keys(all).sort().forEach((iface) => {
-        const i = all[iface] || {}, fields = Object.keys(i.fields || {}), events = Object.keys(i.events || {}), own = iface.slice(iface.lastIndexOf('.') + 1);
-        const whole = NAMES.test(own), named = fields.concat(events).filter((k) => whole || NAMES.test(k));
-        if (named.length) lines.push(iface + ': ' + named.slice(0, 30).join(' '));
-        const belt = (k) => BELT.test(own) || BELT.test(k), f = fields.filter((k) => belt(k) && i.fields[k] && i.fields[k].notifier), e = events.filter(belt);
-        if (f.length + e.length) ask.push({ iface, fields: f.slice(0, 6), events: e.slice(0, 6) });
-    });
-    return { lines: lines.slice(0, SHOWN), more: Math.max(0, lines.length - SHOWN), ask: ask.slice(0, ASKED) };
+const BELTS = 'de.bmw.dass.BeltContactSeatOccupancy', BELT_FIELD = 'StatusBeltContactSeatOccupying', STALE_MS = 3000;
+const buckled = (v) => { const x = String(plain(v)); return /NICHT_GESTECKT$/.test(x) ? false : /(^|_)GESTECKT$/.test(x) ? true : null; };
+const taken = (v) => { const x = String(plain(v)); return /BELEGT/.test(x) && !/(NICHT|UN)_?BELEGT/.test(x); };
+/* a message -> [driver, passenger] true = sits there without the belt (doors.js belts()); null: nobody does */
+function beltsOf(v) {
+    if (v === null || typeof v !== 'object') return null;
+    const driver = buckled(v.statusBeltBuckleSwitchDR) === false, other = taken(v.statusSeatOccupyingPS) && buckled(v.statusBeltBuckleSwitchPS) === false;
+    return driver || other ? [driver, other] : null;
 }
-/* d: { catalog() -> the catalog, prepare(catalog, iface, { attributes, broadcasts, instances }) makes its config, watch, log, trace } */
-function createSearch(d) {
-    let done = false;
+
+/* d: { catalog() -> the unit's catalog, prepare(catalog, iface, { attributes, broadcasts, instances }) makes its config, watch, log, trace, now, setTimeout, onChange() } */
+function createBeltWatch(d) {
+    let now = null, started = false, at = 0, timer = null, words = null;
+    const set = (b) => { if (String(b) === String(now)) return; now = b; d.log('belts off: ' + (b ? [b[0] ? 'driver' : '', b[1] ? 'passenger' : ''].filter(Boolean).join(' ') : 'none')); d.onChange(); };
+    /* no message any more: no sign that nobody takes away */
+    const look = () => { timer = null; if (!now) return; if (d.now() - at >= STALE_MS) set(null); else timer = d.setTimeout(look, STALE_MS); };
     return {
+        /* asked for once the belts are switched on, kept until the service ends */
         start() {
-            if (done) return;
-            done = true;
-            let r, db;
-            try { db = d.catalog(); r = find(db); } catch (e) { d.log('search: no catalog: ' + String(e && e.message || e).slice(0, 120)); return; }
-            r.lines.forEach((l) => d.log('search: ' + l));
-            d.log('search: ' + r.lines.length + ' interfaces' + (r.more ? ', ' + r.more + ' more' : '') + ', listening to ' + (r.ask.map((q) => q.iface).join(' ') || 'none'));
-            const raw = rawLog(d);
-            r.ask.forEach((q) => {
-                try {
-                    const attributes = {}, handlers = {};
-                    q.fields.forEach((k) => { attributes[k] = 's'; });
-                    d.prepare(db, q.iface, { attributes, broadcasts: q.events, instances: '1' });
-                    q.fields.concat(q.events).forEach((k) => { handlers[k] = (v) => raw('belt? ' + q.iface.slice(q.iface.lastIndexOf('.') + 1) + '.' + k, v); });
-                    d.watch(q.iface, handlers, () => {});
-                } catch (e) { d.log('search: ' + q.iface + ' left out: ' + String(e && e.message || e).split('\n')[0].slice(0, 120)); }
-            });
+            if (started) return;
+            started = true;
+            try {
+                const db = d.catalog(), i = (db && db.interfaces && db.interfaces[BELTS]) || {}, field = !!(i.fields && i.fields[BELT_FIELD]);
+                d.prepare(db, BELTS, { attributes: field ? { [BELT_FIELD]: 's' } : {}, broadcasts: field ? [] : [BELT_FIELD], instances: '1' });
+            } catch (e) { d.log('belts: not in this car: ' + String(e && e.message || e).split('\n')[0].slice(0, 120)); return; }
+            d.watch(BELTS, { [BELT_FIELD]: (v) => {
+                at = d.now();
+                // the words the car has for it, each change once: the seat taken was not seen yet
+                const w = v !== null && typeof v === 'object' ? ['statusBeltBuckleSwitchDR', 'statusBeltBuckleSwitchPS', 'statusSeatOccupyingPS'].map((k) => plain(v[k])).join(' ') : String(v);
+                if (w !== words) { words = w; d.log('belts raw ' + w.slice(0, 200)); }
+                set(beltsOf(v));
+                if (now && timer === null) timer = d.setTimeout(look, STALE_MS);
+            } }, (a) => { if (!a) set(null); });
         },
+        off: () => now,
     };
 }
 
-module.exports = { createDoorWatch, createSearch, openOf, find, DOORS, FIELD };
+module.exports = { createDoorWatch, createBeltWatch, openOf, beltsOf, DOORS, FIELD, BELTS, BELT_FIELD };

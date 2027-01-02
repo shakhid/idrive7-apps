@@ -68,7 +68,7 @@ function generateOne(db, iface, deps) {
     }
 }
 
-/* the config of one more interface, found in the catalog later (doorwatch.js createSearch) */
+/* the config of one more interface, found in the catalog later (doorwatch.js createBeltWatch) */
 function prepare(db, outDir, iface, proxy, deps) {
     const ifs = deps.generator.generate(db, { proxies: { [iface]: proxy } });
     Object.keys(ifs).forEach((id) => deps.writeFileSync(path.join(outDir, id.replace(/\./g, '_') + '.json'), JSON.stringify(ifs[id])));
